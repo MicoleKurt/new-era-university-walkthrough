@@ -1,6 +1,6 @@
 # New Era University walkthrough
 
-A 3D walk through the main campus of New Era University in Quezon City, Philippines. It runs in the browser. Everything you see was modelled in Blender with Python scripts and is drawn live with three.js.
+A 3D walk through the main campus of New Era University in Quezon City, Philippines. It runs in the browser. The campus was modelled in Blender with Python scripts and is drawn live with three.js.
 
 **[Open the walkthrough](https://micolekurt.github.io/new-era-university-walkthrough/)**
 
@@ -31,6 +31,8 @@ A 3D walk through the main campus of New Era University in Quezon City, Philippi
 | Which college is in which building | [Student services](https://neu.edu.ph/main/student-services), neu.edu.ph |
 | Heights, planting, furniture, rear facades, where University Hall sits inside the Main Building | Estimated |
 
+The front of the Main Building follows the repainted scheme seen in the university's 2026 photographs.
+
 The gym, the covered court and the dormitories are not modelled in detail. Corrections and photographs are welcome: open an issue.
 
 ## Run it
@@ -53,11 +55,16 @@ pip install bpy==5.3.1 shapely mapbox_earcut pillow numpy
 python blender/campus.py      # campus.glb and campus.json
 python blender/hall.py        # hall.glb
 python blender/props.py       # props.glb
-python blender/character.py   # student_f.glb and student_m.glb
+npm pack makehuman-data && tar xzf makehuman-data-0.0.2.tgz
+python blender/people.py package/public/data   # student_f.glb and student_m.glb
 ```
+
+`campus.py` also bakes the soft shading, which takes a few minutes. Pass `--no-bake` while editing.
 
 `docs/CONTRACT.md` describes how the models and the app fit together.
 
 ## Credits
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. `blender/osm_context.json` is an extract of it and stays under that licence.
+
+The students' heads and hair derive from the MakeHuman project. See [NOTICE.md](NOTICE.md) for all third-party material.

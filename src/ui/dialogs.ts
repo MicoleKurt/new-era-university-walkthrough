@@ -86,6 +86,7 @@ export class MapDialog extends Sheet {
           'div',
           { class: 'map-side' },
           h('p', { class: 'map-help' }, 'Choose a stop to go straight there.'),
+          h('p', { class: 'map-credit' }, h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors')),
           list,
           h(
             'footer',

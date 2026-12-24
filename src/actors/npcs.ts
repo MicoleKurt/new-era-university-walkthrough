@@ -1,7 +1,8 @@
-import { Group, type Vector3 } from 'three';
+import { Group, type Mesh, type Vector3 } from 'three';
 import { clamp, damp, turnToward, yawOf } from '../core/math';
 import type { CharacterId, NpcSpec } from '../types';
 import type { CollisionWorld } from '../world/collision';
+import { isMesh } from '../world/scene-utils';
 import type { Character, CharacterAsset } from './character';
 import { LoopPath } from './npc-path';
 
@@ -11,10 +12,10 @@ const GREET_COOLDOWN = 14;
 const GREET_SECONDS = 3.2;
 const LOOK_AHEAD = 0.9;
 const FULL_RATE_RANGE = 35;
-const HIDE_RANGE = 160;
 
 interface Npc {
   character: Character;
+  meshes: Mesh[];
   path: LoopPath;
   along: number;
   speed: number;
@@ -33,6 +34,8 @@ export class NpcCrowd {
   readonly root = new Group();
   private readonly npcs: Npc[] = [];
   private frame = 0;
+  private range = 130;
+  private shadowRange = 28;
 
   constructor(
     specs: NpcSpec[],
@@ -48,11 +51,21 @@ export class NpcCrowd {
       const [x, y, z] = path.walkable ? path.at(along) : (spec.path[0] ?? [0, 0, 0]);
       character.root.position.set(x, y, z);
       this.root.add(character.root);
+      const meshes: Mesh[] = [];
+      character.root.traverse((o) => {
+        if (isMesh(o)) meshes.push(o);
+      });
       this.npcs.push({
-        character, path, along, walkSpeed: spec.speed, speed: 0, yaw: 0, greeting: 0, cooldown: 0,
+        character, meshes, path, along, walkSpeed: spec.speed, speed: 0, yaw: 0, greeting: 0, cooldown: 0,
         greeted: false, y, groundTimer: i * 0.05, skipped: 0,
       });
     });
+  }
+
+  /** Limits how far away students are drawn, and how far they cast shadows. */
+  setRange(range: number, shadowRange: number): void {
+    this.range = range;
+    this.shadowRange = shadowRange;
   }
 
   get count(): number {
@@ -82,7 +95,9 @@ export class NpcCrowd {
     this.frame++;
     this.npcs.forEach((npc, i) => {
       const range = npc.character.root.position.distanceTo(eye);
-      npc.character.root.visible = range < HIDE_RANGE;
+      npc.character.root.visible = range < this.range;
+      const casts = range < this.shadowRange;
+      if (npc.meshes[0]?.castShadow !== casts) for (const mesh of npc.meshes) mesh.castShadow = casts;
       // Far students animate at a third of the frame rate. Nobody can see the difference.
       npc.skipped += dt;
       if (range > FULL_RATE_RANGE && (this.frame + i) % 3 !== 0) return;

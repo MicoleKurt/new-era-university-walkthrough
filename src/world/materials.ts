@@ -32,7 +32,7 @@ export class MaterialLibrary {
   /** `level`: 0 by day, 1 at night. */
   setNight(level: number): void {
     for (const [m, base] of this.lamps) m.emissiveIntensity = base * level;
-    for (const [m, base] of this.glass) m.emissiveIntensity = base + level * 0.16;
+    for (const [m, base] of this.glass) m.emissiveIntensity = base + level * 0.09;
   }
 
   dispose(): void {

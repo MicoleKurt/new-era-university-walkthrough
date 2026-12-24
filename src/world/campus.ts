@@ -5,6 +5,7 @@ import { CharacterAsset } from '../actors/character';
 import { downloadAll, type DownloadProgress } from '../core/download';
 import type { CampusData, CharacterId } from '../types';
 import { CollisionWorld } from './collision';
+import { Grass, LawnMap } from './grass';
 import { Interiors, PlacedModelCuller } from './interiors';
 import { LightPool } from './lights';
 import { MaterialLibrary } from './materials';
@@ -85,8 +86,9 @@ export class Campus {
   readonly interiors: Interiors;
   readonly lights: LightPool;
   readonly materials = new MaterialLibrary();
-  private readonly props: Props;
+  readonly props: Props;
   readonly culler: PlacedModelCuller;
+  readonly grass: Grass;
   private readonly sources: Object3D[];
 
   constructor(assets: CampusAssets, anisotropy: number) {
@@ -97,7 +99,9 @@ export class Campus {
     this.materials.prepare(assets.props.scene, anisotropy);
     for (const scene of placed) this.materials.prepare(scene, anisotropy, true);
     this.props = new Props(assets.props.scene, assets.data.instances, this.materials);
-    this.root.add(assets.campus.scene, ...placed, this.props.root);
+    const [minX, minZ, maxX, maxZ] = assets.data.map.bounds;
+    this.grass = new Grass(new LawnMap(assets.campus.scene, minX, minZ, maxX, maxZ));
+    this.root.add(assets.campus.scene, ...placed, this.props.root, this.grass.mesh);
     freeze(assets.campus.scene);
     placed.forEach(freeze);
     this.lights = new LightPool(this.props.lampPositions);
@@ -109,6 +113,7 @@ export class Campus {
 
   update(dt: number, focus: Vector3, eye: Vector3, night: number): void {
     this.props.update(eye);
+    this.grass.update(focus);
     this.culler.update(eye);
     this.lights.update(dt, focus, night, this.interiors.lights);
     this.materials.setNight(night);
@@ -116,6 +121,7 @@ export class Campus {
 
   dispose(): void {
     this.props.dispose();
+    this.grass.dispose();
     this.lights.dispose();
     this.materials.dispose();
     this.collision.dispose();

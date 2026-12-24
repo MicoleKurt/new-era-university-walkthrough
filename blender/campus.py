@@ -41,7 +41,7 @@ def materials(T):
     sl = dict(albedo=T["slab"], normal=T["slab_n"], orm=T["slab_orm"])
     se = dict(albedo=T["seam"], normal=T["seam_n"], orm=T["seam_orm"])
     M = {
-        "wall": material("wall", "#e3c9a8", **st),
+        "wall": material("wall", "#dfc9b2", **st),
         "wall_is": material("wall_is", "#e6cfa9", **st),
         "trim": material("trim", "#efe6d6", **st),
         "white": material("white", "#f6f4ee", **st),
@@ -50,11 +50,11 @@ def materials(T):
         "soffit": material("soffit", "#7a4335", 0.75),
         "concrete": material("concrete", "#b9b4aa", **co),
         "concrete_dark": material("concrete_dark", "#7f7b74", **co),
-        "blue": material("blue", "#2246b4", **st),
+        "blue": material("blue", "#1c4aac", **st),
         "green": material("green", "#07834c", **st),
-        "green_dark": material("green_dark", "#0b5a37", rough=0.5),
+        "green_dark": material("green_dark", "#07603c", rough=0.5),
         "roof_white": material("roof_white", "#f3f2ee", 0.5, **se),
-        "roof_teal": material("roof_teal", "#3f9c92", 0.45, **se),
+        "roof_teal": material("roof_teal", "#5fa9ac", 0.45, **se),
         "roof_grey": material("roof_grey", "#7a7d80", 0.5, **se),
         "capiz": material("GLASS_capiz", "#ffffff", albedo=T["capiz"], normal=T["capiz_n"], orm=T["capiz_orm"]),
         "alu": material("GLASS_alu", "#ffffff", albedo=T["alu"], normal=T["alu_n"], orm=T["alu_orm"]),
@@ -71,6 +71,7 @@ def materials(T):
         "paint": material("paint", "#e9e7df", 0.8),
         "yellow": material("yellow", "#e2b21c", 0.7),
         "black": material("black", "#1c1c1c", 0.7),
+        "copper": material("copper", "#b9785a", 0.42, 0.35), "beige": material("beige", "#e0d2c0", **st), "navy": material("navy", "#253974", **st), "grey": material("grey", "#c9c9d0", **st),
         "gold": material("gold", "#e39a1f", 0.38, 0.25),
         "door": material("door", "#5b3a26", 0.55),
         "lamp": material("LAMP_warm", "#fff3dc", 0.5, emit="#ffe2b0", estr=1.0),
@@ -79,7 +80,7 @@ def materials(T):
         "sign_green": material("sign_green", "#0d5f3a", 0.45),
         "city": material("city", "#cfc6b8", 0.95, albedo=T["city"]), "city2": material("city2", "#b7c0bd", 0.95, albedo=T["city"]), "city_road": material("city_road", "#5d5f5e", 0.95), "city_grey": material("city_grey", "#8d9294", 0.9), "city_ground": material("city_ground", "#66724a", 1.0), "city_roof": material("city_roof", "#8a5a4c", 0.95), "city_blue": material("city_blue", "#6f8f9e", 0.95),
     }
-    same = dict(stucco="wall wall_is trim white blue green red_paint", concrete="concrete concrete_dark", slab="paving", seam="roof_white roof_teal roof_grey",
+    same = dict(stucco="wall wall_is trim white blue green red_paint beige navy grey", concrete="concrete concrete_dark", slab="paving", seam="roof_white roof_teal roof_grey",
                 tile_red="red", paver="paver", floor="floor", asphalt="asphalt", grass="grass", grille="grille", city="city city2")
     for tex, names in same.items():
         for k in names.split():
@@ -254,10 +255,12 @@ def text(s, x, y, z, size, mat, sx=1.0, depth=0.06, face="Z"):
                 pts.append((x + v.x * sx, y + v.y, z + v.z))
             elif face == "z":
                 pts.append((x - v.x * sx, y + v.y, z - v.z))
+            elif face == "x":
+                pts.append((x - v.z, y + v.y, z + v.x * sx))
             else:
                 pts.append((x + v.z, y + v.y, z - v.x * sx))
         n = p.normal
-        nn = {"Z": (n.x, n.y, n.z), "z": (-n.x, n.y, -n.z), "X": (n.z, n.y, -n.x)}[face]
+        nn = {"Z": (n.x, n.y, n.z), "z": (-n.x, n.y, -n.z), "X": (n.z, n.y, -n.x), "x": (-n.z, n.y, n.x)}[face]
         K.poly(mat, pts, nn)
     bpy.data.objects.remove(o)
 
@@ -315,14 +318,18 @@ def main_building():
         z0, z1, H = (-36, -6, 15.2) if side > 0 else (-42, -9, 15.2)
         for face, org, L in (("Z", (pa, 0, z1), pb - pa), ("z", (pb, 0, z0), pb - pa), ("X", (pb, 0, z1), z1 - z0), ("x", (pa, 0, z0), z1 - z0)):
             G = Face(K, org, face)
-            core(G, 0.35, L - 0.35, 0, H - 0.3)
+            core(G, 0.35, L - 0.35, 3.9 if side < 0 else 0, H - 0.3)
             nb = round(L / 4.7)
             bw = L / nb
             for i in range(nb):
                 K_open = i in (0, nb - 1)
                 for f in range(4):
                     v = 0.35 + f * 3.5
-                    if K_open:
+                    if side < 0 and f == 0:
+                        G.quad("wall", i * bw, (i + 1) * bw, v, v + 3.5, -3.2)
+                        K.poly("white", [G.p(i * bw, v + 3.4, -3.2), G.p((i + 1) * bw, v + 3.4, -3.2), G.p((i + 1) * bw, v + 3.4, 0), G.p(i * bw, v + 3.4, 0)], (0, -1, 0))
+                        G.box("wall", i * bw, (i + 1) * bw, v + 2.9, v + 3.5, -0.3, 0)
+                    elif K_open:
                         G.quad("wall", i * bw, (i + 1) * bw, v, v + 3.5)
                     else:
                         bay(G, i * bw, bw, v, 3.5, "wall", ac=0.35, wh=1.5 if f < 3 else 0.9, sill=1.0 if f < 3 else 1.5, ledge=False)
@@ -414,11 +421,11 @@ def portico():
     K.group = "portico"
     y = FLOOR
     TH = 18
-    # red towers with roof planting behind a rail
+    # red towers with cream caps and a rail, as repainted
     for s in (-1, 1):
         a, b = sorted((8 * s, 13 * s))
         K.box("red", a, b, 0, TH, -4, 2.2, "y", top="concrete_dark")
-        K.box("trim", a - 0.12, b + 0.12, TH, TH + 0.22, -4.1, 2.35)
+        K.box("trim", a - 0.1, b + 0.1, TH - 1.7, TH + 0.22, -4.1, 2.32)
         for i in range(8):
             x = a + 0.1 + i * (b - a - 0.2) / 7
             K.box("metal", x - 0.02, x + 0.02, TH + 0.22, TH + 1.3, 2.18, 2.22)
@@ -429,6 +436,15 @@ def portico():
         col(a, b, 0, TH, -4, 2.2)
         # upper wall behind the towers, closing the wing roof ends
         K.box("wall", *sorted((10.7 * s, PX * s)), FLOOR + 5.4, EAVE + 0.4, -12.6, -6, "y")
+    # half-round crest on the parapet with a plain ring in the school colours; the official seal is not reproduced
+    for rad, m, z in ((1.75, "trim", 1.02), (1.42, "green", 1.12), (1.26, "white", 1.16), (1.02, "red_paint", 1.2), (0.92, "white", 1.24)):
+        n = 36; cy = 16.75
+        ring = [(rad * math.cos(2 * math.pi * k / n), cy + rad * math.sin(2 * math.pi * k / n)) for k in range(n)]
+        K.poly(m, [(x, yy, z) for x, yy in ring], (0, 0, 1))
+        if m == "trim":
+            K.poly(m, [(x, yy, 0.3) for x, yy in ring], (0, 0, -1))
+            for (xa, ya), (xb, yb) in zip(ring, ring[1:] + ring[:1]):
+                K.poly(m, [(xa, ya, 0.3), (xb, yb, 0.3), (xb, yb, z), (xa, ya, z)], (xa + xb, ya + yb - 2 * cy, 0))
     # recessed third floor with pointed windows, and the high parapet
     K.box("trim", -8, 8, 14.2, 16.5, 0.2, 1.0)
     K.box("trim", -8.0, 8.0, 16.5, 16.7, 0.1, 1.15)
@@ -450,9 +466,8 @@ def portico():
     K.box("white", -9.0, 9.0, 8.05, 10.35, -1.9, 4.4)
     K.box("trim", -9.15, 9.15, 10.2, 10.4, -1.9, 4.55)
     K.box("trim", -9.15, 9.15, 7.95, 8.15, 2.21, 4.55)
-    K.box("trim", -8.0, 8.0, 8.55, 9.85, 4.4, 4.46)
-    text("NEW ERA UNIVERSITY", 0, 9.2, 4.52, 1.3, "gold", 1.14, 0.09)
-    K.box("grass", -8.7, 8.7, 10.4, 10.46, 3.2, 4.3)
+    K.box("beige", -8.5, 8.5, 8.3, 10.1, 4.4, 4.46)
+    text("NEW ERA UNIVERSITY", 0, 9.2, 4.52, 1.3, "copper", 1.14, 0.11)
     # tulip columns: shaft flares into a pointed arch
     n = 6
     sp = 2.62
@@ -699,7 +714,7 @@ def management():
         for u in (4.5, 18.0):
             win(E_, u, v, 1.4); win(W_, u, v + 0.4, 1.3, 0.6)
     # full-height glazed entrance framed in green
-    F.box("green", 36.0, 37.8, 0, H, 0, 1.1); F.box("green", 46.2, 48.0, 0, H, 0, 1.1)
+    F.box("green_dark", 36.0, 37.8, 0, H, 0, 1.1); F.box("green_dark", 46.2, 48.0, 0, H, 0, 1.1)
     F.box("green", 36.0, 48.0, 5.0, 5.7, 0, 5.2); F.box("concrete", 36.2, 47.8, 5.7, 5.78, 0, 5.0)
     F.quad("glass", 37.8, 46.2, 0.2, H, 0.15)
     for i in range(1, 7):
@@ -708,7 +723,7 @@ def management():
         F.box("green_dark", 37.8, 46.2, v * 1.5 - 0.04, v * 1.5 + 0.04, 0.15, 0.25)
     F.box("paving", 35.5, 48.5, 0, 0.15, 0, 5.4)
     for u0, u1 in ((8.2, 10.2), (12.6, 14.6)):
-        W_.box("green", u0, u1, 0, H, 0, 0.5)
+        W_.box("green_dark", u0, u1, 0, H, 0, 0.5)
     W_.quad("glass", 10.2, 12.6, 3.4, H, 0.12); W_.box("green", 7.8, 15, 3.0, 3.4, 0, 2.6)
     # teal roof with a deep green eave
     eave_ring(x0, x1, z0, z1, y + H - 0.1, 1.9, "green", 0.75)
@@ -718,20 +733,33 @@ def management():
 
 
 def library_block():
+    """Two storeys of glass between leaning corner masses, under a navy band and a tall parapet hiding a teal roof."""
     K.group = "library"
     x0, x1, z0, z1, y = 83, 122, 40, 70, LOW
-    K.box("white", x0, x1, y, 11, z0, z1, "yY")
-    K.box("blue", x0 - 0.15, x1 + 0.15, 6.6, 8.6, z0 - 0.15, z1 + 0.15)
-    K.box("trim", x0 - 0.5, x1 + 0.5, 11, 11.6, z0 - 0.5, z1 + 0.5, "Y")
-    hip("roof_teal", x0, x1, z0, z1, 11.6, 1.8, 0.5)
+    lo, band, top = 6.4, 8.0, 12.0
     for f, org, L in (("z", (x1, y, z0), 39), ("x", (x0, y, z0), 30), ("Z", (x0, y, z1), 39), ("X", (x1, y, z1), 30)):
         G = Face(K, org, f)
-        n = int(L // 5)
-        for i in range(n):
-            G.quad("alu", (i + 0.2) * L / n, (i + 0.8) * L / n, 1.2, 3.2, 0.05, atlas_uv())
-            G.quad("alu", (i + 0.2) * L / n, (i + 0.8) * L / n, 5.0, 7.2, 0.05, atlas_uv())
-            G.box("trim", (i + 0.15) * L / n, (i + 0.85) * L / n, 1.0, 1.2, 0, 0.2)
-    col(x0, x1, y, 11, z0, z1)
+        G.quad("grey", 0, L, band - y - 0.4, top - y)
+        G.quad("glass", 0, L, 0, lo - y, -0.9)
+        for u0, u1, w0, w1 in ((0, 0, 8.5, 5.0), (L, L, L - 8.5, L - 5.0)):   # wide at the foot, narrow at the top
+            pts = [(u0, 0), (w0, 0), (w1, lo - y), (u1, lo - y)]
+            G.extrude("grey", pts if w0 > u0 else pts[::-1], -0.9, 0.05)
+        for i in range(1, 5):
+            u = 5 + i * (L - 10) / 5
+            G.box("white", u - 0.35, u + 0.35, 0, lo - y, -0.9, -0.1)
+        G.box("navy", 5.5, L - 5.5, 3.3, 3.75, -0.95, 0.25)
+        for i in range(12):
+            u = 6 + i * (L - 12) / 11
+            G.box("metal", u - 0.03, u + 0.03, 0, lo - y, -0.9, -0.82)
+    K.box("navy", x0 - 0.7, x1 + 0.7, lo, band, z0 - 0.7, z1 + 0.7)
+    for xa, xb, za, zb in ((x0 + .02, x1 - .02, z0 + .02, z0 + 0.4), (x0 + .02, x1 - .02, z1 - 0.4, z1 - .02), (x0 + .02, x0 + 0.4, z0 + 0.4, z1 - 0.4), (x1 - 0.4, x1 - .02, z0 + 0.4, z1 - 0.4)):
+        K.box("grey", xa, xb, 9.6, top + 0.02, za, zb, "y")
+    hip("roof_teal", x0 + 0.4, x1 - 0.4, z0 + 0.4, z1 - 0.4, 9.7, 1.9, 0)
+    W_ = Face(K, (x0, y, z0), "x")
+    for u, m in ((1.2, "blue"), (3.0, "white"), (4.8, "red_paint")):
+        W_.box(m, u - 0.25, u + 0.25, 0.4, 4.4 - (u - 1.2) * 0.35, 0.05, 0.22)
+    text("LIBRARY", x0 - 0.02, 10.4, z0 + 6.5, 1.5, "white", 1.0, 0.08, "x")
+    col(x0, x1, y, top, z0, z1)
 
 
 # ------------------------------------------------------------------ site
@@ -810,9 +838,9 @@ def site():
     pavers = unary_union([walk.buffer(2.3, cap_style=2), c.buffer(21.5, 48).difference(c.buffer(13, 48)).intersection(box(-2, 34, 24, 62)),
                           line([(-57, 36.5), (-14, 38)], 3), line([(-55, 37), (-53, 70), (-14, 73)], 3), line([(-35, 37), (-34, 71)], 3)]).difference(roads)
     psbq = lambda x0, z0, x1, z1: Polygon([psb(x, 0, z)[::2] for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))])
-    paving = unary_union([box(-10, 0, 10, 10), box(-98, 18, X_MAX, 20), box(-3.4, 20, 3.4, 25), psbq(-239, -176, -209, -76), box(-174, 143, -160, 148), box(-209, 143.4, -133, 147),
+    paving = unary_union([box(-10, 0, 10, 10), box(-98, 18, X_MAX, 20), box(-7.2, 20, 7.2, 25), psbq(-239, -176, -209, -76), box(-174, 143, -160, 148), box(-209, 143.4, -133, 147),
                           line([(-111, -60), (-106, -60)], 12), box(-109, -112, -107, 5), box(-222, -13.5, -109, -11.5), box(-326, 181, X_MAX, 183.5), box(-326, 196.5, X_MAX, 200), box(-13, 53, -9.5, 181)]).difference(roads).difference(pavers)
-    solid = unary_union([box(-10.66, -9, 10.66, 3.6), box(-18.6, -13, 18.6, -4), box(-14.4, -52, 14.4, -9), box(-6.56, 3, 6.56, 9.0), box(-3, 20, 3, 23.5)])
+    solid = unary_union([box(-10.66, -9, 10.66, 3.6), box(-18.6, -13, 18.6, -4), box(-14.4, -52, 14.4, -9), box(-6.56, 3, 6.56, 9.0), box(-5.4, 20, -2.3, 23.5), box(2.3, 20, 5.4, 23.5)])
     yards = unary_union([box(14.5, -33, XC, -13), box(-XC, -33, -14.5, -13)])
     main_ = unary_union([box(-XC, -46, XC, 0), box(XC, -36, XC + 25, -6), box(-XC - 25, -42, -XC, -9)])
     blocks = unary_union([box(-214, -52.5, -109, -13.5), box(-214, -106.5, -109, -67.5), box(-209, 120.5, -133, 143.5), box(83, 40, 122, 70), psbq(-237, -163.7, -211, -78.3)])
@@ -891,7 +919,7 @@ def chapel():
         e = xc + s * (x1 - x0) / 2 + s * 0.7
         K.poly("wall_is", [(e, H - 0.5, z0 - 0.5), (e, H - 0.5, z1 + 0.5), (xc, H + 6.1, z1 + 0.5), (xc, H + 6.1, z0 - 0.5)], (0, 1, 0), [(z0 / t, 0), (z1 / t, 0), (z1 / t, 3), (z0 / t, 3)])
     for x in (x0, x1):
-        for z in (z0, z1):
+        for z in (z1,):
             K.box("trim", x - 0.8, x + 0.8, 0, H + 2.4, z - 0.8, z + 0.8, "y")
             K.cyl("trim", (x, z), 0.85, H + 2.4, H + 9.5, 8, 0.04, caps=False)
     K.cyl("trim", (xc, z1 - 1), 0.7, H + 5.4, H + 12.5, 8, 0.04, caps=False)
@@ -906,18 +934,27 @@ def retaining():
         K.box("white", x0 - 0.05, x1 + 0.05, y1, y1 + 0.1, z - 0.06, z + t + 0.06)
         col(x0, x1, y0, y1 + 0.1, z, z + t)
     wall(7.0, 88, 9.2, 0, 0.95); wall(-88, -7.0, 9.2, 0, 0.95)
-    wall(4.2, 130, 20, LOW - 0.1, 0.85); wall(-70, -4.2, 20, LOW - 0.1, 0.85)
-    K.box("concrete", -3, 3, LOW - 0.1, -0.01, 20, 20.05, "Yz")
-    stairs(-3, 3, 20.0, 0.0, 10, 0.15, 0.35)
-    for s in (-1, 1):
-        a, b = sorted((3 * s, 4.2 * s))
-        K.box("red_paint", a, b, LOW, 1.15, 19.6, 24.0, "y"); K.box("white", a - 0.08, b + 0.08, 1.15, 1.32, 19.5, 24.1)
-        K.box("grass", a + 0.15, b - 0.15, 1.32, 1.36, 19.8, 23.8)
-        col(a, b, LOW, 1.3, 19.6, 24.0)
-        K.tube("metal", (2.8 * s, 0.95, 20), (2.8 * s, LOW + 0.95, 23.5), 0.035)
+    wall(7.0, 130, 20, LOW - 0.1, 0.85); wall(-70, -7.0, 20, LOW - 0.1, 0.85)
+    for k in (-1, 1):
+        a, b = sorted((2.3 * k, 5.4 * k))
+        K.box("concrete", a, b, LOW - 0.1, -0.01, 20, 20.05, "Yz")
+        stairs(a, b, 20.0, 0.0, 10, 0.15, 0.35)
+        a, b = sorted((5.4 * k, 7.0 * k))
+        K.box("red_paint", a, b, LOW - 0.1, 0.75, 19.8, 24.2, "y"); K.box("trim", a - 0.08, b + 0.08, 0.75, 0.95, 19.7, 24.3)
+        K.box("grass", a + 0.2, b - 0.2, 0.95, 0.99, 20.0, 24.0)
+        col(a, b, LOW - 0.1, 0.95, 19.8, 24.2)
+        a, b = sorted((2.0 * k, 2.3 * k))
+        K.box("red_paint", a, b, LOW - 0.1, 0.75, 20.0, 23.5, "y"); K.box("trim", a - 0.02, b + 0.02, 0.75, 0.92, 19.95, 23.6)
+        K.box("trim", a, b, LOW - 0.1, 0.75, 23.5, 23.75, "y")
+        K.tube("metal", (5.2 * k, 0.95, 20), (5.2 * k, LOW + 0.95, 23.5), 0.035)
         for i in range(4):
             t = i / 3
-            K.tube("metal", (2.8 * s, LOW * t, 20 + 3.5 * t), (2.8 * s, LOW * t + 0.95, 20 + 3.5 * t), 0.025)
+            K.tube("metal", (5.2 * k, LOW * t, 20 + 3.5 * t), (5.2 * k, LOW * t + 0.95, 20 + 3.5 * t), 0.025)
+    K.box("trim", -2.3, 2.3, 0.55, 0.92, 20.0, 23.75)
+    K.box("beige", -2.0, 2.0, LOW - 0.1, 0.55, 20.3, 20.5, "yY")
+    K.box("grass", -1.8, 1.8, 0.92, 0.96, 20.4, 23.4)
+    K.box("concrete", -1.8, 1.8, LOW, LOW + 0.45, 20.6, 21.1, "y")
+    col(-2.3, 2.3, 0.5, 0.95, 20, 23.75); col(-2.3, -2.0, LOW, 0.95, 20, 23.75); col(2.0, 2.3, LOW, 0.95, 20, 23.75); col(-2.3, 2.3, LOW, 0.95, 20, 20.5)
 
 
 def rotunda():
@@ -1123,21 +1160,20 @@ def data():
     for i in range(38):
         a = 2 * math.pi * i / 38
         put("hedge_1m", ROT[0] + 6.6 * math.cos(a), ROT[1] + 6.6 * math.sin(a), -a - math.pi / 2, 1.0, LOW + 1.15)
-    put("shrub_round", *ROT, 0, 2.1, LOW + 1.15)
+    put("shrub_round", *ROT, 0, 1.5, LOW + 1.15)
     for i in range(6):
         a = i * math.pi / 3
         put("shrub_flower", ROT[0] + 3.6 * math.cos(a), ROT[1] + 3.6 * math.sin(a), a, 1.1, LOW + 1.15)
     # clipped shrubs beside the lower stair
     for i in range(5):
-        for s in (-1, 1): put("shrub_round", s * (6.2 + i * 1.6), 21.7, i, 0.9 + 0.2 * (i % 2))
+        for s in (-1, 1): put("shrub_round", s * (8.4 + i * 1.6), 21.7, i, 0.9 + 0.2 * (i % 2))
     # portico planters, canopy hedge and tower planting
     for s in (-1, 1):
         for i in range(5):
             put("planter_teal", s * (7.4 + i * 1.1), 4.9, i, 1.0, 3.22)
         put("palm_small", s * 5.9, 1.2, 1, 0.75, FLOOR)
-        for i in range(4):
-            put("shrub_round", s * (7.2 + i * 0.95), 1.2, i, 0.75, 18.1); put("shrub_round", s * (7.5 + i * 0.85), 0.2, i, 0.95, 18.1)
-    for x in np.arange(-6.8, 6.9, 0.8): put("hedge_1m", x, 3.8, 0, 0.8, 10.4)
+        for i in range(4): put("shrub_flower", s * 6.2, 20.6 + i * 0.95, i, 0.55, 0.96)
+    for i in range(4): put("planter_teal", -1.35 + i * 0.9, 22.6, i, 0.75, 0.94)
     # lamps
     for x in (-56, -34, -13, 13, 36, 60, 82): put("lamp_globe", x, 8.4)
     for a in (2.3, 3.6): put("lamp_globe", ROT[0] + 15.4 * math.cos(a), ROT[1] + 15.4 * math.sin(a))
@@ -1290,6 +1326,10 @@ def main():
     tris = sum(len(p.vertices) - 2 for o in objs if not o.name.startswith("COL_") for p in o.data.polygons)
     os.makedirs(os.path.join(ROOT, "public/data"), exist_ok=True)
     json.dump(d, open(os.path.join(ROOT, "public/data/campus.json"), "w"), separators=(",", ":"))
+    if "--no-bake" not in sys.argv:
+        from bake import bake
+        from kit import TEX
+        bake(objs, ROOT, TEX, d, (X_MIN, -Z_MAX, X_MAX, -Z_MIN))
     out = os.path.join(ROOT, "public/models/campus.glb")
     if "--no-export" not in sys.argv:
         bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_yup=True, export_image_format="AUTO", export_animations=False)

@@ -1,7 +1,7 @@
 import type { CharacterId } from '../types';
 import { h, icon, radioGroup } from './dom';
 
-export const DISCLAIMER = 'Unofficial student project. Not affiliated with or endorsed by New Era University. Map data © OpenStreetMap contributors.';
+export const DISCLAIMER = 'Unofficial student project. Not affiliated with or endorsed by New Era University.';
 
 /** Progress while the campus downloads. */
 export class LoadingScreen {

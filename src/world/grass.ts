@@ -1,0 +1,224 @@
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  DynamicDrawUsage,
+  InstancedMesh,
+  Matrix4,
+  type Mesh,
+  MeshStandardMaterial,
+  type Object3D,
+  Quaternion,
+  Vector3,
+} from 'three';
+import { isMesh, materialsOf } from './scene-utils';
+import { windUniforms } from './wind';
+
+const CELL = 0.5;
+const TILE = 3;
+const HAIR = 3; // blades per tuft are drawn as this many triangles tall
+const UP = new Vector3(0, 1, 0);
+
+/** Height of the lawn on a fine grid, taken from every triangle whose material is grass. */
+export class LawnMap {
+  private readonly heights: Float32Array;
+
+  constructor(
+    root: Object3D,
+    private readonly minX: number,
+    private readonly minZ: number,
+    maxX: number,
+    maxZ: number,
+  ) {
+    this.columns = Math.ceil((maxX - minX) / CELL);
+    this.rows = Math.ceil((maxZ - minZ) / CELL);
+    this.heights = new Float32Array(this.columns * this.rows).fill(Number.NaN);
+    root.updateMatrixWorld(true);
+    root.traverse((o) => {
+      if (isMesh(o) && materialsOf(o).every((m) => m.name.startsWith('grass'))) this.addMesh(o);
+    });
+  }
+
+  private readonly columns: number;
+  private readonly rows: number;
+
+  /** Lawn height at a point, or NaN where there is no lawn. */
+  at(x: number, z: number): number {
+    const c = Math.floor((x - this.minX) / CELL);
+    const r = Math.floor((z - this.minZ) / CELL);
+    return c < 0 || r < 0 || c >= this.columns || r >= this.rows ? Number.NaN : this.heights[r * this.columns + c];
+  }
+
+  private addMesh(mesh: Mesh): void {
+    const position = mesh.geometry.getAttribute('position');
+    const index = mesh.geometry.getIndex();
+    const count = index ? index.count : position.count;
+    const p = [new Vector3(), new Vector3(), new Vector3()];
+    for (let i = 0; i < count; i += 3) {
+      for (let k = 0; k < 3; k++) p[k].fromBufferAttribute(position, index ? index.getX(i + k) : i + k).applyMatrix4(mesh.matrixWorld);
+      this.addTriangle(p[0], p[1], p[2]);
+    }
+  }
+
+  private addTriangle(a: Vector3, b: Vector3, c: Vector3): void {
+    const area = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
+    if (Math.abs(area) < 1e-6) return;
+    const c0 = Math.max(0, Math.floor((Math.min(a.x, b.x, c.x) - this.minX) / CELL));
+    const c1 = Math.min(this.columns - 1, Math.floor((Math.max(a.x, b.x, c.x) - this.minX) / CELL));
+    const r0 = Math.max(0, Math.floor((Math.min(a.z, b.z, c.z) - this.minZ) / CELL));
+    const r1 = Math.min(this.rows - 1, Math.floor((Math.max(a.z, b.z, c.z) - this.minZ) / CELL));
+    for (let r = r0; r <= r1; r++) {
+      const z = this.minZ + (r + 0.5) * CELL;
+      for (let q = c0; q <= c1; q++) {
+        const x = this.minX + (q + 0.5) * CELL;
+        const u = ((b.x - x) * (c.z - z) - (c.x - x) * (b.z - z)) / area;
+        const v = ((c.x - x) * (a.z - z) - (a.x - x) * (c.z - z)) / area;
+        const w = 1 - u - v;
+        if (u >= 0 && v >= 0 && w >= 0) this.heights[r * this.columns + q] = u * a.y + v * b.y + w * c.y;
+      }
+    }
+  }
+}
+
+/** Repeatable random numbers for a tile, so that tufts stay where they were when the player returns. */
+function* randoms(x: number, z: number): Generator<number, never> {
+  let s = (Math.imul(x, 73856093) ^ Math.imul(z, 19349663)) >>> 0;
+  for (;;) {
+    s = (Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9) >>> 0;
+    yield ((s ^ (s >>> 13)) >>> 0) / 4294967296;
+  }
+}
+
+/** A tuft of curved blades. Colour runs from the shaded root to a lighter tip. */
+function tuftGeometry(): BufferGeometry {
+  const position: number[] = [];
+  const color: number[] = [];
+  const index: number[] = [];
+  const random = randoms(7, 11);
+  const root = new Color('#3a4d1a');
+  const tip = new Color('#93ad4c');
+  const shade = new Color();
+  for (let b = 0; b < 7; b++) {
+    const angle = random.next().value * Math.PI * 2;
+    const height = 0.055 + random.next().value * 0.06;
+    const lean = 0.02 + random.next().value * 0.05;
+    const x0 = (random.next().value - 0.5) * 0.16;
+    const z0 = (random.next().value - 0.5) * 0.16;
+    const wide = 0.0045 + random.next().value * 0.003;
+    const start = position.length / 3;
+    for (let i = 0; i <= HAIR; i++) {
+      const t = i / HAIR;
+      const reach = lean * t * t;
+      const half = wide * (1 - t * 0.95);
+      for (const side of [-1, 1]) {
+        position.push(x0 + Math.cos(angle) * reach - Math.sin(angle) * half * side, height * t, z0 + Math.sin(angle) * reach + Math.cos(angle) * half * side);
+        shade.lerpColors(root, tip, t * 0.85 + 0.1).multiplyScalar(0.85 + random.next().value * 0.1);
+        color.push(shade.r, shade.g, shade.b);
+      }
+      if (i > 0) {
+        const k = start + i * 2;
+        index.push(k - 2, k - 1, k, k, k - 1, k + 1);
+      }
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+  g.setAttribute('color', new BufferAttribute(new Float32Array(color), 3));
+  // Blades take the light of the lawn they stand on, which hides where they end.
+  const normal = new Float32Array(position.length);
+  for (let i = 1; i < normal.length; i += 3) normal[i] = 1;
+  g.setAttribute('normal', new BufferAttribute(normal, 3));
+  g.setIndex(index);
+  return g;
+}
+
+/** Real blades of grass around the camera's focus. The field moves in whole tiles as the player walks. */
+export class Grass {
+  readonly mesh: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
+  private readonly center = { value: new Vector3() };
+  private readonly fade = { value: 20 };
+  private tileX = Number.NaN;
+  private tileZ = Number.NaN;
+  private perTile = 0;
+  private radius = 0;
+  private readonly m = new Matrix4();
+  private readonly q = new Quaternion();
+  private readonly p = new Vector3();
+  private readonly s = new Vector3();
+
+  constructor(private readonly lawn: LawnMap, private readonly capacity = 26000) {
+    const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: DoubleSide });
+    material.name = 'grass_blades';
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, windUniforms, { uCenter: this.center, uFade: this.fade });
+      shader.vertexShader =
+        'uniform float uWindTime;\nuniform float uWindStrength;\nuniform vec3 uCenter;\nuniform float uFade;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          /* glsl */ `#include <begin_vertex>
+          vec3 anchor = ( modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
+          float grown = 1.0 - smoothstep( uFade * 0.55, uFade, distance( anchor.xz, uCenter.xz ) );
+          transformed.y *= grown;
+          float gust = sin( uWindTime * 1.7 + dot( anchor.xz, vec2( 0.9, 0.6 ) ) ) + 0.5 * sin( uWindTime * 3.9 + anchor.x * 2.7 );
+          transformed.xz += vec2( 0.9, 0.5 ) * gust * uWindStrength * position.y * 0.16;`,
+        );
+    };
+    this.mesh = new InstancedMesh(tuftGeometry(), material, capacity);
+    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    this.mesh.receiveShadow = true;
+    this.mesh.count = 0;
+    this.mesh.name = 'grass-blades';
+  }
+
+  /** `density`: tufts per square metre. Zero turns the grass off. */
+  configure(density: number, radius: number): void {
+    this.perTile = Math.round(density * TILE * TILE);
+    this.radius = radius;
+    this.fade.value = Math.max(radius - 1, 1);
+    this.tileX = Number.NaN;
+    this.mesh.visible = density > 0;
+  }
+
+  update(focus: Vector3): void {
+    if (!this.mesh.visible) return;
+    this.center.value.copy(focus);
+    const tx = Math.floor(focus.x / TILE);
+    const tz = Math.floor(focus.z / TILE);
+    if (tx === this.tileX && tz === this.tileZ) return;
+    this.tileX = tx;
+    this.tileZ = tz;
+    this.fill(tx, tz);
+  }
+
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+    this.mesh.dispose();
+  }
+
+  private fill(tx: number, tz: number): void {
+    const reach = Math.ceil(this.radius / TILE);
+    let n = 0;
+    for (let i = -reach; i <= reach; i++) {
+      for (let j = -reach; j <= reach; j++) {
+        if (i * i + j * j > (reach + 0.5) * (reach + 0.5)) continue;
+        const random = randoms(tx + i, tz + j);
+        for (let k = 0; k < this.perTile && n < this.capacity; k++) {
+          const x = (tx + i + random.next().value) * TILE;
+          const z = (tz + j + random.next().value) * TILE;
+          const turn = random.next().value * Math.PI * 2;
+          const size = 0.65 + random.next().value * 0.75;
+          const y = this.lawn.at(x, z);
+          if (Number.isNaN(y)) continue;
+          this.q.setFromAxisAngle(UP, turn);
+          this.m.compose(this.p.set(x, y, z), this.q, this.s.set(size, size, size));
+          this.mesh.setMatrixAt(n++, this.m);
+        }
+      }
+    }
+    this.mesh.count = n;
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}

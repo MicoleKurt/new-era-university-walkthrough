@@ -48,11 +48,15 @@ export class Props {
     }
   }
 
+  /** 1 is full detail. Smaller values bring the switch distances closer. */
+  detail = 1;
+
   update(eye: Vector3): void {
+    const limit = this.detail < 0.5 ? 110 : Infinity;
     for (const cell of this.cells) {
       const distance = eye.distanceTo(cell.center) - cell.radius;
-      cell.group.visible = distance < cell.range;
-      const isFar = distance > LOD_RANGE;
+      cell.group.visible = distance < Math.min(limit, cell.range * (0.4 + 0.6 * this.detail));
+      const isFar = distance > LOD_RANGE * this.detail;
       for (const mesh of cell.near) mesh.visible = !isFar;
       for (const mesh of cell.far) mesh.visible = isFar;
     }

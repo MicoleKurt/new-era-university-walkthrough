@@ -600,6 +600,9 @@ export class App {
     const settings = QUALITY[level];
     this.pipeline.configure(settings, scale);
     this.campus.lights.setCount(settings.lampLights);
+    this.campus.grass.configure(settings.grassDensity, settings.grassRadius);
+    this.campus.props.detail = settings.propDetail;
+    this.npcs.setRange(settings.crowdRange, settings.crowdShadows);
     this.auto.hold();
     this.syncSettings();
   }
