@@ -4,6 +4,8 @@ A 3D walk through the main campus of New Era University in Quezon City, Philippi
 
 **[Open the walkthrough](https://micolekurt.github.io/new-era-university-walkthrough/)**
 
+![Main Building with two students in uniform](renders/campus/front.png)
+
 > Unofficial student project. Not affiliated with or endorsed by New Era University. The official seal is not used.
 
 ## What you can do

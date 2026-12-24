@@ -31,6 +31,18 @@ for m in D.get("models", []):
         for o in set(bpy.data.objects) - b:
             if o.name.startswith("COL_"): o.hide_render = True
             if o.parent is None: x, y, z = m["position"]; o.location += Vector((x, -z, y))
+# students standing where the camera can see them: --people "f:x,y,z,yaw m:x,y,z,yaw"
+if "--people" in sys.argv:
+    for item in sys.argv[sys.argv.index("--people") + 1].split():
+        who, at = item.split(":"); x, y, z, r = map(float, at.split(","))
+        b = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, f"public/models/student_{who}.glb"))
+        new = set(bpy.data.objects) - b; arm = next(o for o in new if o.type == "ARMATURE")
+        act = next(a for a in bpy.data.actions if a.name.startswith("Idle") and any(o == arm for o in new) and a.users >= 0)
+        for o in new:
+            if o.name.startswith("Icosphere"): o.hide_render = True
+        root = arm
+        while root.parent: root = root.parent
+        root.rotation_mode = "XYZ"; root.location = (x, -z, y); root.rotation_euler = (0, 0, r)
 w = bpy.data.worlds.new("w"); S.world = w; w.use_nodes = True
 nt = w.node_tree; sky = nt.nodes.new("ShaderNodeTexSky")
 try: sky.sky_type = "MULTIPLE_SCATTERING"
@@ -40,8 +52,8 @@ nt.links.new(sky.outputs[0], nt.nodes["Background"].inputs[0]); nt.nodes["Backgr
 S.render.engine = "CYCLES"; S.cycles.device = "CPU"; S.cycles.use_denoising = True; S.cycles.max_bounces = 3
 S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Medium High Contrast"
 S.render.use_persistent_data = True
-args = [a for a in sys.argv[1:] if not a.startswith("--")]
-S.cycles.samples = 10; S.render.resolution_x, S.render.resolution_y = 880, 495
+args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] != "--people"]
+S.cycles.samples = int(os.environ.get("SAMPLES", 10)); S.render.resolution_x, S.render.resolution_y = (1600, 900) if "SAMPLES" in os.environ else (880, 495)
 os.makedirs(os.path.join(ROOT, "renders/campus"), exist_ok=True)
 for i in range(0, len(args), 8):
     n, *v = args[i:i + 8]; x, y, z, tx, ty, tz, fov = map(float, v)
