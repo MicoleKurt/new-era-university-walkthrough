@@ -1,0 +1,464 @@
+{
+ "spawn": {
+  "position": [
+   0,
+   0.04,
+   44
+  ],
+  "yaw": 3.141592653589793
+ },
+ "stops": [
+  {
+   "id": "gate",
+   "title": "Main gate",
+   "subtitle": "Test fixture",
+   "body": "Placeholder text for the engine tests. The real stop descriptions arrive with the campus data and replace this one.",
+   "position": [
+    0,
+    0.04,
+    34
+   ],
+   "radius": 5,
+   "camera": {
+    "position": [
+     8,
+     5,
+     46
+    ],
+    "target": [
+     0,
+     2,
+     20
+    ]
+   },
+   "sourced": false,
+   "source": null
+  },
+  {
+   "id": "library",
+   "title": "Library",
+   "subtitle": "Test fixture",
+   "body": "Placeholder text for a sourced stop, so the panel shows a link to its source below the description.",
+   "position": [
+    -14,
+    0.04,
+    6
+   ],
+   "radius": 5,
+   "camera": {
+    "position": [
+     -6,
+     5,
+     22
+    ],
+    "target": [
+     -26,
+     4,
+     6
+    ]
+   },
+   "sourced": true,
+   "source": "https://example.com/library"
+  },
+  {
+   "id": "main",
+   "title": "Main building",
+   "subtitle": "Test fixture",
+   "body": "Placeholder text for a third stop in front of the largest building on the test campus.",
+   "position": [
+    0,
+    0.04,
+    -24
+   ],
+   "radius": 5,
+   "camera": {
+    "position": [
+     14,
+     7,
+     -8
+    ],
+    "target": [
+     0,
+     6,
+     -36
+    ]
+   },
+   "sourced": false,
+   "source": null
+  },
+  {
+   "id": "gym",
+   "title": "Gymnasium",
+   "subtitle": "Test fixture",
+   "body": "Placeholder text for the last stop.",
+   "position": [
+    15,
+    0,
+    8
+   ],
+   "radius": 5,
+   "camera": {
+    "position": [
+     8,
+     6,
+     26
+    ],
+    "target": [
+     28,
+     4,
+     8
+    ]
+   },
+   "sourced": true,
+   "source": "https://example.com/gym"
+  }
+ ],
+ "instances": {
+  "tree_a": [
+   [
+    -9,
+    0,
+    40,
+    0.3,
+    1.1
+   ],
+   [
+    9,
+    0,
+    40,
+    1.4,
+    1
+   ],
+   [
+    -9,
+    0,
+    28,
+    2.2,
+    0.9
+   ],
+   [
+    9,
+    0,
+    28,
+    0.9,
+    1.15
+   ],
+   [
+    -10,
+    0,
+    -2,
+    2,
+    1.2
+   ],
+   [
+    10,
+    0,
+    -2,
+    4,
+    1
+   ],
+   [
+    -10,
+    0,
+    -18,
+    1,
+    1
+   ],
+   [
+    10,
+    0,
+    -18,
+    5,
+    1.1
+   ]
+  ],
+  "palm": [
+   [
+    -16,
+    0,
+    -28,
+    0,
+    1.1
+   ],
+   [
+    16,
+    0,
+    -28,
+    1,
+    1
+   ],
+   [
+    -7,
+    0,
+    14,
+    2,
+    1
+   ],
+   [
+    7,
+    0,
+    14,
+    3,
+    0.95
+   ]
+  ],
+  "bench": [
+   [
+    -5,
+    0,
+    8,
+    1.5707963267948966,
+    1
+   ],
+   [
+    5,
+    0,
+    4,
+    -1.5707963267948966,
+    1
+   ],
+   [
+    -5,
+    0,
+    -4,
+    1.5707963267948966,
+    1
+   ]
+  ],
+  "lamp": [
+   [
+    -4.6,
+    0,
+    40,
+    0,
+    1
+   ],
+   [
+    4.6,
+    0,
+    24,
+    0,
+    1
+   ],
+   [
+    -4.6,
+    0,
+    10,
+    0,
+    1
+   ],
+   [
+    4.6,
+    0,
+    -4,
+    0,
+    1
+   ],
+   [
+    -4.6,
+    0,
+    -20,
+    0,
+    1
+   ],
+   [
+    4.6,
+    0,
+    -26,
+    0,
+    1
+   ]
+  ]
+ },
+ "npcs": [
+  {
+   "model": "student_f",
+   "path": [
+    [
+     -2.5,
+     0.04,
+     30
+    ],
+    [
+     -2.5,
+     0.04,
+     -6
+    ],
+    [
+     2,
+     0.04,
+     -8
+    ],
+    [
+     2,
+     0.04,
+     28
+    ]
+   ],
+   "speed": 1.3,
+   "tint": 0.2
+  },
+  {
+   "model": "student_m",
+   "path": [
+    [
+     -12,
+     0.04,
+     -9
+    ],
+    [
+     30,
+     0.04,
+     -9
+    ],
+    [
+     30,
+     0.04,
+     -11.5
+    ],
+    [
+     -12,
+     0.04,
+     -11.5
+    ]
+   ],
+   "speed": 1.2,
+   "tint": 0.7
+  }
+ ],
+ "models": [
+  {
+   "url": "models/room.glb",
+   "position": [
+    -40,
+    0,
+    30
+   ],
+   "yaw": 0
+  }
+ ],
+ "interiors": [
+  {
+   "name": "Room",
+   "min": [
+    -45,
+    -1,
+    18
+   ],
+   "max": [
+    -35,
+    4,
+    29.6
+   ],
+   "exposure": 1,
+   "envIntensity": 0.3,
+   "lights": [
+    {
+     "position": [
+      -40,
+      3.4,
+      24
+     ],
+     "color": "#ffd9a8",
+     "intensity": 20,
+     "distance": 14
+    }
+   ]
+  }
+ ],
+ "map": {
+  "bounds": [
+   -55,
+   -55,
+   55,
+   55
+  ],
+  "buildings": [
+   {
+    "name": "Main building",
+    "polygon": [
+     [
+      -18,
+      -42
+     ],
+     [
+      18,
+      -42
+     ],
+     [
+      18,
+      -30
+     ],
+     [
+      -18,
+      -30
+     ]
+    ]
+   },
+   {
+    "name": "Library",
+    "polygon": [
+     [
+      -34,
+      -4
+     ],
+     [
+      -18,
+      -4
+     ],
+     [
+      -18,
+      16
+     ],
+     [
+      -34,
+      16
+     ]
+    ]
+   },
+   {
+    "name": "Gymnasium",
+    "polygon": [
+     [
+      19,
+      -4
+     ],
+     [
+      37,
+      -4
+     ],
+     [
+      37,
+      20
+     ],
+     [
+      19,
+      20
+     ]
+    ]
+   }
+  ],
+  "paths": [
+   [
+    [
+     0,
+     50
+    ],
+    [
+     0,
+     -28
+    ]
+   ],
+   [
+    [
+     -50,
+     -10
+    ],
+    [
+     50,
+     -10
+    ]
+   ]
+  ]
+ }
+}

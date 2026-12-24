@@ -1,0 +1,132 @@
+import type { CampusData, CharacterId, Interior, NpcSpec, PlacedModel, Stop, Vec2, Vec3 } from '../types';
+
+/** Thrown when an asset is missing or malformed. The message is shown to the visitor. */
+export class AssetError extends Error {
+  constructor(
+    readonly file: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'AssetError';
+  }
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Checks campus.json against docs/CONTRACT.md, naming the first field that breaks it. */
+export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData {
+  const fail = (path: string, want: string): never => {
+    throw new AssetError(file, `${file}: "${path}" should be ${want}.`);
+  };
+  const record = (v: unknown, path: string) => (isRecord(v) ? v : fail(path, 'an object'));
+  const list = (v: unknown, path: string) => (Array.isArray(v) ? (v as unknown[]) : fail(path, 'a list'));
+  const num = (v: unknown, path: string) => (typeof v === 'number' && Number.isFinite(v) ? v : fail(path, 'a number'));
+  const str = (v: unknown, path: string) => (typeof v === 'string' ? v : fail(path, 'text'));
+  const nums = (v: unknown, n: number, path: string) => {
+    const a = list(v, path);
+    if (a.length !== n) fail(path, `${n} numbers`);
+    return a.map((x, i) => num(x, `${path}[${i}]`));
+  };
+  const vec3 = (v: unknown, path: string) => nums(v, 3, path) as Vec3;
+  const vec2 = (v: unknown, path: string) => nums(v, 2, path) as Vec2;
+
+  const root = record(raw, 'root');
+  const spawn = record(root.spawn, 'spawn');
+  const map = record(root.map, 'map');
+
+  const stops = list(root.stops, 'stops').map((v, i): Stop => {
+    const p = `stops[${i}]`;
+    const s = record(v, p);
+    const camera = record(s.camera, `${p}.camera`);
+    return {
+      id: str(s.id, `${p}.id`),
+      title: str(s.title, `${p}.title`),
+      subtitle: str(s.subtitle ?? '', `${p}.subtitle`),
+      body: str(s.body, `${p}.body`),
+      position: vec3(s.position, `${p}.position`),
+      radius: num(s.radius, `${p}.radius`),
+      camera: { position: vec3(camera.position, `${p}.camera.position`), target: vec3(camera.target, `${p}.camera.target`) },
+      sourced: s.sourced === true,
+      source: safeUrl(s.source),
+    };
+  });
+
+  const instances: CampusData['instances'] = {};
+  for (const [name, items] of Object.entries(record(root.instances ?? {}, 'instances'))) {
+    instances[name] = list(items, `instances.${name}`).map(
+      (v, i) => nums(v, 5, `instances.${name}[${i}]`) as [number, number, number, number, number],
+    );
+  }
+
+  const npcs = list(root.npcs ?? [], 'npcs').map((v, i): NpcSpec => {
+    const p = `npcs[${i}]`;
+    const n = record(v, p);
+    const model = str(n.model, `${p}.model`);
+    if (model !== 'student_f' && model !== 'student_m') fail(`${p}.model`, '"student_f" or "student_m"');
+    return {
+      model: model as CharacterId,
+      path: list(n.path, `${p}.path`).map((q, j) => vec3(q, `${p}.path[${j}]`)),
+      speed: num(n.speed ?? 1.3, `${p}.speed`),
+      tint: num(n.tint ?? 0, `${p}.tint`),
+    };
+  });
+
+  const models = list(root.models ?? [], 'models').map((v, i): PlacedModel => {
+    const p = `models[${i}]`;
+    const m = record(v, p);
+    return { url: str(m.url, `${p}.url`), position: vec3(m.position, `${p}.position`), yaw: num(m.yaw ?? 0, `${p}.yaw`) };
+  });
+
+  const interiors = list(root.interiors ?? [], 'interiors').map((v, i): Interior => {
+    const p = `interiors[${i}]`;
+    const box = record(v, p);
+    return {
+      name: str(box.name ?? '', `${p}.name`),
+      min: vec3(box.min, `${p}.min`),
+      max: vec3(box.max, `${p}.max`),
+      exposure: num(box.exposure ?? 1, `${p}.exposure`),
+      envIntensity: num(box.envIntensity ?? 0.35, `${p}.envIntensity`),
+      lights: list(box.lights ?? [], `${p}.lights`).map((q, j) => {
+        const l = record(q, `${p}.lights[${j}]`);
+        return {
+          position: vec3(l.position, `${p}.lights[${j}].position`),
+          color: str(l.color ?? '#ffffff', `${p}.lights[${j}].color`),
+          intensity: num(l.intensity, `${p}.lights[${j}].intensity`),
+          distance: num(l.distance ?? 0, `${p}.lights[${j}].distance`),
+        };
+      }),
+    };
+  });
+
+  return {
+    spawn: { position: vec3(spawn.position, 'spawn.position'), yaw: num(spawn.yaw, 'spawn.yaw') },
+    stops,
+    instances,
+    npcs,
+    models,
+    interiors,
+    map: {
+      bounds: nums(map.bounds, 4, 'map.bounds') as [number, number, number, number],
+      buildings: list(map.buildings ?? [], 'map.buildings').map((v, i) => {
+        const b = record(v, `map.buildings[${i}]`);
+        return {
+          name: str(b.name ?? '', `map.buildings[${i}].name`),
+          polygon: list(b.polygon, `map.buildings[${i}].polygon`).map((q, j) => vec2(q, `map.buildings[${i}].polygon[${j}]`)),
+        };
+      }),
+      paths: list(map.paths ?? [], 'map.paths').map((v, i) =>
+        list(v, `map.paths[${i}]`).map((q, j) => vec2(q, `map.paths[${i}][${j}]`)),
+      ),
+    },
+  };
+}
+
+function safeUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || value === '') return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,154 @@
+import { Group, type Vector3 } from 'three';
+import { clamp, damp, turnToward, yawOf } from '../core/math';
+import type { CharacterId, NpcSpec } from '../types';
+import type { CollisionWorld } from '../world/collision';
+import type { Character, CharacterAsset } from './character';
+import { LoopPath } from './npc-path';
+
+const GREET_RANGE = 2.6;
+const LEAVE_RANGE = 3.6;
+const GREET_COOLDOWN = 14;
+const GREET_SECONDS = 3.2;
+const LOOK_AHEAD = 0.9;
+const FULL_RATE_RANGE = 35;
+const HIDE_RANGE = 160;
+
+interface Npc {
+  character: Character;
+  path: LoopPath;
+  along: number;
+  speed: number;
+  walkSpeed: number;
+  yaw: number;
+  greeting: number;
+  cooldown: number;
+  greeted: boolean;
+  y: number;
+  groundTimer: number;
+  skipped: number;
+}
+
+/** Students who walk loops, and stop to wave when the player comes close. */
+export class NpcCrowd {
+  readonly root = new Group();
+  private readonly npcs: Npc[] = [];
+  private frame = 0;
+
+  constructor(
+    specs: NpcSpec[],
+    assets: Record<CharacterId, CharacterAsset>,
+    private readonly world: CollisionWorld,
+  ) {
+    this.root.name = 'npcs';
+    specs.forEach((spec, i) => {
+      const path = new LoopPath(spec.path);
+      const character = assets[spec.model].create(clamp(spec.tint, 0.02, 1));
+      // Golden-ratio offsets spread students who share a path.
+      const along = path.walkable ? (i * 0.618 * path.length) % path.length : 0;
+      const [x, y, z] = path.walkable ? path.at(along) : (spec.path[0] ?? [0, 0, 0]);
+      character.root.position.set(x, y, z);
+      this.root.add(character.root);
+      this.npcs.push({
+        character, path, along, walkSpeed: spec.speed, speed: 0, yaw: 0, greeting: 0, cooldown: 0,
+        greeted: false, y, groundTimer: i * 0.05, skipped: 0,
+      });
+    });
+  }
+
+  get count(): number {
+    return this.npcs.length;
+  }
+
+  /** The nearest student the player could greet, or -1. */
+  nearestTo(p: Vector3): number {
+    let best = -1;
+    let bestDistance = GREET_RANGE;
+    this.npcs.forEach((npc, i) => {
+      const d = npc.character.root.position.distanceTo(p);
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  greet(index: number): void {
+    const npc = this.npcs[index];
+    if (npc) startGreeting(npc);
+  }
+
+  update(dt: number, player: Vector3 | null, eye: Vector3): void {
+    this.frame++;
+    this.npcs.forEach((npc, i) => {
+      const range = npc.character.root.position.distanceTo(eye);
+      npc.character.root.visible = range < HIDE_RANGE;
+      // Far students animate at a third of the frame rate. Nobody can see the difference.
+      npc.skipped += dt;
+      if (range > FULL_RATE_RANGE && (this.frame + i) % 3 !== 0) return;
+      const step = npc.skipped;
+      npc.skipped = 0;
+      this.updateOne(npc, step, player);
+    });
+  }
+
+  dispose(): void {
+    for (const npc of this.npcs) npc.character.dispose();
+    this.root.removeFromParent();
+  }
+
+  private updateOne(npc: Npc, dt: number, player: Vector3 | null): void {
+    const position = npc.character.root.position;
+    const near = player ? position.distanceTo(player) : Infinity;
+    npc.cooldown = Math.max(0, npc.cooldown - dt);
+    if (npc.greeting === 0 && near < GREET_RANGE && npc.cooldown === 0) startGreeting(npc);
+    if (npc.greeting > 0) {
+      npc.greeting = Math.max(0, npc.greeting - dt);
+      // Stay while someone stands right here, rather than walk through them.
+      if (npc.greeting === 0 && near < 1.2) npc.greeting = 0.5;
+      if (near > LEAVE_RANGE) npc.greeting = 0;
+    }
+
+    const stopped = npc.greeting > 0 || !npc.path.walkable;
+    npc.speed += ((stopped ? 0 : npc.walkSpeed) - npc.speed) * damp(6, dt);
+    if (stopped && npc.speed < 0.02) npc.speed = 0;
+
+    if (npc.path.walkable) this.advance(npc, dt);
+    let wantedYaw = npc.yaw;
+    if (npc.greeting > 0 && player) {
+      wantedYaw = yawOf(player.x - position.x, player.z - position.z);
+      if (!npc.greeted && npc.speed < 0.15) {
+        npc.greeted = true;
+        npc.character.wave();
+      }
+    } else if (npc.path.walkable) {
+      const [ax, , az] = npc.path.at(npc.along + LOOK_AHEAD);
+      wantedYaw = yawOf(ax - position.x, az - position.z);
+    }
+    npc.yaw = turnToward(npc.yaw, wantedYaw, 6, 4, dt);
+    npc.character.root.rotation.y = npc.yaw;
+    npc.character.update(dt, npc.speed);
+  }
+
+  private advance(npc: Npc, dt: number): void {
+    const position = npc.character.root.position;
+    npc.along = (npc.along + npc.speed * dt) % npc.path.length;
+    const [tx, ty, tz] = npc.path.at(npc.along);
+    // Trail the path point a little, which rounds the corners off.
+    const follow = damp(5, dt);
+    position.x += (tx - position.x) * follow;
+    position.z += (tz - position.z) * follow;
+    npc.groundTimer -= dt;
+    if (npc.groundTimer <= 0) {
+      npc.groundTimer = 0.12;
+      npc.y = this.world.ground(position.x, ty + 0.6, position.z, 1.4)?.y ?? ty;
+    }
+    position.y += (npc.y - position.y) * damp(12, dt);
+  }
+}
+
+function startGreeting(npc: Npc): void {
+  npc.greeting = GREET_SECONDS;
+  npc.cooldown = GREET_COOLDOWN;
+  npc.greeted = false;
+}

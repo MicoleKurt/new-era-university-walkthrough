@@ -1,0 +1,688 @@
+import { PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
+import type { Character } from './actors/character';
+import { Mover } from './actors/mover';
+import { NpcCrowd } from './actors/npcs';
+import { CharacterStage } from './actors/stage';
+import { Flight, viewFrom } from './camera/flight';
+import { FollowCamera, HIDE_CHARACTER_DISTANCE } from './camera/follow';
+import { Discovery } from './core/discovery';
+import { angleDelta, clamp, damp, lerp, smootherstep, turnToward, yawOf } from './core/math';
+import { PARAMS } from './core/params';
+import { AutoQuality, QUALITY, type Tuning } from './core/quality';
+import { isOneOf, load, save } from './core/storage';
+import { type Action, Input } from './input/input';
+import { Joystick } from './input/joystick';
+import { Pipeline } from './render/pipeline';
+import { Tour } from './tour/tour';
+import type { CharacterId, Mode, QualityChoice, Stop, TimeOfDay } from './types';
+import type { MapState } from './ui/map-view';
+import { Ui } from './ui/ui';
+import { Campus, type CampusAssets } from './world/campus';
+import { Environment } from './world/environment';
+import { windUniforms } from './world/wind';
+
+const FOV = 50;
+const MAX_FRAME = 0.1;
+const STAGE_FRAME_HEIGHT = 2.3;
+const HANDOVER_SECONDS = 1.1;
+const TIMES: TimeOfDay[] = ['morning', 'golden', 'night'];
+const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
+
+/** Runs the walkthrough: owns the parts, moves between start, walk and tour, and draws each frame. */
+export class App {
+  mode: Mode = 'start';
+  paused = false;
+  readonly mover: Mover;
+  readonly pipeline: Pipeline;
+  readonly camera = new PerspectiveCamera(FOV, 1, 0.15, 1600);
+  readonly environment: Environment;
+  readonly campus: Campus;
+  readonly tour: Tour;
+  readonly npcs: NpcCrowd;
+  fps = 0;
+
+  private readonly scene = new Scene();
+  private readonly ui: Ui;
+  private readonly input: Input;
+  private readonly joystick: Joystick;
+  private readonly follow: FollowCamera;
+  private readonly stage: CharacterStage;
+  private readonly discovery: Discovery;
+  private readonly spawn: Vector3;
+  private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly coarse = window.matchMedia('(pointer: coarse)');
+  private readonly abort = new AbortController();
+
+  private character: Character;
+  private characterId: CharacterId;
+  private quality: QualityChoice;
+  private readonly auto: AutoQuality;
+  private flight: Flight | null = null;
+  private handover: { position: Vector3; rotation: Quaternion; t: number } | null = null;
+  private readonly shift = { x: 0, y: 0 };
+  private currentStop: Stop | null = null;
+  private stageDistance = 0;
+  private stageReach = 0;
+  private stageYaw = 0;
+  private walked = 0;
+  private hudTimer = 0;
+  private clock = 0;
+  private lastFrame = 0;
+  private readonly focus = new Vector3();
+  private readonly chest = new Vector3();
+  private readonly ahead = new Vector3();
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    uiRoot: HTMLElement,
+    private readonly assets: CampusAssets,
+  ) {
+    const { data } = assets;
+    this.pipeline = new Pipeline(canvas, this.scene, this.camera);
+    const { renderer } = this.pipeline;
+    this.campus = new Campus(assets, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+    this.scene.add(this.campus.root);
+
+    this.spawn = new Vector3(...data.spawn.position);
+    this.mover = new Mover(this.campus.collision, this.spawn, () => this.ui.hud.say('Back on solid ground'));
+    this.spawn.copy(this.mover.position);
+    this.follow = new FollowCamera(this.camera, this.campus.collision);
+    this.environment = new Environment(renderer, this.scene, Math.min(this.spawn.y, 0) - 0.35);
+    this.environment.setTime(PARAMS.time ?? load('time', 'morning', isOneOf('morning', 'golden', 'night')), true);
+
+    this.npcs = new NpcCrowd(data.npcs, assets.characters, this.campus.collision);
+    this.scene.add(this.npcs.root);
+    this.characterId = load('character', 'student_f', isOneOf('student_f', 'student_m'));
+    this.stage = new CharacterStage(assets.characters, this.spawn, data.spawn.yaw, this.campus.collision, this.characterId);
+    this.scene.add(this.stage.root);
+    this.character = this.stage.characters[this.characterId];
+
+    this.discovery = new Discovery(data.stops);
+    this.tour = new Tour(data.stops, {
+      onTravel: () => this.travelTour(),
+      onChange: () => this.showTourPanel(),
+      onEnd: () => this.exitTour(),
+    });
+
+    this.input = new Input(canvas, (action) => this.act(action), () => this.dialogOpen);
+    this.input.runToggle = load('run', false, isBoolean);
+    this.input.pointerLock = load('lock', false, isBoolean);
+    this.joystick = new Joystick(this.input.stick);
+    this.ui = this.createUi(uiRoot);
+    this.ui.hud.setTime(this.environment.time);
+    this.ui.hud.setRun(this.input.runToggle);
+
+    this.quality = PARAMS.quality ?? load('quality', 'auto', isOneOf('auto', 'low', 'medium', 'high'));
+    this.auto = new AutoQuality(this.coarse.matches ? 'low' : 'medium');
+    this.applyQuality();
+    this.listen(canvas);
+    this.resize();
+  }
+
+  get tuning(): Tuning {
+    return this.quality === 'auto' ? this.auto.tuning : { level: this.quality, scale: 1 };
+  }
+  get discovered(): string[] {
+    return [...this.discovery.found];
+  }
+  private get dialogOpen(): boolean {
+    return this.ui.map.isOpen || this.ui.settings.isOpen || this.ui.help.isOpen;
+  }
+  get cameraDistance(): number {
+    return this.follow.distance;
+  }
+
+  /** Compiles shaders and draws once behind the loading screen, so the first steps do not stutter. */
+  async warmUp(): Promise<void> {
+    this.enterStart();
+    this.advance(1 / 60);
+    await Promise.race([
+      this.pipeline.renderer.compileAsync(this.scene, this.camera),
+      new Promise((resolve) => window.setTimeout(resolve, 6000)),
+    ]);
+    this.draw();
+  }
+
+  run(): void {
+    this.lastFrame = performance.now();
+    this.pipeline.renderer.setAnimationLoop((now) => this.frame(now));
+  }
+
+  stop(): void {
+    this.pipeline.renderer.setAnimationLoop(null);
+  }
+
+  /** Moves the simulation on by `dt` seconds without drawing. */
+  advance(dt: number): void {
+    this.clock += dt;
+    windUniforms.uWindTime.value = this.clock;
+    windUniforms.uWindStrength.value = this.reducedMotion.matches ? 0 : 1;
+    if (this.mode === 'start') this.updateStart(dt);
+    else if (this.mode === 'walk') this.updateWalk(dt);
+    else this.updateTour(dt);
+    this.updateShift(dt);
+    this.updateWorld(dt);
+  }
+
+  draw(): void {
+    const { interiors } = this.campus;
+    const { state } = this.environment;
+    this.scene.environmentIntensity = lerp(state.envIntensity, interiors.envIntensity, interiors.blend);
+    this.pipeline.render(lerp(state.exposure, interiors.exposure, interiors.blend), state.night);
+  }
+
+  setTime(time: TimeOfDay, instant = false): void {
+    if (time === this.environment.time && !instant) return;
+    this.environment.setTime(time, instant);
+    save('time', time);
+    this.ui.hud.setTime(time);
+    this.auto.hold();
+  }
+
+  setQuality(quality: QualityChoice): void {
+    this.quality = quality;
+    save('quality', quality);
+    this.applyQuality();
+  }
+
+  chooseCharacter(id: CharacterId): void {
+    this.characterId = id;
+    save('character', id);
+    this.stage.choose(id, true);
+  }
+
+  teleport(x: number, y: number, z: number, yaw = this.mover.yaw): void {
+    this.mover.teleport(new Vector3(x, y, z), yaw);
+    this.follow.reset(yaw);
+    this.character.root.rotation.y = yaw;
+    this.handover = null;
+  }
+
+  /** Fades out, moves the player to a stop and fades in. */
+  travelTo(stop: Stop): void {
+    if (this.mode === 'tour') {
+      this.tour.go(this.assets.data.stops.indexOf(stop));
+      return;
+    }
+    void this.ui.curtain.through(() => {
+      this.placeAtStop(stop);
+      this.auto.hold();
+    });
+  }
+
+  dispose(): void {
+    this.stop();
+    this.abort.abort();
+    this.input.dispose();
+    this.npcs.dispose();
+    this.stage.dispose();
+    this.campus.dispose();
+    for (const c of Object.values(this.assets.characters)) c.dispose();
+    this.environment.dispose();
+    this.pipeline.dispose();
+  }
+
+  /* Modes ----------------------------------------------------------------- */
+
+  enterStart(): void {
+    // On arrival nothing has focus yet, and taking it would skip the page's heading for screen readers.
+    const returning = this.mode !== 'start';
+    this.leaveTour();
+    this.mode = 'start';
+    this.closePanel();
+    this.ui.hud.show(false);
+    this.handover = null;
+    this.stage.reset();
+    this.stage.choose(this.characterId, false);
+    this.ui.start.show(this.characterId, returning);
+    this.input.release();
+  }
+
+  enterWalk(): void {
+    const { yaw } = this.assets.data.spawn;
+    this.mode = 'walk';
+    this.ui.start.hide();
+    this.character = this.stage.take();
+    this.mover.teleport(this.character.root.position, yaw);
+    this.follow.reset(yaw);
+    this.handOver();
+    this.showWalkHud();
+  }
+
+  enterTour(): void {
+    if (this.assets.data.stops.length === 0) return;
+    this.closePanel();
+    this.mode = 'tour';
+    this.ui.start.hide();
+    this.character = this.stage.take();
+    this.character.root.visible = false;
+    this.handover = null;
+    this.ui.hud.show(true);
+    this.ui.hud.setTour(true);
+    this.joystick.reset();
+    this.tour.start();
+    this.ui.panel.focusControls();
+  }
+
+  exitTour(): void {
+    if (this.mode !== 'tour') return;
+    const { stop } = this.tour;
+    this.leaveTour();
+    this.mode = 'walk';
+    this.ui.panel.hide();
+    this.placeAtStop(stop);
+    this.handOver();
+    this.showWalkHud();
+  }
+
+  private leaveTour(): void {
+    this.flight = null;
+    this.ui.curtain.cancel();
+    this.ui.hud.setTour(false);
+  }
+
+  private showWalkHud(): void {
+    this.ui.hud.show(true);
+    this.ui.hud.setTour(false);
+    this.hudTimer = 0;
+    document.getElementById('view')?.focus({ preventScroll: true });
+  }
+
+  private placeAtStop(stop: Stop): void {
+    const [x, y, z] = stop.position;
+    const [tx, , tz] = stop.camera.target;
+    this.teleport(x, y, z, yawOf(tx - x, tz - z));
+    this.character.root.visible = true;
+    this.hudTimer = 0;
+  }
+
+  /** Eases the camera from where it is to the follow view, instead of jumping there. */
+  private handOver(): void {
+    if (this.reducedMotion.matches) return;
+    this.handover = { position: this.camera.position.clone(), rotation: this.camera.quaternion.clone(), t: 0 };
+  }
+
+  /* Per frame ------------------------------------------------------------- */
+
+  private frame(now: number): void {
+    const elapsed = now - this.lastFrame;
+    this.lastFrame = now;
+    if (elapsed <= 0) return;
+    this.fps += (1000 / elapsed - this.fps) * 0.1;
+    if (this.quality === 'auto' && this.auto.sample(elapsed)) this.applyQuality();
+    this.advance(Math.min(elapsed / 1000, MAX_FRAME));
+    this.draw();
+  }
+
+  private updateStart(dt: number): void {
+    this.input.takeLook(dt);
+    this.stage.update(dt);
+    // Frame both students from head to foot in the part of the view the panel leaves free.
+    const free = this.freeArea();
+    const tan = Math.tan((FOV * Math.PI) / 360);
+    const byHeight = STAGE_FRAME_HEIGHT / (2 * tan * free.height);
+    const byWidth = 1.9 / (2 * tan * this.camera.aspect * free.width);
+    const wanted = clamp(Math.max(byHeight, byWidth), 2.6, 8) + 0.35;
+    if (Math.abs(wanted - this.stageDistance) > 0.05) this.aimStage(wanted);
+    this.stageEye(this.stageYaw, this.stageReach, this.camera.position);
+    this.camera.lookAt(this.spawn.x, this.spawn.y + 0.92, this.spawn.z);
+    this.focus.copy(this.spawn);
+    this.chest.copy(this.spawn).setY(this.spawn.y + 1);
+  }
+
+  private stageEye(yaw: number, distance: number, out: Vector3): Vector3 {
+    this.ahead.set(-Math.sin(yaw), 0.04, -Math.cos(yaw)).normalize();
+    return out.set(this.spawn.x, this.spawn.y + 1.25, this.spawn.z).addScaledVector(this.ahead, distance);
+  }
+
+  /**
+   * Finds room for the camera that looks at the students. It prefers the view along the spawn
+   * direction, and turns away from it only as far as walls require.
+   */
+  private aimStage(wanted: number): void {
+    this.stageDistance = wanted;
+    this.stageReach = 0;
+    const from = new Vector3(this.spawn.x, this.spawn.y + 1.25, this.spawn.z);
+    for (let i = 0; i < 18; i++) {
+      const yaw = this.assets.data.spawn.yaw + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 9);
+      this.stageEye(yaw, 0, this.chest);
+      const reach = Math.min(wanted, this.campus.collision.distance(from, this.ahead, wanted + 0.3) - 0.3);
+      if (reach <= this.stageReach + 0.01) continue;
+      this.stageReach = reach;
+      this.stageYaw = yaw;
+      if (reach >= wanted - 0.01) break;
+    }
+    this.stage.face(this.stageYaw);
+  }
+
+  private updateWalk(dt: number): void {
+    const { mover, follow, character } = this;
+    const look = this.input.takeLook(dt);
+    follow.look(look.x, look.y);
+    follow.zoomBy(look.zoom);
+    const wish = this.input.move();
+    const sin = Math.sin(follow.yaw);
+    const cos = Math.cos(follow.yaw);
+    mover.update(dt, sin * wish.y - cos * wish.x, cos * wish.y + sin * wish.x, wish.run);
+    if (!this.reducedMotion.matches) follow.trail(dt, mover.yaw, mover.speed);
+
+    const { root } = character;
+    root.position.set(mover.position.x, mover.visualY, mover.position.z);
+    root.rotation.y = turnToward(root.rotation.y, mover.yaw, 24, 12, dt);
+    character.update(dt, mover.speed);
+    follow.update(dt, root.position, this.campus.interiors.blend);
+    root.visible = follow.distance > HIDE_CHARACTER_DISTANCE;
+    this.blendHandover(dt);
+
+    this.walked += mover.speed * dt;
+    if (this.walked > 4) this.ui.hud.hideHint();
+    this.chest.copy(root.position).setY(root.position.y + 1);
+    this.focusAhead(root.position, 0.4);
+    this.updatePlaces();
+    this.hudTimer -= dt;
+    if (this.hudTimer <= 0) {
+      this.hudTimer = 0.08;
+      this.updateHud();
+    }
+  }
+
+  private updateTour(dt: number): void {
+    this.input.takeLook(dt);
+    if (this.flight && !this.tour.paused) {
+      if (this.flight.update(dt, this.camera)) {
+        this.flight = null;
+        this.arriveTour();
+      }
+    }
+    if (!this.dialogOpen) this.tour.update(dt);
+    this.ui.panel.setProgress(this.tour.progress);
+    this.chest.copy(this.camera.position);
+    this.focusAhead(this.camera.position, 0.6);
+  }
+
+  private updateWorld(dt: number): void {
+    const { campus, environment, camera } = this;
+    campus.interiors.update(dt, this.chest);
+    const { shadowSize, shadowRange } = QUALITY[this.tuning.level];
+    // Tour views look across the campus, so their shadows reach further and are a little softer.
+    environment.setShadow(shadowSize, this.mode === 'tour' ? shadowRange * 1.35 : shadowRange);
+    environment.update(dt, this.focus, camera.position, this.clock);
+    campus.update(dt, this.chest, camera.position, environment.state.night);
+    this.npcs.update(dt, this.mode === 'walk' ? this.mover.position : null, camera.position);
+  }
+
+  /** Shadows are worth most in front of the camera, so the shadow area is centred there. */
+  private focusAhead(from: Vector3, share: number): void {
+    this.camera.getWorldDirection(this.ahead).setY(0);
+    if (this.ahead.lengthSq() > 1e-6) this.ahead.normalize();
+    this.focus.copy(from).addScaledVector(this.ahead, QUALITY[this.tuning.level].shadowRange * share);
+    this.focus.y = this.mover.position.y;
+  }
+
+  private blendHandover(dt: number): void {
+    const h = this.handover;
+    if (!h) return;
+    h.t += dt / HANDOVER_SECONDS;
+    const t = smootherstep(h.t);
+    this.camera.position.lerpVectors(h.position, this.camera.position, t);
+    this.camera.quaternion.slerpQuaternions(h.rotation, this.camera.quaternion, t);
+    if (h.t >= 1) this.handover = null;
+  }
+
+  /* Places ---------------------------------------------------------------- */
+
+  private updatePlaces(): void {
+    const { x, y, z } = this.mover.position;
+    // A margin on the way out stops the prompt from flickering at the edge of a stop.
+    const stays = this.currentStop && this.discovery.stopAt(x, y, z, 1.5) === this.currentStop;
+    const stop = stays ? this.currentStop : this.discovery.stopAt(x, y, z);
+    if (stop === this.currentStop) return;
+    this.currentStop = stop;
+    this.hudTimer = 0;
+    if (!stop) {
+      this.closePanel();
+      return;
+    }
+    if (this.ui.panel.isOpen) this.ui.panel.showStop(stop, false);
+    const isNew = this.discovery.add(stop.id);
+    const count = `${this.discovery.found.size} of ${this.assets.data.stops.length} visited`;
+    if (isNew) this.ui.hud.say(count);
+    this.ui.announce(`You have reached ${stop.title}.${isNew ? ` ${count}.` : ''} Press E to read about it.`);
+  }
+
+  private updateHud(): void {
+    const { x, z } = this.mover.position;
+    const { hud, panel, minimap } = this.ui;
+    const target = this.currentStop ?? this.discovery.next(x, z);
+    if (target) {
+      const dx = target.position[0] - x;
+      const dz = target.position[2] - z;
+      const bearing = this.currentStop ? null : -angleDelta(this.follow.yaw, yawOf(dx, dz));
+      hud.setSign(target.title, Math.hypot(dx, dz), bearing);
+    } else {
+      hud.setSign(null, 0, null);
+    }
+    if (this.currentStop && !panel.isOpen) hud.setPrompt(`Read about ${this.currentStop.title}`);
+    else if (!this.currentStop && this.npcs.nearestTo(this.mover.position) >= 0 && !this.character.isWaving) hud.setPrompt('Wave hello');
+    else hud.setPrompt(null);
+    minimap.draw(this.mapState());
+  }
+
+  private mapState(): MapState {
+    const inTour = this.mode === 'tour';
+    const { x, z } = inTour ? this.camera.position : this.mover.position;
+    this.camera.getWorldDirection(this.ahead);
+    return {
+      x,
+      z,
+      yaw: inTour ? yawOf(this.ahead.x, this.ahead.z) : this.mover.yaw,
+      discovered: this.discovery.found,
+      active: inTour ? this.tour.stop.id : (this.currentStop ?? this.discovery.next(x, z))?.id ?? null,
+    };
+  }
+
+  private interact(): void {
+    if (this.mode !== 'walk') return;
+    if (this.ui.panel.isOpen) return this.closePanel();
+    if (this.currentStop) {
+      this.ui.panel.showStop(this.currentStop, true);
+      this.updateHud();
+      return;
+    }
+    const npc = this.npcs.nearestTo(this.mover.position);
+    if (npc >= 0) {
+      this.npcs.greet(npc);
+      this.character.wave();
+    }
+  }
+
+  private closePanel(): void {
+    if (!this.ui.panel.isOpen) return;
+    const hadFocus = this.ui.panel.element.contains(document.activeElement);
+    this.ui.panel.hide();
+    this.hudTimer = 0;
+    if (hadFocus) document.getElementById('view')?.focus({ preventScroll: true });
+  }
+
+  /* Tour ------------------------------------------------------------------ */
+
+  private travelTour(): void {
+    const { stop } = this.tour;
+    const view = viewFrom(stop.camera);
+    this.flight = null;
+    this.ui.curtain.cancel();
+    this.ui.announce(`Stop ${this.tour.index + 1} of ${this.assets.data.stops.length}: ${stop.title}. ${stop.body}`);
+    if (!this.reducedMotion.matches) {
+      const from = { position: this.camera.position.clone(), rotation: this.camera.quaternion.clone() };
+      this.flight = Flight.plan(from, view, this.campus.collision);
+    }
+    if (!this.flight) {
+      void this.ui.curtain.through(() => {
+        if (this.mode !== 'tour' || this.tour.stop !== stop) return;
+        this.camera.position.copy(view.position);
+        this.camera.quaternion.copy(view.rotation);
+        this.arriveTour();
+      });
+    }
+  }
+
+  private arriveTour(): void {
+    this.discovery.add(this.tour.stop.id);
+    this.tour.arrived();
+    this.auto.hold();
+  }
+
+  private showTourPanel(): void {
+    if (this.mode !== 'tour') return;
+    this.ui.panel.showTour(this.tour.stop, this.tour.index, this.assets.data.stops.length, this.tour.paused);
+  }
+
+  /* View framing ---------------------------------------------------------- */
+
+  /** The share of the view that no panel covers, and the centre of that part in CSS pixels. */
+  private freeArea(): { width: number; height: number; x: number; y: number } {
+    const w = window.innerWidth;
+    const hh = window.innerHeight;
+    const panel = this.mode === 'start' ? this.ui.start.element.firstElementChild : this.ui.panel.element;
+    const box = panel?.getBoundingClientRect();
+    if (!box || box.width === 0) return { width: 1, height: 1, x: 0, y: 0 };
+    if (box.width > w * 0.9) return { width: 1, height: box.top / hh, x: 0, y: (box.top - hh) / 2 };
+    if (box.height > hh * 0.9) return { width: (w - box.right) / w, height: 1, x: box.right / 2, y: 0 };
+    // The tour sign covers one corner, so its views move over by part of the sign's width.
+    return { width: 1, height: 1, x: this.mode === 'tour' ? box.right * 0.3 : 0, y: 0 };
+  }
+
+  /** Slides the picture so its subject sits in the middle of the free area. */
+  private updateShift(dt: number): void {
+    const free = this.freeArea();
+    const k = this.mode === 'start' || this.reducedMotion.matches ? 1 : damp(4, dt);
+    this.shift.x += (free.x - this.shift.x) * k;
+    this.shift.y += (free.y - this.shift.y) * k;
+    const { x, y } = this.shift;
+    if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5) {
+      if (this.camera.view?.enabled) this.camera.clearViewOffset();
+      return;
+    }
+    const w = window.innerWidth;
+    const hh = window.innerHeight;
+    this.camera.setViewOffset(w, hh, -x, -y, w, hh);
+  }
+
+  /* Setup ----------------------------------------------------------------- */
+
+  private act(action: Action): void {
+    if (this.mode === 'start') return;
+    if (action === 'map') this.ui.map.open();
+    else if (action === 'help') this.ui.help.open();
+    else if (action === 'time') this.cycleTime();
+    else if (action === 'interact') this.interact();
+    else if (action === 'wave' && this.mode === 'walk') this.character.wave();
+    else if (action === 'close') {
+      if (this.mode === 'tour') this.exitTour();
+      else this.closePanel();
+    }
+  }
+
+  private cycleTime(): void {
+    const next = TIMES[(TIMES.indexOf(this.environment.time) + 1) % TIMES.length];
+    this.setTime(next);
+    this.ui.announce(`Time of day: ${{ morning: 'morning', golden: 'golden hour', night: 'night' }[next]}`);
+  }
+
+  private setAlwaysRun(on: boolean): void {
+    this.input.runToggle = on;
+    this.ui.hud.setRun(on);
+    save('run', on);
+  }
+
+  private applyQuality(): void {
+    const { level, scale } = this.tuning;
+    const settings = QUALITY[level];
+    this.pipeline.configure(settings, scale);
+    this.campus.lights.setCount(settings.lampLights);
+    this.auto.hold();
+    this.syncSettings();
+  }
+
+  private syncSettings(): void {
+    this.ui.settings.set(
+      { time: this.environment.time, quality: this.quality, alwaysRun: this.input.runToggle, pointerLock: this.input.pointerLock },
+      this.tuning.level,
+    );
+  }
+
+  private createUi(root: HTMLElement): Ui {
+    return new Ui(root, this.assets.data, this.joystick.element, {
+      mapState: () => this.mapState(),
+      onCharacter: (id) => this.chooseCharacter(id),
+      onWalk: () => this.enterWalk(),
+      onTour: () => this.enterTour(),
+      onTravel: (stop) => this.travelTo(stop),
+      onPanelClose: () => (this.mode === 'tour' ? this.exitTour() : this.closePanel()),
+      onPrevious: () => this.tour.previous(),
+      onNext: () => this.tour.next(),
+      onPause: () => this.tour.togglePause(),
+      onTime: () => this.cycleTime(),
+      onSetTime: (time) => this.setTime(time),
+      onQuality: (quality) => this.setQuality(quality),
+      onAlwaysRun: (on) => this.setAlwaysRun(on),
+      onRunToggle: () => this.setAlwaysRun(!this.input.runToggle),
+      onPointerLock: (on) => {
+        this.input.pointerLock = on;
+        save('lock', on);
+      },
+      onPrompt: () => this.interact(),
+      onChangeCharacter: () => this.enterStart(),
+      onOpenSettings: () => {
+        this.syncSettings();
+        this.ui.settings.open();
+      },
+      onDialog: () => {
+        this.input.release();
+        this.joystick.reset();
+      },
+    });
+  }
+
+  private listen(canvas: HTMLCanvasElement): void {
+    const { signal } = this.abort;
+    window.addEventListener('resize', () => this.resize(), { signal });
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        this.paused = document.hidden;
+        if (document.hidden) {
+          this.stop();
+          this.input.release();
+          this.joystick.reset();
+        } else {
+          this.auto.hold();
+          this.run();
+        }
+      },
+      { signal },
+    );
+    const useTouch = (): void => document.body.classList.add('has-touch');
+    if (this.coarse.matches) useTouch();
+    window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && useTouch(), { signal, capture: true });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.pipeline.rebuild();
+      this.environment.restore();
+      this.auto.hold();
+      this.run();
+    }, { signal });
+    canvas.addEventListener('webglcontextlost', () => this.stop(), { signal });
+  }
+
+  private resize(): void {
+    const w = window.innerWidth;
+    const hh = window.innerHeight;
+    // A narrow portrait window keeps a usable width of view by widening the vertical angle.
+    this.camera.fov = FOV + clamp((0.75 - w / hh) * 28, 0, 9) * (this.mode === 'start' ? 0 : 1);
+    this.camera.aspect = w / hh;
+    this.camera.updateProjectionMatrix();
+    this.pipeline.resize(w, hh);
+    this.hudTimer = 0;
+    this.ui.map.refresh();
+  }
+}
