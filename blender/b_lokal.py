@@ -11,7 +11,7 @@ import mapbox_earcut as earcut
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from shapely import affinity
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
@@ -621,8 +621,8 @@ def fence(K):
         for i in range(13): x = X + 0.08 + 2.09 * i / 12; K.box("lokal_iron", x - 0.008, x + 0.008, 1.30, 1.88, zh - 0.008, zh + 0.008, "y")
     K.group = "lokal"
     # east side: plain wall with the bends seen from above, no pillars known there
-    pts = [(13.90, z), (13.6, 7.9), (13.35, 6.2), (15.4, 4.6), (15.6, 1.7), (16.0, -14.0), (16.3, -27.5)]
-    for a, b in zip(pts, pts[1:]): lot_wall(K, b, a, arches=False, hoops=False)
+    line = LineString([(13.90, z - 0.1), (13.6, 7.9), (13.35, 6.2), (15.4, 4.6), (15.6, 1.7), (16.0, -14.0), (16.3, -27.5)]); K.group = "lokal"          # one piece, closed at the bends
+    K.prism("lokal_tan", line.buffer(0.09, cap_style=2, join_style=2), -0.3, 0.77); K.prism("lokal_cream", line.buffer(0.14, cap_style=2, join_style=2), 0.77, 0.87, bottom=True)
     gate(K)
 
 
