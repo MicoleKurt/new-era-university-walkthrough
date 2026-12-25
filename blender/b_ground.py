@@ -44,7 +44,7 @@ for _n, _f, _c, _o in (
     ("g_wall_cream", "stucco", "#dfcdb6", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_cap_cream", "stucco", "#e6d8c4", dict(dirt=0.5, streak=0.5)), ("g_red", "stucco", "#79342a", dict(dirt=0.35, streak=0.35, base=LOW)), ("g_step", "castcrete", "#8f7b70", dict(dirt=0.7, streak=0.4, base=LOW)), ("g_nose", "castcrete", "#b3a294", dict(dirt=0.5)),
     ("g_tile_cream", "castcrete", "#cfc4ae", dict(dirt=0.7, streak=0.6, base=LOW)), ("g_block", "concrete", "#8f8b82", dict(dirt=0.9, streak=0.9, base=LOW)), ("g_steel", "steel", "#a3a5a4", {}), ("g_white_steel", "metal", "#e4e3de", {}), ("g_wire", "metal", "#7d8181", dict(dirt=0)), ("g_iron", "metal", "#26272a", {}),
     ("g_lamp", "light", "#ffd9a0", dict(power=3.0)), ("g_door", "wood", "#4a3327", {}), ("g_brown", "stucco", "#c9a184", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_block_cap", "concrete", "#9c978c", dict(dirt=0.8)), ("g_pink", "stucco", "#c9a294", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_pinkbar", "metal", "#c9aa9e", {}),
-    ("g_util", "smooth", "#cfcfca", dict(dirt=0.45, streak=0.6, base=LOW)), ("g_cap_white", "smooth", "#dedfda", dict(dirt=0.5, streak=0.3)), ("g_louvre", "shutter", "#8f959b", dict(dirt=0.4)), ("g_louvre_bar", "metal", "#83898f", dict(dirt=0.3)), ("g_rust", "metal", "#8a4f30", dict(dirt=0.6, rust=0.5)), ("g_wall_sand", "stucco", "#b9a78f", dict(dirt=0.7, streak=0.7, base=LOW)),
+    ("g_util", "smooth", "#e2e2de", dict(dirt=0.45, streak=0.65, base=LOW)), ("g_pipe_white", "metal", "#dcddda", dict(dirt=0.35)), ("g_cap_white", "smooth", "#dedfda", dict(dirt=0.5, streak=0.3)), ("g_louvre", "shutter", "#8f959b", dict(dirt=0.4)), ("g_louvre_bar", "metal", "#83898f", dict(dirt=0.3)), ("g_rust", "metal", "#8a4f30", dict(dirt=0.6, rust=0.5)), ("g_wall_sand", "stucco", "#b9a78f", dict(dirt=0.7, streak=0.7, base=LOW)),
     ("g_sheet_white", "seam", "#dcdfdd", dict(pitch=0.25, dirt=0.6)), ("g_sheet_grey", "seam", "#8d959b", dict(pitch=0.25, dirt=0.7)), ("g_sheet_sand", "seam", "#b5ada0", dict(pitch=0.25, dirt=0.8)), ("g_sheet_brown", "seam", "#7f786f", dict(pitch=0.25, dirt=0.8)), ("g_sheet_blue", "seam", "#4c62a0", dict(pitch=0.25, dirt=0.5)), ("g_sheet_green", "seam", "#5f8f80", dict(pitch=0.25, dirt=0.7)), ("g_sheet_mauve", "seam", "#8a8590", dict(pitch=0.25, dirt=0.6)),
     # tones of single places, measured in the aerial view against the drive: median, tan walk of the avenue, embankment road, staff car park, yards, bare lot
     ("g_walk_b", "concrete", "#a29d93", FINE), ("g_walk_c", "concrete", "#aca79d", FINE), ("g_pave_b", "concrete", "#8b867c", dict(OLD, dirt=0.4)), ("g_grey_a", "concrete", "#8d887f", CONC), ("g_grey_b", "concrete", "#87827a", CONC), ("g_grey_c", "concrete", "#928d84", CONC),
@@ -429,7 +429,7 @@ def surface(K, seed=8):
 
 def cracks(K, S, rnd):
     """Broken slabs: a few traced from tiktok_tour_a.jpg beside the stairs, the others scattered over the old concrete."""
-    start = [(8.6, 27.4, 60, 7.5), (12.4, 31.6, 40, 5.0), (14.2, 33.5, 100, 4.0), (16.2, 26.4, 35, 5.5), (-9.5, 27.6, 170, 6.0), (-17.5, 28.4, 15, 5.0), (-14.6, 36.6, 118, 11.0), (4.0, 28.2, 20, 5.0)]; items = []
+    start = [(8.6, 27.4, 60, 7.5), (12.4, 31.6, 40, 5.0), (14.2, 33.5, 100, 4.0), (16.2, 26.4, 35, 5.5), (-9.5, 27.6, 170, 6.0), (-17.5, 28.4, 15, 5.0), (-14.6, 36.6, 118, 11.0), (4.0, 28.2, 20, 5.0), (-6.5, 183.4, 25, 4.5), (3.5, 185.6, 200, 5.0), (9.6, 183.0, 70, 3.0), (13.0, 185.4, 170, 4.0)]; items = []
     old = [a["g"] for a in areas() if a["n"] in ("upper road", "mid road", "lower road", "staff parking", "north lane", "rear lane", "front lane west", "front lane east", "east lane", "west road", "library lane", "Lokal south yard", "field road", "forecourt", "school front yard", "library pavement", "library pavement")]
     for g in old:
         x0, z0, x1, z1 = g.bounds
@@ -622,7 +622,7 @@ def fences(K):
             l = math.hypot(c - a, d - b); n = max(1, round(l / step)); yield [((a + (c - a) * i / n, b + (d - b) * i / n)) for i in range(n + 1)], (c - a) / l, (d - b) / l
     def slab(m, a, b, y0, y1, ux, uz, off=0.0):        # a bar or wire as a flat strip seen from both sides
         n = (-uz, ux)
-        for s in (1, -1): K.poly(m, [(a[0] + n[0] * off, y0, a[1] + n[1] * off), (b[0] + n[0] * off, y0, b[1] + n[1] * off), (b[0] + n[0] * off, y1, b[1] + n[1] * off), (a[0] + n[0] * off, y1, a[1] + n[1] * off)], (n[0] * s, 0, n[1] * s))
+        for s, o in ((1, off + 0.0008), (-1, off - 0.0008)): K.poly(m, [(a[0] + n[0] * o, y0, a[1] + n[1] * o), (b[0] + n[0] * o, y0, b[1] + n[1] * o), (b[0] + n[0] * o, y1, b[1] + n[1] * o), (a[0] + n[0] * o, y1, a[1] + n[1] * o)], (n[0] * s, 0, n[1] * s))
     def post(m, x, z, w, y0, y1, ux, uz, cap=None):
         c = [(x + ux * i * w / 2 - uz * j * w / 2, z + uz * i * w / 2 + ux * j * w / 2) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; g = Polygon(c)
         K.prism(m, g, y0, y1); (K.prism(cap, g.buffer(0.035, join_style=2), y1, y1 + 0.06, bottom=False) if cap else None)
@@ -716,11 +716,14 @@ def utility_house(K):
             for f, o, l, gaps in (("x", (x0, 0, z0), L, doors if v < 3 else ()), ("Z", (x0, 0, z1), x1 - x0, ()), ("X", (x1, 0, z1), L, ()), ("z", (x1, 0, z0), x1 - x0, ())):
                 q = [0.0, *[c for g in gaps for c in g], l]
                 for a, b in zip(q[::2], q[1::2]): Face(K, o, f).box("g_util", a - (0.05 if a == 0 else 0), b + (0.05 if b == l else 0), v, v + t, 0, 0.05)
-        S_ = Face(K, (x0, 0, z1), "Z"); S_.quad("g_louvre", 6.2, 7.7, 3.4, 4.3, 0.012); S_.box("g_louvre_bar", 6.12, 7.78, 4.3, 4.38, 0, 0.05)       # a vent seen from the field (fair_7.jpg)
+        S_, E_ = Face(K, (x0, 0, z1), "Z"), Face(K, (x1, 0, z1), "X"); E_.quad("g_louvre", 1.5, 4.4, 3.3, 4.2, 0.012); [E_.box("g_louvre_bar", a, b, c, d, 0.012, 0.05) for a, b, c, d in ((1.44, 4.46, 4.2, 4.27), (1.44, 4.46, 3.23, 3.3), (2.92, 2.98, 3.3, 4.2))]       # both views of 10 April 2026
+        S_.quad("g_louvre_bar", 1.0, 1.9, 0.1, 2.25, 0.012); S_.box("g_util", 0.92, 1.0, 0.1, 2.33, 0, 0.04); S_.box("g_util", 1.9, 1.98, 0.1, 2.33, 0, 0.04); S_.box("g_util", 1.0, 1.9, 2.25, 2.33, 0, 0.04); S_.box("g_util", 0.3, 2.15, 2.52, 2.62, 0, 0.55)       # small door under a flat slab (NEU Fair 2024)
+        K.tube("g_iron", (x1 + 0.09, -0.3, z1 + 0.09), (x1 + 0.09, H - 0.1, z1 + 0.09), 0.055, 9)
+        for f, o, l in (("x", (x0, 0, z0), L), ("Z", (x0, 0, z1), x1 - x0), ("X", (x1, 0, z1), L), ("z", (x1, 0, z0), x1 - x0)): Face(K, o, f).box("g_util", -0.04, l + 0.04, 6.32, H, 0, 0.04, "Y")
         t = 0.2; K.poly("g_block_cap", [(x0 + t, H - 0.75, z0 + t), (x1 - t, H - 0.75, z0 + t), (x1 - t, H - 0.75, z1 - t), (x0 + t, H - 0.75, z1 - t)], (0, 1, 0))
         for f, o, l in (("X", (x0 + t, 0, z1), L), ("x", (x1 - t, 0, z0), L), ("Z", (x0, 0, z0 + t), x1 - x0), ("z", (x1, 0, z1 - t), x1 - x0)): Face(K, o, f).quad("g_util", t, l - t, H - 0.75, H)
         for a, b, c, d in ((x0 - .03, x1 + .03, z0 - .03, z0 + t), (x0 - .03, x1 + .03, z1 - t, z1 + .03), (x0 - .03, x0 + t, z0 + t, z1 - t), (x1 - t, x1 + .03, z0 + t, z1 - t)): K.box("g_cap_white", a, b, H, H + 0.07, c, d)
-        for z in (-52.25, -51.5): K.tube("g_steel", (x0 - 0.24, 5.15, z), (x0 - 0.24, 8.4, z), 0.13, 12); K.tube("g_rust", (x0 - 0.24, 5.15, z), (x0 + 0.02, 5.05, z), 0.12, 10); K.poly("g_iron", [(x0 - 0.24 + 0.13 * math.cos(q), 8.4, z + 0.13 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 13)[:-1]], (0, 1, 0))
+        for z in (-52.25, -51.5): K.tube("g_pipe_white", (x0 - 0.24, 5.15, z), (x0 - 0.24, 8.4, z), 0.13, 12); K.tube("g_pipe_white", (x0 - 0.24, 5.15, z), (x0 + 0.02, 5.05, z), 0.12, 10); K.poly("g_iron", [(x0 - 0.24 + 0.13 * math.cos(q), 8.4, z + 0.13 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 13)[:-1]], (0, 1, 0))
         col(K, x0, x1, -0.3, H, z0, z1)
 
 

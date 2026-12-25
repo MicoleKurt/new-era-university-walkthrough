@@ -1,1629 +1,1451 @@
-"""University Hall interior for the browser walkthrough.
+"""University Hall, built from photographs of 2018 to 2026 whose cameras were solved together (seat pitch 0.58 m, plywood sheets 4 x 2 ft).
 
-Run:  python blender/hall.py [--spp 256] [--no-bake] [--render]
-Writes public/models/hall.glb and docs/hall.json (renders/hall/cycles_*.jpg with --render).
+    python blender/hall.py [--spp 192] [--size 2048]     # public/models/hall.glb, public/light/hall*.webp, docs/hall.json
+    python blender/hall.py --still DIR [--quick] [--front] [--spp 40]     # only the tour picture, see stills.py
 
-Blender axes: x = right, y = depth from the entrance (three.js -Z), z = up. Metres.
-The model is lit by path-traced irradiance stored per vertex in COLOR_0 (tint x light).
+Every number below is in the frame of the photographs, metres: x to the right facing the stage, y towards the stage with 0 at the headrests of
+the front row, z above the front floor (0.05 there, because the seals of the headrests, 0.82 above it, fix the scale). OFF moves it to the model: the entrance lies at y 0, the lobby floor at z 0.
+Set GLTFPACK to the path of gltfpack to compress the file.
 """
 import argparse
 import json
 import math
 import os
 import random
+import shutil
+import struct
+import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402  (bpy must load first, it provides addon_utils)
 import addon_utils
 import numpy as np
 from mathutils import Matrix, Vector
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+import assets
+import bake
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "public/models/hall.glb")
-ap = argparse.ArgumentParser()
-ap.add_argument("--spp", type=int, default=256)
-ap.add_argument("--no-bake", action="store_true")
-ap.add_argument("--render", action="store_true")
-ap.add_argument("--blend", default="")
-ap.add_argument("--out", default=OUT)
-ap.add_argument("--still", help="only trace the tour picture of the hall into this folder, see stills.py")
-ap.add_argument("--quick", action="store_true")
-ap.add_argument("--front", action="store_true")
-A = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])
-
-bpy.ops.wm.read_factory_settings(use_empty=True)
-addon_utils.enable("cycles")
-addon_utils.enable("io_scene_gltf2")
-rng = np.random.default_rng(1975)
-random.seed(1975)
+OFF = (0.0, 22.65, -0.90)
+SCALE = 2.6                       # light in the maps is stored as the square root of light / SCALE, as in bake.py
+rng, rnd = np.random.default_rng(1975), random.Random(1975)
 TMP = tempfile.mkdtemp(prefix="hall_")
+sin, cos, pi = math.sin, math.cos, math.pi
+
+# ------------------------------------------------------------------ measured layout
+ROW_Y = (0, -.983, -1.977, -2.896, -4.087, -5.081, -6.063, -7.045, -8.024, -8.974, -9.943, -10.933, -11.907, -12.886)
+ROW_Z = (0, 0, 0, .03, .07, .15, .23, .31, .40, .49, .58, .67, .75, .81)
+SEAT = 0.58
+BAL_Y, BAL_Z, RISE = (-12.54, -13.5, -14.45, -15.4, -16.35), 3.59, .30
+REAR, CORNER, CORNER_X = -18.0, -16.9, 7.85           # rear wall; it steps forward beside the balcony
+OPEN = (8.15, 9.75)                                   # openings of the rear wall, both sides
+SOFFIT = 2.93
+STAGE_Z, STAGE_BACK = .97, 7.667
+SHEET, SHEET_H = 1.2215, .6148                        # sheets of the back wall
+DISC = [(.505 * i, y) for i, y in enumerate((1.871, 1.901, 1.935, 2.006, 2.113, 2.235, 2.388, 2.544, 2.723, 2.858, 2.965, 3.020, 3.038, 3.006, 2.893))]
+DISC = [(x * .985 if i > 11 else x, y) for i, (x, y) in enumerate(DISC)]
+LOB = -18.3                                           # wall with the letters
+LOB_X = 3.95                                          # the lobby reaches this far to both sides
+FLOOR0, FRONT = .90, .05                                          # levels of the lobby with the rear aisle, and of the floor in front of the stage
+WALL = [(9.62, 3.44), (9.95, 2.72), (10.12, 2.50), (10.42, 1.84), (10.12, .56), (10.46, -.56), (10.36, -1.55), (10.66, -2.69), (10.83, -3.43), (10.92, -4.61), (11.32, -5.31), (10.98, -6.40)]
+# panels of the side walls, given for x > 0: rear edge, front edge, top, kind
+PANELS = [((10.30, 1.88), (10.00, 2.53), 4.56, "P"), ((9.85, 2.74), (9.53, 3.37), 4.56, "P"), ((10.35, -.58), (10.00, .51), 5.52, "T4"), ((10.55, -2.71), (10.25, -1.57), 5.25, "T"), ((10.81, -4.63), (10.72, -3.45), 5.87, "T"),
+          ((10.86, -6.30), (11.21, -5.33), 5.50, "T"), ((9.46, -7.58), (10.06, -6.59), 5.90, "B"), ((9.45, -8.53), (9.57, -7.80), 5.38, "C"), ((9.80, -9.62), (9.70, -8.66), 6.02, "C")]
+side_x = lambda y: 9.62 - .135 * (y + 8.0)            # side wall from the balcony to the rear
+arc = lambda y0, r: (lambda x: y0 + r - math.sqrt(r * r - x * x))
+plane = lambda y: 5.52 - .102 * y                     # all light clouds of the ceiling hang in this plane, seen from the stage and from the balcony
+LIP = arc(-11.74, 33.0)                               # front of the balcony
 
 
-def srgb(h):
-    """'#rrggbb' to linear rgb."""
-    c = np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])
-    return tuple(np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4))
+def row_level(y): return float(np.interp(y, (-18, *ROW_Y[::-1]), (FLOOR0, *(z + FRONT for z in ROW_Z[::-1]))))
 
 
-# ---------------------------------------------------------------- layout
-WALL_X = 12.9            # house side wall face
-PANEL_D = 0.36           # slat panel projection
-FOYER_X, FOYER_D, FOYER_H = 9.6, 5.2, 3.5
-HOUSE_Y0 = 5.8           # rear wall face of the house
-ROW0, PITCH, ROWS, DROP = 8.0, 1.05, 18, 0.10
-ROW_END = ROW0 + PITCH * ROWS
-FLAT = -DROP * ROWS      # level of the front cross aisle
-STAGE_S = ROW_END + 2.6  # stage lip, measured on the centre line
-STAGE_Z = FLAT + 0.90
-RISE, GOING = 0.15, 0.32
-PROS_Y = 33.2            # proscenium wall
-BACK_Y = 40.7
-CEIL = 9.0
-BALC_S, BALC_Z = 13.9, 4.0
-SEAT_W, SEATS, AISLE = 0.60, 16, 0.98
-DOOR0, DOOR1, DOOR_H = 6.75, 8.55, 2.45   # foyer to house, mirrored
+def aisle_level(y): return float(np.interp(y, (-18, -12.9, -10, -8, -6.5, -5.5, -4.6, -3.1, -1, 2), (.90, .87, .68, .57, .51, .46, .37, .16, .07, FRONT)))
 
 
-def bow(x):
-    """Every row, the balcony and the stage lip follow the same shallow arc."""
-    return x * x / 104.0
+def floor(x, y):
+    """The side aisles lie a little higher than the rows, as the feet of the wall panels and the heads of the doors show."""
+    t = min(1, max(0, (abs(x) - 8.75) / .7)); t = t * t * (3 - 2 * t); return row_level(y) * (1 - t) + aisle_level(y) * t
 
 
-def tread(i):
-    return -DROP * (i + 1)
+# ------------------------------------------------------------------ colours
+def lin(h):
+    c = np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]); return tuple(float(v) for v in np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4))
 
 
-# ---------------------------------------------------------------- textures
+def S(h): return np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+
+
+_linear = lambda a: np.where(a <= .04045, a / 12.92, ((np.maximum(a, 0) + .055) / 1.055) ** 2.4)
+BROWN = dict(L=lin("#d0935b"), M=lin("#b97b49"), D=lin("#8f5838"))            # a little lighter than they look, because the grooves darken them
+TAN = dict(L=lin("#dccba6"), M=lin("#bba47d"), D=lin("#b7a47d"))
+CAP_B, CAP_T = lin("#a9764c"), lin("#b8925f")
+WOOD, WOOD_D, LIPWOOD = lin("#a5683f"), lin("#6d3d26"), lin("#a4704c")
+FELT, CEILING, CREAM, TEAL = lin("#411c9b"), lin("#d9d5cd"), lin("#e6dcc4"), lin("#1f757b")
+WHITE, BLACK, DARK, STEEL, GOLD = (1., 1., 1.), lin("#1a1b1e"), lin("#101114"), lin("#c9ccd0"), lin("#d9a441")
+BOOTH = lin("#a9bccb")
+
+
+# ------------------------------------------------------------------ pictures
 def fnoise(h, w, sy, sx, r=rng):
     """Tileable gaussian-filtered noise, zero mean, unit variance."""
-    n = np.fft.rfft2(r.standard_normal((h, w)))
-    fy, fx = np.fft.fftfreq(h)[:, None], np.fft.rfftfreq(w)[None]
-    n *= np.exp(-2 * np.pi ** 2 * ((fy * sy) ** 2 + (fx * sx) ** 2))
-    n[0, 0] = 0
-    o = np.fft.irfft2(n, (h, w))
-    return o / (o.std() + 1e-9)
+    n = np.fft.rfft2(r.standard_normal((h, w))); fy, fx = np.fft.fftfreq(h)[:, None], np.fft.rfftfreq(w)[None]
+    n *= np.exp(-2 * pi ** 2 * ((fy * sy) ** 2 + (fx * sx) ** 2)); n[0, 0] = 0; o = np.fft.irfft2(n, (h, w)); return o / (o.std() + 1e-9)
 
 
-def mix(a, b, t):
-    t = np.clip(t, 0, 1)[..., None]
-    return np.asarray(a) * (1 - t) + np.asarray(b) * t
+def mix(a, b, t): t = np.clip(t, 0, 1)[..., None]; return np.asarray(a) * (1 - t) + np.asarray(b) * t
 
 
-def S(h):
-    return np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+def scan(name, size, turn=False):
+    """A photo-scanned surface as an array, optionally turned by 90 degrees."""
+    im = Image.open(assets.texture(name)["diff"]).convert("RGB").resize((size, size), Image.LANCZOS); a = np.asarray(im, np.float32) / 255
+    return np.rot90(a).copy() if turn else a
 
 
-def save_img(name, arr):
-    """arr: row 0 = top, sRGB 0..1."""
-    h, w = arr.shape[:2]
-    px = np.ones((h, w, 4), np.float32)
-    px[..., :3] = np.clip(arr[::-1], 0, 1)
-    im = bpy.data.images.new(name, w, h)
-    im.pixels.foreach_set(px.ravel())
-    im.filepath_raw = os.path.join(TMP, name + ".png")
-    im.file_format = "PNG"
-    im.save()
-    bpy.data.images.remove(im)
-    im = bpy.data.images.load(os.path.join(TMP, name + ".png"))
-    im.name = name
-    im.pack()
-    return im
+def flat(a):
+    """Takes the average and slow changes out of a scan, so that only grain is left (about 1)."""
+    from scipy.ndimage import gaussian_filter
+    l = a.mean(2); return l / np.maximum(gaussian_filter(l, 60, mode="wrap"), 1e-3)
 
 
-def grain(h, w, stretch=90):
-    """Wood figure running along the horizontal axis."""
-    warp = fnoise(h, w, 26, w * .12)
-    yy = np.arange(h)[:, None] / h
-    fig = np.sin(2 * np.pi * (yy * 7 + warp * .42))
-    return .5 * fig + .55 * fnoise(h, w, 1.1, stretch) + .35 * fnoise(h, w, .5, stretch * .4)
+def font(size, bold=True, serif=False):
+    for f in (("/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf",) if serif else ()) + ("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
+        if os.path.exists(f): return ImageFont.truetype(f, size)
+    return ImageFont.load_default(size)
 
 
-def tex_planks(n, rows, cols, lo, hi, gap, contrast=.16, tone=.32):
-    """Plank floor, planks run horizontally, half-bond offset."""
-    out = np.zeros((n, n, 3))
-    ph, pw = n // rows, n // cols
-    base = grain(n, n)
-    for r in range(rows):
-        off = int(rng.integers(0, pw))
-        for c in range(cols):
-            oy, ox = rng.integers(0, n, 2)
-            g = np.take(np.take(base, np.arange(oy, oy + ph), 0, mode="wrap"),
-                        np.arange(ox, ox + pw), 1, mode="wrap")
-            t = .5 + contrast * g + tone * (rng.random() - .5)
-            p = mix(lo, hi, t)
-            e = np.ones((ph, pw))
-            e[:1] = .55
-            e[:, :1] = .55
-            p = p * mix(gap, [1, 1, 1], e)
-            xs = (np.arange(pw) + c * pw + off) % n
-            out[r * ph:(r + 1) * ph][:, xs] = p
+def tex_slats(n=1024):
+    """1.28 m of acoustic boards: 40 slats of 28 mm with perforated grooves of 4 mm. Nearly white, the stripes are painted on the vertices."""
+    g = flat(scan("wood_floor", 2 * n)); w = n / 40; out = np.zeros((n, n)); yy = np.arange(n)[:, None]
+    for i in range(40):
+        a, b = int(round(i * w)), int(round((i + 1) * w)); ox, oy = int(rng.integers(0, 2 * n - 40)), int(rng.integers(0, 2 * n)); s = np.take(g, np.arange(oy, oy + n), 0, mode="wrap")[:, ox:ox + b - a]
+        s = .88 + (s - 1) * .42 + .025 * rng.standard_normal(); x = np.arange(b - a); s[:, 0:1] *= .74; s[:, -1:] *= .80
+        hole = (yy % 13) < 8; s[:, 1:4] = np.where(hole, .07, .24) + 0 * s[:, 1:4]; out[:, a:b] = s
+    return np.repeat(np.clip(out, 0, 1)[..., None], 3, 2)
+
+
+def tex_maple(w=1024, h=512):
+    """Two by two sheets of maple plywood with dark joints, 2.44 x 1.23 m."""
+    a = scan("laminate_floor_02", 2048); out = np.zeros((h, w, 3)); band = 2048 // 8
+    for r in range(2):
+        for c in range(2):
+            k = [1, 3, 4, 6][r * 2 + c]; s = a[k * band + 16:(k + 1) * band - 12]; s = np.roll(s, int(rng.integers(0, 2048)), 1)[:, 60:1500]
+            im = Image.fromarray((s * 255).astype(np.uint8)).resize((w // 2, h // 2), Image.LANCZOS); l = np.asarray(im, np.float32).mean(2) / 255; l = l / l.mean()
+            fig = fnoise(h // 2, w // 2, 9, 70) * .035 + fnoise(h // 2, w // 2, 2.2, 40) * .022
+            p = mix(S("#c0925c"), S("#e9c896"), .56 + (l - 1) * 1.1 + fig * 1.6 + .05 * rng.standard_normal()); out[r * h // 2:(r + 1) * h // 2, c * w // 2:(c + 1) * w // 2] = p
+    for x in (0, w // 2): out[:, x:x + 2] = S("#4a2716"); out[:, x - 2 if x else -2:x if x else None] = S("#5b321d")
+    for y in (0, h // 2): out[y:y + 2] = S("#4a2716"); out[y - 2 if y else -2:y if y else None] = S("#5b321d")
     return out
 
 
-def tex_slats(n):
-    """1.28 m square: vertical tongue-and-groove slats, wide light and dark bands, perforations."""
-    slats = 16
-    w = n // slats
-    g = grain(n, n, 120).T
-    # honey, honey, walnut ... in broad bands like the hall
-    pat = [0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0]
-    L0, L1, D0, D1 = S("#a3632b"), S("#c98a48"), S("#6b3a1a"), S("#92582c")
-    out = np.zeros((n, n, 3))
-    yy = np.arange(n)[:, None]
-    for i, d in enumerate(pat):
-        a, b = (D0, D1) if d else (L0, L1)
-        gg = np.roll(g[:, i * w:(i + 1) * w], int(rng.integers(0, n)), 0)
-        p = mix(a, b, .5 + .2 * gg + .22 * (rng.random() - .5))
-        x = np.arange(w)
-        prof = np.ones(w)
-        prof[:4] = [.22, .3, .62, .86]
-        prof[-2:] = [.93, .8]
-        prof[4:6] = 1.10
-        dots = (((yy % 16) < 5) & (abs(x - w * .55) < 1.6)[None])
-        p = p * prof[None, :, None]
-        p[np.broadcast_to(dots, p.shape[:2])] *= .55
-        out[:, i * w:(i + 1) * w] = p
+def tex_planks(lo, hi, n=1024, turn=False, contrast=2.6, worn=0.0):
+    """Laminate boards from the scan in other colours; 1.7 m."""
+    a = scan("laminate_floor_02", n, turn); l = a.mean(2); l = l / l.mean(); t = .5 + (l - 1) * contrast * .5
+    if worn: t = t + worn * (fnoise(n, n, 60, 30) * .10 + np.clip(fnoise(n, n, 1.2, 26) - 1.7, 0, 1) * .5)
+    return mix(S(lo), S(hi), t) * np.clip(l, .55, 1.12)[..., None]
+
+
+def tex_tiles(n=1024):
+    """Polished cream porcelain, four by four tiles of 0.6 m."""
+    k = n // 4; out = np.zeros((n, n, 3)); f, g = fnoise(n, n, 40, 40) + .4 * fnoise(n, n, 9, 9), fnoise(n, n, 1, 1)
+    for r in range(4):
+        for c in range(4):
+            oy, ox = rng.integers(0, n, 2); q = np.take(np.take(f, np.arange(oy, oy + k), 0, mode="wrap"), np.arange(ox, ox + k), 1, mode="wrap")
+            out[r * k:(r + 1) * k, c * k:(c + 1) * k] = mix(S("#d3c39c"), S("#e7dab8"), .5 + .16 * q + .12 * rng.standard_normal())
+    out *= (1 + .012 * g)[..., None]
+    for x in range(0, n, k): out[:, x:x + 1] *= .72; out[x:x + 1] *= .72
     return out
 
 
-def tex_travertine(n):
-    """Vein-cut travertine: wavy horizontal strata with thin dark lines."""
-    yy = np.arange(n)[:, None] / n
-    warp = .020 * fnoise(n, n, 40, 190) + .0045 * fnoise(n, n, 10, 45) + .0012 * fnoise(n, n, 2, 8)
-    p1 = fnoise(1, 4096, 0, 60)[0]
-    p2 = fnoise(1, 4096, 0, 14)[0]
-    p3 = fnoise(1, 4096, 0, 5)[0]
-    idx = (((yy + warp) % 1) * 4096).astype(int) % 4096
-    t = .52 + .17 * p1[idx] + .10 * p2[idx] + .05 * fnoise(n, n, .7, 7)
-    c = mix(S("#7d6550"), S("#d9c8b0"), t)
-    line = np.exp(-(np.abs(p3[idx]) / .13) ** 2) * np.clip(.5 + .6 * fnoise(n, n, 5, 60), 0, 1)
-    line *= np.clip(.35 + .7 * p2[idx], 0, 1)
-    c = mix(c, S("#4a3626"), .75 * line)
-    for r in range(4):                                  # 0.6 x 1.2 m slabs on a 2.4 m tile
-        y = r * n // 4
-        c[y:y + 2] *= .62
-        for k in range(2):
-            x = (k * n // 2 + (r % 2) * n // 4) % n
-            c[y:y + n // 4, x:x + 2] *= .7
+def tex_travertine(n=1024):
+    """Vein-cut travertine in slabs of 0.6 x 1.2 m: wavy strata with thin dark lines. 2.4 m."""
+    yy = np.arange(n)[:, None] / n; warp = .011 * fnoise(n, n, 40, 150) + .0040 * fnoise(n, n, 9, 38) + .0014 * fnoise(n, n, 2, 8)
+    p1, p2, p3 = fnoise(1, 4096, 0, 46)[0], fnoise(1, 4096, 0, 11)[0], fnoise(1, 4096, 0, 5)[0]; c = np.zeros((n, n, 3)); k = n // 4
+    for r in range(4):
+        for q in range(3):
+            x0, x1 = max(0, (q * n // 2) - (r % 2) * n // 4), min(n, ((q + 1) * n // 2) - (r % 2) * n // 4)
+            if x1 <= x0: continue
+            sh = rng.random(); at = np.s_[r * k:(r + 1) * k, x0:x1]; idx = (((yy + warp + sh) % 1) * 4096).astype(int)[at] % 4096
+            t = .50 + .17 * p1[idx] + .10 * p2[idx] + .05 * fnoise(n, n, .7, 7)[at]; s = mix(S("#75614f"), S("#cfbfa9"), t)
+            line = np.exp(-(np.abs(p3[idx]) / .13) ** 2) * np.clip(.5 + .6 * fnoise(n, n, 5, 60)[at], 0, 1) * np.clip(.35 + .7 * p2[idx], 0, 1); s = mix(s, S("#3d2c20"), .85 * line)
+            s[:1] *= .7; s[:, :1] *= .7; c[at] = s
     return c
 
 
-def tex_marble(n):
-    """Polished cream porcelain, 2.4 m tile with 0.6 x 1.2 m pieces."""
-    out = np.zeros((n, n, 3))
-    f = fnoise(n, n, 60, 60) + .5 * fnoise(n, n, 22, 22) + .22 * fnoise(n, n, 7, 7)
-    f2 = fnoise(n, n, 90, 90) + .4 * fnoise(n, n, 16, 16)
-    cloud = fnoise(n, n, 50, 80)
+def tex_marble(n=1024):
+    """Polished cream porcelain with soft brown veins that run across the pieces, 0.6 x 1.2 m each. 2.4 m."""
+    out = np.zeros((n, n, 3)); yy, xx = np.mgrid[0:n, 0:n] / n; bend = .055 * fnoise(n, n, 55, 90) + .016 * fnoise(n, n, 14, 22); cloud, soft = fnoise(n, n, 40, 70), fnoise(n, n, 18, 30)
     for r in range(4):
         for k in range(2):
-            oy, ox = rng.integers(0, n, 2)
-            ys, xs = np.arange(oy, oy + n // 4) % n, np.arange(ox, ox + n // 2) % n
-            a, b, cl = f[np.ix_(ys, xs)], f2[np.ix_(ys, xs)], cloud[np.ix_(ys, xs)]
-            c = mix(S("#cfc3b1"), S("#e4dccd"), .5 + .3 * cl)
-            c = mix(c, S("#c79f6e"), .55 * np.exp(-(np.abs(a) / .05) ** 2))
-            c = mix(c, S("#b9a99a"), .45 * np.exp(-(np.abs(b - .4) / .09) ** 2))
-            c[:2] *= .72
-            c[:, :2] *= .72
+            oy, ox = rng.integers(0, n, 2); ys, xs = np.arange(oy, oy + n // 4) % n, np.arange(ox, ox + n // 2) % n; q = np.ix_(ys, xs); a = rng.uniform(.5, .9) * (1 if rng.random() < .5 else -1); t = yy[:n // 4, :n // 2] * 2 + xx[:n // 4, :n // 2] * a + bend[q] + rng.random()
+            d1, d2 = np.abs((t * 2.0) % 1 - .5), np.abs((t * 5.3 + .4 * soft[q]) % 1 - .5); c = mix(S("#dcd3c4"), S("#efe9de"), .5 + .28 * cloud[q]); c = mix(c, S("#b98f63"), .55 * np.exp(-(d1 / .055) ** 2) * np.clip(.55 + .5 * soft[q], 0, 1)); c = mix(c, S("#c7ab88"), .40 * np.exp(-(d2 / .16) ** 2) * np.clip(.4 + .5 * cloud[q], 0, 1)); c[:1] *= .74; c[:, :1] *= .74
             out[r * n // 4:(r + 1) * n // 4, k * n // 2:(k + 1) * n // 2] = c
     return out
 
 
-def tex_seat(n):
-    """Atlas. Left column: backrest (top 3/4) and cushion (bottom). Right: shell, plain cloth, plain black."""
-    yy, xx = np.mgrid[0:n, 0:n] / n
-    cloth_lo, cloth_hi = S("#7d1038"), S("#a81d4c")
-    per = 1 / 28                                        # woven lozenges with a gold stitch
-    u, v = (xx / per) % 1, (yy / per) % 1
-    loz = np.abs(u - .5) + np.abs(v - .5)
-    cloth = mix(cloth_lo, cloth_hi, .62 + .16 * fnoise(n, n, .8, .8) - .42 * (np.abs(loz - .33) < .07) + .15 * (loz < .22))
-    gold = (np.maximum(np.abs(np.abs(u - .5) - .5), np.abs(np.abs(v - .5) - .5)) < .085)
-    cloth[gold] = S("#c98a3c")
-    img = cloth.copy()
-    black = mix(S("#111214"), S("#1d1e21"), .5 + .25 * fnoise(n, n, 1, 1))
-
-    # backrest, local a in -1..1 across, b in 0 (bottom) .. 1 (top)
-    a, b = xx / .5 * 2 - 1, 1 - yy / .75
-    back = (xx < .5) & (yy < .75)
-    edge = lambda d, w: np.exp(-(d / w) ** 2)
-    shade = 1 - .42 * edge(np.abs(a) - .72 - .10 * np.cos((b - .25) * 3), .022) * (b < .60)
-    for h in (.10, .19, .28):
-        shade -= .45 * edge(b - h, .008) * (np.abs(a) < .52)
-        shade += .13 * edge(b - h - .03, .018) * (np.abs(a) < .52)
-    shade *= 1 - .25 * np.clip((np.abs(a) - .8) / .2, 0, 1)
-    img[back] = (img * shade[..., None])[back]
-    # leather headrest: wide at the top, U-shaped at the bottom
-    q = np.clip((b - .60) / .40, 0, 1)
-    hw = .47 * (1 - (1 - np.clip(q / .45, 0, 1)) ** 3) ** (1 / 2.2) + .17 * q ** 1.4
-    inside = np.where(b > .60, np.minimum(hw - np.abs(a), (b - .60) * 1.6), -1)
-    head = back & (inside > 0)
-    sh = .75 + .5 * np.clip(inside / .06, 0, 1) - .15 * np.clip((.8 - b) * 3, 0, 1)
-    img[head] = (black * 1.35 * sh[..., None])[head]
-    rim = back & (np.abs(inside) < .012)
-    img[rim] = S("#0a0a0b")
-    # plain gold disc, no seal
-    dx, dy = a * .235, (b - .805) * .60
-    rr = np.hypot(dx, dy)
-    disc = back & (rr < .062)
-    img[disc] = mix(S("#b98a2e"), S("#f0cf74"), .55 + 2.2 * (dx * -.6 + dy) / .062 * .22 + .12 * fnoise(n, n, 6, 1))[disc]
-    ring = back & (np.abs(rr - .055) < .003)
-    img[ring] = S("#8f661d")
-    # shell of the folded seat, perforated
-    sx, sy = (xx - .5) / .5, yy / .5
-    shell = (xx >= .5) & (yy < .5)
-    q = 26
-    hole = (np.hypot((sx * q + (np.floor(sy * q) % 2) * .5) % 1 - .5, (sy * q) % 1 - .5) < .24)
-    hole &= (sy > .22) & (sy < .70) & (np.abs(sx - .5) < .40)
-    c = black * 1.5
-    fr = np.minimum(np.minimum(sy - .19, .73 - sy), .43 - np.abs(sx - .5))
-    c = c * (1 - .5 * edge(fr, .012))[..., None] + .035 * edge(fr + .02, .012)[..., None]
-    c[hole] = S("#050506")
-    tag = (np.abs(sx - .5) < .06) & (np.abs(sy - .10) < .03)
-    c[tag] = S("#c9ccd2")
-    img[shell] = c[shell]
-    dark = (xx >= .75) & (yy >= .5) & (yy < .75)
-    img[dark] = (black * 2.0)[dark]
-    return img
+def tex_felt(n=256): g = fnoise(n, n, .7, .7) * .05 + fnoise(n, n, 2.5, 2.5) * .03 + fnoise(n, n, 20, 20) * .02; return np.repeat(np.clip(.88 + g, 0, 1)[..., None], 3, 2)
 
 
-def tex_mesh(n):
-    """Black open-cell ceiling mesh."""
-    yy, xx = np.mgrid[0:n, 0:n]
-    k = n // 8
-    d = np.hypot((xx % k) - k / 2 + .5, (yy % k) - k / 2 + .5) / k
-    return mix(S("#08080b"), S("#484852"), (d - .30) * 9)
+def tex_grid(n=512):
+    """Upholstered squares of 0.61 m with timber strips between them, 1.22 m."""
+    g = 1 + fnoise(n, n, .7, .7) * .06 + fnoise(n, n, 30, 30) * .03; c = S("#3a1a8c")[None, None] * g[..., None]; k = n // 2
+    for a in (0, k):
+        for i in range(-7, 8): f = 1 - .38 * math.exp(-(i / 3.2) ** 2); c[(a + i) % n] *= f; c[:, (a + i) % n] *= f       # the padding dips towards the strips
+        for i in range(-2, 3): c[(a + i) % n] = S("#71492f") * (1 if abs(i) < 2 else .6); c[:, (a + i) % n] = S("#71492f") * (1 if abs(i) < 2 else .6)
+    return c
 
 
-def tex_glow(n):
-    """LED-washed blue recess: bright at both edges (where the strips sit), deep blue between."""
-    yy, xx = np.mgrid[0:n, 0:n] / (n - 1)
-    e = np.exp(-xx / .13) + np.exp(-(1 - xx) / .13)
-    c = mix(S("#0c0a7c"), S("#2c20e8"), .12 + e)
-    return mix(c, S("#a29aff"), (e - .5) * 1.3)
+def tex_mesh(n=256):
+    """Black perforated ceiling boards, holes every 40 mm that let a little light through. 0.32 m."""
+    yy, xx = np.mgrid[0:n, 0:n]; k = n // 8; d = np.hypot((xx % k) - k / 2 + .5, (yy % k) - k / 2 + .5) / k; return mix(S("#8a8d9b"), S("#17181e"), np.clip((d - .19) * 14, 0, 1))
 
 
-def tex_flags(n):
-    yy, xx = np.mgrid[0:n, 0:n] / n
-    c = np.zeros((n, n, 3))
-    L = xx < .5
-    c[L & (yy < .5)] = S("#1f3f9e")
-    c[L & (yy >= .5)] = S("#b5162c")
-    tri = L & (xx / .5 < .55 * (1 - np.abs(yy - .5) * 2))
-    c[tri] = S("#eeeae0")
-    u, v = xx / .5 * 2, yy
-    r, th = np.hypot(u - .36, v - .5), np.arctan2(v - .5, u - .36)
-    c[L & ((r < .10) | ((r < .19) & (np.abs(((th * 8 / 2 / np.pi) % 1) - .5) < .17)))] = S("#e9b32c")
-    R = ~L
-    c[R] = S("#1c2f8c")
-    u = (xx - .5) / .5 * 2
-    c[R & (u > .72) & (u < .80)] = S("#e9e6dc")
-    c[R & (u <= .72)] = S("#8f1238")
-    c[R & (np.hypot(u - 1.35, v - .5) < .24)] = S("#d9a83a")
-    weave = 1 + .03 * fnoise(n, n, .6, .6)
-    return c * weave[..., None]
+def tex_corridor(n=512):
+    """Cream sheets of 1.2 x 0.68 m with thin blue lines, as behind the openings of the rear wall."""
+    c = mix(S("#ddcfa6"), S("#ebdfbb"), .5 + .15 * fnoise(n, n, 30, 30)); c[:3] = S("#5b7f94"); c[:, :2] = S("#5b7f94"); return c
 
 
-# ---------------------------------------------------------------- materials
-MAT, ALBEDO = {}, {}
+def ring_text(d, s, c, r, size, a0, a1, fill, outward=True, serif=True):
+    """Letters along a circle."""
+    f = font(size, serif=serif); w = [d.textlength(q, font=f) for q in s]; total = sum(w); at = 0
+    for q, k in zip(s, w):
+        a = a0 + (a1 - a0) * (at + k / 2) / total; at += k; im = Image.new("RGBA", (size * 2, size * 2)); ImageDraw.Draw(im).text((size, size), q, font=f, fill=fill, anchor="mm")
+        im = im.rotate(math.degrees(-a) if outward else math.degrees(-a) + 180, Image.BICUBIC); d._image.alpha_composite(im, (int(c + r * sin(a) - size), int(c - r * cos(a) - size)))
 
 
-def material(name, color=(1, 1, 1), img=None, rough=.6, metal=0., emit=None, estr=0., eimg=None,
-             alpha=1., double=False, bake_emit=None):
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    nt = m.node_tree
-    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-    b.inputs["Base Color"].default_value = (*color, 1)
-    b.inputs["Roughness"].default_value = rough
-    b.inputs["Metallic"].default_value = metal
-    b.inputs["Alpha"].default_value = alpha
-    m.use_backface_culling = not double
-    if alpha < 1:
-        m.surface_render_method = "BLENDED"
-    if img:
-        t = nt.nodes.new("ShaderNodeTexImage")
-        t.image = img
-        nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
-    if emit:
-        b.inputs["Emission Color"].default_value = (*emit, 1)
-        b.inputs["Emission Strength"].default_value = estr
-    if eimg:
-        t2 = nt.nodes.new("ShaderNodeTexImage")
-        t2.image = eimg
-        nt.links.new(t2.outputs["Color"], b.inputs["Emission Color"])
-        b.inputs["Emission Strength"].default_value = estr
-    m["bake_emit"] = bake_emit if bake_emit is not None else estr
-    m["estr"] = estr
-    MAT[name] = m
-    return m
+def seal(n=512, ground="#f2f0ea"):
+    """The university's round seal in simplified form: sun, open book, year, name."""
+    k = 4 * n; im = Image.new("RGBA", (k, k), (0, 0, 0, 0)); d = ImageDraw.Draw(im); c = k / 2; ring = lambda r, f: d.ellipse((c - r, c - r, c + r, c + r), fill=f)
+    ring(.495 * k, "#1d9a55"); ring(.475 * k, ground); ring(.345 * k, "#d8443f"); ring(.330 * k, ground)
+    for i in range(-4, 5):                                        # rays in threes, as on the national sun
+        a = i * pi / 9.2; L = .235 if i % 2 == 0 else .20
+        for o in (-.075, 0, .075): u, v = sin(a + o), cos(a + o); d.line([(c + .10 * k * u, c - .02 * k - .10 * k * v), (c + L * k * u * (1 if o == 0 else .92), c - .02 * k - L * k * v * (1 if o == 0 else .92))], fill="#eab02c", width=int(.013 * k))
+    d.pieslice((c - .105 * k, c - .125 * k, c + .105 * k, c + .085 * k), 180, 360, fill="#eab02c")
+    for s in (-1, 1): d.polygon([(c, c + .035 * k), (c + s * .10 * k, c + .010 * k), (c + s * .20 * k, c + .025 * k), (c + s * .22 * k, c + .145 * k), (c + s * .11 * k, c + .125 * k), (c, c + .150 * k)], fill="#fbfaf6", outline="#5a3b24", width=int(.007 * k))
+    im = im.resize((2 * n, 2 * n), Image.LANCZOS); d = ImageDraw.Draw(im); d._image = im; q = 2 * n
+    d.text((q / 2, q * .705), "1975", font=font(int(q * .072), serif=True), fill="#2a2118", anchor="mm")
+    ring_text(d, "NEW ERA UNIVERSITY", q / 2, .408 * q, int(q * .093), -2.05, 2.05, "#20242a"); ring_text(d, "PHILIPPINES"[::-1], q / 2, .408 * q, int(q * .080), pi - .72, pi + .72, "#20242a", outward=False)
+    for a in (-2.28, 2.28): d.ellipse((q / 2 + .408 * q * sin(a) - .013 * q, q / 2 - .408 * q * cos(a) - .013 * q, q / 2 + .408 * q * sin(a) + .013 * q, q / 2 - .408 * q * cos(a) + .013 * q), fill="#20242a")
+    return im.resize((n, n), Image.LANCZOS)
 
 
-def tint_nodes(on):
-    """Cycles needs base x vertex tint; the exporter needs the plain base (COLOR_0 is implicit)."""
-    for m in MAT.values():
-        nt = m.node_tree
-        b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-        inp = b.inputs["Base Color"]
-        if on:
-            mx = nt.nodes.new("ShaderNodeMix")
-            mx.name = "TINT"
-            mx.data_type, mx.blend_type = "RGBA", "MULTIPLY"
-            mx.inputs["Factor"].default_value = 1
-            at = nt.nodes.new("ShaderNodeAttribute")
-            at.name, at.attribute_name = "TINTA", "Tint"
-            if inp.is_linked:
-                src = inp.links[0].from_socket
-                nt.links.new(src, mx.inputs[6])
-            else:
-                mx.inputs[6].default_value = inp.default_value
-            nt.links.new(at.outputs["Color"], mx.inputs[7])
-            nt.links.new(mx.outputs[2], inp)
-            b.inputs["Emission Strength"].default_value = m["bake_emit"]
-        elif "TINT" in nt.nodes:
-            mx = nt.nodes["TINT"]
-            src = mx.inputs[6].links[0].from_socket if mx.inputs[6].is_linked else None
-            nt.nodes.remove(mx)
-            nt.nodes.remove(nt.nodes["TINTA"])
-            if src:
-                nt.links.new(src, inp)
-            b.inputs["Emission Strength"].default_value = m["estr"]
+def cloth(n, m, px):
+    """Crimson seat cloth: small woven lozenges and gold stitches. px = pixels per metre."""
+    yy, xx = np.mgrid[0:n, 0:m]; per = .040 * px; u, v = xx / per, yy / (per * .5); r = np.floor(v); fu = (u + .5 * (r % 2)) % 1 - .5; fv = v % 1 - .5
+    loz = np.abs(fu) * 2 + np.abs(fv); c = mix(S("#74152e"), S("#8e213f"), .5 + .20 * fnoise(n, m, 1, 1) + .10 * fnoise(n, m, 9, 9)); c = mix(c, S("#520d22"), .70 * ((loz > .52) & (loz < .66)) + .55 * (loz < .20))
+    gu, gv = ((u + .5 * (r % 2) + .5) % 1 - .5) * per, (v % 1 - .5) * per * .5; q = .0028 * px; dots = np.clip(1.6 - np.minimum(np.hypot(np.abs(gu) - q, gv), np.hypot(gu, np.abs(gv) - q)) / (.0016 * px), 0, 1); return mix(c, S("#b98a58"), .55 * dots)
 
 
-# ---------------------------------------------------------------- mesh builder
+SEAT_UV = dict(back=(0, 0, .5, .62), pan=(0, .62, .5, 1), shell=(.5, 0, 1, .42), rear=(.5, .42, 1, .86), black=(.55, .90, .60, .96), cloth=(.80, .89, .98, .99))
+
+
+def tex_seat(n=1024):
+    """Atlas of one seat: front of the back with headrest and seal, cushion, underside of the folded pan, rear shell, plain black, plain cloth."""
+    px = n * .5 / .50; img = np.zeros((n, n, 3)); box = lambda k: [int(round(v * n)) for v in SEAT_UV[k]]; img[:] = S("#17181b")
+    leather = lambda h, w: mix(S("#1b1c1f"), S("#2f3136"), .5 + .22 * fnoise(h, w, 1, 1) + .18 * fnoise(h, w, 14, 14)); edge = lambda d, w: np.exp(-(d / w) ** 2)
+    x0, y0, x1, y1 = box("back"); h, w = y1 - y0, x1 - x0; yy, xx = np.mgrid[0:h, 0:w]; a, b = xx / w * 2 - 1, 1 - yy / h; c = cloth(h, w, px); sh = np.ones((h, w))
+    sh -= .42 * edge(np.abs(a) - .70 - .12 * np.cos((b - .22) * 3.2), .020) * (b < .60)                                       # seams of the side bolsters
+    for q in (.10, .18, .26): sh -= .42 * edge(b - q, .007) * (np.abs(a) < .56); sh += .12 * edge(b - q - .028, .016) * (np.abs(a) < .56)
+    sh *= 1 - .28 * np.clip((np.abs(a) - .82) / .18, 0, 1); c *= sh[..., None]; stitch = (np.abs(np.abs(a) - .80) < .006) & (yy % 9 < 5) & (b > .3); c[stitch] = S("#c98a94")
+    q = np.clip((b - .50) / .50, 0, 1); hw = .40 * (1 - (1 - np.clip(q / .40, 0, 1)) ** 3) ** (1 / 2.2) + .22 * q ** 1.5; ins = np.where(b > .50, np.minimum(hw - np.abs(a), (b - .50) * 1.5), -1); head = ins > 0; L = leather(h, w) * (.72 + .55 * np.clip(ins / .05, 0, 1))[..., None]; c[head] = L[head]; c[np.abs(ins) < .008] = S("#08080a")
+    im = Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)).convert("RGBA"); s = int(.128 * px); z = seal(max(256, s), "#d9d9d6").resize((s, int(s * 1.0)), Image.LANCZOS); im.alpha_composite(z, (w // 2 - s // 2, int(h * .258) - s // 2)); img[y0:y1, x0:x1] = np.asarray(im.convert("RGB"), np.float32) / 255
+    x0, y0, x1, y1 = box("pan"); img[y0:y1, x0:x1] = cloth(y1 - y0, x1 - x0, px)
+    x0, y0, x1, y1 = box("shell"); h, w = y1 - y0, x1 - x0; yy, xx = np.mgrid[0:h, 0:w]; sx, sy = xx / w, yy / h; c = leather(h, w) * 1.15; k = 27; hole = np.hypot((sx * k + (np.floor(sy * k * h / w) % 2) * .5) % 1 - .5, (sy * k * h / w) % 1 - .5) < .22; hole &= (sy > .24) & (sy < .70) & (np.abs(sx - .5) < .40); fr = np.minimum(np.minimum(sy - .205, .735 - sy), .43 - np.abs(sx - .5))
+    c *= (1 - .55 * edge(fr, .010))[..., None]; c[hole] = S("#040405"); im = Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(im); lw, lh = int(.115 * w), int(.075 * h); cx, cy = w // 2, int(.095 * h); d.rounded_rectangle((cx - lw // 2, cy - lh // 2, cx + lw // 2, cy + lh // 2), lh // 4, fill="#d8dbe2")
+    d.text((cx + lw * .08, cy), "RODWIN", font=font(max(6, int(lh * .42)), serif=True), fill="#2b3a7a", anchor="mm"); img[y0:y1, x0:x1] = np.asarray(im, np.float32) / 255
+    x0, y0, x1, y1 = box("rear"); h, w = y1 - y0, x1 - x0; yy, xx = np.mgrid[0:h, 0:w]; sx, sy = xx / w, yy / h; c = leather(h, w) * (.95 + .10 * (np.sin(sy * 150) > .3) * (sy > .22))[..., None]; c *= (1 - .5 * edge(sy - .19, .008))[..., None]; c[(np.abs(sx - .5) < .055) & (np.abs(sy - .27) < .022)] = S("#c9ccd2"); img[y0:y1, x0:x1] = c
+    x0, y0, x1, y1 = box("cloth"); img[y0:y1, x0:x1] = cloth(y1 - y0, x1 - x0, px); return img
+
+
+SIGN = {}                  # name -> rectangle in the sheet of signs
+
+
+def tex_signs(n=1024):
+    """One sheet for everything that carries letters or emblems."""
+    im = Image.new("RGBA", (n, n), "#20242a"); d = ImageDraw.Draw(im); x = y = row = 0
+
+    def put(name, w, h, paint):
+        nonlocal x, y, row
+        if x + w > n: x, y, row = 0, y + row + 4, 0
+        t = Image.new("RGBA", (w * 2, h * 2), (0, 0, 0, 255)); paint(ImageDraw.Draw(t), t, w * 2, h * 2); im.paste(t.resize((w, h), Image.LANCZOS), (x, y)); SIGN[name] = ((x + .5) / n, (y + .5) / n, (x + w - .5) / n, (y + h - .5) / n); x += w + 4; row = max(row, h)
+
+    def board(bg, fg, *lines, rim=None):
+        def paint(q, t, w, h):
+            q.rectangle((0, 0, w, h), fill=bg)
+            if rim: q.rectangle((4, 4, w - 5, h - 5), outline=rim, width=4)
+            for text, size, v in lines:
+                f = font(int(size * h)); k = min(1, .88 * w / q.textlength(text, font=f)); q.text((w / 2, v * h), text, font=font(int(size * h * k)), fill=fg, anchor="mm")
+        return paint
+    put("seal", 384, 384, lambda q, t, w, h: (q.rectangle((0, 0, w, h), fill="#e9e6df"), t.alpha_composite(seal(w, "#e9e6df"))))
+    put("exit", 192, 96, board("#0b8f45", "#d8ffe6", ("EXIT", .72, .52))); put("emergency", 192, 128, board("#8f1d24", "#ffe9e2", ("EMERGENCY", .26, .24), ("EXIT", .52, .64), rim="#5c1015"))
+    put("main", 192, 128, board("#0a7d3b", "#c9ffd9", ("MAIN", .34, .30), ("ENTRANCE", .34, .68))); put("balcony", 192, 128, board("#0a7d3b", "#c9ffd9", ("BALCONY", .34, .30), ("ENTRANCE", .34, .68)))
+    put("clock", 192, 64, board("#14080a", "#ff3b2a", ("15:03:00", .80, .52))); put("sockets", 192, 64, lambda q, t, w, h: (q.rectangle((0, 0, w, h), fill="#1f3f9c"), [q.rounded_rectangle((w * (i / 3 + .03), h * .12, w * (i / 3 + .30), h * .88), 8, fill="#e8e6df", outline="#a9a69c", width=3) for i in range(3)], [q.ellipse((w * (i / 3 + a) - 6, h * .5 - 6, w * (i / 3 + a) + 6, h * .5 + 6), fill="#6d6a62") for i in range(3) for a in (.11, .22)]))
+    put("ph", 256, 128, lambda q, t, w, h: (q.rectangle((0, 0, w, h // 2), fill="#1238a0"), q.rectangle((0, h // 2, w, h), fill="#c8142c"), q.polygon([(0, 0), (h * .87, h / 2), (0, h)], fill="#f4f1e6"), [q.line((h * .29, h / 2, h * .29 + h * .23 * cos(a * pi / 4), h / 2 + h * .23 * sin(a * pi / 4)), fill="#eab02c", width=9) for a in range(8)], q.ellipse((h * .19, h * .4, h * .39, h * .6), fill="#eab02c")))
+    put("neu", 256, 128, lambda q, t, w, h: (q.rectangle((0, 0, w // 3, h), fill="#13793f"), q.rectangle((w // 3, 0, 2 * w // 3, h), fill="#f4f2ec"), q.rectangle((2 * w // 3, 0, w, h), fill="#c4202c"), t.alpha_composite(seal(int(h * .62)), (int(w / 2 - h * .31), int(h * .19)))))
+    put("booth", 256, 128, lambda q, t, w, h: [q.rectangle((0, h * a, w, h * b), fill=c) for a, b, c in ((0, 1, "#17130f"), (.03, .22, "#a4a6d2"), (.22, .60, "#566a74"), (.69, .75, "#5f504e"), (.75, .82, "#e2a78f"), (.82, .96, "#b3bdc6"))]); put("switch", 64, 96, lambda q, t, w, h: (q.rounded_rectangle((0, 0, w - 1, h - 1), 10, fill="#e9e6dd"), q.rounded_rectangle((w * .32, h * .3, w * .68, h * .7), 6, fill="#f8f7f2", outline="#b9b6ab", width=3)))
+    return np.asarray(im.convert("RGB"), np.float32) / 255
+
+
+def tex_screen(w=1024, h=584):
+    """The LED wall as in the forum of January 2018."""
+    yy, xx = np.mgrid[0:h, 0:w]; u, v = xx / w, yy / h; c = mix(S("#0b3f9e"), S("#1fd0dc"), np.clip(.15 + .95 * u - .25 * v + .10 * np.sin(u * 5 + v * 3), 0, 1)); d1 = np.clip((u + v * .55 - .62) * 5, 0, 1) * np.clip((1.05 - u - v * .55) * 5, 0, 1); c = mix(c, S("#8ff4ee"), .42 * d1); c = mix(c, S("#062a72"), .55 * np.clip((v * 1.1 - u - .05) * 3, 0, 1))
+    im = Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(im); L = int(.09 * w)
+    d.text((L, .235 * h), "THE", font=font(int(.115 * h)), fill="white", anchor="ls"); d.rectangle((L, .262 * h, .60 * w, .272 * h), fill="white"); d.text((L - 4, .465 * h), "FORUM", font=font(int(.235 * h)), fill="white", anchor="ls"); d.rectangle((L, .495 * h, .28 * w, .503 * h), fill="white")
+    d.text((.60 * w, .512 * h), "Where Visions and Ideas are Shared", font=font(int(.032 * h)), fill="#dff", anchor="rm"); d.text((.345 * w, .605 * h), "BROADCAST", font=font(int(.082 * h), serif=True), fill="white", anchor="mm"); d.text((.345 * w, .690 * h), "JOURNALISM FORUM", font=font(int(.070 * h), serif=True), fill="white", anchor="mm")
+    a = np.asarray(im, np.float32) / 255; k = w // 32; a[:, ::k] *= .93; a[::k] *= .93; return a
+
+
+# ------------------------------------------------------------------ mesh builder
 class Part:
-    def __init__(self):
-        self.v, self.f, self.uv, self.t = [], [], [], []
+    def __init__(self): self.v, self.f, self.uv, self.t, self.c = [], [], [], [], []          # c: chart number and place in it, for the light map
 
 
-PARTS = {}
+PARTS, CHARTS, LAMPS, GROUP = {}, [], [], ["hall"]
 
 
-def part(mat):
-    return PARTS.setdefault(mat, Part())
+class fine:
+    """Small things keep their light in the vertices instead of the light map."""
+    def __enter__(self): self.old = GROUP[0]; GROUP[0] = "hall_d"
+    def __exit__(self, *_): GROUP[0] = self.old
 
 
-def add(p, verts, faces, uvs, tint=(1, 1, 1)):
-    if isinstance(p, str):
-        p = part(p)
-    o = len(p.v)
-    p.v += [tuple(map(float, q)) for q in verts]
-    p.uv += [tuple(map(float, q)) for q in uvs]
-    p.t += list(tint) if isinstance(tint, list) else [tint] * len(verts)
-    p.f += [tuple(o + i for i in f) for f in faces]
+def add(mat, V, F, U, tint=WHITE, C=None):
+    g = GROUP[0] if C is not None and not mat.startswith(("LAMP", "GLASS", "screen")) else "hall_d"; p = PARTS.setdefault((g, mat), Part()); o = len(p.v)
+    p.v += [tuple(map(float, q)) for q in V]; p.uv += [tuple(map(float, q)) for q in U]; p.t += list(tint) if isinstance(tint, list) else [tint] * len(V); p.c += C if g == "hall" else [(-1, 0, 0)] * len(V); p.f += [tuple(o + i for i in f) for f in F]
 
 
-def surf(p, f, nu, nv, face, uv=None, tint=(1, 1, 1)):
-    """Grid patch f(u,v). `face` is the rough direction the front should look at."""
-    P = [Vector(f(i / nu, j / nv)) for j in range(nv + 1) for i in range(nu + 1)]
-    w = nu + 1
-    F = [(j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i) for j in range(nv) for i in range(nu)]
-    n = Vector((0, 0, 0))
-    m = F[len(F) // 2 + (nu // 2 if nv > 1 else 0) if len(F) > 1 else 0]
-    n = (P[m[2]] - P[m[0]]).cross(P[m[3]] - P[m[1]])
-    d = Vector(face(P[m[0]]) if callable(face) else face)
-    if n.dot(d) < 0:
-        F = [q[::-1] for q in F]
-    U = [uv(q, i % w / nu, i // w / nv) if uv else (0, 0) for i, q in enumerate(P)]
-    add(p, P, F, U, tint)
+def surf(mat, f, nu, nv, face, tex=1.0, tint=WHITE, dens=1.0, uv=None):
+    """Grid patch f(u, v). `face` is the rough direction the front looks to. The patch gets a rectangle of its own in the light map; its
+    texture runs along the patch in metres / tex, unless `uv` says otherwise."""
+    w = nu + 1; P = [Vector(f(i / nu, j / nv)) for j in range(nv + 1) for i in range(w)]; F = [(j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i) for j in range(nv) for i in range(nu)]
+    m = F[(nv // 2) * nu + nu // 2]; n = (P[m[2]] - P[m[0]]).cross(P[m[3]] - P[m[1]]); d = Vector(face(P[m[0]]) if callable(face) else face)
+    if n.dot(d) < 0: F = [q[::-1] for q in F]
+    a, b = [0.0], [0.0]; r, c = (nv // 2) * w, nu // 2
+    for i in range(nu): a.append(a[-1] + max((P[r + i + 1] - P[r + i]).length, (P[i + 1] - P[i]).length * .5, 1e-6))
+    for j in range(nv): b.append(b[-1] + max((P[(j + 1) * w + c] - P[j * w + c]).length, 1e-6))
+    U = [uv(P[j * w + i], a[i], b[j]) if uv else (a[i] / tex, b[j] / tex) for j in range(nv + 1) for i in range(w)]
+    if callable(tint): tint = [tint(P[j * w + i], a[i], b[j]) for j in range(nv + 1) for i in range(w)]
+    k = len(CHARTS); C = [(k, a[i] / a[-1], b[j] / b[-1]) for j in range(nv + 1) for i in range(w)]
+    if GROUP[0] == "hall" and not mat.startswith(("LAMP", "GLASS", "screen")): CHARTS.append((a[-1] * dens, b[-1] * dens))
+    add(mat, P, F, U, tint, C)
 
 
-def box(p, x0, x1, y0, y1, z0, z1, faces="xXyYzZ", tint=(1, 1, 1), scale=1., seg=1.0, flip=False):
-    """Axis box; every face is its own subdivided patch. flip turns the texture 90 degrees."""
+def quad(mat, a, b, c, d, face, **k):
+    """Four corners in order: a to b runs along the texture's u, a to d along v."""
+    a, b, c, d = map(Vector, (a, b, c, d)); surf(mat, lambda u, v: (a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + c * u) * v, 1, 1, face, **k)
+
+
+def poly(mat, P, face, tex=1.0, tint=WHITE, dens=1.0, uv=None, along=None):
+    """Flat convex polygon."""
+    P = [Vector(p) for p in P]; n = Vector((0, 0, 0))
+    for i in range(1, len(P) - 1): n += (P[i] - P[0]).cross(P[i + 1] - P[0])
+    if n.dot(Vector(face)) < 0: P = P[::-1]; n = -n
+    n.normalize(); e = (Vector(along) if along else max((P[(i + 1) % len(P)] - P[i] for i in range(len(P))), key=lambda q: q.length)).normalized(); g = n.cross(e); a, b = [p.dot(e) for p in P], [p.dot(g) for p in P]
+    w, h = max(max(a) - min(a), 1e-3), max(max(b) - min(b), 1e-3); k = len(CHARTS); C = [(k, (x - min(a)) / w, (y - min(b)) / h) for x, y in zip(a, b)]
+    if GROUP[0] == "hall" and not mat.startswith(("LAMP", "GLASS", "screen")): CHARTS.append((w * dens, h * dens))
+    add(mat, P, [tuple(range(len(P)))], [uv(p) if uv else (x / tex, y / tex) for p, x, y in zip(P, a, b)], tint, C)
+
+
+def box(mat, x0, x1, y0, y1, z0, z1, faces="xXyYzZ", **k):
+    """Axis box; faces named in capitals look to the positive side. The texture runs along the longer edge."""
+    x0, x1, y0, y1, z0, z1 = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1), min(z0, z1), max(z0, z1); X, Y, Z = (x1 - x0, 0, 0), (0, y1 - y0, 0), (0, 0, z1 - z0)
+
     def go(o, a, b, n):
-        la, lb = Vector(a).length, Vector(b).length
         o, a, b = Vector(o), Vector(a), Vector(b)
-        ax = max(range(3), key=lambda k: abs(a[k]))
-        bx = max(range(3), key=lambda k: abs(b[k]))
-        uvf = (lambda q, u, v: (q[bx] / scale, q[ax] / scale)) if flip else (lambda q, u, v: (q[ax] / scale, q[bx] / scale))
-        surf(p, lambda u, v: o + a * u + b * v, max(1, round(la / seg)), max(1, round(lb / seg)), n, uvf, tint)
-    dx, dy, dz = (x1 - x0, 0, 0), (0, y1 - y0, 0), (0, 0, z1 - z0)
-    if "x" in faces: go((x0, y0, z0), dy, dz, (-1, 0, 0))
-    if "X" in faces: go((x1, y0, z0), dy, dz, (1, 0, 0))
-    if "y" in faces: go((x0, y0, z0), dx, dz, (0, -1, 0))
-    if "Y" in faces: go((x0, y1, z0), dx, dz, (0, 1, 0))
-    if "z" in faces: go((x0, y0, z0), dx, dy, (0, 0, -1))
-    if "Z" in faces: go((x0, y0, z1), dx, dy, (0, 0, 1))
+        if b.length > a.length and k.get("turn", True): a, b = b, a
+        surf(mat, lambda u, v: o + a * u + b * v, 1, 1, n, **{q: w for q, w in k.items() if q != "turn"})
+    if "x" in faces: go((x0, y0, z0), Y, Z, (-1, 0, 0))
+    if "X" in faces: go((x1, y0, z0), Y, Z, (1, 0, 0))
+    if "y" in faces: go((x0, y0, z0), X, Z, (0, -1, 0))
+    if "Y" in faces: go((x0, y1, z0), X, Z, (0, 1, 0))
+    if "z" in faces: go((x0, y0, z0), X, Y, (0, 0, -1))
+    if "Z" in faces: go((x0, y0, z1), X, Y, (0, 0, 1))
 
 
-def prism(p, poly, z0, z1, scale=1., tint=(1, 1, 1), nz=1, caps="zZ", closed=True, u0=0.):
-    """Extruded counter-clockwise polygon, faceted sides."""
-    n = len(poly)
-    u = u0
-    for i in range(n if closed else n - 1):
-        a, b = Vector((*poly[i], 0)), Vector((*poly[(i + 1) % n], 0))
-        L = (b - a).length
-        out = Vector((b.y - a.y, a.x - b.x, 0))
-        uu = u
-        surf(p, lambda s, t: (a + (b - a) * s) + Vector((0, 0, z0 + (z1 - z0) * t)),
-             max(1, round(L / 1.2)), nz, out, lambda q, s, t: ((uu + L * s) / scale, q[2] / scale), tint)
-        u += L
-    for k, z, d in (("z", z0, -1), ("Z", z1, 1)):
-        if k in caps:
-            f = tuple(range(n)) if d > 0 else tuple(reversed(range(n)))
-            add(p, [(*q, z) for q in poly], [f], [(q[0] / scale, q[1] / scale) for q in poly], tint)
+def obox(mat, c, u, L, D, z0, z1, faces="aAbBzZ", **k):
+    """Box standing on a line: from the point c along the unit direction u for L metres, D deep to its left, or to its right for a negative D."""
+    ux, uy = u; n = (-uy, ux) if D > 0 else (uy, -ux); D = abs(D); p = lambda a, b, z: (c[0] + ux * a + n[0] * b, c[1] + uy * a + n[1] * b, z)
+    if "b" in faces: quad(mat, p(0, 0, z0), p(L, 0, z0), p(L, 0, z1), p(0, 0, z1), (-n[0], -n[1], 0), **k)
+    if "B" in faces: quad(mat, p(0, D, z0), p(L, D, z0), p(L, D, z1), p(0, D, z1), (n[0], n[1], 0), **k)
+    if "a" in faces: quad(mat, p(0, 0, z0), p(0, D, z0), p(0, D, z1), p(0, 0, z1), (-ux, -uy, 0), **k)
+    if "A" in faces: quad(mat, p(L, 0, z0), p(L, D, z0), p(L, D, z1), p(L, 0, z1), (ux, uy, 0), **k)
+    if "z" in faces: quad(mat, p(0, 0, z0), p(L, 0, z0), p(L, D, z0), p(0, D, z0), (0, 0, -1), **k)
+    if "Z" in faces: quad(mat, p(0, 0, z1), p(L, 0, z1), p(L, D, z1), p(0, D, z1), (0, 0, 1), **k)
 
 
-def cyl(p, c, r, z0, z1, n=10, tint=(1, 1, 1), r1=None, caps="zZ", scale=1.):
-    r1 = r if r1 is None else r1
-    surf(p, lambda u, v: (c[0] + (r + (r1 - r) * v) * math.cos(2 * math.pi * u),
-                          c[1] + (r + (r1 - r) * v) * math.sin(2 * math.pi * u), z0 + (z1 - z0) * v),
-         n, 1, lambda q: (q[0] - c[0], q[1] - c[1], 0), lambda q, u, v: (u, q[2] / scale), tint)
-    for k, z, rr, d in (("z", z0, r, -1), ("Z", z1, r1, 1)):
-        if k in caps:
-            P = [(c[0] + rr * math.cos(2 * math.pi * i / n), c[1] + rr * math.sin(2 * math.pi * i / n), z) for i in range(n)]
-            add(p, P, [tuple(range(n)) if d > 0 else tuple(reversed(range(n)))], [(q[0], q[1]) for q in P], tint)
+def ring(n, r=1.0, a=0.0): return [(r * cos(2 * pi * i / n + a), r * sin(2 * pi * i / n + a)) for i in range(n)]
 
 
-def tube(p, pts, r, n=8, tint=(1, 1, 1), caps=True):
+def cyl(mat, c, r, z0, z1, n=12, tint=WHITE, r1=None, caps="zZ"):
+    r1 = r if r1 is None else r1; V = [(c[0] + q * x, c[1] + q * y, z) for q, z in ((r, z0), (r1, z1)) for x, y in ring(n)]; add(mat, V, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], [(i % n / n * 3, z) for z in (z0, z1) for i in range(n)], tint)
+    if "z" in caps and r > .002: add(mat, V[:n], [tuple(range(n))[::-1]], [(x, y) for x, y in ring(n, r)], tint)
+    if "Z" in caps and r1 > .002: add(mat, V[n:], [tuple(range(n))], [(x, y) for x, y in ring(n, r1)], tint)
+
+
+def tube(mat, pts, r, n=8, tint=WHITE, caps=True):
     """Round bar through a list of points."""
-    pts = [Vector(q) for q in pts]
-    V, F = [], []
+    pts = [Vector(q) for q in pts]; V, F = [], []
     for i, q in enumerate(pts):
-        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
-        a = d.cross(Vector((0, 0, 1)) if abs(d.z) < .9 else Vector((1, 0, 0))).normalized()
-        b = d.cross(a)
-        V += [q + (a * math.cos(2 * math.pi * k / n) + b * math.sin(2 * math.pi * k / n)) * r for k in range(n)]
-    for i in range(len(pts) - 1):
-        for k in range(n):
-            F.append((i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k))
-    if caps:
-        F += [tuple(reversed(range(n))), tuple(range(len(V) - n, len(V)))]
-    add(p, V, F, [(0, 0)] * len(V), tint)
+        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized(); a = d.cross(Vector((0, 0, 1)) if abs(d.z) < .9 else Vector((1, 0, 0))).normalized(); b = d.cross(a); V += [q + (a * x + b * y) * r for x, y in ring(n)]
+    for i in range(len(pts) - 1): F += [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for k in range(n)]
+    if caps: F += [tuple(range(n))[::-1], tuple(range(len(V) - n, len(V)))]
+    add(mat, V, F, [(0, 0)] * len(V), tint)
 
 
-FONT = None
-for cand in ("/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf",
-             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"):
-    if os.path.exists(cand):
-        FONT = bpy.data.fonts.load(cand)
-        break
+def disc(mat, c, r, n, facing, tint=WHITE, a=0.0):
+    """Flat round plate, `facing` a direction."""
+    d = Vector(facing).normalized(); e = d.cross(Vector((0, 0, 1)) if abs(d.z) < .9 else Vector((1, 0, 0))).normalized(); g = d.cross(e); add(mat, [Vector(c) + (e * x + g * y) * r for x, y in ring(n, a=a)], [tuple(range(n))], ring(n, .5), tint)
 
 
-def text(p, s, width, depth, loc, facing, tint=(1, 1, 1), res=2, height=None, grow=0.):
-    """Extruded lettering centred on loc, scaled to a width. facing: 'y' '-y' 'x' '-x'."""
-    cu = bpy.data.curves.new("t", "FONT")
-    cu.body, cu.align_x, cu.align_y = s, "CENTER", "CENTER"
-    if FONT:
-        cu.font = FONT
-    cu.extrude, cu.resolution_u, cu.offset = .5, res, grow
-    ob = bpy.data.objects.new("t", cu)
-    bpy.context.scene.collection.objects.link(ob)
-    bpy.context.view_layer.update()
-    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    xs = [v.co.x for v in me.vertices]
-    ys = [v.co.y for v in me.vertices]
-    k = width / (max(xs) - min(xs))
-    ky = height / (max(ys) - min(ys)) if height else k
-    cy, cx = (max(ys) + min(ys)) / 2, (max(xs) + min(xs)) / 2
-    R = Matrix.Rotation({"-y": 0, "x": math.pi / 2, "y": math.pi, "-x": -math.pi / 2}[facing], 4, "Z") @ \
-        Matrix.Rotation(math.pi / 2, 4, "X")
-    V = [Vector(loc) + R @ Vector(((v.co.x - cx) * k, (v.co.y - cy) * ky, v.co.z * depth)) for v in me.vertices]
-    add(p, V, [tuple(q.vertices) for q in me.polygons], [(0, 0)] * len(V), tint)
-    bpy.data.objects.remove(ob)
-    bpy.data.meshes.remove(me)
+def sign(name, c, u, w, h, face):
+    """A picture from the sheet of signs: centre c, reading direction u, size w x h."""
+    x0, y0, x1, y1 = SIGN[name]; c, u, z = Vector(c), Vector(u), Vector((0, 0, 1)); mat = "LAMP_sign" if name in ("exit", "main", "balcony", "clock") else "signs"
+    V = [c - u * w / 2 - z * h / 2, c + u * w / 2 - z * h / 2, c + u * w / 2 + z * h / 2, c - u * w / 2 + z * h / 2]; f = (0, 1, 2, 3) if (V[1] - V[0]).cross(V[3] - V[0]).dot(Vector(face)) > 0 else (3, 2, 1, 0); add(mat, V, [f], [(x0, 1 - y1), (x1, 1 - y1), (x1, 1 - y0), (x0, 1 - y0)])
 
 
-def to_object(name, p, mat, sharp=35):
-    me = bpy.data.meshes.new(name)
-    me.from_pydata(p.v, [], p.f)
-    uv = me.uv_layers.new(name="UVMap")
-    li = np.empty(len(me.loops), np.int32)
-    me.loops.foreach_get("vertex_index", li)
-    uv.data.foreach_set("uv", np.asarray(p.uv, np.float32)[li].ravel())
-    for nm in ("Tint", "Col"):
-        a = me.color_attributes.new(nm, "FLOAT_COLOR", "POINT")
-        a.data.foreach_set("color", np.c_[np.asarray(p.t, np.float32), np.ones(len(p.v))].astype(np.float32).ravel())
-    me.color_attributes.active_color_name = "Col"
-    me.color_attributes.render_color_index = me.color_attributes.find("Col")
-    me.materials.append(MAT[mat])
-    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
-    me.set_sharp_from_angle(angle=math.radians(sharp))
-    ob = bpy.data.objects.new(name, me)
-    bpy.context.scene.collection.objects.link(ob)
-    return ob
+def letters(mat, s, width, height, depth, c, tint=WHITE, res=2):
+    """Extruded capitals centred on c on a wall that faces the entrance (towards -y)."""
+    cu = bpy.data.curves.new("t", "FONT"); cu.body, cu.align_x, cu.align_y = s, "CENTER", "CENTER"; cu.font = bpy.data.fonts.load(next(f for f in ("/usr/share/fonts/opentype/inter/Inter-Bold.otf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf") if os.path.exists(f))); cu.extrude, cu.resolution_u = .5, res
+    ob = bpy.data.objects.new("t", cu); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); v = np.array([q.co for q in me.vertices]); lo, hi = v.min(0), v.max(0); m = (lo + hi) / 2
+    V = [(c[0] + (x - m[0]) * width / (hi[0] - lo[0]), c[1] - z * depth, c[2] + (y - m[1]) * height / (hi[1] - lo[1])) for x, y, z in v]; add(mat, V, [tuple(q.vertices) for q in me.polygons], [(0, 0)] * len(V), tint); bpy.data.objects.remove(ob); bpy.data.meshes.remove(me)
 
 
-# ---------------------------------------------------------------- colours
-GREY = srgb("#b9b3a8")
-TAUPE = srgb("#a39483")
-WHITE = srgb("#e9e8e6")
-BLUE = srgb("#1c1f94")
-PALE = srgb("#9fb0c4")
-CREAM = srgb("#b3a482")
-DARK = srgb("#17171b")
-TRIM = srgb("#7a4a26")
-TEAL = srgb("#1d5a63")
-CRIMSON = srgb("#8a1238")
-STEEL = srgb("#c9ccd0")
-GOLD = srgb("#d9a441")
-LIGHTS = []        # (x, y, z, watts, rgb, size)
+# ------------------------------------------------------------------ lamps
+WARM, COOL, VIOLET, BLUE_L, PEACH, DAY = (1., .70, .40), (.93, .96, 1.), (.46, .10, 1.), (.42, .10, 1.), (1., .52, .30), (.95, .98, 1.)
 
 
-def downlight(x, y, z, w=55, col=(1, .95, .87), r=.115):
-    cyl("LAMP_white", (x, y), r, z - .012, z - .004, 10, caps="z")
-    surf("paint", lambda u, v: (x + (r + .035 * v) * math.cos(2 * math.pi * u),
-                                y + (r + .035 * v) * math.sin(2 * math.pi * u), z - .014 + .010 * v),
-         10, 1, (0, 0, -1), tint=WHITE)
-    LIGHTS.append((x, y, z - .03, w, col, r * 1.8))
+def lamp(p, d, w, color=COOL, size=.15, size_y=None, spread=170):
+    """Area lamp at p that shines along d: a disc, or a strip of size x size_y along the horizontal or, for walls, upright."""
+    LAMPS.append((tuple(p), tuple(d), w, color, size, size_y, spread, None))
 
 
-def slat_panel(o, t, n, w, z0, z1, d=PANEL_D, ch=.26, cap=True):
-    """Faceted slatted pilaster with a stepped timber cap, standing on a wall."""
-    o, t, n = Vector((*o, 0)), Vector((*t, 0)), Vector((*n, 0))
-    def poly(e):
-        pts = [o - t * e, o + t * ch * .9 + n * (d + e) - t * e * .5, o + t * (w - ch * .9) + n * (d + e) + t * e * .5, o + t * (w + e)]
-        q = [(a.x, a.y) for a in pts]
-        area = sum(q[i][0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * q[i][1] for i in range(4))
-        return q if area > 0 else q[::-1]
-    q = poly(0)
-    # keep only the three visible sides (drop the one lying on the wall)
-    wall = {(round(o.x, 4), round(o.y, 4)), (round((o + t * w).x, 4), round((o + t * w).y, 4))}
-    k = next(i for i in range(4) if {tuple(round(c, 4) for c in q[i]), tuple(round(c, 4) for c in q[(i + 1) % 4])} == wall)
-    vis = [q[(k + 1 + i) % 4] for i in range(4)]
-    prism("slats", vis, z0, z1, 1.28, nz=max(2, round((z1 - z0) / .8)), caps="", closed=False, u0=random.choice((0, .32, .64)))
+def strip(a, b, d, w, color, width=.02, spread=170):
+    """Light strip from a to b that shines along d; w is watts per metre."""
+    a, b = Vector(a), Vector(b); LAMPS.append((tuple((a + b) / 2), tuple(d), w * (b - a).length, color, (b - a).length, width, spread, tuple((b - a).normalized())))
+
+
+def downlight(x, y, z, w=30, r=.085, color=COOL, n=(0, 0, -1), spread=140):
+    n = Vector(n); disc("LAMP_white", Vector((x, y, z)) + n * .010, r, 14, n); d = Vector(n).normalized(); e = d.cross(Vector((0, 1, 0))).normalized(); g = d.cross(e); c = Vector((x, y, z)) + n * .012
+    V = [c + (e * a + g * b) * q for q in (r, r * 1.32) for a, b in ring(14)]; F = [(i, (i + 1) % 14, 14 + (i + 1) % 14, 14 + i) for i in range(14)]; m = (Vector(V[1]) - Vector(V[0])).cross(Vector(V[15]) - Vector(V[0]))
+    add("paint", V, F if m.dot(n) > 0 else [f[::-1] for f in F], [(0, 0)] * 28, CEILING); lamp((x, y, z - .03), n, w, color, r * 2, spread=spread)
+
+
+# ------------------------------------------------------------------ wall panels
+GROOVE = .032
+SIDE = 36 * pi / 180
+STRIPES = {"T": [("L", 2), ("D", 9), ("L", 16), ("D", 9), ("L", 3)], "T4": [("M", 1), ("L", 11), ("X", 14), ("L", 10), ("M", 3)], "B": [("L", 2), ("D", 7), ("L", 2), ("L", 5), ("M", 6), ("L", 5), ("L", 2), ("D", 5), ("L", 3)],
+           "C": [("L", 6), ("D", 10), ("L", 6)], "P": [("L", 7), ("D", 9), ("L", 7)], "E": [("D", 4)]}
+
+
+def profile(L, wide, d=.05):
+    """Plan of a panel: short returns at both ends, two facets turned by 36 degrees, a flat front. Points (along, out)."""
+    f = .29 if wide else min(.13, L * .19); e = .012; a = f * cos(SIDE); return [(e, 0), (e, d), (e + a, d + f * sin(SIDE)), (L - e - a, d + f * sin(SIDE)), (L - e, d), (L - e, 0)]
+
+
+def panel(p, q, z0, z1, kind, cap=True, flip=False, n=None, skirt=True, lamps=True):
+    """Slatted panel between the plan points p and q. The room lies to the side of n. z0 may differ at both ends (sloping floor)."""
+    p, q = Vector((*p, 0)), Vector((*q, 0)); t = (q - p).normalized(); L = (q - p).length; nn = Vector((-t.y, t.x, 0)); nn = nn if n is None or nn.dot(Vector((*n, 0))) > 0 else -nn; wide = kind in "BT4T"; C = TAN if kind in ("T", "T4") else BROWN; capc = CAP_T if kind in ("T", "T4") else CAP_B
+    za, zb = z0 if isinstance(z0, tuple) else (z0, z0); P = profile(L, wide); at = lambda a, o, g=0.0: p + t * a + nn * o; top = z1 - (.24 if cap else 0); foot = .12 if skirt else 0.0
+    S_ = STRIPES[kind]; S_ = S_[::-1] if flip else S_; run = [0.0]
+    for a, b in zip(P, P[1:]): run.append(run[-1] + math.dist(a, b))
+    total = run[-1]; k = total / sum(w for _, w in S_); marks, c = [0.0], 0
+    for _, w in S_: c += w; marks.append(c * k)
+    color = lambda s: lin("#9d7e5b") if s == "X" else C[s]; off = rnd.random() * 1.28; hue = rnd.uniform(.94, 1.06)
+    cuts = sorted({round(v, 5) for v in marks + run}); point = lambda s: next((Vector(P[i]).lerp(Vector(P[i + 1]), (s - run[i]) / max(run[i + 1] - run[i], 1e-6)) for i in range(len(P) - 1) if s <= run[i + 1] + 1e-6), Vector(P[-1]))
+    for s0, s1 in zip(cuts, cuts[1:]):
+        if s1 - s0 < 2e-3: continue
+        a, b = point(s0), point(s1); col = tuple(v * hue for v in color(S_[max(0, sum(1 for m in marks[1:-1] if m <= s0 + 1e-4))][0])); A, B = at(a.x, a.y), at(b.x, b.y); d = nn * (b.x - a.x) - t * (b.y - a.y); fa, fb = za + (zb - za) * a.x / L + foot, za + (zb - za) * b.x / L + foot
+        quad("slats", (A.x, A.y, fa), (B.x, B.y, fb), (B.x, B.y, top), (A.x, A.y, top), d, tint=col, dens=.8, uv=lambda r, u, v, s0=s0: ((off + s0 + u) / 1.28, r.z / 1.28))
+
+    def mould(o, lo, hi, tint, caps, slope=0.0):
+        """The panel's outline, o larger, as a moulding. `slope` is the rise of the floor along the panel."""
+        g = [(P[0][0] - o, 0), (P[1][0] - o, P[1][1] + o * .5), (P[2][0] - o * .3, P[2][1] + o), (P[3][0] + o * .3, P[3][1] + o), (P[4][0] + o, P[4][1] + o * .5), (P[5][0] + o, 0)]; R = [at(*c) for c in g]
+        for (ga, a), (gb, b) in zip(zip(g, R), list(zip(g, R))[1:]):
+            d = nn * (gb[0] - ga[0]) - t * (gb[1] - ga[1]); ea, eb = slope * ga[0] / L, slope * gb[0] / L; quad("wood", (a.x, a.y, lo + ea), (b.x, b.y, lo + eb), (b.x, b.y, hi + eb), (a.x, a.y, hi + ea), d, tint=tint, dens=.7, tex=1.2)
+        for z, d in ((lo, -1), (hi, 1)):
+            if ("z" if d < 0 else "Z") in caps: poly("wood", [(c.x, c.y, z) for c in R], (0, 0, d), tint=tint, dens=.6, tex=1.2)
+    if skirt: mould(.012, za, za + foot, WOOD, "", zb - za)
     if cap:
-        prism("wood", poly(.03), z1 - .02, z1 + .07, 1.6, tint=(.8, .74, .7))
-        prism("wood", poly(.065), z1 + .07, z1 + .15, 1.6, tint=(.95, .9, .85))
-    prism("wood", poly(.02), z0 - .02, z0 + .14, 1.6, tint=(.5, .42, .38), caps="Z")
+        mould(.016, top - .005, top + .030, capc, "z"); mould(.006, top + .030, top + .040, WOOD_D, ""); mould(.028, top + .040, top + .066, capc, "z"); mould(.016, top + .066, top + .076, WOOD_D, ""); mould(.046, top + .076, z1, capc, "zZ")
+        if lamps:                                                      # small lamps on the cap throw fans of light on the wall above
+            for a in ((.27, .73) if wide else (.5,)):
+                c = at(L * a, .10); disc("LAMP_white", (c.x, c.y, z1 + .012), .028, 10, (0, 0, 1)); lamp((c.x, c.y, z1 + .03), Vector((0, 0, 1)) - nn * .40, 2.2, (.90, .88, 1.), .05, spread=120)
+    return at
 
 
-def glow(o, t, n, w, z0, z1):
-    """LED-lit recess between two panels."""
-    o, t, n = Vector((*o, 0)), Vector((*t, 0)), Vector((*n, 0))
-    surf("glow", lambda u, v: o + t * w * u + n * .012 + Vector((0, 0, z0 + (z1 - z0) * v)), 1,
-         max(1, round((z1 - z0) / 1.6)), n, lambda q, u, v: (.02 + .96 * u, v))
+def recess(a, b, z0, z1, n, w=6.0, both=True, inset=.05, d=.045):
+    """Blue light strips hidden behind the edges of two neighbouring panels; a and b are the plan points where the wall is open."""
+    a, b, n = Vector((*a, 0)), Vector((*b, 0)), Vector((*n, 0)).normalized(); t = (b - a).normalized()
+    for p, s in ((a, 1), (b, -1)) if both else ((a, 1),):
+        c = p + t * s * inset + n * d; strip((c.x, c.y, z0 + .1), (c.x, c.y, z1), t * s - n * .55, w, VIOLET, .02)
 
 
-def exit_sign(loc, facing, s="EXIT", mat="LAMP_red", w=.34):
-    x, y, z = loc
-    ax = facing[-1]
-    sg = -1 if facing[0] == "-" else 1
-    hw = w * .72
-    if ax == "x":
-        box("paint", min(x, x + sg * .05), max(x, x + sg * .05), y - hw, y + hw, z - .12, z + .12, tint=GREY)
-        surf(mat, lambda u, v: (x + sg * .052, y - hw + .015 + (2 * hw - .03) * u, z - .105 + .21 * v), 1, 1, (sg, 0, 0))
-        text("LAMP_white", s, w, .003, (x + sg * .056, y, z), facing, res=1)
-    else:
-        box("paint", x - hw, x + hw, min(y, y + sg * .05), max(y, y + sg * .05), z - .12, z + .12, tint=GREY)
-        surf(mat, lambda u, v: (x - hw + .015 + (2 * hw - .03) * u, y + sg * .052, z - .105 + .21 * v), 1, 1, (0, sg, 0))
-        text("LAMP_white", s, w, .003, (x, y + sg * .056, z), facing, res=1)
-
-
-# ---------------------------------------------------------------- foyer
-def foyer():
-    X, D, H = FOYER_X, FOYER_D, FOYER_H
-    surf("marble", lambda u, v: (-X + 2 * X * u, HOUSE_Y0 * v, 0), 32, 10, (0, 0, 1), lambda q, u, v: (q[0] / 2.4, q[1] / 2.4))
-    # entrance wall: dark curtain wall with the 3.6 x 2.6 m opening
-    for s in (-1, 1):
-        a, b = sorted((s * 1.8, s * X))
-        box("gloss", a, b, .02, .16, 0, H, "Y", tint=srgb("#101114"), seg=.8)
-        for k in range(7):
-            x = s * (1.86 + k * (X - 1.92) / 6)
-            box("gloss", x - .05, x + .05, .16, .26, 0, H, "xXY", tint=srgb("#2a2726"), seg=1.2)
-        for z in (0.0, 1.05, 2.6, H - .1):
-            box("gloss", a, b, .16, .23, z, z + .09, "zZY", tint=srgb("#2a2726"), seg=1.4)
-        box("steel", *sorted((s * 1.8, s * 1.74)), .0, .26, 0, 2.6, "xXyY", tint=STEEL)
-        # glass leaves standing open
-        x = s * 1.71
-        box("GLASS_entrance", x - .006, x + .006, .34, 1.98, .06, 2.52, "xX", seg=3)
-        for z0, z1 in ((.0, .09), (2.50, 2.56)):
-            box("steel", x - .025, x + .025, .30, 2.0, z0 + .01, z1, "xXyYzZ", tint=STEEL, seg=3)
-        tube("steel", [(x - s * .075, 1.78, .75), (x - s * .075, 1.78, 1.75)], .017, 8, STEEL)
-        for z in (.85, 1.65):
-            tube("steel", [(x, 1.78, z), (x - s * .075, 1.78, z)], .009, 6, STEEL)
-    box("gloss", -1.8, 1.8, 0, .16, 2.6, H, "yYz", tint=srgb("#101114"), seg=.9)
-    box("steel", -1.8, 1.8, 0, .26, 2.54, 2.6, "yYz", tint=STEEL, seg=2)
-    box("gloss", -.0 - X, -1.8, 0, .02, 0, H, "y", tint=srgb("#101114"), seg=2)
-    box("gloss", 1.8, X, 0, .02, 0, H, "y", tint=srgb("#101114"), seg=2)
-    box("steel", -1.8, 1.8, -.0, .3, .0, .006, "Z", tint=STEEL, seg=2)
-
-    # travertine wall, dense around the lettering so the halo survives the vertex bake
-    tr = lambda q, u, v: (q[0] / 2.4, q[2] / 2.4)
-    for x0, x1, z0, z1, nu, nv in ((-DOOR0, DOOR0, 0, 1.35, 22, 3), (-DOOR0, -4.9, 1.35, 3.2, 4, 6), (4.9, DOOR0, 1.35, 3.2, 4, 6),
-                                   (-4.9, 4.9, 1.35, 3.2, 84, 15), (-DOOR0, DOOR0, 3.2, H, 22, 1)):
-        surf("travertine", lambda u, v: (x0 + (x1 - x0) * u, D, z0 + (z1 - z0) * v), nu, nv, (0, -1, 0), tr)
-    box("gloss", -DOOR0, DOOR0, D - .02, D, 0, .16, "yZ", tint=srgb("#3b2320"), seg=1.2)
-    text("LAMP_blue", "UNIVERSITY HALL", 8.62, .010, (0, D - .035, 1.92), "-y", grow=.012, height=.80)
-    text("steel", "UNIVERSITY HALL", 8.6, .045, (0, D - .115, 1.92), "-y", tint=srgb("#ecd3bd"), res=4, height=.78)
-    disc_wall("steel", (0, D, 2.84), .36, -1)
-
-    for s in (-1, 1):
-        # wall beyond the doors, door headers and reveals
-        a, b = sorted((s * DOOR1, s * X))
-        surf("travertine", lambda u, v: (a + (b - a) * u, D, H * v), 2, 5, (0, -1, 0), tr)
-        a, b = sorted((s * DOOR0, s * DOOR1))
-        surf("travertine", lambda u, v: (a + (b - a) * u, D, DOOR_H + (H - DOOR_H) * v), 3, 2, (0, -1, 0), tr)
-        box("paint", a, b, D, HOUSE_Y0, 0, DOOR_H, "", tint=CREAM)
-        surf("paint", lambda u, v: (a, D + (HOUSE_Y0 - D) * u, DOOR_H * v), 2, 4, (1, 0, 0), tint=CREAM)
-        surf("paint", lambda u, v: (b, D + (HOUSE_Y0 - D) * u, DOOR_H * v), 2, 4, (-1, 0, 0), tint=CREAM)
-        surf("paint", lambda u, v: (a + (b - a) * v, D + (HOUSE_Y0 - D) * u, DOOR_H), 2, 3, (0, 0, -1), tint=CREAM)
-        for x0, x1, z0, z1 in ((a - .09, a, 0, DOOR_H + .09), (b, b + .09, 0, DOOR_H + .09), (a, b, DOOR_H, DOOR_H + .09)):
-            box("steel", x0, x1, D - .06, D + .02, z0, z1, "xXyzZ", tint=STEEL, seg=3)
-            box("steel", x0, x1, HOUSE_Y0 - .02, HOUSE_Y0 + .06, z0, z1, "xXYzZ", tint=STEEL, seg=3)
-        # leaves folded back flat against the wall
-        for x0, x1, hx in ((a - .99, a - .12, a - .9), (b + .12, b + .95, b + .86)):
-            box("gloss", x0, x1, D - .09, D - .035, .02, DOOR_H, "xXyzZ", tint=srgb("#241a18"), seg=1)
-            tube("steel", [(hx, D - .15, .8), (hx, D - .15, 1.5)], .016, 8, STEEL)
-            for z in (.86, 1.44):
-                tube("steel", [(hx, D - .09, z), (hx, D - .15, z)], .009, 6, STEEL)
-        exit_sign(((a + b) / 2, D, DOOR_H + .33), "-y", "MAIN ENTRANCE", "LAMP_green", .95)
-        # end wall with the closed balcony door
-        surf("travertine", lambda u, v: (s * X, HOUSE_Y0 * u, H * v), 8, 6, (-s, 0, 0), lambda q, u, v: (q[1] / 2.4, q[2] / 2.4))
-        x0, x1 = sorted((s * X, s * (X - .05)))
-        box("gloss", x0, x1, 1.7, 3.3, 0, 2.35, "xXyYZ", tint=srgb("#241a18"), seg=.9)
-        x0, x1 = sorted((s * X, s * (X - .08)))
-        for y0, y1, z0, z1 in ((1.6, 1.7, 0, 2.45), (3.3, 3.4, 0, 2.45), (1.7, 3.3, 2.35, 2.45), (2.48, 2.52, 0, 2.35)):
-            box("steel", x0, x1, y0, y1, z0, z1, tint=STEEL, seg=3)
-        exit_sign((s * X, 2.5, 2.78), "-x" if s > 0 else "x", "BALCONY", "LAMP_green", .6)
-
-    # ceiling with three coffers
-    cof = [(-6.9, -3.5), (-2.1, 2.1), (3.5, 6.9)]
-    y0, y1, up = 1.2, 4.0, .42
-    xs = [-X] + [c for k in cof for c in k] + [X]
-    for a, b in ((0, y0), (y1, D)):
-        surf("paint", lambda u, v: (-X + 2 * X * u, a + (b - a) * v, H), 30, 2, (0, 0, -1), tint=WHITE)
-    for i in range(0, len(xs), 2):
-        a, b = xs[i], xs[i + 1]
-        surf("paint", lambda u, v: (a + (b - a) * u, y0 + (y1 - y0) * v, H), max(2, int((b - a) / .6)), 5, (0, 0, -1), tint=WHITE)
-    for a, b in cof:
-        surf("mesh", lambda u, v: (a + (b - a) * u, y0 + (y1 - y0) * v, H + up), 6, 5, (0, 0, -1), lambda q, u, v: (q[0] / .32, q[1] / .32))
-        cx, cy = (a + b) / 2, (y0 + y1) / 2
-        for p0, p1 in (((a, y0), (b, y0)), ((b, y0), (b, y1)), ((b, y1), (a, y1)), ((a, y1), (a, y0))):
-            P0, P1 = Vector((*p0, 0)), Vector((*p1, 0))
-            inn = Vector((cx, cy, 0)) - (P0 + P1) / 2
-            inn.normalize()
-            surf("paint", lambda u, v: P0 + (P1 - P0) * u + Vector((0, 0, H + up * v)), 6, 3, inn, tint=WHITE)
-            surf("LAMP_cove", lambda u, v: P0 + (P1 - P0) * u + inn * (.012) + Vector((0, 0, H + .27 + .035 * v)), 1, 1, inn)
-        chandelier(cx, cy, H + up, .40 if cx == 0 else .32)
-    for x in (-8.3, -2.8, 2.8, 8.3):
-        for y in (.75, 4.55):
-            downlight(x, y, H, 26)
-    for x in (-5.2, 0, 5.2):
-        downlight(x, 4.6, H, 26)
-        downlight(x, .7, H, 26)
-    desk()
-
-
-def disc_wall(mat, c, r, sgn):
-    """Plain gold disc on a wall whose normal is y*sgn."""
-    x, y, z = c
-    n = 40
-    def ring(r0, y0, r1, y1, tint):
-        surf(mat, lambda u, v: (x + (r0 + (r1 - r0) * v) * math.cos(2 * math.pi * u), y + sgn * (y0 + (y1 - y0) * v),
-                                z + (r0 + (r1 - r0) * v) * math.sin(2 * math.pi * u)), n, 1,
-             (lambda q: (q[0] - x, 0, q[2] - z)) if abs(r1 - r0) < 1e-3 else (0, sgn, 0), tint=tint)
-    ring(r, .03, r, .10, GOLD)
-    ring(r, .10, r * .90, .115, GOLD)
-    ring(r * .90, .115, r * .86, .085, srgb("#a87420"))
-    ring(r * .86, .085, .001, .10, GOLD)
-    surf("LAMP_blue", lambda u, v: (x + (r * (.9 + .13 * v)) * math.cos(2 * math.pi * u), y + sgn * .02,
-                                    z + (r * (.9 + .13 * v)) * math.sin(2 * math.pi * u)), n, 1, (0, sgn, 0))
-
-
-def chandelier(x, y, top, r):
-    """Tiered crystal basket: gilt rings and hanging drops."""
-    tube("steel", [(x, y, top), (x, y, top - .30)], .012, 6, GOLD)
-    cyl("steel", (x, y), .07, top - .03, top, 12, GOLD)
-    z = top - .30
-    tiers = [(r * .45, 0), (r * .8, -.10), (r, -.22), (r * .86, -.34), (r * .64, -.44), (r * .38, -.53), (r * .15, -.60)]
-    for k, (rr, dz) in enumerate(tiers):
-        n = max(6, int(rr * 96))
-        tube("steel", [(x + rr * math.cos(2 * math.pi * i / 18), y + rr * math.sin(2 * math.pi * i / 18), z + dz) for i in range(19)],
-             .007, 4, GOLD, caps=False)
-        for i in range(n):
-            a = 2 * math.pi * (i + .5 * (k % 2)) / n
-            c = Vector((x + rr * math.cos(a), y + rr * math.sin(a), z + dz - .05))
-            h, w = .06, .019
-            V = [c + Vector(q) for q in ((0, 0, h * .7), (w, 0, 0), (0, w, 0), (-w, 0, 0), (0, -w, 0), (0, 0, -h))]
-            add("LAMP_crystal" if i % 2 else "crystal", V, [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)],
-                [(0, 0)] * 6)
-    for r0, r1, a, b in ((r * .30, r * .62, z - .02, z - .20), (r * .62, r * .10, z - .20, z - .50)):
-        cyl("LAMP_crystal", (x, y), r1, b, a, 12, caps="", r1=r0)
-    LIGHTS.append((x, y, z - .66, 38, (1, .80, .55), .3))
-
-
-def desk():
-    """Reception desk: ribbed timber, blue inset panels, half-round centre."""
-    y0, y1, h = 3.45, 4.1, 1.06
-    n = 12
-    arc = [(.62 * math.cos(math.pi * i / n), y0 - .42 * math.sin(math.pi * i / n)) for i in range(n + 1)][::-1]
-    body = [(-2.9, y1), (-2.9, y0)] + [(x, y) for x, y in arc] + [(2.9, y0), (2.9, y1)]
-    prism("slats", body, .10, h - .06, .8, nz=3, caps="")
-    prism("wood", [(x * 1.012, y - .02 if y < y1 else y) for x, y in body], 0, .12, 1.6, tint=(.8, .7, .62), caps="Z")
-    top = [(-3.02, y1 + .06), (-3.02, y0 - .1)] + [(x * 1.16, y - .1) for x, y in arc] + [(3.02, y0 - .1), (3.02, y1 + .06)]
-    prism("wood", top, h - .06, h, 1.6, tint=(1, .72, .6))
-    for s in (-1, 1):
-        for c in (1.22, 2.22):
-            x = s * c
-            box("wood", x - .30, x + .30, y0 - .03, y0, .22, .88, "xXyzZ", tint=(1, .85, .7), scale=1.6, seg=.5)
-            box("paint", x - .22, x + .22, y0 - .036, y0 - .03, .30, .80, "y", tint=srgb("#2430c0"), seg=.3)
-    box("gloss", -2.75, 2.75, y1 - .28, y1, h - .30, h - .28, "Z", tint=DARK)
-
-
-# ---------------------------------------------------------------- house shell
-def side_panels(z0f, z1, y0, y1, s, first=0.25, w=1.42, gap=.46, stag=.0):
-    y = y0 + first
-    prev = y0
-    k = 0
-    while y + w <= y1 + .01:
-        a, b = y, y + w
-        z0 = min(z0f(a), z0f(b))
-        glow((s * WALL_X, prev), (0, 1), (-s, 0), a - prev, min(z0f(prev), z0f(a)), z1 + .05)
-        slat_panel((s * WALL_X, a), (0, 1), (-s, 0), w, z0, z1 - stag * (k % 2))
-        prev = b
-        y = b + gap
-        k += 1
-    if y1 - prev > .05:
-        glow((s * WALL_X, prev), (0, 1), (-s, 0), y1 - prev, min(z0f(prev), z0f(y1)), z1 + .05)
-
-
-def floor_at(y, x=WALL_X):
-    s = y - bow(x)
-    if s < ROW0:
-        return 0.
-    return max(FLAT, tread(int((s - ROW0) / PITCH)))
-
-
+# ------------------------------------------------------------------ main floor and side walls
 def house():
-    X = WALL_X
-    wood = lambda q, u, v: (q[0] / 2.4, q[1] / 2.4)
-    # rear cross aisle, treads, front cross aisle
-    surf("wood", lambda u, v: (-X + 2 * X * u, HOUSE_Y0 + (ROW0 + bow(-X + 2 * X * u) - HOUSE_Y0) * v, 0), 30, 4, (0, 0, 1), wood)
-    spans = [(-X, -AISLE, 13), (AISLE, X, 13)]
-    for i in range(ROWS):
-        z, s0, s1 = tread(i), ROW0 + PITCH * i, ROW0 + PITCH * (i + 1)
-        for a, b, n in spans:
-            surf("wood", lambda u, v: (a + (b - a) * u, s0 + (s1 - s0) * v + bow(a + (b - a) * u), z), n, 2, (0, 0, 1), wood)
-        surf("paint", lambda u, v: (-AISLE + 2 * AISLE * u, s0 + (s1 - s0) * v + bow(-AISLE + 2 * AISLE * u), z), 3, 2, (0, 0, 1), tint=CREAM)
-        surf("wood", lambda u, v: (-X + 2 * X * u, s0 + bow(-X + 2 * X * u), z + DROP * v), 24, 1, (0, 1, 0), lambda q, u, v: (q[0] / 2.4, q[2]), tint=(.62, .5, .42))
-        surf("steel", lambda u, v: (-X + 2 * X * u, s0 - .035 + .037 * v + bow(-X + 2 * X * u), z + DROP + .003), 18, 1, (0, 0, 1), tint=srgb("#8a6a3a"))
-        for a, b in ((-AISLE + .08, AISLE - .08), (-12.35, -10.9), (10.9, 12.35)):
-            surf("LAMP_step", lambda u, v: (a + (b - a) * u, s0 + .006 + bow(a + (b - a) * u), z + DROP * (.52 + .30 * v)), 2, 1, (0, 1, 0))
-    surf("wood", lambda u, v: (-X + 2 * X * u, ROW_END + (STAGE_S - ROW_END) * v + bow(-X + 2 * X * u), FLAT), 30, 4, (0, 0, 1), wood)
-
-    # dark underlay, so hairline seams between the curved floor strips never show daylight
-    for s0, z0, s1, z1 in ((HOUSE_Y0 - 1.6, -.03, ROW0, -.03), (ROW0, -.13, ROW_END, FLAT - .13), (ROW_END, FLAT - .03, STAGE_S + .4, FLAT - .03)):
-        surf("paint", lambda u, v: (-X + 2 * X * u, s0 + (s1 - s0) * v + bow(-X + 2 * X * u), z0 + (z1 - z0) * v), 14, 2, (0, 0, 1), tint=DARK)
-    # walls. Blue field with panels; the lower rear part sits under the balcony.
+    xs = [0, .55, 1.1, 3.2, 5.6, 8.0, 8.75, 8.95, 9.2, 9.45, 10.2, 11.5]; xs = [-x for x in xs[:0:-1]] + xs; ys = sorted([-18.2, -17.4, -16.5, -15.5, -14.4, *ROW_Y, *(y - .45 for y in ROW_Y), 1.0, 2.0, 3.0, 4.0, 4.9])
+    surf("tiles", lambda u, v: (xs[round(u * (len(xs) - 1))], ys[round(v * (len(ys) - 1))], floor(xs[round(u * (len(xs) - 1))], ys[round(v * (len(ys) - 1))])), len(xs) - 1, len(ys) - 1, (0, 0, 1), dens=.75, uv=lambda q, a, b: (q.x / 2.4, q.y / 2.4))
     for s in (-1, 1):
-        surf("paint", lambda u, v: (s * X, HOUSE_Y0 + (PROS_Y - HOUSE_Y0) * u, -1.9 + (CEIL + 1.9) * v), 34, 12, (-s, 0, 0), tint=BLUE)
-        soffit_y = BALC_S + bow(X)
-        side_panels(lambda y: floor_at(y), 3.12, HOUSE_Y0, soffit_y - .2, s, first=.30)
-        side_panels(lambda y: balc_at(y), 7.15, HOUSE_Y0, soffit_y - .4, s, first=.30)
-        y_door = 26.9
-        side_panels(lambda y: floor_at(y), 7.15, soffit_y + .05, y_door - .15, s, first=.42, w=1.62, stag=.35)
-        # emergency exit by the stage
-        a, b = sorted((s * X, s * (X - .06)))
-        box("paint", a, b, y_door, y_door + 1.25, FLAT, FLAT + 2.2, "xXyYZ", tint=TEAL, seg=.8)
-        for y0, y1, z0, z1 in ((y_door - .08, y_door, 0, 2.28), (y_door + 1.25, y_door + 1.33, 0, 2.28), (y_door, y_door + 1.25, 2.2, 2.28)):
-            box("steel", *sorted((s * X, s * (X - .1))), y0, y1, FLAT + z0, FLAT + z1, tint=STEEL, seg=3)
-        tube("steel", [(s * (X - .12), y_door + .15, FLAT + 1.0), (s * (X - .12), y_door + 1.1, FLAT + 1.0)], .018, 6, STEEL)
-        exit_sign((s * X, y_door + .62, FLAT + 2.55), "-x" if s > 0 else "x")
-        glow((s * X, y_door + 1.45), (0, 1), (-s, 0), .30, FLAT, 7.2)
-        slat_panel((s * X, y_door + 1.8), (0, 1), (-s, 0), 1.9, min(FLAT, STAGE_Z), 7.15, d=.42)
-        glow((s * X, y_door + 3.7), (0, 1), (-s, 0), .42, FLAT, 7.2)
-        slat_panel((s * X, y_door + 4.12), (0, 1), (-s, 0), 1.9, FLAT, 6.8, d=PANEL_D)
-        glow((s * X, y_door + 6.02), (0, 1), (-s, 0), PROS_Y - y_door - 6.02, FLAT, 7.2)
-        # cove shelf along the wall top
-        x0, x1 = sorted((s * X, s * (X - .85)))
-        box("paint", x0, x1, HOUSE_Y0, PROS_Y, 7.75, 8.12, "zZ" + ("x" if s > 0 else "X"), tint=WHITE, seg=1.1)
-        surf("LAMP_cove", lambda u, v: (s * (X - .55) + .05 * v, HOUSE_Y0 + (PROS_Y - HOUSE_Y0) * u, 8.14), 1, 1, (0, 0, 1))
+        m = lambda p: (s * p[0], p[1])
+        # felt behind the front panels, then the alcove with the emergency exit, then the wall up to the rear corner
+        for a, b in zip(WALL, WALL[1:]): z0 = aisle_level(max(a[1], b[1])) - .02; quad("felt", (*m(a), z0), (*m(b), z0), (*m(b), 7.0), (*m(a), 7.0), (-s, 0, 0), tint=FELT, tex=.5, dens=1.0)
+        back = [(10.98, -6.44), (10.00, -6.62)]; d = -6.98; f0 = aisle_level(-6.6)
+        quad("felt", (*m(back[0]), 2.62), (*m(back[1]), 2.62), (*m(back[1]), 7.0), (*m(back[0]), 7.0), (0, 1, 0), tint=FELT, tex=.5)
+        quad("felt", (s * 10.98, d, f0), (s * 9.9, d, f0), (s * 9.9, d, 2.62), (s * 10.98, d, 2.62), (0, 1, 0), tint=FELT, tex=.5); quad("felt", (s * 9.95, -6.6, f0), (s * 9.95, d, f0), (s * 9.95, d, 2.62), (s * 9.95, -6.6, 2.62), (s, 0, 0), tint=FELT, tex=.5, dens=.5)
+        box("paint", s * 10.96, s * 11.02, d, -6.42, f0, 2.62, "x" if s > 0 else "X", tint=TEAL); quad("paint", (s * 9.95, d, 2.62), (s * 11.0, d, 2.62), (s * 11.0, -6.4, 2.62), (s * 9.95, -6.4, 2.62), (0, 0, -1), tint=FELT, dens=.5)
+        door(s * 10.42, d + .001, f0, .88, 2.02, (-s, 0), (0, 1)); box("felt", s * 9.98, s * 11.0, -6.62, -6.30, 2.62, 2.74, "yYzZxX", tint=tuple(c * .8 for c in FELT), tex=.5, dens=.6)
+        with fine(): sign("emergency", (s * 10.42, -6.50, 3.02), (-1, 0, 0), .40, .24, (0, 1, 0)); box("paint", s * 10.20, s * 10.64, -6.52, -6.46, 3.15, 3.21, tint=STEEL)
+        # narrow pair at the corner of the alcove, with a bright strip between its halves
+        for a, b in ((-6.30, -6.38), (-6.44, -6.56)): obox("slats", (s * 10.86, a), (0, -1), a - b, .14 * (1 if s < 0 else -1), aisle_level(a) + .02, 5.42, "aAbB", tint=BROWN["D"], dens=.7, tex=1.28)
+        box("wood", s * 10.80, s * 11.02, -6.62, -6.24, 5.42, 5.62, tint=CAP_B, dens=.7); quad("LAMP_violet", (s * 10.90, -6.385, .7), (s * 10.90, -6.435, .7), (s * 10.90, -6.435, 5.4), (s * 10.90, -6.385, 5.4), (-s, 0, 0)); strip((s * 10.84, -6.41, .7), (s * 10.84, -6.41, 5.4), (-s, .1, 0), 4, VIOLET)
+        lamp((s * 10.78, -6.40, 5.65), (0, 0, 1), 4, (.86, .88, 1.), .05, spread=120)
+        for p, q, top, kind in PANELS:
+            z = (aisle_level(p[1]), aisle_level(q[1])); panel(m(p), m(q), z, top, kind, n=(-s, 0), flip=False)
+        gaps = [((9.55, 3.38), (9.55, 3.38)), ((9.99, 2.54), (9.86, 2.73)), ((10.02, .52), (10.29, 1.86)), ((10.24, -1.55), (10.34, -.60)), ((10.72, -3.43), (10.55, -2.73)), ((11.20, -5.31), (10.82, -4.65)), ((9.79, -8.64), (9.58, -7.78 - .77)), ((9.58, -7.79), (9.47, -7.60))]
+        tops = [0, 4.4, 5.2, 5.2, 5.3, 5.6, 5.3, 5.3]
+        for (a, b), t in zip(gaps[1:], tops[1:]): recess((s * (a[0] + .02), a[1]), (s * (b[0] + .02), b[1]), aisle_level(a[1]) + (2.35 if t == 5.2 and a[1] < -1 or t == 5.3 and a[1] < -3 and a[1] > -4 else 0), t, (-s, 0), w=8)
+        quad("LAMP_violet", (s * 9.97, 2.60, .3), (s * 9.945, 2.635, .3), (s * 9.945, 2.635, 4.32), (s * 9.97, 2.60, 4.32), (-s, -.3, 0))
+        # two exits between the light panels: blue leaves in teal frames under a blue ledge
+        for a, b, name in (((10.69, -3.42), (10.53, -2.72), "exit"), ((10.24, -1.53), (10.34, -.63), "lamps")):
+            u = Vector((b[0] - a[0], b[1] - a[1])).normalized(); c = ((a[0] + b[0]) / 2 + .06, (a[1] + b[1]) / 2); w = min(.84, math.dist(a, b) - .06); f1 = aisle_level(c[1]); door(s * c[0], c[1], f1, w, 2.05, (s * u.x, u.y), (-s, 0)); L = math.dist(a, b)
+            obox("felt", (s * (a[0] - .03), a[1]), (s * u.x, u.y), L, -s * .22, f1 + 2.10, f1 + 2.22, "bBzZ", tint=tuple(q * .8 for q in FELT), tex=.5, dens=.6)
+            with fine():
+                k = (s * (c[0] - .10), c[1]); w_ = (s * u.x, u.y, 0) if s < 0 else (-s * u.x, -u.y, 0)
+                if name == "exit": sign("exit", (*k, f1 + 2.42), w_, .36, .18, (-s, 0, 0)); sign("exit", (k[0] + s * .012, k[1], f1 + 2.42), w_, .36, .18, (s, 0, 0)); box("paint", k[0] - .03, k[0] + .03, k[1] - .19, k[1] + .19, f1 + 2.52, f1 + 2.58, tint=STEEL)
+                else: twin_lamp(k, f1 + 2.42, (-s, 0))
+        # from the front of the balcony to the rear corner, upper and lower floor
+        y0, y1 = -8.66, CORNER; quad("felt", (s * 9.86, y0, .4), (s * side_x(REAR), REAR, .7), (s * side_x(REAR), REAR, BAL_Z - .05), (s * 9.86, y0, BAL_Z - .05), (-s, 0, 0), tint=FELT, tex=.5, dens=.8); quad("felt", (s * 9.86, y0, BAL_Z - .05), (s * side_x(CORNER), CORNER, BAL_Z - .05), (s * side_x(CORNER), CORNER, 7.9), (s * 9.86, y0, 7.0), (-s, 0, 0), tint=FELT, tex=.5, dens=.9); quad("felt", (s * 9.62, -8.55, .4), (s * 9.86, -8.66, .4), (s * 9.86, -8.66, 7.0), (s * 9.62, -8.55, 7.0), (-s, 0, 0), tint=FELT, tex=.5, dens=.5)
+        for a, b in ((WALL[-1], (10.98, -6.44)), ((10.00, -6.62), (9.52, -7.60)), ((9.52, -7.60), (9.62, -7.79)), ((9.62, -7.79), (9.62, -8.55))): quad("felt", (*m(a), .4), (*m(b), .4), (*m(b), 7.0), (*m(a), 7.0), (-s, .3, 0), tint=FELT, tex=.5, dens=.7)
+        X = lambda y, o=.05: (s * (side_x(y) - o), y)
+        for a, b, top in ((-10.86, -9.92, 5.52), (-11.98, -11.02, 5.98)): panel(X(a), X(b), BAL_Z + .05, top, "C", n=(-s, 0))
+        ex = -12.62; door(s * (side_x(ex) - .03), ex, BAL_Z + .05, .86, 2.05, (0, 1), (-s, 0), leaf=CREAM, frame=CREAM, louvre=True); obox("felt", X(-13.10, .02), (0, 1), .98, s * .24, BAL_Z + 2.17, BAL_Z + 2.29, "bBaAzZ", tint=tuple(q * .8 for q in FELT), tex=.5, dens=.6)
+        panel(X(-13.02), X(-12.20), BAL_Z + 2.32, 6.95, "C", n=(-s, 0), skirt=False, lamps=False)
+        for a in (-14.02, -15.12, -16.22): panel(X(a - .02), X(a + .84), BAL_Z + .05, 7.0, "C", n=(-s, 0), lamps=False)
+        for a in (-13.16, -14.08, -15.20, -16.30): recess(X(a, 0), X(a + .06, 0), BAL_Z, 6.7, (-s, 0), w=5)
+        with fine(): k = X(-13.58, .30); sign("exit", (*k, 5.95), (0, -s, 0), .34, .18, (-s, 0, 0)); twin_lamp(X(-13.58, .30), 6.22, (-s, 0))
+        # under the balcony
+        for a in (-10.72, -11.92, -13.10, -14.28, -15.46, -16.64): panel(X(a - .02), X(a + .80), row_level(a), SOFFIT + .02, "C", cap=False, n=(-s, 0), lamps=False)
+        for a in (-10.75, -11.95, -13.13, -14.31, -15.49, -16.67): recess(X(a - .34, 0), X(a, 0), row_level(a), SOFFIT - .1, (-s, 0), w=5)
+        # light strip under the skirting of the wall: a bright line on the floor
+        for a, b in ((WALL[0], WALL[3]), (WALL[3], WALL[6]), (WALL[6], WALL[8]), (WALL[8], WALL[10]), (WALL[10], WALL[11])):
+            c = lambda p: (s * (p[0] - .34), p[1], aisle_level(p[1]) + .055); strip(c(a), c(b), (-s, 0, -.6), 1.6, (1., .80, .74), .02)
 
-    # rear wall
-    surf("paint", lambda u, v: (-X + 2 * X * u, HOUSE_Y0, DOOR_H + (CEIL - DOOR_H) * v), 26, 8, (0, 1, 0), tint=BLUE)
-    for a, b in ((-X, -DOOR1), (-DOOR0, DOOR0), (DOOR1, X)):
-        surf("paint", lambda u, v: (a + (b - a) * u, HOUSE_Y0, DOOR_H * v), max(2, int(b - a)), 4, (0, 1, 0), tint=BLUE)
-    n, w = 7, 1.45
-    gap = (2 * DOOR0 - .24 - n * w) / (n + 1)
-    x = -DOOR0 + .12
-    for k in range(n + 1):
-        glow((x, HOUSE_Y0), (1, 0), (0, 1), gap, 0, 3.2)
-        if k < n:
-            slat_panel((x + gap, HOUSE_Y0), (1, 0), (0, 1), w, 0, 3.12, cap=True)
-        x += gap + w
+
+def twin_lamp(c, z, n):
+    """Emergency lamp with two eyes."""
+    n = Vector((*n, 0)); t = Vector((-n.y, n.x, 0)); c = Vector((*c, z)); a, b = c - t * .15 - n * .03, c + t * .15 + n * .035; box("paint", a.x, b.x, a.y, b.y, z - .065, z + .065, tint=lin("#d9d7cf")); [disc("steel", c + t * q + n * .038 + Vector((0, 0, .01)), .045, 10, n, STEEL) for q in (-.085, .085)]
+
+
+def door(x, y, z, w, h, u, n, leaf=None, frame=None, louvre=False):
+    """Door leaf with frame and lever, centred on (x, y) on a wall that looks along n."""
+    u, n = Vector((*u, 0)).normalized(), Vector((*n, 0)).normalized(); c = Vector((x, y, z)); frame = frame or TEAL; p = lambda a, b, o: c + u * a + Vector((0, 0, b)) + n * o; e = .06
+    quad("felt" if leaf is None else "paint", p(-w / 2, .01, .02), p(w / 2, .01, .02), p(w / 2, h, .02), p(-w / 2, h, .02), n, tint=leaf or FELT, tex=.5)
+    for a0, a1, b0, b1 in ((-w / 2 - e, -w / 2, 0, h + e), (w / 2, w / 2 + e, 0, h + e), (-w / 2, w / 2, h, h + e)):
+        quad("paint", p(a0, b0, .05), p(a1, b0, .05), p(a1, b1, .05), p(a0, b1, .05), n, tint=frame)
+        with fine():
+            for a, d in ((a0, -1), (a1, 1)): quad("paint", p(a, b0, 0), p(a, b0, .05), p(a, b1, .05), p(a, b1, 0), u * d, tint=frame)
+            quad("paint", p(a0, b1 if b0 == 0 else b0, 0), p(a1, b1 if b0 == 0 else b0, 0), p(a1, b1 if b0 == 0 else b0, .05), p(a0, b1 if b0 == 0 else b0, .05), (0, 0, 1 if b0 == 0 else -1), tint=frame)
+    with fine():
+        k = p(-w / 2 + .07, 1.0, .03); tube("steel", [k, k + n * .055, k + n * .055 + u * .11], .011, 6, STEEL); disc("steel", k + Vector((0, 0, .16)) + n * .004, .024, 10, n, STEEL)
+        if louvre: [quad("paint", p(-w / 2 + .12, .16 + .045 * i, .021), p(w / 2 - .12, .16 + .045 * i, .021), p(w / 2 - .12, .19 + .045 * i, .040), p(-w / 2 + .12, .19 + .045 * i, .040), n, tint=tuple(q * .8 for q in CREAM)) for i in range(8)]
+
+
+# ------------------------------------------------------------------ rear wall on both floors
+def rear():
+    w = OPEN[1] - OPEN[0]
     for s in (-1, 1):
-        a = DOOR1 + .12 if s > 0 else -X
-        slat_panel((s * (DOOR1 + .30) if s > 0 else -X + .55, HOUSE_Y0), (1, 0), (0, 1), X - DOOR1 - .85, 0, 3.12)
-        glow((a, HOUSE_Y0), (1, 0), (0, 1), .18 if s > 0 else .55, 0, 3.2)
-        glow((X - .55 if s > 0 else -DOOR1 - .30, HOUSE_Y0), (1, 0), (0, 1), .55 if s > 0 else .18, 0, 3.2)
-        exit_sign((s * (DOOR0 + DOOR1) / 2, HOUSE_Y0, DOOR_H + .35), "y", "EXIT", "LAMP_green")
-        # panels at balcony level, each side of the booth
-        x = 3.3
-        for k in range(5):
-            xa, xb = sorted((s * x, s * (x + .42)))
-            glow((xa, HOUSE_Y0), (1, 0), (0, 1), .42, 5.4, 7.2)
-            slat_panel((min(s * (x + .42), s * (x + 1.82)), HOUSE_Y0), (1, 0), (0, 1), 1.40, 5.4, 7.15)
-            x += 1.82
-    box("paint", -X, X, HOUSE_Y0, HOUSE_Y0 + .85, 7.75, 8.12, "YzZ", tint=WHITE, seg=1.1)
-    surf("LAMP_cove", lambda u, v: (-X + 2 * X * u, HOUSE_Y0 + .5 + .05 * v, 8.14), 1, 1, (0, 0, 1))
+        for a, b, z0, z1 in ((0, OPEN[0], .7, 3.7), (OPEN[1], side_x(REAR) + .05, .7, 3.7), (OPEN[0], OPEN[1], SOFFIT - .12, 3.7)): quad("felt", (s * a, REAR, z0), (s * b, REAR, z0), (s * b, REAR, z1), (s * a, REAR, z1), (0, 1, 0), tint=FELT, tex=.5)
+        # cream frame of the opening, and the corridor behind it with cream sheets and blue lines
+        for a, b in ((OPEN[0] - .10, OPEN[0]), (OPEN[1], OPEN[1] + .05)): quad("paint", (s * a, REAR + .06, .9), (s * b, REAR + .06, .9), (s * b, REAR + .06, SOFFIT), (s * a, REAR + .06, SOFFIT), (0, 1, 0), tint=CREAM)
+        for x, d in ((OPEN[0], 1), (OPEN[1], -1)): quad("corridor", (s * x, REAR + .06, .88), (s * x, LOB, .88), (s * x, LOB, SOFFIT), (s * x, REAR + .06, SOFFIT), (s * d, 0, 0), tex=1.2, uv=lambda q, a, b: (q.y / 1.2, q.z / .68))
+        for i in range(5): c = 1.2 * (i + 1); panel((s * (c - .45), REAR), (s * (c + .45), REAR), FLOOR0, SOFFIT + .02, "C", cap=False, n=(0, 1), lamps=False)
+        panel((s * 6.75, REAR), (s * 7.53, REAR), FLOOR0, SOFFIT + .02, "C", cap=False, n=(0, 1), lamps=False); panel((s * 7.68, REAR), (s * 8.04, REAR), FLOOR0, SOFFIT + .02, "C", cap=False, n=(0, 1), lamps=False); panel((s * 9.82, REAR), (s * 10.52, REAR), FLOOR0, SOFFIT + .02, "C", cap=False, n=(0, 1), lamps=False)
+        for i in range(6): recess((s * (.46 + 1.2 * i), REAR), (s * ((.74 if i < 5 else .73) + 1.2 * i), REAR), FLOOR0, SOFFIT - .06, (0, 1), w=5)
+        for a, b in ((7.545, 7.665), (10.54, 10.86)): recess((s * a, REAR), (s * b, REAR), FLOOR0, SOFFIT - .06, (0, 1), w=4, inset=.02)
+        with fine(): sign("exit", (s * 9.25, REAR + .16, 2.62), (-1, 0, 0), .40, .20, (0, 1, 0)); box("paint", s * 9.05, s * 9.45, REAR + .12, REAR + .155, 2.52, 2.76, tint=STEEL); sign("switch", (s * 7.60, REAR + .012, 2.05), (-1, 0, 0), .07, .11, (0, 1, 0))
+        # upper wall beside the booth, and the corner that stands forward
+        quad("felt", (s * 2.6, REAR, BAL_Z), (s * CORNER_X, REAR, BAL_Z), (s * CORNER_X, REAR, 7.9), (s * 2.6, REAR, 7.9), (0, 1, 0), tint=FELT, tex=.5); quad("felt", (s * CORNER_X, REAR, BAL_Z), (s * CORNER_X, CORNER, BAL_Z), (s * CORNER_X, CORNER, 7.9), (s * CORNER_X, REAR, 7.9), (-s, 0, 0), tint=FELT, tex=.5)
+        dx = (9.50, 10.42)
+        for a, b, z0, z1 in ((CORNER_X, dx[0], BAL_Z, 7.9), (dx[1], side_x(CORNER) + .1, BAL_Z, 7.9), (dx[0], dx[1], 5.72, 7.9)): quad("felt", (s * a, CORNER, z0), (s * b, CORNER, z0), (s * b, CORNER, z1), (s * a, CORNER, z1), (0, 1, 0), tint=FELT, tex=.5)
+        box("felt", s * 9.42, s * 10.52, CORNER, CORNER + .24, 5.74, 5.86, tint=tuple(q * .8 for q in FELT), tex=.5, dens=.6)
+        for x, d in ((dx[0], 1), (dx[1], -1)): quad("paint", (s * x, CORNER, BAL_Z), (s * x, CORNER - .30, BAL_Z), (s * x, CORNER - .30, 5.72), (s * x, CORNER, 5.72), (s * d, 0, 0), tint=CREAM)
+        for i in range(4): c = 7.33 - 1.2 * i; panel((s * (c + .41), REAR), (s * (c - .41), REAR), BAL_Z + .3, 7.04, "C", n=(0, 1), lamps=False)
+        for i in range(5): c = 7.33 + .6 - 1.2 * i; recess((s * min(c + .18, CORNER_X), REAR), (s * (c - .18), REAR), 4.6, 6.8, (0, 1), w=6)
+        panel((s * 9.36, CORNER), (s * 8.62, CORNER), BAL_Z + .05, 7.1, "C", n=(0, 1), lamps=False); panel((s * 8.52, CORNER), (s * 7.92, CORNER), BAL_Z + .05, 7.1, "C", n=(0, 1), lamps=False); recess((s * 8.62, CORNER), (s * 8.52, CORNER), 3.8, 6.8, (0, 1), w=4, inset=.02); panel((s * CORNER_X, CORNER - .10), (s * CORNER_X, CORNER - .62), BAL_Z + .6, 7.04, "C", n=(-s, 0), lamps=False)
+    panel((-.45, REAR), (.45, REAR), FLOOR0, SOFFIT + .02, "C", cap=False, n=(0, 1), lamps=False)
 
 
-def balc_at(y, x=WALL_X):
-    s = y - bow(x)
-    return BALC_Z if s > 11.4 else BALC_Z + .36 * min(4, math.ceil((11.4 - s) / 1.0))
+# ------------------------------------------------------------------ balcony
+STEP_X = (7.62, 8.34)                                  # flights beside the blocks of seats
+HALF = 8.40                                            # low walls between the flights and the way to the doors
+TIER = [y - .24 for y in BAL_Y]                        # behind every row the floor rises
+FLOOR_B = BAL_Z + .05
 
 
 def balcony():
-    X = WALL_X
-    wood = lambda q, u, v: (q[0] / 2.4, q[1] / 2.4)
-    # dark soffit with downlights
-    surf("mesh", lambda u, v: (-X + 2 * X * u, HOUSE_Y0 + (BALC_S + bow(-X + 2 * X * u) - HOUSE_Y0) * v, 3.3), 24, 8, (0, 0, -1),
-         lambda q, u, v: (q[0] / .5, q[1] / .5))
-    for i in range(8):
-        x = -10.5 + 3 * i
-        downlight(x, 7.1, 3.3, 30)
-        downlight(x, 10.6 + bow(x), 3.3, 30)
-    # fascia: timber lip, blue LED tray raked back, timber lip
-    ex = X
-    def strip(mat, a, b, face, nu=40, nv=1, uv=None, tint=(1, 1, 1), x=ex):
-        surf(mat, lambda u, v: (-x + 2 * x * u, a[0] + (b[0] - a[0]) * v + bow(-x + 2 * x * u), a[1] + (b[1] - a[1]) * v), nu, nv, face, uv, tint)
-    W = lambda q, u, v: (q[0] / 1.6, (q[1] + q[2]) / 1.6)
-    s = BALC_S
-    lip = (1, .82, .68)
-    strip("wood", (s - .02, 3.3), (s + .42, 3.36), (0, 0, -1), uv=W, tint=lip)
-    strip("wood", (s + .42, 3.36), (s + .42, 3.56), (0, 1, 0), uv=W, tint=lip)
-    strip("wood", (s + .42, 3.56), (s + .10, 3.60), (0, 0, 1), uv=W, tint=lip)
-    strip("fascia", (s + .10, 3.60), (s + .02, 4.15), (0, 1, 0), nv=1, uv=lambda q, u, v: (u, .5 * v))
-    strip("fascia", (s + .02, 4.15), (s + .16, 4.72), (0, 1, 0), nv=1, uv=lambda q, u, v: (u, .5 + .5 * v))
-    strip("wood", (s + .16, 4.72), (s + .42, 4.76), (0, 0, -1), uv=W, tint=lip)
-    strip("wood", (s + .42, 4.76), (s + .42, 4.94), (0, 1, 0), uv=W, tint=lip)
-    strip("wood", (s + .42, 4.94), (s - .06, 4.94), (0, 0, 1), uv=W, tint=lip)
-    strip("wood", (s - .06, 4.94), (s - .06, 4.0), (0, -1, 0), uv=W, tint=lip)
-    strip("LAMP_blue", (s + .36, 3.585), (s + .30, 3.60), (0, 1, 1))
-    # hexagonal timber cheeks where the tray meets the side walls
-    for sg in (-1, 1):
-        x0, y = sg * (X - PANEL_D - .02), BALC_S + bow(X)
-        prof = [(y + .44, 3.34), (y + .44, 3.56), (y + .62, 4.14), (y + .44, 4.95), (y - .06, 4.95), (y - .06, 3.34)]
-        V = [(x0, *q) for q in prof] + [(sg * X, *q) for q in prof]
-        n = len(prof)
-        inner = tuple(range(n)) if sg < 0 else tuple(reversed(range(n)))
-        area = sum(prof[i][0] * prof[(i + 1) % n][1] - prof[(i + 1) % n][0] * prof[i][1] for i in range(n))
-        if area < 0:
-            inner = inner[::-1]
-        add("wood", V[:n], [inner], [(q[0] / 1.6, q[1] / 1.6) for q in prof], lip)
-        for i in range(n):
-            a, b = prof[i], prof[(i + 1) % n]
-            mid = Vector((0, (a[0] + b[0]) / 2 - y - .2, (a[1] + b[1]) / 2 - 4.15))
-            surf("wood", lambda u, v: (x0 + (sg * X - x0) * v, a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u), 1, 1, mid,
-                 lambda q, u, v: (q[0] / 1.6, (q[1] + q[2]) / 1.6), lip)
-    # handrail
-    xs = [-12.4 + 24.8 * i / 24 for i in range(25)]
-    tube("steel", [(x, s + .10 + bow(x), 5.22) for x in xs], .025, 8, STEEL)
-    for x in xs[::2]:
-        tube("steel", [(x, s + .10 + bow(x), 4.93), (x, s + .10 + bow(x), 5.21)], .010, 6, STEEL, caps=False)
-    # walkway and five tiers
-    surf("wood", lambda u, v: (-X + 2 * X * u, 11.4 + (s - .06 - 11.4) * v + bow(-X + 2 * X * u), BALC_Z), 24, 3, (0, 0, 1), wood)
+    xs = [9.55 * i / 24 for i in range(-24, 25)]; n = len(xs) - 1; X = lambda u: xs[min(n, round(u * n))]
+
+    def strip_(mat, a, b, face, xm=9.55, **k):
+        """Band along the curved front; a and b are (depth behind the front edge, height)."""
+        e = xm / 9.55; surf(mat, lambda u, v: (X(u) * e, LIP(X(u) * e) - (a[0] + (b[0] - a[0]) * v), a[1] + (b[1] - a[1]) * v), n, 1, face, **k)
+    lipk = dict(tint=LIPWOOD, tex=1.4, dens=.9)
+    strip_("lipwood", (0, 4.125), (0, 4.26), (0, 1, 0), 9.24, **lipk); strip_("lipwood", (0, 4.26), (.17, 4.26), (0, 0, 1), 9.62, **lipk); strip_("lipwood", (.17, 4.26), (.17, FLOOR_B), (0, -1, 0), 9.62, **lipk); strip_("lipwood", (0, 4.125), (.14, 4.125), (0, 0, -1), 9.12, **lipk)
+    strip_("lipwood", (0, 2.91), (0, 3.06), (0, 1, 0), 9.24, **lipk); strip_("lipwood", (0, 3.06), (.14, 3.06), (0, 0, 1), 9.12, **lipk); strip_("lipwood", (0, 2.91), (.38, 2.91), (0, 0, -1), 9.55, **lipk)
+    strip_("felt", (.14, 4.125), (.04, 3.62), (0, 1, .3), 9.44, tint=FELT, tex=.5); strip_("felt", (.04, 3.62), (.14, 3.06), (0, 1, -.3), 9.44, tint=FELT, tex=.5)
+    for s in (-1, 1):                                                                # the frame ends in an angle, like an arrow head
+        out, inn = [(9.24, 4.26), (9.62, 3.60), (9.24, 2.91)], [(9.12, 4.125), (9.47, 3.61), (9.12, 3.06)]
+        for i in (0, 1):
+            a, b, c, d = out[i], out[i + 1], inn[i + 1], inn[i]; F = lambda p, o=0.0: (s * p[0], LIP(p[0]) - o, p[1]); quad("lipwood", F(a), F(b), F(c), F(d), (0, 1, 0), **lipk); quad("lipwood", F(c), F(d), F(d, .14), F(c, .14), (-s, 0, 0), **lipk); quad("lipwood", F(a), F(b), F(b, 1.0), F(a, 1.0), (s, 0, 1 if i == 0 else -1), **lipk)
+        for a, b, d in ((inn[0], inn[1], (-1, -.4)), (inn[1], inn[2], (-1, .4))): strip((s * (a[0] - .02), LIP(a[0]) - .04, a[1]), (s * (b[0] - .02), LIP(b[0]) - .04, b[1]), (s * d[0], -.6, d[1]), 5, BLUE_L)
+    for i in range(12):                                                              # blue light from behind both timber edges
+        a, b = -9.1 + 18.2 * i / 12, -9.1 + 18.2 * (i + 1) / 12; strip((a, LIP(a) - .05, 4.11), (b, LIP(b) - .05, 4.11), (0, -.55, -1), 7, BLUE_L); strip((a, LIP(a) - .05, 3.07), (b, LIP(b) - .05, 3.07), (0, -.55, 1), 7, BLUE_L)
+    rail = [(x * .955, LIP(x * .955) - .09, 4.55) for x in xs]
+    tube("steel", rail, .024, 10, STEEL)
+    for i in range(2, 48, 4): p = rail[i]; tube("steel", [(p[0], p[1], 4.26), p], .009, 6, STEEL, caps=False); cyl("steel", (p[0], p[1]), .035, 4.26, 4.266, 10, STEEL)
+    # dark perforated underside with a row of lamps
+    surf("mesh", lambda u, v: (X(u) * 1.0, (LIP(X(u)) - .38) * (1 - v) + (REAR - .02) * v, 2.912 + .02 * v), n, 1, (0, 0, -1), dens=.6, tint=(.5, .5, .5), uv=lambda q, a, b: (q.x / .32, q.y / .32))
+    for s in (-1, 1): quad("mesh", (s * 9.55, -10.6, 2.93), (s * 11.1, -10.6, 2.93), (s * 11.1, -18.02, 2.93), (s * 9.55, -18.02, 2.93), (0, 0, -1), dens=.5, tint=(.5, .5, .5), uv=lambda q, a, b: (q.x / .32, q.y / .32))
+    for x, y in ((1.75, -14.45), (3.44, -14.5), (5.07, -14.35), (6.65, -14.05), (8.15, -13.55), (9.55, -12.8)): [downlight(s * x, y, 2.905, 16) for s in (-1, 1)]
+    # floors: the walk along the front, five tiers, the way to the doors behind the low walls
+    side = side_x(-12) + .3
+    surf("floorwood", lambda u, v: (X(u) * side / 9.55, (LIP(min(9.6, abs(X(u) * side / 9.55))) - .17) * (1 - v) + TIER[0] * v, FLOOR_B), n, 1, (0, 0, 1), dens=.8, uv=lambda q, a, b: (q.x / 1.7, q.y / 1.7))
+    for s in (-1, 1): quad("floorwood", (s * (HALF + .06), TIER[0], FLOOR_B), (s * 11.1, TIER[0], FLOOR_B), (s * 11.1, CORNER - .4, FLOOR_B), (s * (HALF + .06), CORNER - .4, FLOOR_B), (0, 0, 1), dens=.6, uv=lambda q, a, b: (q.x / 1.7, q.y / 1.7))
     for i in range(1, 5):
-        z, s0 = BALC_Z + .36 * i, 11.4 - i
-        s00 = s0 if i < 4 else HOUSE_Y0 - 1.6
-        surf("wood", lambda u, v: (-X + 2 * X * u, max(HOUSE_Y0, s00 + (s0 + 1 - s00) * v + bow(-X + 2 * X * u)), z), 20, 2, (0, 0, 1), wood)
-        surf("wood", lambda u, v: (-X + 2 * X * u, s0 + 1 + bow(-X + 2 * X * u), z - .36 + .36 * v), 20, 1, (0, 1, 0), lambda q, u, v: (q[0] / 2.4, q[2]), tint=(.62, .5, .42))
-        for a, b in ((-12.4, -10.75), (10.75, 12.4)):
-            surf("LAMP_step", lambda u, v: (a + (b - a) * u, s0 + 1.012 + bow(a + (b - a) * u), z - .07 + .04 * v), 2, 1, (0, 1, 0))
-    # control booth
-    bx, y1 = 3.2, 8.9
-    box("paint", -bx, bx, HOUSE_Y0, y1, 4.6, 7.8, "xXY", tint=PALE, seg=.7)
-    box("paint", -bx - .3, bx + .3, HOUSE_Y0, y1 + .3, 7.75, 8.12, "xXYzZ", tint=WHITE, seg=.9)
-    surf("LAMP_cove", lambda u, v: (-bx + 2 * bx * u, y1 - .05 + .05 * v, 8.14), 1, 1, (0, 0, 1))
-    box("gloss", -1.35, 1.35, y1, y1 + .02, 5.95, 7.15, "Y", tint=srgb("#0b0d12"), seg=1)
-    for a, b, c, d in ((-1.45, -1.35, 5.85, 7.25), (1.35, 1.45, 5.85, 7.25), (-1.35, 1.35, 7.15, 7.25), (-1.35, 1.35, 5.85, 5.95)):
-        box("paint", a, b, y1, y1 + .05, c, d, "xXYzZ", tint=WHITE, seg=2)
-    text("LAMP_red", "7:30", .34, .004, (0, y1 + .03, 7.02), "y", res=1)
+        y0, y1, z = TIER[i - 1], (TIER[i] if i < 4 else REAR), FLOOR_B + RISE * i; inner = [(0, HALF)] if i < 3 else [(2.64, HALF)]
+        for a, b in inner:
+            for s in (-1, 1):
+                quad("floorwood", (s * a, y0, z), (s * b, y0, z), (s * b, y1, z), (s * a, y1, z), (0, 0, 1), dens=.7, uv=lambda q, u, v: (q.x / 1.7, q.y / 1.7)); quad("floorwood", (s * a, y0, z - RISE), (s * b, y0, z - RISE), (s * b, y0, z), (s * a, y0, z), (0, 1, 0), dens=.8, tint=(.62, .55, .50), uv=lambda q, u, v: (q.x / 1.7, q.z / 1.7))
+                with fine(): box("wood", s * a, s * b, y0 - .035, y0 + .012, z - .004, z + .008, "YZ", tint=lin("#8d7a4a"))
+                # half steps in the flights, with a warm light under every edge
+                x0, x1 = STEP_X; box("floorwood", s * x0, s * x1, y0, y0 + .32, z - RISE, z - RISE / 2, "Y" + ("xX"), dens=.8, tint=(.62, .55, .50), tex=1.7); quad("floorwood", (s * x0, y0, z - RISE / 2), (s * x1, y0, z - RISE / 2), (s * x1, y0 + .32, z - RISE / 2), (s * x0, y0 + .32, z - RISE / 2), (0, 0, 1), dens=.8, tex=1.7)
+                with fine(): box("wood", s * x0, s * x1, y0 + .285, y0 + .332, z - RISE / 2 - .004, z - RISE / 2 + .008, "YZ", tint=lin("#8d7a4a"))
+                for yy, zz in ((y0 + .006, z - .012), (y0 + .326, z - RISE / 2 - .012)): quad("LAMP_step", (s * (x0 + .03), yy, zz - .018), (s * (x1 - .03), yy, zz - .018), (s * (x1 - .03), yy, zz), (s * (x0 + .03), yy, zz), (0, 1, 0)); strip((s * (x0 + .03), yy + .012, zz), (s * (x1 - .03), yy + .012, zz), (0, .5, -1), 5, (1., .66, .38))
+    for s in (-1, 1):                                                                # low walls, rising with the steps, timber cap
+        a, b, c, d = -11.72, -12.30, -14.45, CORNER; f = lambda y: float(np.interp(y, (c, b), (5.40, 4.68))); P = [(a, 4.68), (b, 4.68), (c, 5.40), (d, 5.40)]
+        for x, q in ((HALF - .06, -s), (HALF + .06, s)):
+            for (y0, z0), (y1, z1) in zip(P, P[1:]): quad("paint", (s * x, y0, FLOOR_B), (s * x, y1, FLOOR_B), (s * x, y1, z1), (s * x, y0, z0), (q, 0, 0), tint=lin("#c3d0cc"), dens=.8)
+        for (y0, z0), (y1, z1) in zip(P, P[1:]): quad("wood", (s * (HALF - .09), y0 + .01, z0 + .05), (s * (HALF + .09), y0 + .01, z0 + .05), (s * (HALF + .09), y1, z1 + .05), (s * (HALF - .09), y1, z1 + .05), (0, .1, 1), tint=WOOD_D, tex=1.2); [quad("wood", (s * (HALF + o), y0 + .01, z0 - .02), (s * (HALF + o), y1, z1 - .02), (s * (HALF + o), y1, z1 + .05), (s * (HALF + o), y0 + .01, z0 + .05), (s * o, 0, 0), tint=WOOD_D, tex=1.2) for o in (-.09, .09)]
+        box("wood", s * (HALF - .09), s * (HALF + .09), a, a + .12, FLOOR_B, 4.73, tint=WOOD_D, tex=1.2)
+    booth()
 
 
-def ellipse(k, th, cy=20.6, a=11.5, b=10.3):
-    return a * k * math.cos(th), cy + b * k * math.sin(th)
+def booth():
+    x, y, z0, z1 = 2.65, -14.93, BAL_Z + .3, 7.75; wx, w0, w1 = 1.30, 5.55, 6.88
+    for a, b, c, d in ((-x, -wx, z0, z1), (wx, x, z0, z1), (-wx, wx, z0, w0), (-wx, wx, w1, z1)): quad("paint", (a, y, c), (b, y, c), (b, y, d), (a, y, d), (0, 1, 0), tint=BOOTH)
+    d0, d1 = -15.55, -16.35                                                          # door on one side, window on the other
+    for s in (-1, 1):
+        zd, zt = (z0, 6.6) if s > 0 else (5.55, 6.88)
+        for a, b, c, d in ((y, d0, z0, z1), (d1, REAR, z0, z1), (d0, d1, zt, z1), (d0, d1, z0, zd)):
+            if d - c > .01: quad("paint", (s * x, a, c), (s * x, b, c), (s * x, b, d), (s * x, a, d), (s, 0, 0), tint=BOOTH)
+        quad("gloss", (s * (x - .06), d0, zd), (s * (x - .06), d1, zd), (s * (x - .06), d1, zt), (s * (x - .06), d0, zt), (s, 0, 0), tint=lin("#0b0d12"))
+        with fine():
+            for a, b, c, d in ((d0 + .06, d0, zd - .06, zt + .06), (d1, d1 - .06, zd - .06, zt + .06), (d0, d1, zt, zt + .06), (d0, d1, zd - .06, zd)): box("paint", s * (x - .06), s * (x + .02), a, b, c, d, tint=CREAM)
+    with fine(): sign("booth", (0, y - .10, (w0 + w1) / 2), (-1, 0, 0), 2 * wx, w1 - w0, (0, 1, 0))                          # the clouds of the ceiling are reflected in the glass
+    with fine():
+        for a, b, c, d in ((-wx - .06, -wx, w0 - .06, w1 + .06), (wx, wx + .06, w0 - .06, w1 + .06), (-wx, wx, w1, w1 + .06), (-wx, wx, w0 - .06, w0)): box("paint", a, b, y - .10, y + .02, c, d, tint=CREAM)
+        box("gloss", -.02, .02, y - .10, y - .05, w0, w1, tint=DARK); sign("clock", (.02, y - .085, 6.74), (-1, 0, 0), .50, .17, (0, 1, 0)); box("gloss", -.24, .28, y - .12, y - .09, 6.64, 6.84, tint=DARK)
+        for i in range(4): cyl("gloss", (-.45 + .30 * i, y - .16), .085, w0, w0 + .17, 10, DARK)          # follow spots behind the glass
+    cornice([(-x, REAR), (-x, y), (x, y), (x, REAR)], .34, 7.16, .26, out=True)
+
+
+def cornice(path, w, z, h, out=False, light=6.0):
+    """White shelf along a wall at height z, w wide, with a light strip behind its edge that washes the wall and the ceiling above."""
+    P = [Vector((*p, 0)) for p in path]; N = []
+    for a, b in zip(P, P[1:]): t = (b - a).normalized(); N.append(Vector((-t.y, t.x, 0)) if out else Vector((t.y, -t.x, 0)))
+    J = [P[0] + N[0] * w]
+    for i in range(1, len(P) - 1): m = N[i - 1] + N[i]; J.append(P[i] + m * (w / max(m.dot(N[i]), .3)))
+    J.append(P[-1] + N[-1] * w); zz = z if isinstance(z, list) else [z] * len(P)
+    for i, (a, b, c, d) in enumerate(zip(P, P[1:], J, J[1:])):
+        za, zb = zz[i], zz[i + 1]; quad("paint", (*a.xy, za), (*b.xy, zb), (*d.xy, zb), (*c.xy, za), (0, 0, -1), tint=CEILING, dens=.8); quad("paint", (*c.xy, za), (*d.xy, zb), (*d.xy, zb + h), (*c.xy, za + h), N[i], tint=CEILING, dens=1.0)
+        o = N[i] * .012; quad("paint", (*(a + o).xy, za + h * .6), (*(b + o).xy, zb + h * .6), (*(b + o).xy, zb + .62), (*(a + o).xy, za + .62), N[i], tint=CEILING, dens=.8); k = (c - a) * .55; strip((*(a + k).xy, za + h + .02), (*(b + k).xy, zb + h + .02), -N[i] * .35 + Vector((0, 0, 1)), light, (.72, .78, 1.), .03)
+
+
+# ------------------------------------------------------------------ ceiling
+def tile_y(x): return float(np.interp(abs(x), (6.13, 7.2, 8.21, 9.18, 9.53), (4.68, 4.58, 4.31, 3.62, 3.42)))
+
+
+LIPLINE = [(9.15, 3.30), (9.78, 1.85), (9.52, .55), (9.86, -.60), (9.78, -1.55), (10.06, -2.70), (10.20, -3.45), (10.28, -4.62), (10.62, -5.25), (10.22, -5.80), (9.28, -6.30), (8.94, -7.60), (8.98, -8.60), (9.20, -10.4), (9.46, -12.2), (9.98, -16.34)]
+lip_z = lambda y: float(np.interp(y, (-17, -12.2, -6.4, 0, 3.3), (7.16, 6.88, 6.42, 6.12, 5.95)))
+
+
+def cloud(front, rear_, xm, z, hf=.24, hr=.24, n=40, tint=CEILING, wash=0.0, ends=True):
+    """Light band of the ceiling between two arcs. z(y) is the height of its underside."""
+    X = lambda u: -xm + 2 * xm * u; surf("paint", lambda u, v: (X(u), front(X(u)) * (1 - v) + rear_(X(u)) * v, z(front(X(u)) * (1 - v) + rear_(X(u)) * v)), n, 2, (0, 0, -1), tint=tint, dens=.7)
+    for c, h, d in ((front, hf, 1), (rear_, hr, -1)):
+        if h: surf("paint", lambda u, v: (X(u), c(X(u)), z(c(X(u))) + h * v), n, 1, (0, d, 0), tint=tint, dens=1.0)
+    if ends: [quad("paint", (s * xm, front(xm), z(front(xm))), (s * xm, rear_(xm), z(rear_(xm))), (s * xm, rear_(xm), z(rear_(xm)) + hr + .01), (s * xm, front(xm), z(front(xm)) + hf + .01), (s, 0, 0), tint=tint, dens=.8) for s in (-1, 1)]
+
+
+def arc_light(c, xm, z, d, w, color, n=14, o=0.0):
+    for i in range(n): a, b = -xm + 2 * xm * i / n, -xm + 2 * xm * (i + 1) / n; strip((a, c(a) + o, z(c(a))), (b, c(b) + o, z(c(b))), d, w, color, .03)
+
+
+C_F, C_R, D_F, D_R, E_F, E_R = arc(-.99, 12.0), arc(-2.20, 11.9), arc(-4.58, 15.0), arc(-5.90, 16.1), arc(-8.05, 19.0), arc(-9.60, 40.6)
+B_F, B_R, A_R, A_F = arc(2.45, 12.1), arc(1.10, 11.6), arc(2.76, 12.8), arc(3.18, 12.5)
+B_Z = 5.07
+
+
+def gap(rear_, front, xm, run=1.05, rise=.66):
+    """Between two clouds the ceiling rises behind the first one, painted, where only the balcony sees it, and comes down to the next one as a
+    black perforated board that faces the stage. Returns the height of the painted part."""
+    X = lambda u: -xm + 2 * xm * u; low, top = lambda x: plane(rear_(x)) + .24, lambda x: plane(front(x)) + .24 + rise; mid = lambda x: max(front(x) + run, rear_(x) - 3.0) if front(x) + run < rear_(x) - .3 else rear_(x) - .3
+    surf("paint", lambda u, v: (X(u), rear_(X(u)) * (1 - v) + mid(X(u)) * v, low(X(u)) * (1 - v) + top(X(u)) * v), 40, 2, (0, 0, -1), tint=CEILING, dens=.6); surf("mesh", lambda u, v: (X(u), mid(X(u)) * (1 - v) + (front(X(u)) + .01) * v, top(X(u)) * (1 - v) + (plane(front(X(u))) + .235) * v), 40, 1, (0, 1, -1), dens=.8, uv=lambda q, a, b: (a / .32, b / .32))
+    return lambda x, y: low(x) + (top(x) - low(x)) * (rear_(x) - y) / (rear_(x) - mid(x))
 
 
 def ceiling():
-    X = WALL_X
-    surf("mesh", lambda u, v: (-X + 2 * X * u, HOUSE_Y0 + (PROS_Y - HOUSE_Y0) * v, CEIL), 26, 26, (0, 0, -1), lambda q, u, v: (q[0] / .5, q[1] / .5))
-    N = 72
-    def ring(mat, k0, z0, k1, z1, face, nv=1, tint=(1, 1, 1)):
-        surf(mat, lambda u, v: (*ellipse(k0 + (k1 - k0) * v, 2 * math.pi * u), z0 + (z1 - z0) * v), N, nv, face, tint=tint)
-    out = lambda q: (q[0], q[1] - 20.6, 0)
-    inn = lambda q: (-q[0], 20.6 - q[1], 0)
-    dn, up = (0, 0, -1), (0, 0, 1)
-    # outer cloud, inner cloud, raised white oval
-    ring("paint", 1.0, 8.42, .76, 8.42, dn, 3, TAUPE)
-    ring("paint", 1.0, 8.42, 1.0, 8.70, out, 1, WHITE)
-    ring("paint", .76, 8.42, .76, 8.70, inn, 1, WHITE)
-    ring("LAMP_cove", .99, 8.702, .975, 8.702, up)
-    ring("LAMP_cove", .775, 8.702, .79, 8.702, up)
-    ring("paint", .66, 8.24, .40, 8.24, dn, 3, TAUPE)
-    ring("paint", .66, 8.24, .66, 8.52, out, 1, WHITE)
-    ring("LAMP_cove", .65, 8.522, .635, 8.522, up)
-    ring("paint", .40, 8.24, .40, 8.92, inn, 2, WHITE)
-    ring("LAMP_cove", .399, 8.30, .399, 8.34, inn)
-    ring("paint", .40, 8.92, .001, 8.92, dn, 4, WHITE)
-    for i in range(24):
-        downlight(*ellipse(.88, 2 * math.pi * (i + .5) / 24), 8.42, 95)
-    for i in range(14):
-        downlight(*ellipse(.53, 2 * math.pi * (i + .5) / 14), 8.24, 95)
-    for x in (-10.2, -7.2, -4.6, 4.6, 7.2, 10.2):
-        downlight(x, 8.2, CEIL, 60)
-    # stick luminaires
-    for cx, cy in ((0, 20.6), (-2.9, 19.9), (2.9, 21.3)):
-        for i in range(6):
-            a = random.uniform(0, math.pi)
-            L = random.uniform(.55, .85)
-            c = Vector((cx + random.uniform(-.3, .3), cy + random.uniform(-.3, .3), 7.72 + .07 * i))
-            d = Vector((math.cos(a), math.sin(a), random.uniform(-.1, .1))) * L
-            tube("LAMP_white", [c - d, c + d], .028, 6)
-        tube("steel", [(cx, cy, 8.92), (cx, cy, 7.72)], .010, 6, STEEL)
-        LIGHTS.append((cx, cy, 7.6, 90, (1, .97, .93), .5))
-    # spot bars
-    for cx, cy in ((-7.2, 25.6), (0, 26.6), (7.2, 25.6)):
-        z = 7.55
-        tube("gloss", [(cx - 1.15, cy, z), (cx + 1.15, cy, z)], .025, 6, DARK)
-        for dx in (-.7, .7):
-            tube("gloss", [(cx + dx, cy, z), (cx + dx, cy, 8.45)], .012, 6, DARK, caps=False)
-        for k in range(5):
-            c = Vector((cx - .95 + .475 * k, cy, z - .24))
-            d = Vector((random.uniform(-.15, .15), .78, -.55)).normalized()
-            tube("gloss", [c - d * .19, c - d * .15, c + d * .17], .095, 10, srgb("#1a1a1e"))
-            tube("gloss", [c + Vector((0, 0, .1)), c + Vector((0, 0, .24))], .012, 4, DARK, caps=False)
-            e = c + d * .173
-            a = d.cross(Vector((0, 0, 1))).normalized()
-            b = d.cross(a)
-            V = [e + (a * math.cos(2 * math.pi * i / 10) + b * math.sin(2 * math.pi * i / 10)) * .075 for i in range(10)]
-            nrm = (V[1] - V[0]).cross(V[2] - V[1])
-            add("LAMP_white", V, [tuple(range(10)) if nrm.dot(d) > 0 else tuple(reversed(range(10)))], [(0, 0)] * 10)
-    # air grilles
-    for x, y in ((-6.2, 7.9), (6.2, 7.9)):
-        box("paint", x - .45, x + .45, y - .45, y + .45, CEIL - .05, CEIL, "xXyYz", tint=GREY)
-        box("gloss", x - .28, x + .28, y - .28, y + .28, CEIL - .055, CEIL - .05, "z", tint=DARK)
+    up = lambda h: (lambda y: plane(y) + h)
+    for s in (-1, 1):
+        for (xa, ya), (xb, yb) in zip(LIPLINE[:-1], LIPLINE[1:]):
+            za, zb = lip_z(ya), lip_z(yb); wa, wb = xa + 1.15, xb + 1.15; quad("paint", (s * xa, ya, za), (s * xb, yb, zb), (s * wb, yb, zb), (s * wa, ya, za), (0, 0, -1), tint=CEILING, dens=.9); quad("paint", (s * xa, ya, za), (s * xb, yb, zb), (s * xb, yb, zb + .24), (s * xa, ya, za + .24), (-s, 0, 0), tint=CEILING, dens=1.0)
+            strip((s * (xa + .10), ya, za + .27), (s * (xb + .10), yb, zb + .27), (-s * .25, 0, 1), 9, (.70, .76, 1.), .03); strip((s * (xa + .03), ya, za - .012), (s * (xb + .03), yb, zb - .012), (s, 0, -.25), 1.3, PEACH, .02)
+        W = [*WALL, (10.98, -6.44), (10.00, -6.62), (9.52, -7.60), (9.62, -7.79), (9.62, -8.55), (9.86, -8.66), (side_x(-11.1), -11.1)]
+        for a, b in zip(W, W[1:]): quad("paint", (s * (a[0] - .015), a[1], lip_z(a[1]) + .16), (s * (b[0] - .015), b[1], lip_z(b[1]) + .16), (s * (b[0] - .015), b[1], 7.6), (s * (a[0] - .015), a[1], 7.6), (-s, .2, 0), tint=CEILING, dens=.7)
+        # painted ceiling over the shelf, from the ends of the clouds to the wall
+        ys = [3.4, 1.0, -2.0, -4.0, -6.0, -8.0, -11.1]; surf("paint", lambda u, v: (s * (7.0 + 4.3 * v), ys[round(u * 6)], plane(ys[round(u * 6)]) + .92), 6, 1, (0, 0, -1), tint=CEILING, dens=.6)
+    cloud(C_F, C_R, 7.1, plane); cloud(D_F, D_R, 8.1, plane); cloud(E_F, E_R, 8.35, plane); h1, h2 = gap(C_R, D_F, 7.1), gap(D_R, E_F, 8.1)
+    # black board between the band over the stage and the first cloud
+    X = lambda u: -8.1 + 16.2 * u; bf = lambda x: min(B_R(x), tile_y(x) - .1 if abs(x) > 6.2 else 9); surf("mesh", lambda u, v: (X(u), bf(X(u)) * (1 - v) + (C_F(X(u)) - .02) * v, 5.38 * (1 - v) + (plane(C_F(X(u))) + .24) * v), 40, 2, (0, 0, -1), dens=.7, uv=lambda q, a, b: (a / .32, b / .32))
+    for s in (-1, 1): quad("gloss", (s * 7.05, -.4, 5.9), (s * 10.3, -.4, 5.9), (s * 10.3, 4.2, 5.75), (s * 7.05, 4.2, 5.75), (0, 0, -1), tint=lin("#15161a"), dens=.4)
+    arc_light(C_R, 6.9, up(.30), (0, -1, .05), 6, (.80, .84, 1.), o=-.10); arc_light(D_R, 7.9, up(.30), (0, -1, .05), 6, (.80, .84, 1.), o=-.10); arc_light(C_F, 6.8, up(.27), (0, .4, 1), 4, (.55, .60, 1.), o=.06); arc_light(E_R, 7.9, up(.08), (0, -1, .5), 6, PEACH, 10, o=-.05); arc_light(B_R, 7.4, lambda y: B_Z + .37, (0, -1, .55), 5, (.42, .40, 1.), 12, o=-.06)
+    beam = arc(-10.44, 60); surf("paint", lambda u, v: (-8.35 + 16.7 * u, E_R(-8.35 + 16.7 * u) * (1 - v) + (beam(-8.35 + 16.7 * u) + .02) * v, plane(E_R(-8.35 + 16.7 * u)) + .26), 20, 1, (0, 0, -1), tint=CEILING, dens=.8)
+    surf("paint", lambda u, v: (-8.35 + 16.7 * u, beam(-8.35 + 16.7 * u), 6.44 + .36 * v), 20, 1, (0, 1, 0), tint=CEILING); surf("paint", lambda u, v: (-8.6 + 17.2 * u, beam(-8.6 + 17.2 * u) - .70 * v, 6.44 + .03 * v), 20, 1, (0, 0, -1), tint=CEILING, dens=.8)
+    surf("paint", lambda u, v: (-8.9 + 17.8 * u, beam(-8.9 + 17.8 * u) - .70, 6.47 + 1.28 * v), 20, 1, (0, -1, 0), tint=CEILING, dens=.7)
+    for c, xs_ in ((arc(-1.49, 12.9), (.94, 2.80, 4.56, 6.21)), (arc(-5.17, 15.7), (.91, 2.91, 4.73, 6.55, 8.0)), (arc(-8.83, 20.3), (.97, 2.95, 4.85, 6.80))):
+        for x in xs_: [downlight(s * x, c(x), plane(c(x)), 34) for s in (-1, 1)]
+    for x, y in ((3.2, -7.05), (6.6, -6.05)): [downlight(s * x, y, h2(x, y) - .02, 20) for s in (-1, 1)]                          # hidden from the hall, seen from the balcony
+    # dark ceiling over the balcony
+    quad("paint", (-11.2, -11.1, 7.75), (11.2, -11.1, 7.75), (11.2, REAR - .02, 7.75), (-11.2, REAR - .02, 7.75), (0, 0, -1), tint=lin("#262a33"), dens=.5)
+    for x, y in ((4.55, -16.75), (6.55, -16.75), (9.2, -13.9), (6.3, -13.2), (2.6, -12.6)): [downlight(s * x, y, 7.745, 26) for s in (-1, 1)]
+    for s in (-1, 1):
+        cornice([(s * p[0], p[1]) for p in ((side_x(-11.1), -11.1), (side_x(CORNER), CORNER), (CORNER_X, CORNER), (CORNER_X, REAR), (2.65, REAR))], .52, 7.14, .26, out=s < 0)
+        cassette(s * 4.6, -14.35, 7.75, 7.75); cassette(s * 5.38, -1.93, 5.98, 6.45, s * .42); cassette(s * 5.55, -9.0, plane(-9.0) - .02, plane(-9.0) + .02, s * .27); cassette(s * 4.9, -6.55, 6.62, 7.05, s * .3)
+        for x, y, z in ((2.82, -4.04, 6.37), (3.11, -7.57, 6.70)): n = Vector((0, .53, -.85)); c = Vector((s * x, y, z)) + n * .02; ring_plate(c, n, .07, .155)
+    cassette(0, -2.62, 5.97, 6.45)
+    with fine():
+        for x, y in ((1.88, -1.42), (3.7, -.95), (1.9, -5.02), (3.8, -4.65), (5.6, -4.1), (1.95, -8.75), (3.9, -8.45), (5.8, -8.0), (0, -5.18), (0, -1.5)):
+            for s in (-1, 1): z = plane(y); cyl("steel", (s * x, y), .035, z - .01, z, 8, STEEL, caps="z"); cyl("steel", (s * x, y), .012, z - .045, z - .01, 6, STEEL, r1=.012, caps="z")
+    spots(0, -4.43, 5.93, 6, .39); spots(-5.93, -3.26, 5.87, 4, .43); spots(5.93, -3.26, 5.87, 4, .43)
 
 
-# ---------------------------------------------------------------- stage
-STAIR_X0, STAIR_X1 = 10.55, 12.45       # side flights, in line with the side aisles
+def ring_plate(c, n, r0, r1):
+    """Round outlet of the air conditioning: a white ring around a dark mouth."""
+    n = Vector(n).normalized(); e = n.cross(Vector((0, 0, 1))).normalized(); g = n.cross(e); k = 20
+    with fine(): V = [c + (e * a + g * b) * r + n * o for r, o in ((r1, 0), (r1 * .8, .035), (r0, .02)) for a, b in ring(k)]; F = [(j * k + i, j * k + (i + 1) % k, (j + 1) * k + (i + 1) % k, (j + 1) * k + i) for j in (0, 1) for i in range(k)]; m = (V[1] - V[0]).cross(V[k] - V[0]); add("paint", V, F if m.dot(n) > 0 else [f[::-1] for f in F], [(0, 0)] * len(V), CEILING); disc("gloss", c + n * .015, r0, 16, n, DARK)
+
+
+def cassette(x, y, z, top, a=0.0):
+    """Ceiling unit with four slots around a grille, turned by a, boxed in black where the ceiling slopes."""
+    c_, s_ = cos(a), sin(a); P = lambda u, v, w: (x + c_ * u - s_ * v, y + s_ * u + c_ * v, w); h, k = .46, .32
+    for i in range(4):
+        q, r = cos(i * pi / 2), sin(i * pi / 2); W = lambda u, v, w: P(q * u - r * v, r * u + q * v, w); n = Vector(P(q * 0 - r * 1, r * 0 + q * 1, 0)) - Vector((x, y, 0))
+        if top > z + .03: quad("gloss", W(-h + .02, h - .02, z), W(h - .02, h - .02, z), W(h - .02, h - .02, top), W(-h + .02, h - .02, top), n, tint=DARK, dens=.4)
+        quad("paint", W(-h, h, z - .04), W(h, h, z - .04), W(h, h, z), W(-h, h, z), n, tint=lin("#e3e1da"), dens=.6); quad("paint", W(-h, h, z - .04), W(h, h, z - .04), W(k, k, z - .042), W(-k, k, z - .042), (0, 0, -1), tint=lin("#e3e1da"), dens=.8)
+        with fine(): quad("gloss", W(-.30, .345, z - .046), W(.30, .345, z - .046), W(.30, .41, z - .046), W(-.30, .41, z - .046), (0, 0, -1), tint=DARK)
+    with fine(): quad("grille", P(-k, -k, z - .042), P(k, -k, z - .042), P(k, k, z - .042), P(-k, k, z - .042), (0, 0, -1), tint=lin("#b4b2ab"), tex=.05)
+
+
+def spots(x, y, z, k, step):
+    """Bar with k theatre spots that look at the stage."""
+    with fine():
+        w = step * (k - 1) / 2; top = z + .50; tube("gloss", [(x, y, z), (x, y, top)], .02, 8, DARK, caps=False); box("gloss", x - w - .03, x + w + .03, y - .02, y + .02, z - .02, z + .02, tint=DARK)
+        for i in range(k):
+            c = Vector((x - w + step * i, y + .10, z - .29)); d = Vector((rnd.uniform(-.12, .12), .86, -.42)).normalized(); e = d.cross(Vector((0, 0, 1))).normalized(); g = e.cross(d)
+            tube("chrome", [c - d * .17, c - d * .10, c + d * .13], .108, 12, STEEL); disc("gloss", c + d * .132, .094, 12, d, lin("#1c3a44")); R = [c + d * .130 + (e * a + g * b) * r for r in (.094, .138) for a, b in ring(8, a=pi / 8)]; add("chrome", R, [(i_, (i_ + 1) % 8, 8 + (i_ + 1) % 8, 8 + i_) for i_ in range(8)] + [(8 + i_, 8 + (i_ + 1) % 8, (i_ + 1) % 8, i_) for i_ in range(8)], [(0, 0)] * 16, STEEL)
+            for s in (-1, 1): tube("chrome", [c + e * .13 * s, c + e * .13 * s + Vector((0, 0, .24)), c + Vector((0, 0, .25))], .007, 5, STEEL, caps=False)
+
+
+# ------------------------------------------------------------------ stage
+DX, DY_ = [d[0] for d in DISC], [d[1] for d in DISC]
+front_y = lambda x: float(np.interp(abs(x), DX, DY_))
+STEP0, STEP_T, STEPS = 7.50, .275, 5                   # side flights: first riser, tread, number of risers
+LECTERN, TABLE = (3.79, 4.27), (-5.50, -2.85, 6.05, 6.80)
+GUESTS = [(-4.55, 5.05, .22), (-3.55, 5.10, .10)]
+FLAGS = [(-5.86, 3.42, "ph"), (5.70, 3.42, "neu")]
+STICKS = [(-3.0, 4.40, 4.82), (.05, 3.80, 4.90), (3.05, 4.35, 4.84)]
 
 
 def stage():
-    X = WALL_X
-    z = STAGE_Z
-    pl = lambda q, u, v: (q[0] / 2.4, q[1] / 2.4)
-    lip = lambda x: STAGE_S + bow(x)
-    # deck. The two front corners step down as stairs.
-    a = STAIR_X0
-    ytop = lip(a) + 1.9
-    surf("stagewood", lambda u, v: (-a + 2 * a * u, lip(-a + 2 * a * u) + (ytop - lip(-a + 2 * a * u)) * v, z), 24, 4, (0, 0, 1), pl)
-    surf("stagewood", lambda u, v: (-X + 2 * X * u, ytop + (BACK_Y - ytop) * v, z), 26, 9, (0, 0, 1), pl)
-    W = lambda q, u, v: (q[0] / 1.6, q[2] / 1.6)
-    surf("wood", lambda u, v: (-a + 2 * a * u, lip(-a + 2 * a * u), FLAT + .9 * v), 36, 3, (0, -1, 0), W, (.9, .74, .64))
-    surf("wood", lambda u, v: (-a + 2 * a * u, lip(-a + 2 * a * u) - .05 + .16 * v, z + .012), 36, 1, (0, 0, 1), W, (.75, .55, .45))
-    surf("wood", lambda u, v: (-a + 2 * a * u, lip(-a + 2 * a * u) - .05, z - .07 + .082 * v), 36, 1, (0, -1, 0), W, (.75, .55, .45))
-    surf("LAMP_step", lambda u, v: (-a + 2 * a * u, lip(-a + 2 * a * u) - .012, z - .105 + .03 * v), 24, 1, (0, -1, 0))
-    # footlight hoods
-    for i in range(-9, 10):
-        x = i * 1.05
-        if abs(x) < 1.35:
-            continue
-        y = lip(x) + .03
-        n = 8
-        V = [(x + .21 * math.cos(math.pi * k / n), y, z + .012 + .15 * math.sin(math.pi * k / n)) for k in range(n + 1)]
-        V += [(q[0], y + .09, q[2]) for q in V]
-        F = [tuple(range(n + 1))[::-1], tuple(range(n + 1, 2 * n + 2))] + [(k, k + 1, k + n + 2, k + n + 1) for k in range(n)]
-        add("wood", V, [f[::-1] for f in F], [(q[0] / 1.6, q[2] / 1.6) for q in V], (.9, .66, .54))
+    z, F = STAGE_Z, FRONT; xs = [6.93 * i / 56 for i in range(-56, 57)]; n = len(xs) - 1; X = lambda u: xs[min(n, round(u * n))]
+    boards = lambda q, a, b: (q.y / 1.7, q.x / 1.7)
+    surf("stagewood", lambda u, v: (X(u) * 6.4 / 6.93, (front_y(X(u) * 6.4 / 6.93) + .02) * (1 - v) + (STAGE_BACK + .02) * v, z), n, 3, (0, 0, 1), dens=1.1, uv=boards)
+    for s in (-1, 1): quad("stagewood", (s * 6.4, 2.90, z), (s * 7.20, 3.05, z), (s * 7.20, 3.52, z), (s * 6.4, 3.52, z), (0, 0, 1), uv=boards, dens=.8)
+    # parapet: dark boards with round heads every half metre, light slats between them
+    pts = [(-x, y) for x, y in DISC[:0:-1]] + DISC; way = [0.0]
+    for a, b in zip(pts, pts[1:]): way.append(way[-1] + math.dist(a, b))
+    at = lambda s: (float(np.interp(s, way, [p[0] for p in pts])), float(np.interp(s, way, [p[1] for p in pts])))
+    for i, s in enumerate(way):
+        (xa, ya), (xb, yb) = at(max(0, s - .05)), at(min(way[-1], s + .05)); t = Vector((xb - xa, yb - ya, 0)).normalized(); m = Vector((t.y, -t.x, 0)); x, y = pts[i]; c = Vector((x, y, 0)); hw = .125
+        R = [(-hw, .775)] + [(-hw * cos(pi * k / 10), .951 + hw * sin(pi * k / 10)) for k in range(11)] + [(hw, .775)]; P = lambda a, h, o: c + t * a + m * o + Vector((0, 0, h))
+        poly("slats", [P(a, h, .018) for a, h in R], m, tint=lin("#6b3a26"), dens=1.0, uv=lambda q, i=i, t=t, c=c: ((i * .37 + (q - c).dot(t)) / 1.28, q.z / 1.28)); poly("wood", [P(a, h, -.012) for a, h in R], -m, tint=lin("#8c5a44"), dens=.7, tex=1.2)
+        with fine():
+            for (a, h), (b, k) in zip(R[1:-1], R[2:]): e = Vector((0, 0, 0)) + t * (k - h) * -1 + Vector((0, 0, b - a)); quad("gloss", P(a, h, -.014), P(b, k, -.014), P(b, k, .021), P(a, h, .021), e, tint=DARK)
+        if i < len(way) - 1:
+            a, b = s + hw - .01, way[i + 1] - hw + .01; (xa, ya), (xb, yb) = at(a), at(b); d = Vector((yb - ya, xa - xb, 0)); quad("slats", (xa, ya, .775), (xb, yb, .775), (xb, yb, .985), (xa, ya, .985), d, tint=lin("#b87d47"), dens=1.0, uv=lambda q, u, v, a=a: ((a + u) / 1.28, q.z / 1.28)); quad("wood", (xa, ya + .02, z), (xb, yb + .02, z), (xb, yb + .02, .985), (xa, ya + .02, .985), -d, tint=lin("#8c5a44"), dens=.5, tex=1.2)
+            with fine(): u = Vector((xb - xa, yb - ya)).normalized(); obox("gloss", (xa, ya - .006), u, b - a, .034, .982, .990, "bBZ", tint=DARK)
 
-    def stairs(x0, x1, top_y, sides):
-        n = 6
-        for k in range(n - 1):                          # tread k, counted from the floor
-            zt = FLAT + RISE * (k + 1)
-            y0 = top_y - GOING * (n - 1 - k)
-            box("stagewood", x0, x1, y0, y0 + GOING, zt, zt, "Z", scale=2.4, seg=.7)
-            box("wood", x0, x1, y0, y0 + .01, zt - RISE, zt, "y", tint=(.8, .64, .55), scale=1.6, seg=.7)
-            box("steel", x0, x1, y0 - .012, y0 + .035, zt - .004, zt + .004, "yZ", tint=srgb("#a8874c"), seg=1)
-            box("LAMP_step", x0 + .06, x1 - .06, y0 - .004, y0, zt - .045, zt - .022, "y", seg=3)
-            for s in sides:
-                xs = x0 if s < 0 else x1
-                surf("wood", lambda u, v: (xs, y0 + (top_y - y0) * u, zt - RISE + RISE * v), 2, 1, (s, 0, 0),
-                     lambda q, u, v: (q[1] / 1.6, q[2] / 1.6), (.8, .64, .55))
-        box("wood", x0, x1, top_y, top_y + .01, STAGE_Z - RISE, STAGE_Z, "y", tint=(.8, .64, .55), scale=1.6, seg=.7)
-
-    stairs(-1.1, 1.1, STAGE_S, (-1, 1))
+    def band(mat, a, b, face, **k): surf(mat, lambda u, v: (X(u), front_y(X(u)) + a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v), n, 1, face, **k)
+    w = dict(tint=WOOD, tex=1.4)
+    band("lipwood", (-.085, .785), (0, .785), (0, 0, 1), **w); band("lipwood", (-.085, .64), (-.085, .785), (0, -1, 0), **w); band("lipwood", (-.085, .64), (.07, .64), (0, 0, -1), **w); band("felt", (.06, .64), (.17, .21), (0, -1, 0), tint=FELT, tex=.5, dens=1.2); band("lipwood", (.13, .21), (.18, .21), (0, 0, 1), **w); band("lipwood", (.13, F - .03), (.13, .21), (0, -1, 0), **w)
+    band("LAMP_step", (-.012, .7862), (-.002, .7862), (0, 0, 1))
+    for i in range(16):
+        a, b = -6.85 + 13.7 * i / 16, -6.85 + 13.7 * (i + 1) / 16; strip((a, front_y(a) - .02, .80), (b, front_y(b) - .02, .80), (0, .5, 1), 3.2, (1., .66, .38)); strip((a, front_y(a) - .055, .632), (b, front_y(b) - .055, .632), (0, .75, -1), 9, BLUE_L)
+    with fine(): [sign("sockets", (x, front_y(x) + .108, .44), (1, 0, 0), .24, .08, (0, -1, .2)) for x in (-.06, -3.75, 3.05)]
+    # ends of the parapet and the flights behind them
     for s in (-1, 1):
-        x0, x1 = sorted((s * a, s * X))
-        stairs(x0, x1, ytop, ())
-        # closing wall between the flight and the deck
-        surf("wood", lambda u, v: (s * a, lip(a) + (ytop - lip(a)) * u, FLAT + .9 * v), 3, 3, (s, 0, 0), lambda q, u, v: (q[1] / 1.6, q[2] / 1.6), (.8, .64, .55))
-        surf("wood", lambda u, v: (x0 + (x1 - x0) * u, lip(a) - .15 + (ytop - 5 * GOING + .17 - lip(a)) * v, FLAT - .002), 2, 1, (0, 0, 1), lambda q, u, v: (q[0] / 2.4, q[1] / 2.4))
+        q = [(6.88, 2.875), (6.98, 2.85), (7.24, 3.02), (7.24, 3.52)]
+        for a, b in zip(q, q[1:]): quad("slats", (s * a[0], a[1], F - .02), (s * b[0], b[1], F - .02), (s * b[0], b[1], .985), (s * a[0], a[1], .985), (s * (b[1] - a[1]), a[0] - b[0], 0), tint=lin("#b87d47"), uv=lambda p, u, v: (u / 1.28, p.z / 1.28))
+        poly("wood", [(s * x, y, .987) for x, y in ((6.80, 2.90), (6.98, 2.84), (7.26, 3.01), (7.26, 3.09), (6.98, 2.93))], (0, 0, 1), tint=WOOD, tex=1.2)
+        h = (z - F) / STEPS
+        for i in range(STEPS):
+            x1, zt = STEP0 - STEP_T * i, F + h * (i + 1); x0 = x1 - STEP_T if i < STEPS - 1 else 6.35; quad("stagewood", (s * x1, 3.52, zt), (s * x1, tile_y(x1) + .03, zt), (s * x0, tile_y(x0) + .03, zt), (s * x0, 3.52, zt), (0, 0, 1), tex=1.7); quad("wood", (s * x1, 3.52, zt - h), (s * x1, tile_y(x1) + .03, zt - h), (s * x1, tile_y(x1) + .03, zt), (s * x1, 3.52, zt), (s, 0, 0), tint=WOOD, tex=1.4); quad("wood", (s * x1, 3.52, F - .02), (s * x0, 3.52, F - .02), (s * x0, 3.52, zt), (s * x1, 3.52, zt), (0, -1, 0), tint=WOOD, tex=1.4, dens=.5)
+            with fine(): box("gloss", s * (x1 - .035), s * (x1 + .004), 3.52, tile_y(x1), zt - .004, zt + .004, "Z" + ("X" if s > 0 else "x"), tint=DARK)
+        quad("stagewood", (s * 6.4, 3.5, z), (s * 6.4, 4.72, z), (s * 5.2, 5.3, z), (s * 5.2, 3.5, z), (0, 0, 1), tex=1.7, dens=.2) if 0 else None
+        # upholstered wall in squares beside the opening, with rail, loudspeakers and a lit skirting
+        T = [6.13, 6.55, 7.0, 7.5, 8.0, 8.45, 8.85, 9.2, 9.53]; surf("grid", lambda u, v: (s * T[round(u * 8)], tile_y(T[round(u * 8)]), F - .02 + 5.7 * v), 8, 1, (0, -1, 0), uv=lambda q, a, b: (a / 1.22, (q.z - .12) / 1.22)); surf("wood", lambda u, v: (s * T[3 + round(u * 5)], tile_y(T[3 + round(u * 5)]) - .02, F - .01 + .12 * v), 5, 1, (0, -1, 0), tint=WOOD, tex=1.2)
+        surf("wood", lambda u, v: (s * T[3 + round(u * 5)], tile_y(T[3 + round(u * 5)]) - .02 * (1 - v), F + .11), 5, 1, (0, 0, 1), tint=WOOD, tex=1.2, dens=.4)
+        for a, b in ((7.6, 8.4), (8.4, 9.3)): strip((s * a, tile_y(a) - .06, F + .10), (s * b, tile_y(b) - .06, F + .10), (0, -1, -.7), 2.2, (1., .82, .78), .02)
+        with fine():
+            R = [(5.95, 4.52, 1.77), (6.38, 4.50, 1.77), (7.62, 4.29, .98), (7.86, 4.24, .94)]; tube("steel", [(s * x, y, h_) for x, y, h_ in R], .021, 8, STEEL); [tube("steel", [(s * x, y, h_ - .02), (s * x, y + .10, h_ - .08)], .009, 6, STEEL, caps=False) for x, y, h_ in ((6.3, 4.51, 1.77), (7.55, 4.30, 1.02))]
+            for z0 in (4.42, 5.12): obox("gloss", (s * 8.52, 4.02), Vector((s * .90, -.44)).normalized(), .62, .34 * s, z0, z0 + .67, tint=lin("#0c0d0f")); obox("gloss", (s * 8.535, 3.995), Vector((s * .90, -.44)).normalized(), .56, .012 * s, z0 + .03, z0 + .64, tint=lin("#1b1c20"))
+        # timber posts, curtain between them, side wall of the stage with its door, end post of the back wall
+        box("slats", s * 5.86, s * 6.13, 4.50, 4.70, z, 5.02, "xXyY", tint=lin("#8a4f31"), tex=1.28); box("slats", s * 5.88, s * 6.14, 5.18, 5.34, z, 5.02, "xXyY", tint=lin("#8a4f31"), tex=1.28)
+        W = [(6.02, 5.33), (6.52, 5.72), (6.42, 7.55)]
+        for a, b in zip(W, W[1:]): quad("grid", (s * a[0], a[1], z), (s * b[0], b[1], z), (s * b[0], b[1], 5.9), (s * a[0], a[1], 5.9), (-s, -.4, 0), uv=lambda q, u, v: (.12 + .22 * ((u * .37) % 1), (q.z - .12) / 1.22), dens=.8)
+        yd = 6.72; xd = 6.47
+        for a, b, c, d in ((yd - .62, yd - .46, z, z + 2.24), (yd + .46, yd + .62, z, z + 2.24), (yd - .46, yd + .46, z + 2.08, z + 2.24)): box("felt", s * (xd - .14), s * (xd + .1), a, b, c, d, tint=tuple(q * .8 for q in FELT), tex=.5, dens=.7)
+        door(s * (xd - .005), yd, z, .80, 2.02, (0, 1), (-s, 0), leaf=lin("#2b5d5c")); box("slats", s * 6.10, s * 6.42, 7.44, 7.70, z, 4.93, "xXy", tint=lin("#6f3f28"), tex=1.28)
+        with fine(): sign("switch", (s * 6.02, 5.29, z + 1.28), (s, 0, 0), .16, .11, (0, -1, 0))
+    for s, top_w, mid, foot in ((-1, 1.05, .34, .46), (1, .55, .42, .50)): curtain(s, top_w, mid, foot)
+    # back wall of maple sheets with dark joints, base board, scalloped valance, warm light from behind its edges
+    b0, b1, L = 1.21, 4.66, 5 * SHEET; quad("maple", (-L, STAGE_BACK, b0), (L, STAGE_BACK, b0), (L, STAGE_BACK, b1), (-L, STAGE_BACK, b1), (0, -1, 0), dens=1.2, uv=lambda q, u, v: (q.x / (2 * SHEET), (q.z - 4.293) / (2 * SHEET_H)))
+    box("slats", -L, L, STAGE_BACK - .07, STAGE_BACK, z, b0, "yZ", tint=lin("#7a4730"), tex=1.28, turn=False); k = 20; V = 7.40; m = SHEET / 2
+    for i in range(k):
+        x0 = -L + m * i; e = 10; cusp = lambda t: 4.615 - .085 * sin(pi * t) ** .8; surf("slats", lambda u, v: (x0 + m * u, V, cusp(min(1, max(0, u))) * (1 - v) + 4.93 * v), e, 1, (0, -1, 0), tint=lin("#7d4630"), uv=lambda q, a, b, i=i: ((i * .61 + a) / 1.28, q.z / 1.28)); surf("wood", lambda u, v: (x0 + m * u, V + .03 * v, cusp(min(1, max(0, u)))), e, 1, (0, 0, -1), tint=WOOD_D, dens=.6)
+    for i in range(8): a = -L + 2 * L * i / 8; strip((a, V + .10, 4.70), (a + 2 * L / 8, V + .10, 4.70), (0, .75, -1), 15, WARM); strip((a, STAGE_BACK - .055, 1.225), (a + 2 * L / 8, STAGE_BACK - .055, 1.225), (0, .55, 1), 9, WARM)
+    for s in (-1, 1): strip((s * 6.09, STAGE_BACK - .05, 1.25), (s * 6.09, STAGE_BACK - .05, 4.6), (-s, .45, 0), 6, WARM)
+    # LED wall on a black foot
+    box("gloss", -2.41, 2.41, 6.50, 6.62, z, 4.31, tint=lin("#0b0c0e"), dens=.5); quad("screen", (-2.40, 6.495, 1.545), (2.40, 6.495, 1.545), (2.40, 6.495, 4.295), (-2.40, 6.495, 4.295), (0, -1, 0), uv=lambda q, u, v: ((q.x + 2.40) / 4.80, (q.z - 1.545) / 2.75)); LAMPS.append(((0, 6.44, 2.92), (0, -1, 0), 95.0, (.26, .72, 1.), 4.7, 2.7, 180, (1, 0, 0)))
+    opening(); furniture()
 
-    # proscenium: slatted wings, blue reveals, timber header
-    op = 9.3
-    for s in (-1, 1):
-        x0, x1 = sorted((s * op, s * X))
-        surf("paint", lambda u, v: (x0 + (x1 - x0) * u, PROS_Y, z + (CEIL - z) * v), 4, 10, (0, -1, 0), tint=BLUE)
-        slat_panel((min(s * (op + .28), s * (op + 2.98)), PROS_Y), (1, 0), (0, -1), 2.70, z, 7.15, d=.42)
-        xa, xb = sorted((s * op, s * (op + .28)))
-        glow((xa, PROS_Y), (1, 0), (0, -1), .28, z, 7.2)
-        xa, xb = sorted((s * (op + 2.98), s * X))
-        glow((xa, PROS_Y), (1, 0), (0, -1), xb - xa, z, 7.2)
-        surf("wood", lambda u, v: (s * op, PROS_Y + .5 * u, z + (6.9 - z) * v), 1, 8, (-s, 0, 0), lambda q, u, v: (q[1] / 1.6, q[2] / 1.6), (.8, .62, .5))
-        box("wood", *sorted((s * op, s * (op - .10))), PROS_Y - .08, PROS_Y + .02, z, 6.9, "xXyY", tint=(.8, .62, .5), scale=1.6, seg=1.2)
-    surf("paint", lambda u, v: (-op + 2 * op * u, PROS_Y, 6.9 + (CEIL - 6.9) * v), 20, 4, (0, -1, 0), tint=BLUE)
-    box("wood", -op, op, PROS_Y - .14, PROS_Y + .5, 6.72, 6.95, "yzZY", tint=(1, .82, .68), scale=1.6, seg=1.0)
-    box("LAMP_blue", -op, op, PROS_Y - .10, PROS_Y - .06, 6.955, 6.975, "Z", seg=30)
-    # stage house: dark walls and ceiling
-    for s in (-1, 1):
-        surf("paint", lambda u, v: (s * X, PROS_Y + (BACK_Y - PROS_Y) * u, z + (8 - z) * v), 6, 6, (-s, 0, 0), tint=tuple(c * .4 for c in CRIMSON))
-        surf("paint", lambda u, v: (s * (op + (X - op) * u), PROS_Y + .5, z + (8 - z) * v), 2, 3, (0, 1, 0), tint=DARK)
-    surf("mesh", lambda u, v: (-X + 2 * X * u, PROS_Y + .02 + (BACK_Y - PROS_Y) * v, 7.6), 14, 6, (0, 0, -1), lambda q, u, v: (q[0] / .5, q[1] / .5))
-    surf("paint", lambda u, v: (-X + 2 * X * u, BACK_Y, z + (8 - z) * v), 10, 4, (0, -1, 0), tint=DARK)
 
-    def drape(x0, x1, y, z0, z1, pleat, amp, tint, nz=5):
-        n = max(8, int((x1 - x0) / pleat * 6))
-        ph = random.random() * 6
-        def f(u, v):
-            x = x0 + (x1 - x0) * u
-            t = 2 * math.pi * x / pleat
-            sw = amp * (1.12 - .35 * v)
-            return (x + .3 * sw * math.sin(2 * t), y + sw * math.sin(t + .6 * math.sin(x * 1.7 + ph)), z0 + (z1 - z0) * v)
-        surf("velvet", f, n, nz, (0, -1, 0), tint=tint)
-    drape(-10.6, 10.6, BACK_Y - .75, z + .02, 7.6, .42, .075, CRIMSON)
-    drape(-op, op, PROS_Y + .32, 6.15, 6.8, .36, .05, CRIMSON, 2)
-    for y in (PROS_Y + 1.7, PROS_Y + 4.1):
-        for s in (-1, 1):
-            drape(*sorted((s * 8.3, s * 10.9)), y, z + .02, 7.6, .42, .07, CRIMSON, 4)
-        drape(-op, op, y - .06, 6.5, 7.6, .42, .05, CRIMSON, 1)
-    # centre feature: slatted panel with blue reveals and a plain gold disc
-    yb = BACK_Y - 1.1
-    for x0, w in ((-3.35, 1.9), (-1.15, 2.3), (1.45, 1.9)):
-        slat_panel((x0, yb), (1, 0), (0, -1), w, z, 5.2 if w > 2 else 4.6, d=.22, ch=.16)
-    for x0, w in ((-3.55, .2), (-1.45, .3), (1.15, .3), (3.35, .2)):
-        glow((x0, yb - .02), (1, 0), (0, -1), w, z, 4.6)
-    disc_wall("steel", (0, yb - .22, 3.1), .78, -1)
+def curtain(s, top_w, mid, foot):
+    """Dark blue velvet, gathered at the post and tied at hip height."""
+    n, m = 60, 10; z0, z1 = STAGE_Z + .02, 5.3; w = lambda h: float(np.interp(h, (0, .22, .30, .55, 1), (foot, mid + .04, mid, mid + (top_w - mid) * .45, top_w)))
 
-    lectern(3.3, lip(3.3) + 1.05)
-    for x, t in ((-7.7, 0), (7.0, 1), (8.35, 1)):
-        flag(x, lip(x) + 1.15, .0 if t == 0 else .5, 1 if x < 0 else -1)
-    for x in (-6, -3, 0, 3, 6):
-        LIGHTS.append((x, PROS_Y + 2.9, 6.3, 105, (1, .93, .84), .3))
-    for x in (-6.5, 0, 6.5):
-        LIGHTS.append((x, PROS_Y + .9, 6.0, 75, (1, .93, .84), .3))
+    def f(u, v): h = v; ph = 2 * pi * u * 8.5 + .9 * sin(3 * v + s); a = .030 + .035 * w(h) / max(top_w, .5); return (s * (6.05 - w(h) * u - .02 * sin(ph * .5)), 4.92 + a * sin(ph) + .05 * u, z0 + (z1 - z0) * h)
+    surf("velvet", f, n, m, (0, -1, 0), tint=lin("#2a1c50"), dens=1.0); surf("velvet", lambda u, v: (lambda p: (p[0], p[1] + .012, p[2]))(f(u, v)), n, m, (0, 1, 0), tint=lin("#2a1c50"), dens=.4)
+
+
+def opening():
+    """Band of light over the edge of the stage, slot of the curtain, inner band, and the ceiling above the stage."""
+    flatz = lambda y: B_Z; cap = lambda x: tile_y(x) - .02 if abs(x) > 6.0 else 9; bf = lambda x: min(B_F(min(abs(x), 8.0)), cap(x)); n = 40; X = lambda u: -8.1 + 16.2 * u
+    surf("paint", lambda u, v: (X(u), min(B_R(X(u)), bf(X(u))) * (1 - v) + bf(X(u)) * v, B_Z - .05 * (abs(X(u)) / 8.1) ** 2), n, 2, (0, 0, -1), tint=CEILING, dens=1.0); surf("paint", lambda u, v: (X(u), min(B_R(X(u)), bf(X(u))), B_Z - .05 * (abs(X(u)) / 8.1) ** 2 + .34 * v), n, 1, (0, -1, 0), tint=CEILING, dens=1.1)
+    x1 = 6.1; Y = lambda u: -x1 + 2 * x1 * u; [surf("gloss", lambda u, v, c=c: (Y(u), c(Y(u)), B_Z + .9 * v), n, 1, (0, d, 0), tint=lin("#0a0a0c"), dens=.4) for c, d in ((B_F, 1), (A_R, -1))]; surf("gloss", lambda u, v: (Y(u), B_F(Y(u)) * (1 - v) + A_R(Y(u)) * v, B_Z + .9), n, 1, (0, 0, -1), tint=lin("#0a0a0c"), dens=.4)
+    x2 = 6.35; Q = lambda u: -x2 + 2 * x2 * u; surf("paint", lambda u, v: (Q(u), A_R(Q(u)) * (1 - v) + (A_F(Q(u)) + .16 * (Q(u) / x2) ** 2) * v, B_Z), n, 1, (0, 0, -1), tint=CREAM, dens=1.0); surf("paint", lambda u, v: (Q(u), A_F(Q(u)) + .16 * (Q(u) / x2) ** 2, B_Z + .24 * v), n, 1, (0, 1, 0), tint=CREAM)
+    e = lambda x: 12.2 - math.sqrt(7.82 ** 2 - x * x); hz = lambda y: 4.86 + .215 * (STAGE_BACK - y); t = [6.3 * i / 20 for i in range(-20, 21)]; E = lambda u: t[round(u * 40)]
+    surf("paint", lambda u, v: (E(u), e(E(u)) * (1 - v) + 7.66 * v, hz(e(E(u)) * (1 - v) + 7.66 * v)), 40, 3, (0, 0, -1), tint=CREAM, dens=1.0); surf("paint", lambda u, v: (E(u), e(E(u)), hz(e(E(u))) + .12 * v), 40, 1, (0, -1, 0), tint=CREAM)
+    quad("gloss", (-6.6, 2.9, 6.25), (6.6, 2.9, 6.25), (6.6, 7.7, 6.25), (-6.6, 7.7, 6.25), (0, 0, -1), tint=lin("#121215"), dens=.3); quad("gloss", (-6.6, 2.95, 5.25), (6.6, 2.95, 5.25), (6.6, 2.95, 6.25), (-6.6, 2.95, 6.25), (0, 1, 0), tint=lin("#121215"), dens=.2)
+    with fine():
+        for s in (-1, 1): [box("gloss", s * 4.2, s * 6.5, y, y + .06, 5.62, 5.72, "yYz", tint=lin("#26272b")) for y in (4.9, 5.5, 6.1, 6.7)]
+    for x, y, w in ((1.2, 6.75, 16), (3.4, 6.2, 18), (4.6, 6.9, 14)): [downlight(s * x, y, hz(y), w, .075) for s in (-1, 1)]
+    for x, y in ((0, 1.84 - .05), (.98, 1.80), (1.93, 1.93), (2.92, 2.14), (4.55, 2.78), (5.45, 3.22), (6.25, 3.70)):
+        for s in ((1,) if x == 0 else (-1, 1)):
+            if x: downlight(s * x, y, B_Z - .05 * (x / 8.1) ** 2, 26)
+    for s in (-1, 1): cassette(s * 1.9, 5.75, 5.12, hz(5.29) + .01)
+    for x, y, h in STICKS: sticks(x, y, h)
+
+
+def sticks(x, y, z):
+    """Lamp of crossed light bars on thin wires."""
+    r = random.Random(round(x * 10)); L = [(1.32, .20, .05), (1.20, -.45, -.04), (.95, 1.15, .09), (.80, -1.0, .02), (1.05, .75, -.09), (.72, .05, .12), (.90, -.22, .16), (.62, 1.5, -.02), (.70, -.75, .19)]
+    for i, (l, a, h) in enumerate(L):
+        a += r.uniform(-.25, .25); c = Vector((x + r.uniform(-.22, .22), y + r.uniform(-.16, .16), z + h)); d = Vector((cos(a), sin(a) * .8, r.uniform(-.10, .10))).normalized() * l / 2; tube("LAMP_warm", [c - d, c + d], .021, 8)
+        with fine(): [tube("steel", [c + d * k, (c + d * k).xy.to_3d() + Vector((0, 0, 5.90))], .0022, 3, STEEL, caps=False) for k in (-.7, .7)]
+    for dx, dy in ((-.35, 0), (.35, .1), (0, -.1)): LAMPS.append(((x + dx, y + dy, z), (0, 0, -1), 34.0, WARM, .22, None, 360, None))
+
+
+def furniture():
+    z = STAGE_Z; lectern(*LECTERN); [armchair(x, y, a) for x, y, a in GUESTS]; [flag(*f) for f in FLAGS]
+    # long table under a green cloth with pleats
+    x0, x1, y0, y1 = TABLE; top = z + .92; G = lin("#1d7a43"); P = [(x0, y1), (x0, y0 + .12), (x0 + .12, y0), (x1 - .12, y0), (x1, y0 + .12), (x1, y1)]; run = [0.0]
+    for a, b in zip(P, P[1:]): run.append(run[-1] + math.dist(a, b))
+    n = 200; XY = lambda s: (float(np.interp(s, run, [p[0] for p in P])), float(np.interp(s, run, [p[1] for p in P])))
+
+    def skirt(u, v):
+        s = run[-1] * u; (xa, ya), (xb, yb) = XY(max(0, s - .02)), XY(min(run[-1], s + .02)); t = Vector((xb - xa, yb - ya)).normalized(); x, y = XY(s); a = (.012 + .022 * (1 - v)) * (sin(s * 41 + 1.5 * sin(s * 5.1)) + .35 * sin(s * 97)); return (x + t.y * (a + .03 * (1 - v)), y - t.x * (a + .03 * (1 - v)), z + .015 + (top - z - .03) * v)
+    surf("velvet", skirt, n, 3, (0, -1, 0), tint=G, dens=.9); poly("velvet", [(x, y, top) for x, y in P], (0, 0, 1), tint=lin("#23874c")); surf("velvet", lambda u, v: (lambda p: (p[0], p[1] - .012, top - .05 + .052 * v))(XY(run[-1] * u)), 60, 1, (0, -1, 0), tint=lin("#14613a"))
+    # planters at both ends of the parapet, a wedge loudspeaker, two microphone stands
+    for s in (-1, 1): box("paint", s * 6.44, s * 7.12, 3.08, 3.34, z, z + .17, "xXyYZ", tint=lin("#d8d6ce"), dens=.6); plants(s * 6.78, 3.21, z + .16, .62, .20, 46)
+    with fine():
+        for x, y, a in ((5.05, 4.75, -.5), (-.95, 5.95, 0)): u = Vector((cos(a), sin(a), 0)); w = Vector((-sin(a), cos(a), 0)); c = Vector((x, y, z)); S_ = [(0, 0), (0, .06), (.22, .33), (.36, .30), (.36, 0)]; A, B = ([c + u * d + w * p + Vector((0, 0, h)) for p, h in S_] for d in (-.27, .27)); add("gloss", A + B, [(0, 1, 2, 3, 4), (9, 8, 7, 6, 5)] + [(i, 5 + i, 5 + (i + 1) % 5, (i + 1) % 5) for i in range(5)], [(0, 0)] * 10, lin("#17181b"))
+        x, y = LECTERN
+        for dx, dy, tip in ((-.62, -.30, (.02, -.03)), (.60, -.22, (-.10, .02))):
+            c = Vector((x + dx, y + dy, z)); [tube("gloss", [c + Vector((0, 0, .20)), c + Vector((.26 * cos(a), .26 * sin(a), .01))], .008, 5, DARK) for a in (.4, 2.5, 4.6)]; tube("gloss", [c + Vector((0, 0, .15)), c + Vector((0, 0, 1.15))], .011, 6, DARK); t = Vector((x + tip[0], y + tip[1] + .12, z + 1.34)); b = c + Vector((0, 0, 1.15)); tube("gloss", [b - (t - b) * .35, t], .008, 6, DARK); tube("gloss", [t, t + (t - b).normalized() * .15], .019, 8, lin("#2a2b2f")); tube("chrome", [t + (t - b).normalized() * .15, t + (t - b).normalized() * .20], .026, 8, STEEL)
 
 
 def lectern(x, y):
-    z = STAGE_Z
-    prism("wood", [(x - .36, y - .24), (x + .36, y - .24), (x + .36, y + .24), (x - .36, y + .24)], z, z + .10, 1.6, (.8, .6, .5), caps="Z")
-    prism("wood", [(x - .29, y - .18), (x + .29, y - .18), (x + .29, y + .18), (x - .29, y + .18)], z + .10, z + 1.02, 1.6, (1, .78, .64), nz=2, caps="")
-    box("paint", x - .19, x + .19, y - .188, y - .18, z + .24, z + .86, "y", tint=srgb("#2430c0"), seg=.3)
-    V = [(x - .38, y - .27, z + 1.02), (x + .38, y - .27, z + 1.02), (x + .38, y + .27, z + 1.02), (x - .38, y + .27, z + 1.02),
-         (x - .38, y - .27, z + 1.24), (x + .38, y - .27, z + 1.24), (x + .38, y + .27, z + 1.10), (x - .38, y + .27, z + 1.10)]
-    for f in ((0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (3, 2, 1, 0)):
-        add("wood", [V[i] for i in f], [(0, 1, 2, 3)], [(V[i][0] / 1.6, (V[i][1] + V[i][2]) / 1.6) for i in f], (.95, .68, .55))
-    tube("gloss", [(x + .12, y - .10, z + 1.18), (x + .12, y - .02, z + 1.42), (x + .10, y + .12, z + 1.50)], .008, 6, DARK)
+    """Stand of 2026: grey curved front with the seal, dark violet sides, acrylic desk."""
+    z = STAGE_Z; w = .29; F = [(-w, .02), (-w * .5, -.045), (0, -.065), (w * .5, -.045), (w, .02)]; h0, h1 = z + .05, z + 1.04; lean = lambda h: .05 * ((h - h0) / (h1 - h0)) ** 1.6
+    surf("paint", lambda u, v: (x + F[round(u * 4)][0], y - .20 + F[round(u * 4)][1] - lean(h0 + (h1 - h0) * v), h0 + (h1 - h0) * v), 4, 4, (0, -1, 0), tint=lin("#c4c3cc"), dens=2)
+    for s in (-1, 1): quad("paint", (x + s * w, y - .18, h0), (x + s * w, y + .16, h0), (x + s * w, y + .16, h1), (x + s * w, y - .23, h1), (s, 0, 0), tint=lin("#2c2440"), dens=2)
+    quad("paint", (x - w, y + .16, h0), (x + w, y + .16, h0), (x + w, y + .16, h1), (x - w, y + .16, h1), (0, 1, 0), tint=lin("#1c1a22"), dens=1.5); box("gloss", x - .36, x + .36, y - .30, y + .24, z, h0, tint=DARK)
+    with fine():
+        c = Vector((x, y - .308, z + .73)); x0, y0, x1, y1 = SIGN["seal"]; m, r = 28, .155; V = [c + Vector((r * a, .0 + .055 * abs(a) ** 2, r * b)) for a, b in ring(m)]; add("signs", V + [c], [((i + 1) % m, i, m) if 0 else (i, (i + 1) % m, m) for i in range(m)], [((x0 + x1) / 2 + a * (x1 - x0) / 2 * .985, 1 - ((y0 + y1) / 2 - b * (y1 - y0) / 2 * .985)) for a, b in ring(m)] + [((x0 + x1) / 2, 1 - (y0 + y1) / 2)])
+        quad("steel", (x - w, y - .222, z + .42), (x + w, y - .222, z + .42), (x + w, y - .226, z + .435), (x - w, y - .226, z + .435), (0, -1, 0), tint=STEEL)
+    a, b = Vector((x - .37, y - .36, z + 1.02)), Vector((x + .37, y - .36, z + 1.02)); c, d = Vector((x + .37, y + .20, z + 1.17)), Vector((x - .37, y + .20, z + 1.17)); up = Vector((0, 0, .015))
+    for q, f in (((a, b, c, d), (0, -.2, -1)), ((a + up, b + up, c + up, d + up), (0, -.2, 1))): quad("GLASS_acrylic", *q, f)
+    box("gloss", x - .19, x + .19, y - .12, y + .13, z + 1.115, z + 1.135, tint=lin("#2b2d32"), dens=1)
 
 
-def flag(x, y, u0, d):
-    z = STAGE_Z
-    oct_ = lambda r: [(x + r * math.cos(math.pi / 8 + math.pi / 4 * i), y + r * math.sin(math.pi / 8 + math.pi / 4 * i)) for i in range(8)]
-    for i in range(8):                                   # tapered octagonal plinth with white-blue insets
-        lo, hi = oct_(.34), oct_(.22)
-        a, b, c, e = lo[i], lo[(i + 1) % 8], hi[(i + 1) % 8], hi[i]
-        q = [Vector((*a, z + .06)), Vector((*b, z + .06)), Vector((*c, z + .62)), Vector((*e, z + .62))]
-        add("wood", q, [(0, 1, 2, 3)], [(0, 0), (.16, 0), (.13, .35), (.03, .35)], (1, .66, .5))
-        n = (q[1] - q[0]).cross(q[3] - q[0]).normalized()
-        for k, col, off in ((.62, WHITE, .004), (.42, srgb("#2430a0"), .008)):
-            m = sum(q, Vector()) / 4
-            add("paint", [m + (p - m) * k + n * off for p in q], [(0, 1, 2, 3)], [(0, 0)] * 4, col)
-    prism("wood", oct_(.38), z, z + .07, 1.6, (.85, .55, .42), caps="Z")
-    prism("wood", oct_(.25), z + .62, z + .68, 1.6, (.85, .55, .42))
-    top = z + 3.1
-    tube("wood", [(x, y, z + .68), (x, y, top)], .020, 8, (.8, .5, .38))
-    cyl("steel", (x, y), .035, top, top + .10, 8, GOLD, r1=.004, caps="z")
-    def f(u, v):                                         # limp cloth: slides down and folds towards the pole
-        w = .44 * u ** .75
-        return (x + d * (.02 + w + .035 * math.sin(7 * u + 5 * v) * u), y - .03 - .11 * u * math.sin(11 * u + 1.5 * v) - .05 * u * v,
-                top - .06 - 1.02 * v * (1 - .12 * u) - 1.12 * u ** 1.25)
-    surf("flags", f, 20, 8, (0, -1, 0), lambda q, u, v: (u0 + .01 + .48 * u, .995 - .99 * v))
+def armchair(x, y, a):
+    """Dark wooden armchair with black leather, looks towards the hall (-y) turned by a."""
+    M = Matrix.Translation((x, y, STAGE_Z)) @ Matrix.Rotation(a, 4, "Z"); W = lin("#4a2116"); K_ = lin("#1c1d20"); T = lambda p: M @ Vector(p)
+    with fine():
+        for s in (-1, 1): tube("wood", [T((s * .27, -.27, 0)), T((s * .27, -.27, .64)), T((s * .28, -.20, .675)), T((s * .27, .12, .66)), T((s * .25, .27, .62))], .021, 6, W); tube("wood", [T((s * .235, .30, 0)), T((s * .235, .25, .45)), T((s * .225, .30, .72)), T((s * .20, .36, .98))], .021, 6, W)
+        tube("wood", [T((-.20, .36, .98)), T((-.10, .375, 1.01)), T((.10, .375, 1.01)), T((.20, .36, .98))], .026, 6, W)
+
+        def cushion(P, Q, r):
+            V = [T(p) for p in P + Q]; add("leather", V, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], [(0, 0)] * 8, K_)
+        cushion([(-.24, -.26, .39), (-.24, .25, .37), (.24, .25, .37), (.24, -.26, .39)], [(-.23, -.24, .46), (-.23, .24, .44), (.23, .24, .44), (.23, -.24, .46)], .02); cushion([(-.20, .285, .52), (-.20, .355, .95), (.20, .355, .95), (.20, .285, .52)], [(-.19, .235, .53), (-.19, .305, .94), (.19, .305, .94), (.19, .235, .53)], .02)
 
 
-# ---------------------------------------------------------------- seats
-UV_BLACK, UV_CLOTH = (.86, .37), (.62, .37)
+def flag(x, y, name):
+    """Flag on an octagonal timber plinth with white and blue insets; the cloth hangs in folds."""
+    z = STAGE_Z; oct_ = lambda r: ring(8, r, pi / 8); lo, hi = oct_(.27), oct_(.17); W = lin("#8a4a2c")
+    with fine():
+        for i in range(8):
+            a, b, c, e = lo[i], lo[(i + 1) % 8], hi[(i + 1) % 8], hi[i]; q = [Vector((x + p[0], y + p[1], h)) for p, h in ((a, z + .05), (b, z + .05), (c, z + .47), (e, z + .47))]; m = sum(q, Vector()) / 4; n = (q[1] - q[0]).cross(q[3] - q[0]).normalized(); quad("wood", *q, n, tint=W, tex=1.2)
+            for k, col, o in ((.66, lin("#f0eee6"), .004), (.44, lin("#23407f"), .008)): quad("paint", *(m + (p - m) * k + n * o for p in q), n, tint=col)
+        cyl("wood", (x, y), .29, z, z + .055, 8, W); cyl("wood", (x, y), .19, z + .47, z + .50, 8, W); cyl("wood", (x, y), .075, z + .50, z + .535, 10, W); top = z + 2.98; tube("wood", [(x, y, z + .5), (x, y, top)], .019, 8, W); cyl("steel", (x, y), .028, top, top + .12, 8, GOLD, r1=.003, caps="z")
+        x0, y0, x1, y1 = SIGN[name]; d = 1 if x < 0 else -1
+
+        def f(u, v): w = .34 * u ** .8; return (x + d * (.02 + w * (1 - .25 * v) + .03 * sin(8 * u + 4 * v) * u), y - .03 - .09 * u * sin(12 * u + 1.7 * v) - .05 * u * v, top - .05 - .98 * v * (1 - .10 * u) - 1.05 * u ** 1.3)
+        surf("signs2", f, 18, 9, (0, -1, 0), uv=lambda q, a, b: (0, 0)); p = PARTS["hall_d", "signs2"]; k = 19 * 10; p.uv[-k:] = [(x0 + (x1 - x0) * (i % 19) / 18, 1 - (y0 + (y1 - y0) * (i // 19) / 9)) for i in range(k)]
 
 
-def seat(p, x, y, ang, hi, left_end, right_end):
-    """One tip-up seat facing +y; the seat pan is folded. Origin on the floor below the backrest top."""
-    ca, sa = math.cos(ang), math.sin(ang)
-    X = lambda a, b, c: (x + a * ca - b * sa, y + a * sa + b * ca, c)
-
-    def patch(P, nu, uvs):
-        nv = len(P) // (nu + 1) - 1
-        w = nu + 1
-        add(p, [X(*q) for q in P], [(j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i) for j in range(nv) for i in range(nu)], uvs)
-
-    def slab(x0, x1, prof, uv, sides=True, skip=()):
-        """Extrude a (y,z) profile, clockwise seen from +x, across x."""
-        n = len(prof)
+def plants(x, y, z, w, d, n):
+    """Low planting of broad leaves."""
+    with fine():
         for i in range(n):
-            if i in skip:
-                continue
-            a, b = prof[i], prof[(i + 1) % n]
-            add(p, [X(x0, *a), X(x1, *a), X(x1, *b), X(x0, *b)], [(3, 2, 1, 0)], [uv] * 4)
-        if sides:
-            add(p, [X(x1, *q) for q in prof], [tuple(range(n))[::-1]], [uv] * n)
-            add(p, [X(x0, *q) for q in prof], [tuple(range(n))], [uv] * n)
-
-    # backrest
-    rows = [(.43, .205, .000), (.52, .225, .012), (.66, .235, .010), (.88, .238, .004), (1.00, .228, .0), (1.045, .195, -.018)] if hi else \
-           [(.43, .205, .000), (.62, .234, .012), (.92, .238, .002), (1.01, .225, .0), (1.045, .195, -.016)]
-    T = [(-1, -.028), (-.93, .012), (-.74, .030), (-.45, .004), (0, -.004), (.45, .004), (.74, .030), (.93, .012), (1, -.028)] if hi else \
-        [(-1, -.028), (-.9, .014), (-.7, .028), (0, -.004), (.7, .028), (.9, .014), (1, -.028)]
-    fy = lambda z, b: .215 - (z - .43) * .27 + b
-    P, U = [], []
-    for z, hw, b in rows:
-        for t, o in T:
-            P.append((-t * hw, fy(z, b) + o * (1 if z < .95 else .6), z))
-            U.append((.004 + (.5 - t * .5 * 1) * .492, .254 + .742 * (z - .43) / .615))
-    patch(P, len(T) - 1, U)
-    e0 = lambda z, b: fy(z, b) + T[0][1] * (1 if z < .95 else .6)
-    for sg in (1, -1):                                   # cloth border wrapping round to the back
-        P = []
-        for z, hw, b in rows:
-            th = .075 if z < 1.03 else .05
-            q = [(sg * hw, e0(z, b), z), (sg * hw * .97, fy(z, 0) - th, z), (sg * hw * .80, fy(z, 0) - th - .012, z)]
-            P += q[::-1] if sg > 0 else q
-        patch(P, 2, [UV_CLOTH] * len(P))
-    P = []
-    for z, hw, b in rows:
-        th = .087 if z < 1.03 else .062
-        P += [(-hw * .80, fy(z, 0) - th, z), (hw * .80, fy(z, 0) - th, z)]
-    patch(P, 1, [UV_BLACK] * len(P))
-    z, hw, b = rows[-1]
-    n = len(T)
-    top = [(-t * hw, fy(z, b) + o * .6, z) for t, o in T] + [(-hw * .97, fy(z, 0) - .05, z), (-hw * .8, fy(z, 0) - .062, z), (hw * .8, fy(z, 0) - .062, z), (hw * .97, fy(z, 0) - .05, z)]
-    add(p, [X(*q) for q in top], [tuple(range(len(top)))], [UV_BLACK] * len(top))
-
-    # folded seat pan: perforated shell to the front, cloth cushion behind it
-    w = .232
-    if hi:
-        P, U = [], []
-        for v, (yy, zz) in enumerate(((.300, .17), (.345, .22), (.405, .36), (.430, .49), (.405, .54))):
-            for u in range(6):
-                t = u / 5
-                bulge = .018 * math.sin(math.pi * t)
-                P.append((w - 2 * w * t, yy + bulge, zz + bulge * .8))
-                U.append((.505 + .49 * t, .505 + .49 * v / 4))
-        patch(P, 5, U)
-    else:
-        add(p, [X(w, .30, .17), X(-w, .30, .17), X(-w, .425, .50), X(w, .425, .50)], [(0, 1, 2, 3)], [(.505, .505), (.995, .505), (.995, .97), (.505, .97)])
-        add(p, [X(w, .425, .50), X(-w, .425, .50), X(-w, .40, .54), X(w, .40, .54)], [(0, 1, 2, 3)], [UV_BLACK] * 4)
-    add(p, [X(w, .405, .54), X(-w, .405, .54), X(-w, .335, .585), X(w, .335, .585), X(-w, .23, .50), X(w, .23, .50)],
-        [(0, 1, 2, 3), (3, 2, 4, 5)], [(.02, .10), (.48, .10), (.48, .17), (.02, .17), (.48, .24), (.02, .24)])
-    side = [(.30, .17), (.425, .50), (.405, .54), (.335, .585), (.23, .50), (.20, .22)]
-    add(p, [X(w, *q) for q in side], [tuple(range(6))], [UV_BLACK] * 6)
-    add(p, [X(-w, *q) for q in side], [tuple(range(6))[::-1]], [UV_BLACK] * 6)
-
-    # shared arms: one on +x, an extra one closes the row on -x
-    arms = [(SEAT_W / 2, right_end)] + ([(-SEAT_W / 2, True)] if left_end else [])
-    for ax, end in arms:
-        if hi and end:
-            pad = [(.05, .600), (.05, .650), (.46, .660), (.515, .640), (.520, .605), (.46, .590)]
-            slab(ax - .038, ax + .038, pad, UV_BLACK)
-            cheek = [(.10, .07), (.07, .60), (.42, .60), (.44, .34), (.40, .16), (.34, .08)]
-            slab(ax - .036, ax + .036, cheek, UV_CLOTH, skip=(1,))
-            slab(ax - .045, ax + .045, [(.06, 0), (.06, .035), (.36, .07), (.46, .03), (.46, 0)], UV_BLACK, skip=(4,))
-        else:
-            slab(ax - .034, ax + .034, [(.06, .60), (.06, .648), (.47, .655), (.50, .60)], UV_BLACK)
-            add(p, [X(ax + .02, .10, 0), X(ax + .02, .38, 0), X(ax + .02, .42, .60), X(ax + .02, .08, .60)], [(0, 1, 2, 3)], [UV_CLOTH if end else UV_BLACK] * 4)
-            add(p, [X(ax - .02, .10, 0), X(ax - .02, .38, 0), X(ax - .02, .42, .60), X(ax - .02, .08, .60)], [(3, 2, 1, 0)], [UV_CLOTH if end else UV_BLACK] * 4)
-            add(p, [X(ax + .02, .38, 0), X(ax - .02, .38, 0), X(ax - .02, .42, .60), X(ax + .02, .42, .60)], [(0, 1, 2, 3)], [UV_BLACK] * 4)
+            a, r = rnd.uniform(0, 2 * pi), rnd.uniform(.05, .16); c = Vector((x + rnd.uniform(-w / 2, w / 2), y + rnd.uniform(-d / 2, d / 2), z)); h = rnd.uniform(.06, .24); u = Vector((cos(a), sin(a), 0)); s = Vector((-u.y, u.x, 0)); g = lin(rnd.choice(("#4f8a2a", "#6aa336", "#3c7428", "#86b34a", "#7a3f35"))); m = c + u * r * .6 + Vector((0, 0, h)); e = c + u * (r + .10) + Vector((0, 0, h - rnd.uniform(-.03, .07)))
+            add("leaf", [c, m + s * .038, e, m - s * .038], [(0, 1, 2, 3)], [(0, 0)] * 4, g)
 
 
-def seat_block(first, count, hi_ends):
-    p = Part()
-    for i in range(count):
-        x = AISLE + SEAT_W * (first + i + .5)
-        ends = i < hi_ends[0] or i >= count - hi_ends[1]
-        seat(p, x, bow(x), math.atan(x / 52), ends, i == 0, i == count - 1)
-    return p
+# ------------------------------------------------------------------ lobby, corridors to the hall and stairs to the balcony
+def lobby():
+    F, L, G = FLOOR0, LOB, LOB - 2.63; Z = lambda h: F + h; X = LOB_X; D = LOB - 2.13; top = Z(2.66); m24 = lambda q, a, b: (q.x / 2.4, q.y / 2.4)
+    quad("marble", (-X, G - .1, F), (X, G - .1, F), (X, L, F), (-X, L, F), (0, 0, 1), dens=1.0, uv=m24); quad("tiles", (-4.2, -23.0, F - .004), (4.2, -23.0, F - .004), (4.2, G, F - .004), (-4.2, G, F - .004), (0, 0, 1), dens=.6, uv=m24)
+    quad("travertine", (-X, L, F), (X, L, F), (X, L, top), (-X, L, top), (0, -1, 0), dens=1.3, uv=lambda q, a, b: (q.x / 2.4, q.z / 2.4)); box("gloss", -X, X, L - .02, L, F, Z(.12), "yZ", tint=lin("#3b2024"), dens=.8)
+    letters("LAMP_blue", "UNIVERSITY HALL", 6.14, .565, .004, (-.20, L - .012, Z(1.60))); letters("chrome", "UNIVERSITY HALL", 6.10, .54, .055, (-.20, L - .085, Z(1.60)), lin("#e3dcd2"), 3)
+    for i in range(12): a = -3.2 + .5 * i; strip((a, L - .05, Z(1.60)), (a + .5, L - .05, Z(1.60)), (0, 1, 0), 3.0, VIOLET, .40)
+    c = (0, L - .06, Z(2.33)); x0, y0, x1, y1 = SIGN["seal"]; m, r = 36, .29
+    with fine():
+        add("signs", [(c[0] + r * a, c[1] - .025, c[2] + r * b) for a, b in ring(m)], [tuple(range(m))], [((x0 + x1) / 2 + a * (x1 - x0) / 2 * .985, 1 - ((y0 + y1) / 2 - b * (y1 - y0) / 2 * .985)) for a, b in ring(m)]); V = [(c[0] + r * a, L - o, c[2] + r * b) for o in (.03, .087) for a, b in ring(m)]; add("chrome", V, [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)], [(0, 0)] * 2 * m, STEEL); add("LAMP_blue", [(c[0] + r * 1.09 * a, L - .010, c[2] + r * 1.09 * b) for a, b in ring(m)], [tuple(range(m))], [(0, 0)] * m)
+        for x, h, col in ((3.52, 2.24, "#c22a22"), (3.40, 1.42, "#c22a22")): disc("gloss", (x, L - .04, Z(h)), .07, 14, (0, -1, 0), lin(col)); cyl("gloss", (x, L), .001, Z(h), Z(h), 3) if 0 else None
+    desk(-1.95, 2.35, L - 1.13, L - .58, F)
+    # dark front wall with thin steel lines; the glass doors stand beside it
+    for a, b in ((-.10, X),): quad("gloss", (a, D, F), (b, D, F), (b, D, top), (a, D, top), (0, 1, 0), tint=lin("#1d1715"), dens=1.0); quad("gloss", (a, D, F), (a, G, F), (a, G, top), (a, D, top), (-1, 0, 0), tint=lin("#1d1715"), dens=1.0)
+    with fine():
+        for h in (.62, 1.36, 2.10): box("steel", -.10, X, D, D + .006, Z(h), Z(h) + .012, "Y", tint=STEEL)
+        for h in (.09, 2.12, 2.60): box("gloss", -X, -.10, G - .05, G + .05, Z(h) - .05, Z(h) + .03, tint=lin("#221b19")) if h != .09 else [box("gloss", a, b, G - .05, G + .05, F, Z(.10), tint=lin("#221b19")) for a, b in ((-X, -2.05),)]
+        for x in (-X + .04, -3.0, -2.05, -.15): box("gloss", x - .05, x + .05, G - .05, G + .05, F, top, tint=lin("#221b19"))
+    for a, b, z0, z1 in ((-3.90, -3.05, Z(.1), Z(2.08)), (-2.95, -2.10, Z(.1), Z(2.08)), (-3.90, -.2, Z(2.16), Z(2.56))): quad("GLASS_front", (a, G, z0), (b, G, z0), (b, G, z1), (a, G, z1), (0, 1, 0)); quad("GLASS_front", (a, G - .01, z0), (b, G - .01, z0), (b, G - .01, z1), (a, G - .01, z1), (0, -1, 0))
+    for x, s in ((-1.98, -1), (-.22, 1)):                                                # leaves stand open to the outside
+        for o, f in ((.006, 1), (-.006, -1)): quad("GLASS_front", (x + o, G - .02, Z(.02)), (x + o, G - .90, Z(.02)), (x + o, G - .90, Z(2.06)), (x + o, G - .02, Z(2.06)), (f, 0, 0))
+        with fine(): [box("steel", x - .02, x + .02, G - .90, G - .02, Z(h), Z(h) + .07, tint=STEEL) for h in (.01, 2.0)]; [tube("chrome", [(x + o, G - .80, Z(.45)), (x + o, G - .80, Z(1.75))], .019, 8, STEEL) for o in (-.07, .07)]; [tube("chrome", [(x - .07, G - .80, Z(h)), (x + .07, G - .80, Z(h))], .010, 6, STEEL) for h in (.60, 1.60)]
+    # outside: a shallow porch that ends in daylight
+    quad("LAMP_day", (-4.2, -22.98, F), (4.2, -22.98, F), (4.2, -22.98, Z(3.0)), (-4.2, -22.98, Z(3.0)), (0, 1, 0)); LAMPS.append(((-.4, -22.9, Z(1.6)), (0, 1, 0), 330.0, DAY, 7.6, 2.8, 180, (1, 0, 0))); quad("paint", (-4.2, -23, Z(2.95)), (4.2, -23, Z(2.95)), (4.2, G, Z(2.95)), (-4.2, G, Z(2.95)), (0, 0, -1), tint=CEILING, dens=.4); [quad("paint", (s * 4.2, -23, F), (s * 4.2, G, F), (s * 4.2, G, Z(3)), (s * 4.2, -23, Z(3)), (-s, 0, 0), tint=CREAM, dens=.4) for s in (-1, 1)]; quad("paint", (-4.2, G - .06, top - .02), (4.2, G - .06, top - .02), (4.2, G - .06, Z(3)), (-4.2, G - .06, Z(3)), (0, -1, 0), tint=CREAM, dens=.4); quad("gloss", (-.1, G - .06, F), (4.2, G - .06, F), (4.2, G - .06, top), (-.1, G - .06, top), (0, -1, 0), tint=lin("#1d1715"), dens=.4)
+    # ceiling with two coffers, their perforated middle and a chandelier in each
+    cy0, cy1 = L - 1.92, L - .34; C = [(-3.35, -.45), (.45, 3.35)]; xs = [-X, C[0][0], C[0][1], C[1][0], C[1][1], X]
+    for a, b in ((G, cy0), (cy1, L)): quad("paint", (-X, a, top), (X, a, top), (X, b, top), (-X, b, top), (0, 0, -1), tint=CEILING)
+    for a, b in zip(xs[::2], xs[1::2]): quad("paint", (a, cy0, top), (b, cy0, top), (b, cy1, top), (a, cy1, top), (0, 0, -1), tint=CEILING)
+    for a, b in C:
+        u, v = top + .16, top + .34; e = .42
+        for p, q, f in (((a, cy0), (b, cy0), (0, 1, 0)), ((b, cy0), (b, cy1), (-1, 0, 0)), ((b, cy1), (a, cy1), (0, -1, 0)), ((a, cy1), (a, cy0), (1, 0, 0))): quad("paint", (*p, top), (*q, top), (*q, u), (*p, u), f, tint=CEILING); n = Vector(f); strip(Vector((*p, u - .03)) - n * -.02, Vector((*q, u - .03)) - n * -.02, n * .4 + Vector((0, 0, .6)), 3.5, (1., .72, .62), .02)
+        for p0, p1, q0, q1 in ((a - .06, b + .06, cy0 - .06, cy0 + e), (a - .06, b + .06, cy1 - e, cy1 + .06), (a - .06, a + e, cy0 + e, cy1 - e), (b - e, b + .06, cy0 + e, cy1 - e)): quad("paint", (p0, q0, u), (p1, q0, u), (p1, q1, u), (p0, q1, u), (0, 0, -1), tint=CEILING)
+        for p, q, f in (((a + e, cy0 + e), (b - e, cy0 + e), (0, 1, 0)), ((b - e, cy0 + e), (b - e, cy1 - e), (-1, 0, 0)), ((b - e, cy1 - e), (a + e, cy1 - e), (0, -1, 0)), ((a + e, cy1 - e), (a + e, cy0 + e), (1, 0, 0))): quad("paint", (*p, u), (*q, u), (*q, v), (*p, v), f, tint=CEILING)
+        quad("mesh", (a + e, cy0 + e, v), (b - e, cy0 + e, v), (b - e, cy1 - e, v), (a + e, cy1 - e, v), (0, 0, -1), uv=lambda q, s, t: (q.x / .32, q.y / .32)); chandelier((a + b) / 2, (cy0 + cy1) / 2, v)
+        for x in (a + .55, b - .55):
+            for y in (cy0 + .21, cy1 - .21): downlight(x, y, u, 9, .06)
+    for s in (-1, 1): ends(s)
 
 
-def mirrored(p):
-    q = Part()
-    q.v = [(-a, b, c) for a, b, c in p.v]
-    q.f = [f[::-1] for f in p.f]
-    q.uv, q.t = list(p.uv), list(p.t)
-    return q
+def desk(x0, x1, y0, y1, F):
+    """Reception desk of ribbed timber with framed blue panels, a glazed slot and a round middle."""
+    h = 1.02; Lt = lin("#c98a50"); xm, r = .25, .36; body = [(x0, y1), (x0, y0), (xm - r, y0)] + [(xm - r * cos(pi * i / 10), y0 - .20 * sin(pi * i / 10)) for i in range(1, 10)] + [(xm + r, y0), (x1, y0), (x1, y1)]
+    s = 0
+    for a, b in zip(body, body[1:]): l = math.dist(a, b); quad("slats", (*a, F + .12), (*b, F + .12), (*b, F + h), (*a, F + h), (b[1] - a[1], a[0] - b[0], 0), tint=Lt, uv=lambda q, u, v, s=s: ((s + u) / 1.28, q.z / 1.28)); quad("wood", (*a, F), (*b, F), (*b, F + .12), (*a, F + .12), (b[1] - a[1], a[0] - b[0], 0), tint=lin("#b87a44"), tex=1.2); s += l
+    quad("wood", (x0, y1, F), (x1, y1, F), (x1, y1, F + .72), (x0, y1, F + .72), (0, 1, 0), tint=lin("#a86c3c"), tex=1.2, dens=.5); quad("wood", (x0 + .03, y0 + .03, F + .72), (x1 - .03, y0 + .03, F + .72), (x1 - .03, y1, F + .72), (x0 + .03, y1, F + .72), (0, 0, 1), tint=lin("#8d4e30"), tex=1.2, dens=.7)
+    o = .07; T = [(x0 - o, y0 - o), (xm - r - o * .5, y0 - o)] + [(xm - (r + o) * cos(pi * i / 10), y0 - .04 - (.20 + o) * sin(pi * i / 10)) for i in range(1, 10)] + [(xm + r + o * .5, y0 - o), (x1 + o, y0 - o)]; TB = [(x, y0 + .34) for x, _ in T]
+    for z, f in ((F + h, -1), (F + h + .045, 1)): surf("lipwood", lambda u, v: (*(np.array(T[round(u * (len(T) - 1))]) * (1 - v) + np.array(TB[round(u * (len(T) - 1))]) * v), z), len(T) - 1, 1, (0, 0, f), tint=lin("#8d3f28"), tex=1.4)
+    for a, b in zip(T, T[1:]): quad("lipwood", (*a, F + h), (*b, F + h), (*b, F + h + .045), (*a, F + h + .045), (b[1] - a[1], a[0] - b[0], 0), tint=lin("#a4552f"), tex=1.4)
+    for x in (x0 - o, x1 + o): quad("lipwood", (x, y0 - o, F + h), (x, y0 + .34, F + h), (x, y0 + .34, F + h + .045), (x, y0 - o, F + h + .045), (1 if x > 0 else -1, 0, 0), tint=lin("#a4552f"), tex=1.4)
+    for s_ in (-1, 1): a, b = (x0, x0 + .30) if s_ < 0 else (x1 - .30, x1); box("lipwood", a, b, y0 + .30, y1, F + h, F + h + .045, "xXYzZ", tint=lin("#8d3f28"), tex=1.4)
+    with fine():
+        for a, b in ((x0 + .12, xm - r - .08), (xm + r + .08, x1 - .12)):
+            box("wood", a, b, y0 - .022, y0, F + .74, F + .96, tint=Lt, tex=1.2); quad("gloss", (a + .04, y0 - .023, F + .78), (b - .04, y0 - .023, F + .78), (b - .04, y0 - .023, F + .92), (a + .04, y0 - .023, F + .92), (0, -1, 0), tint=lin("#14100e")); w = (b - a) / 2
+            for i in range(2): c = a + w * (i + .5); box("wood", c - .21, c + .21, y0 - .028, y0, F + .16, F + .66, tint=lin("#d69a5c"), tex=1.2); quad("felt", (c - .145, y0 - .030, F + .23), (c + .145, y0 - .030, F + .23), (c + .145, y0 - .030, F + .59), (c - .145, y0 - .030, F + .59), (0, -1, 0), tint=lin("#2430b8"), tex=.5)
 
 
-def seats():
-    full = seat_block(0, 16, (2, 1))
-    back = seat_block(4, 12, (1, 1))
+def chandelier(x, y, top):
+    """Gilt rings with hanging drops of crystal."""
+    with fine():
+        tube("gold", [(x, y, top), (x, y, top - .16)], .012, 6, GOLD); cyl("gold", (x, y), .06, top - .03, top, 12, GOLD); z = top - .14; r = .27
+        for k, (q, dz) in enumerate(((.38, 0), (.42, -.07), (.95, -.13), (1.0, -.18), (.85, -.25), (.64, -.31), (.40, -.37), (.17, -.42))):
+            rr = r * q; m = max(6, int(rr * 90)); tube("gold", [(x + rr * a, y + rr * b, z + dz) for a, b in ring(18) + ring(18)[:1]], .005, 4, GOLD, caps=False)
+            for a, b in ring(m, rr, k): h, w = .045, .013; c = Vector((x + a, y + b, z + dz - .03)); add("LAMP_crystal" if rnd.random() < .5 else "crystal", [c + Vector(p) for p in ((0, 0, h * .7), (w, 0, 0), (0, w, 0), (-w, 0, 0), (0, -w, 0), (0, 0, -h))], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], [(0, 0)] * 6)
+    LAMPS.append(((x, y, z - .30), (0, 0, -1), 26.0, (1., .74, .42), .16, None, 360, None))
+
+
+STAIR_X, TREAD, RISERS = 5.50, .28, 18
+
+
+def ends(s):
+    """End wall of the lobby: the way to the hall beside the wall with the letters, the stair to the balcony beside it."""
+    F, L, X = FLOOR0, LOB, LOB_X; Z = lambda h: F + h; top = Z(2.66); a0, a1, b0, b1 = L - .07, L - .96, L - 1.28, L - 2.36; H = 2.10; cor = lambda q, u, v: ((q.x + q.y) / 1.2, (q.z - F) / .68); C2 = lin("#d8cbb4"); wall = lambda y0, y1, z0, z1, d=1.0: quad("paint", (s * X, y0, z0), (s * X, y1, z0), (s * X, y1, z1), (s * X, y0, z1), (-s, 0, 0), tint=C2, dens=d)
+    wall(L, a0, F, top); wall(a0, a1, Z(H), top); wall(a1, b0, F, top); wall(b0, b1, Z(H), top); wall(b1, L - 2.63, F, top)
+    with fine():
+        for y0, y1, name in ((a0, a1, "main"), (b0, b1, "balcony")):
+            [box("paint", s * (X - .012), s * X, y0, y1, Z(2.20 + .05 * i), Z(2.225 + .05 * i), tint=lin("#9a9288")) for i in range(8)]; quad("gloss", (s * (X - .002), y0 - .04, Z(2.18)), (s * (X - .002), y1 + .04, Z(2.18)), (s * (X - .002), y1 + .04, Z(2.60)), (s * (X - .002), y0 - .04, Z(2.60)), (-s, 0, 0), tint=lin("#1b1917")); sign(name, (s * (X - .06), (y0 + y1) / 2, Z(2.42)), (0, -s, 0), .33, .22, (-s, 0, 0)); box("paint", s * (X - .058), s * (X - .03), (y0 + y1) / 2 - .17, (y0 + y1) / 2 + .17, Z(2.30), Z(2.54), tint=lin("#d8d6ce"))
+        for h in (.68, 1.36, 2.04): box("paint", s * (X - .003), s * X, a1, b0, Z(h), Z(h) + .012, "x" if s > 0 else "X", tint=lin("#4d9bbd"))
+        for y, o in ((a1 - .03, .045), (b0 + .03, -.045)):
+            # leaves with push bars stand open; on the left into the passage, because the photographer stands there and none is in the picture
+            e = lambda q: X - q if s > 0 else X + q; box("paint", s * e(.80), s * e(.01), y, y + o, Z(.01), Z(2.08), tint=lin("#cfcfcb")); y2 = y + o * 1.9; tube("steel", [(s * e(.72), y2, Z(1.0)), (s * e(.10), y2, Z(1.0))], .016, 6, STEEL); [box("steel", s * e(q + .03), s * e(q - .03), y + o, y2, Z(.95), Z(1.05), tint=STEEL) for q in (.70, .12)]
+    # corridor to the opening of the hall
+    e = OPEN[1]; c0, c1 = L, L - 1.12; ch = Z(2.35); floor_ = lambda x0, x1, y0, y1, d=.8: quad("marble", (s * x0, y0, F), (s * x1, y0, F), (s * x1, y1, F), (s * x0, y1, F), (0, 0, 1), dens=d, uv=lambda q, u, v: (q.x / 2.4, q.y / 2.4)); floor_(X, e, c1, c0); floor_(OPEN[0], e, c0, REAR + .02)
+    quad("corridor", (s * X, c1, F), (s * e, c1, F), (s * e, c1, ch), (s * X, c1, ch), (0, 1, 0), uv=cor); quad("corridor", (s * X, c0, F), (s * OPEN[0], c0, F), (s * OPEN[0], c0, ch), (s * X, c0, ch), (0, -1, 0), uv=cor); quad("corridor", (s * e, c1, F), (s * e, c0, F), (s * e, c0, ch), (s * e, c1, ch), (-s, 0, 0), uv=cor); quad("paint", (s * X, c1, ch), (s * e, c1, ch), (s * e, c0, ch), (s * X, c0, ch), (0, 0, -1), tint=CEILING, dens=.7)
+    quad("paint", (s * OPEN[0], c0, SOFFIT - .12), (s * e, c0, SOFFIT - .12), (s * e, c0, ch), (s * OPEN[0], c0, ch), (0, -1, 0), tint=CREAM, dens=.7); quad("paint", (s * OPEN[0], c0, SOFFIT - .12), (s * e, c0, SOFFIT - .12), (s * e, REAR, SOFFIT - .12), (s * OPEN[0], REAR, SOFFIT - .12), (0, 0, -1), tint=CREAM, dens=.7)
+    for x in (5.4, 7.4, 8.95): downlight(s * x, (c0 + c1) / 2, ch, 9, .07, (1., .90, .74))
+    # stair: one long flight up to the level of the balcony, landing, and the door in the corner behind the seats
+    y0, y1 = L - 1.24, L - 2.40; rise = (FLOOR_B - F) / RISERS; xt = STAIR_X + TREAD * (RISERS - 1); T = lin("#8f8061"); floor_(X, STAIR_X, y1, y0)
+    for i in range(RISERS):
+        x, z = STAIR_X + TREAD * i, F + rise * i; quad("stair", (s * x, y0, z), (s * x, y1, z), (s * x, y1, z + rise), (s * x, y0, z + rise), (-s, 0, 0), tint=T, dens=.7)
+        if i < RISERS - 1: quad("stair", (s * x, y0, z + rise), (s * (x + TREAD), y0, z + rise), (s * (x + TREAD), y1, z + rise), (s * x, y1, z + rise), (0, 0, 1), tint=T, dens=.7)
+        with fine(): box("paint", s * (x - .008), s * (x + .03), y0, y1, z + rise - .005, z + rise + .004, "Z" + ("x" if s > 0 else "X"), tint=lin("#cfc4a6"))
+    E, W0, W1 = 11.45, 9.30, CORNER - .30; hi = FLOOR_B + 2.55; low = lambda x: max(Z(2.35), Z(2.35) + (x - STAIR_X - .3) * rise / TREAD)
+    for y, d in ((y0, -1), (y1, 1)):                                                     # side walls under a rising ceiling
+        P = [(X, F, Z(2.35)), (STAIR_X + .3, F, low(STAIR_X + .3)), (xt, FLOOR_B - .5, min(hi, low(xt)))] + ([(E, FLOOR_B - .1, hi)] if d > 0 else [])
+        for p, q in zip(P, P[1:]): quad("corridor", (s * p[0], y, F if p[0] < 5.9 else p[1] - .9), (s * q[0], y, q[1] - .9 if q[0] > 5.9 else F), (s * q[0], y, q[2]), (s * p[0], y, p[2]), (0, d, 0), uv=cor, dens=.8)
+        with fine(): tube("steel", [(s * (STAIR_X - .15), y + d * .07, F + .90 + rise), (s * STAIR_X, y + d * .07, F + .90 + rise), (s * xt, y + d * .07, FLOOR_B + .90), (s * (xt + .3), y + d * .07, FLOOR_B + .90)], .019, 8, STEEL)
+    for p, q in (((X, Z(2.35)), (STAIR_X + .3, low(STAIR_X + .3))), ((STAIR_X + .3, low(STAIR_X + .3)), (xt, min(hi, low(xt)))), ((xt, min(hi, low(xt))), (E, hi))): quad("paint", (s * p[0], y1, p[1]), (s * q[0], y1, q[1]), (s * q[0], y0, q[1]), (s * p[0], y0, p[1]), (0, 0, -1), tint=CEILING, dens=.7)
+    land = lambda x0, x1, a, b: quad("tiles", (s * x0, a, FLOOR_B), (s * x1, a, FLOOR_B), (s * x1, b, FLOOR_B), (s * x0, b, FLOOR_B), (0, 0, 1), dens=.7, uv=lambda q, u, v: (q.x / 2.4, q.y / 2.4)); land(xt, E, y1, y0); land(W0, E, y0, W1)
+    quad("corridor", (s * E, y1, FLOOR_B), (s * E, W1, FLOOR_B), (s * E, W1, hi), (s * E, y1, hi), (-s, 0, 0), uv=cor, dens=.8); quad("corridor", (s * W0, y0, FLOOR_B), (s * W0, W1, FLOOR_B), (s * W0, W1, hi), (s * W0, y0, hi), (s, 0, 0), uv=cor, dens=.8); quad("corridor", (s * W0, y0, FLOOR_B), (s * xt, y0, FLOOR_B), (s * xt, y0, hi), (s * W0, y0, hi), (0, 1, 0), uv=cor, dens=.8); quad("paint", (s * W0, y0, hi), (s * E, y0, hi), (s * E, W1, hi), (s * W0, W1, hi), (0, 0, -1), tint=CEILING, dens=.6)
+    for a, b, z0, z1 in ((W0, 9.50, FLOOR_B, hi), (10.42, E, FLOOR_B, hi), (9.50, 10.42, 5.72, hi)): quad("corridor", (s * a, W1, z0), (s * b, W1, z0), (s * b, W1, z1), (s * a, W1, z1), (0, -1, 0), uv=cor, dens=.7)
+    quad("paint", (s * 9.50, W1, 5.72), (s * 10.42, W1, 5.72), (s * 10.42, CORNER, 5.72), (s * 9.50, CORNER, 5.72), (0, 0, -1), tint=CREAM, dens=.6); quad("floorwood", (s * 9.50, W1, FLOOR_B), (s * 10.42, W1, FLOOR_B), (s * 10.42, CORNER - .38, FLOOR_B), (s * 9.50, CORNER - .38, FLOOR_B), (0, 0, 1), dens=.6, tex=1.7)
+    for x, y in ((10.6, -19.0), (10.3, -17.8), (10.9, (y0 + y1) / 2)): downlight(s * x, y, hi, 12, .07, (1., .90, .74))
+    for x in (6.3, 8.4): z = low(x); downlight(s * x, (y0 + y1) / 2, z, 9, .07, (1., .90, .74))
+    with fine(): sign("exit", (s * 9.96, W1 - .02, 5.95), (s, 0, 0), .36, .18, (0, -1, 0))
+
+
+# ------------------------------------------------------------------ seats
+def seat_blocks():
+    """Runs of neighbouring seats: [(x, y, level of the floor), ...]. The first 28 runs stand downstairs."""
     out = []
-    for nm, p in (("full", full), ("short", back)):
-        for side, q in (("R", p), ("L", mirrored(p))):
-            out.append((nm, side, to_object(f"seats_{nm}_{side}_0", q, "seat", 42)))
-    inst = {(n, s): o for n, s, o in out}
-    place = {"full": [], "short": []}
-    for i in range(ROWS):
-        place["full"].append((ROW0 + PITCH * i + .12, tread(i)))
-    for i in range(3):
-        place["full"].append((11.4 - i + .10, BALC_Z + .36 * i))
-    for i in range(3, 5):
-        place["short"].append((11.4 - i + .10, BALC_Z + .36 * i))
-    sample = {"full": 9, "short": 0}                    # the row whose light is baked and shared
-    for (nm, side), o in inst.items():
-        order = place[nm][sample[nm]:] + place[nm][:sample[nm]]
-        o.location = (0, *order[0])
-        for k, loc in enumerate(order[1:], 1):
-            c = bpy.data.objects.new(f"seats_{nm}_{side}_{k}", o.data)
-            c.location = (0, *loc)
-            bpy.context.scene.collection.objects.link(c)
-    return inst
+    for r, (y, z) in enumerate(zip(ROW_Y, ROW_Z)):
+        for s in (-1, 1): run = [(s * ((1.905 if r == 0 else .806) + SEAT * j), y, z + FRONT) for j in range(14)]; out.append(sorted(run))
+    x = lambda k: (k - 12.5) * .5816
+    for r, runs in enumerate(((range(26),), (range(26),), (range(17), range(19, 26)), (range(2, 8), range(19, 25)), (range(1, 8), range(19, 25)))): out += [[(x(k), BAL_Y[r], FLOOR_B + RISE * r) for k in run] for run in runs]
+    return out
 
 
-# ---------------------------------------------------------------- collision
+class Piece:
+    """Part of a seat in its own coordinates: a to the right, b forward, c up from the floor below the headrest."""
+    def __init__(self): self.v, self.f, self.uv = [], [], []
+
+    def add(self, V, F, U): o = len(self.v); self.v += V; self.uv += U; self.f += [tuple(o + i for i in f) for f in F]
+
+    def grid(self, P, U, n, flip=False): m = len(P) // n; F = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(m - 1) for i in range(n - 1)]; self.add(P, [f[::-1] for f in F] if flip else F, U)
+
+    def slab(self, P, a0, a1, rim, side):
+        """Outline P of (b, c), counter-clockwise seen from the right, pushed out from a0 to a1."""
+        n = len(P)
+        for i in range(n): (b, c), (d, e) = P[i], P[(i + 1) % n]; self.add([(a0, b, c), (a1, b, c), (a1, d, e), (a0, d, e)], [(0, 1, 2, 3)], [rim(b, c), rim(b, c), rim(d, e), rim(d, e)])
+        self.add([(a1, b, c) for b, c in P], [tuple(range(n))], [side(b, c) for b, c in P]); self.add([(a0, b, c) for b, c in P], [tuple(range(n))[::-1]], [side(b, c) for b, c in P])
+
+
+_black = lambda b, c: (.575, .07)
+_cloth = lambda b, c: (.02 + .42 * max(0, min(1, b + .15)), 1 - (.64 + .34 * max(0, min(1, c))))
+
+
+def seat_pieces():
+    """Backrest, seat folded up, seat folded down, arm."""
+    back, up, down, arm = Piece(), Piece(), Piece(), Piece()
+    C = [.36, .46, .56, .68, .80, .89, .945, .972]; W = [.210, .230, .242, .247, .246, .240, .226, .194]; B = [.160, .140, .120, .082, .030, -.010, -.036, -.060]; T = [-1, -.92, -.74, -.45, 0, .45, .74, .92, 1]; O = [-.030, .006, .026, .004, -.004, .004, .026, .006, -.030]; n = len(T)
+    fr = lambda i, j: (T[i] * W[j], B[j] + O[i] * (1 if j < 6 else .5), C[j]); back.grid([fr(i, j) for j in range(len(C)) for i in range(n)], [(.5 * (.5 - T[i] * W[j] / .50), 1 - (.98 - C[j])) for j in range(len(C)) for i in range(n)], n, True)
+    R = [-1, -.5, 0, .5, 1]; N_ = [.97, .97, .96, .94, .90, .82, .74, .68]; rr = lambda i, j: (R[i] * W[j] * N_[j], B[j] - .085 - .020 * (1 - R[i] ** 2) + (.02 if j == len(C) - 1 else 0), C[j] - (.004 if j == len(C) - 1 else 0)); back.grid([rr(i, j) for j in range(len(C)) for i in range(5)], [(.75 - .25 * R[i], 1 - (.42 + .44 * (.98 - C[j]) / .62)) for j in range(len(C)) for i in range(5)], 5)
+    for s, i, k in ((-1, 0, 0), (1, n - 1, 4)): back.grid([p for j in range(len(C)) for p in (fr(i, j), rr(k, j))], [_cloth(q, C[j]) for j in range(len(C)) for q in (.1, .2)], 2, s > 0)
+    j = len(C) - 1; top = [fr(i, j) for i in range(n)]; rear_ = [rr(2, j)[1] + abs(t) * .018 for t in T]; back.grid(top + [(T[i] * W[j] * N_[j], rear_[i], C[j] - .004) for i in range(n)], [(_cloth(.1, .5) if abs(t) > .7 else _black(0, 0)) for _ in (0, 1) for t in T], n, True)
+    Q = [(.225, .585, .222), (.300, .602, .230), (.336, .565, .232), (.350, .450, .232), (.335, .300, .228), (.280, .190, .215), (.215, .155, .200)]; S_ = [-1, -.6, 0, .6, 1]; ln = [0.0]
+    for p, q in zip(Q, Q[1:]): ln.append(ln[-1] + math.dist(p[:2], q[:2]))
+    up.grid([(t * w, b + .014 * (1 - t * t), c) for b, c, w in Q for t in S_], [(.75 - .25 * t, 1 - .42 * l / ln[-1]) for l in ln for t in S_], 5)
+    K = [(.140, .455), (.150, .530), (.182, .575), (.225, .585)]; up.grid([(t * .222, b, c + .008 * (1 - t * t)) for b, c in K for t in S_], [(.25 + .22 * t, 1 - (.70 + .08 * i)) for i in range(4) for t in S_], 5)
+    side = [(b, c) for b, c, _ in Q][::-1] + K[::-1][1:]
+    for s in (-1, 1): up.add([(s * .222, b, c) for b, c in side], [tuple(range(len(side)))[::s]], [_black(0, 0)] * len(side))
+    K = [(.120, .395), (.200, .425), (.380, .440), (.510, .440), (.560, .418), (.572, .378)]; down.grid([(t * .232, b, c + .010 * (1 - t * t)) for b, c in K for t in S_], [(.25 + .24 * t, 1 - (.63 + .07 * i)) for i in range(6) for t in S_], 5, True)
+    U = [(.572, .378), (.540, .335), (.350, .315), (.130, .345)]; down.grid([(t * .232, b, c) for b, c in U for t in (-1, 1)], [(.75 - .25 * t, 1 - .14 * i) for i in range(4) for t in (-1, 1)], 2, True)
+    side = U[::-1] + K[::-1][1:]
+    for s in (-1, 1): down.add([(s * .232, b, c) for b, c in side], [tuple(range(len(side)))[::s]], [_black(0, 0)] * len(side))
+    L = [(-.05, .022, .600, .640), (.05, .030, .608, .655), (.36, .036, .610, .662), (.43, .028, .622, .648)]
+    arm.add([(a * w, b, c) for b, w, c0, c1 in L for a, c in ((-1, c0), (1, c0), (1, c1), (-1, c1))], [(4 * i + k, 4 * i + 4 + k, 4 * i + 4 + (k + 1) % 4, 4 * i + (k + 1) % 4) for i in range(3) for k in range(4)] + [(3, 2, 1, 0), (12, 13, 14, 15)], [_black(0, 0)] * 16)
+    arm.slab([(.05, .30), (.36, .30), (.38, .33), (.38, .585), (.05, .585)], .024, .046, _black, _black); arm.slab([(.02, .11), (.20, .09), (.34, .14), (.41, .24), (.40, .36), (.33, .46), (.34, .605), (.00, .605)], -.022, .022, _cloth, _cloth)
+    arm.slab([(.00, 0), (.36, 0), (.36, .022), (.24, .045), (.24, .12), (.08, .12), (.06, .045), (.00, .035)], -.024, .024, _black, _black); return dict(back=back, up=up, down=down, arm=arm)
+
+
+def taken(data):
+    """Numbers of the seats in which somebody of the audience sits, see forum() in events.py. Those seats are folded down."""
+    try:
+        import events, places
+        os.makedirs(os.path.join(TMP, "docs"), exist_ok=True); json.dump(data, open(os.path.join(TMP, "docs/hall.json"), "w")); root, events.ROOT = events.ROOT, TMP
+        try: at = {tuple(round(c - o, 2) for c, o in zip(p["at"], places.HALL)) for p in events.forum().people}
+        finally: events.ROOT = root
+        return {i for i, q in enumerate(data["seats"]) if tuple(round(c, 2) for c in q[:3]) in at}
+    except Exception as e: print("no audience:", repr(e)); return set()
+
+
+# ------------------------------------------------------------------ what stops people
+COLS = []
+
+
+def solid(name, V, F): COLS.append((name, [tuple(map(float, v)) for v in V], F))
+
+
+def cbox(name, x0, x1, y0, y1, z0, z1):
+    x0, x1, y0, y1 = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1); solid(name, [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+
+
+def cwall(name, P, z0, z1): n = len(P); solid(name, [(*p, z) for z in (z0, z1) for p in P], [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)])
+
+
+def cgrid(name, xs, ys, f): n = len(xs); solid(name, [(x, y, f(x, y)) for y in ys for x in xs], [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(len(ys) - 1) for i in range(n - 1)])
+
+
+def cramp(name, x0, x1, y0, y1, zx0, zx1): solid(name, [(x0, y0, zx0), (x1, y0, zx1), (x1, y1, zx1), (x0, y1, zx0)], [(0, 1, 2, 3)])
+
+
 def collision():
-    m = bpy.data.materials.new("COL")
-    m.use_nodes = True
-    objs = []
-
-    def solid(name, verts, faces):
-        me = bpy.data.meshes.new("COL_" + name)
-        me.from_pydata(verts, [], faces)
-        import bmesh
-        bm = bmesh.new()
-        bm.from_mesh(me)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        bm.to_mesh(me)
-        bm.free()
-        me.materials.append(m)
-        o = bpy.data.objects.new("COL_" + name, me)
-        bpy.context.scene.collection.objects.link(o)
-        objs.append(o)
-
-    def cbox(name, x0, x1, y0, y1, z0, z1):
-        solid(name, [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))],
-              [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
-
-    def slab(name, xs, prof, z0):
-        """Solid whose top follows prof = [(s, z)] on the bowed rows, flat bottom at z0."""
-        n, k = len(xs), len(prof)
-        V = [(x, max(s + bow(x) * (b if len(t) else 1), 0), z) for x in xs for s, z, *t in prof for b in (t[0] if t else 1,)]
-        V += [(q[0], q[1], z0) for q in V]
-        N = n * k
-        g = lambda i, j, o=0: i * k + j + o
-        F = []
-        for i in range(n - 1):
-            for j in range(k - 1):
-                F.append((g(i, j), g(i + 1, j), g(i + 1, j + 1), g(i, j + 1)))
-                F.append((g(i, j, N), g(i, j + 1, N), g(i + 1, j + 1, N), g(i + 1, j, N)))
-            F.append((g(i, 0), g(i, 0, N), g(i + 1, 0, N), g(i + 1, 0)))
-            F.append((g(i, k - 1), g(i + 1, k - 1), g(i + 1, k - 1, N), g(i, k - 1, N)))
-        for i in (0, n - 1):
-            for j in range(k - 1):
-                F.append((g(i, j), g(i, j + 1), g(i, j + 1, N), g(i, j, N)))
-        solid(name, V, F)
-
-    xs = [-12.9 + 25.8 * i / 12 for i in range(13)]
-    cbox("foyer_floor", -9.9, 9.9, 0, 5.9, -.4, 0)
-    r0 = ROW0 - PITCH / 2
-    slab("house_floor", xs, [(5.8, 0, 0), (r0, 0), (r0 + PITCH * ROWS, FLAT), (STAGE_S + .6, FLAT)], -2.6)
-    a = STAIR_X0
-    ytop = STAGE_S + bow(a) + 1.9
-    sx = [-a + 2 * a * i / 10 for i in range(11)]
-    slab("stage", sx, [(STAGE_S, STAGE_Z), (ytop, STAGE_Z, 0), (BACK_Y, STAGE_Z, 0)], -2.6)
-    run = 6 * GOING
-    wedge = lambda nm, x0, x1, y1: solid(nm, [(x0, y1 - run, FLAT), (x1, y1 - run, FLAT), (x1, y1, STAGE_Z), (x0, y1, STAGE_Z), (x0, y1, FLAT - .5), (x1, y1, FLAT - .5), (x0, y1 - run, FLAT - .5), (x1, y1 - run, FLAT - .5)],
-                                         [(0, 1, 2, 3), (3, 2, 5, 4), (6, 7, 1, 0), (0, 3, 4, 6), (1, 7, 5, 2), (4, 5, 7, 6)])
-    wedge("stairs_centre", -1.1, 1.1, STAGE_S + .001)
-    for s, t in ((-1, "L"), (1, "R")):
-        x0, x1 = sorted((s * a, s * 12.95))
-        wedge(f"stairs_{t}", x0, x1, ytop)
-        cbox(f"stage_wing_{t}", x0, x1, ytop, PROS_Y + .4, -2.6, STAGE_Z)
-        # one closed boundary
-        x0, x1 = sorted((s * (WALL_X - PANEL_D - .02), s * 13.45))
-        cbox(f"wall_{t}", x0, x1, 5.3, PROS_Y + .4, -2.8, 9.4)
-        x0, x1 = sorted((s * 8.15, s * 13.45))
-        cbox(f"wing_{t}", x0, x1, PROS_Y + 1.4, BACK_Y + .3, -2.8, 7.6)
-        x0, x1 = sorted((s * (9.3 - .1), s * 13.45))
-        cbox(f"proscenium_{t}", x0, x1, PROS_Y - .46, PROS_Y + 1.5, -2.8, 9.4)
-        x0, x1 = sorted((s * 9.5, s * 10.4))
-        cbox(f"foyer_wall_{t}", x0, x1, .02, 5.7, -.4, 3.9)
-        x0, x1 = sorted((s * 1.8, s * 10.4))
-        cbox(f"front_{t}", x0, x1, .0, .27, -.4, 3.9)
-        x0, x1 = sorted((s * DOOR1, s * 13.45))
-        cbox(f"rear_wall_{t}", x0, x1, 5.1, 6.18, -.4, 3.9)
-        x0, x1 = sorted((s * DOOR0, s * DOOR1))
-        cbox(f"door_header_{t}", x0, x1, 5.1, 6.18, DOOR_H, 3.9)
-        x0, x1 = sorted((s * 1.64, s * 1.79))
-        cbox(f"entrance_leaf_{t}", x0, x1, .2, 2.0, 0, 2.6)
-        # seats: one solid per block, rows are too tight to enter
-        b0, b1 = AISLE - .03, AISLE + SEAT_W * SEATS + .04
-        bx = [s * (b0 + (b1 - b0) * i / 6) for i in range(7)]
-        if s < 0:
-            bx.reverse()
-        slab(f"seats_{t}", bx, [(ROW0 + .02, 1.0), (ROW0 + .5, .95), (ROW_END - .9, FLAT + 1.05), (ROW_END - .44, FLAT + .9)], -2.2)
-        cbox(f"flag_{t}", *((-8.05, -7.35) if s < 0 else (6.65, 8.7)), STAGE_S + bow(7.7) + .8, STAGE_S + bow(7.7) + 1.5, STAGE_Z - .2, STAGE_Z + 1.0)
-    cbox("front_header", -1.8, 1.8, 0, .27, 2.6, 3.9)
-    cbox("rear_wall_C", -DOOR0, DOOR0, 5.05, 6.18, -.4, 3.9)
-    cbox("foyer_ceiling", -10.4, 10.4, 0, 6.1, 3.5, 3.95)
-    cbox("house_rear_upper", -13.45, 13.45, 5.3, 6.0, 3.4, 9.4)
-    slab("balcony", xs, [(5.85, 4.9, 0), (BALC_S + .42, 4.95)], 3.3)
-    cbox("house_ceiling", -13.45, 13.45, 5.5, PROS_Y + .5, 8.95, 9.45)
-    cbox("proscenium_header", -9.4, 9.4, PROS_Y - .15, PROS_Y + .5, 6.72, 9.4)
-    cbox("stage_ceiling", -13.45, 13.45, PROS_Y + .3, BACK_Y + .4, 7.55, 8.1)
-    cbox("stage_back", -13.45, 13.45, BACK_Y - 1.4, BACK_Y + .4, -2.8, 7.6)
-    cbox("desk", -3.0, 3.0, 3.35, 4.15, 0, 1.06)
-    cbox("desk_round", -.62, .62, 2.98, 3.4, 0, 1.06)
-    cbox("lectern", 2.92, 3.68, STAGE_S + bow(3.3) + .78, STAGE_S + bow(3.3) + 1.32, STAGE_Z - .2, STAGE_Z + 1.24)
-    return objs
+    F, L = FLOOR0, LOB; xs = [-11.5, -9.45, -9.1, -8.75, 0, 8.75, 9.1, 9.45, 11.5]; ys = [-18.3, -15.5, *ROW_Y[::-1], 2.0, 4.9]; cgrid("floor", xs, ys, floor); cbox("lobby_floor", -11.6, 11.6, -23.2, -18.2, F - .4, F)
+    # lobby: desk, dark front wall, glass, walls and ceiling
+    cbox("desk", -2.02, 2.42, L - 1.20, L - .50, F, F + 1.07); cbox("desk_middle", -.12, .62, L - 1.38, L - 1.1, F, F + 1.07); cbox("letters", -8.15, 8.15, L, REAR + .10, F - .2, SOFFIT + .1); cbox("front", -.10, 4.0, L - 2.74, L - 2.13, F, F + 2.7); cbox("glass", -4.0, -2.0, L - 2.70, L - 2.56, F, F + 2.7); cbox("front_header", -2.0, -.1, L - 2.70, L - 2.56, F + 2.1, F + 2.7); cbox("lobby_ceiling", -4.0, 4.0, -23.2, L, F + 2.62, F + 2.9); cwall("porch", [(-4.2, L - 2.6), (-4.2, -22.95), (4.2, -22.95), (4.2, L - 2.6)], F - .1, F + 3.0)
+    for x in (-1.98, -.22): cbox("leaf", x - .02, x + .02, L - 3.53, L - 2.65, F, F + 2.06)
+    for s in (-1, 1):
+        n = "RL"[s < 0]; X = LOB_X; e = OPEN[1]; c1, y0, y1 = L - 1.12, L - 1.24, L - 2.40
+        for a, b, z0, z1 in ((L, L - .07, F, 3.7), (L - .96, L - 1.28, F, 3.7), (L - .07, L - .96, F + 2.1, 3.7), (L - 1.28, L - 2.36, F + 2.1, 3.7), (L - 2.36, L - 2.7, F, 3.7)): cbox("end_" + n, s * X, s * (X + .10), a, b, z0, z1)
+        for y in (L - .99, L - 1.25): cbox("end_leaf_" + n, s * (X - .80 if s > 0 else X + .80), s * X, y - .03, y + .03, F, F + 2.08)
+        cwall("corridor_" + n, [(s * X, c1), (s * e, c1), (s * e, REAR)], F - .1, 3.4); cbox("corridor_ceiling_" + n, s * X, s * e, c1, L, F + 2.33, F + 2.5); cbox("opening_top_" + n, s * OPEN[0], s * OPEN[1], L, REAR + .1, SOFFIT - .12, 3.8)
+        xt = STAIR_X + TREAD * (RISERS - 1); rise = (FLOOR_B - F) / RISERS; cramp("stair_" + n, s * (STAIR_X - TREAD), s * xt, y1, y0, F, FLOOR_B); cwall("stair_wall_a_" + n, [(s * X, y1), (s * 11.45, y1), (s * 11.45, CORNER - .30)], F - .1, 6.4); cwall("stair_wall_b_" + n, [(s * X, y0), (s * xt, y0)], F - .1, 6.4)
+        solid("stair_ceiling_" + n, [(s * X, y1, F + 2.33), (s * X, y0, F + 2.33), (s * (STAIR_X + .3), y0, F + 2.33), (s * (STAIR_X + .3), y1, F + 2.33), (s * xt, y0, 6.1), (s * xt, y1, 6.1)], [(0, 1, 2, 3), (3, 2, 4, 5)])
+        cbox("landing_a_" + n, s * xt, s * 11.45, y1, y0, FLOOR_B - .3, FLOOR_B); cbox("landing_b_" + n, s * 9.30, s * 11.45, y0, CORNER + .02, FLOOR_B - .3, FLOOR_B); cwall("landing_wall_" + n, [(s * xt, y0), (s * 9.30, y0), (s * 9.30, CORNER)], FLOOR_B - .1, 6.4); cbox("landing_ceiling_" + n, s * 9.3, s * 11.45, y0, CORNER, 6.15, 6.3)
+        # rear wall and corners upstairs
+        cbox("rear_" + n, s * OPEN[1], s * 11.6, REAR - .1, REAR + .30, F - .2, 3.0); cbox("rear_up_" + n, s * 2.6, s * CORNER_X, REAR - .1, REAR + .28, FLOOR_B, 7.8); cbox("corner_a_" + n, s * (CORNER_X - .25), s * 9.50, CORNER - .3, CORNER + .28, FLOOR_B, 7.8); cbox("corner_b_" + n, s * 10.42, s * 11.6, CORNER - .3, CORNER + .25, FLOOR_B, 7.8); cbox("corner_top_" + n, s * 9.50, s * 10.42, CORNER - .3, CORNER + .2, 5.72, 7.8)
+        # side walls: the panels stand 0.2 m in front of the felt
+        P = [(9.25, 3.55), (9.70, 2.60), (10.02, 1.80), (9.75, .55), (10.08, -.62), (9.98, -1.52), (10.28, -2.72), (10.45, -3.45), (10.55, -4.62), (10.92, -5.28), (10.62, -6.35), (9.92, -6.45), (9.25, -7.62), (9.28, -8.55), (9.50, -9.65), (9.70, -10.7), (side_x(REAR) - .25, REAR)]
+        cwall("side_" + n, [(s * x, y) for x, y in P], -.3, 7.6); cwall("side_up_" + n, [(s * 9.45, -9.9), (s * (side_x(-10) - .25), -10), (s * (side_x(CORNER) - .25), CORNER)], FLOOR_B, 7.6)
+        cwall("tiles_" + n, [(s * x, tile_y(x) - .04) for x in (9.6, 9.2, 8.2, 7.5, 6.1)], -.1, 5.8); cbox("post_" + n, s * 5.86, s * 6.6, 4.50, 5.35, -.1, 5.2); cwall("stage_side_" + n, [(s * 5.95, 5.3), (s * 6.40, 5.72), (s * 6.28, 7.7)], .5, 5.9)
+        # flight at the stage, end of the parapet
+        cramp("steps_" + n, s * (STEP0 + STEP_T * .5), s * (STEP0 - STEP_T * (STEPS - .5)), 3.45, 4.75, FRONT, STAGE_Z); cwall("steps_side_" + n, [(s * 7.24, 3.52), (s * 6.4, 3.50)], -.1, STAGE_Z + .02); cbox("planter_" + n, s * 6.40, s * 7.2, 3.05, 3.42, STAGE_Z - .2, STAGE_Z + .55); cwall("parapet_end_" + n, [(s * 6.88, 2.86), (s * 6.98, 2.83), (s * 7.26, 3.01), (s * 7.26, 3.52)], -.1, 1.10)
+        # low wall of the balcony, flight beside the seats, rows
+        a, b, c, d = -11.72, -12.30, -14.45, CORNER; solid("half_" + n, [(s * (HALF + o), y, z) for o in (-.08, .08) for y, z in ((a, FLOOR_B), (a, 4.73), (b, 4.73), (c, 5.45), (d, 5.45), (d, FLOOR_B))], [(0, 1, 2, 3, 4, 5), (11, 10, 9, 8, 7, 6)] + [(i, 6 + i, 6 + (i + 1) % 6, (i + 1) % 6) for i in range(6)])
+        solid("flight_" + n, [(s * x, y, z) for x in (7.60, HALF) for y, z in ((TIER[0] + .62, FLOOR_B), (TIER[3] + .32, FLOOR_B + RISE * 3.67), (TIER[3], FLOOR_B + RISE * 4), (REAR, FLOOR_B + RISE * 4))], [(0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3)])
+        cbox("exit_wall_" + n, s * (HALF + .08), s * (HALF + .10), CORNER, CORNER + .01, FLOOR_B, 4.0)
+    cwall("parapet", [(x, y - .09) for x, y in [(-a, b) for a, b in DISC[:0:-1]] + DISC], -.1, 1.09); cwall("parapet_in", [(x, y + .03) for x, y in [(-a, b) for a, b in DISC[:0:-1]] + DISC], .5, 1.09)
+    n = 13; solid("stage", [(x, front_y(x), STAGE_Z) for x in np.linspace(-6.27, 6.27, n)] + [(x, 7.7, STAGE_Z) for x in np.linspace(-6.27, 6.27, n)], [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)]); cbox("stage_back", -6.6, 6.6, STAGE_BACK - .1, STAGE_BACK + .3, .5, 6); cbox("led", -2.45, 2.45, 6.45, 6.65, STAGE_Z - .1, 4.32); cbox("table", TABLE[0] - .05, TABLE[1] + .05, TABLE[2] - .05, TABLE[3] + .05, STAGE_Z - .1, STAGE_Z + .92)
+    x, y = LECTERN; cbox("lectern", x - .37, x + .37, y - .36, y + .24, STAGE_Z - .1, STAGE_Z + 1.17); [cbox("chair", x - .29, x + .29, y - .30, y + .38, STAGE_Z - .1, STAGE_Z + .95) for x, y, _ in GUESTS]; [cbox("flag", x - .24, x + .24, y - .24, y + .24, STAGE_Z - .1, STAGE_Z + 1.5) for x, y, _ in FLAGS]
+    # balcony: floor, tiers, parapet, soffit, booth
+    X = np.linspace(-9.6, 9.6, 17); m = len(X); solid("balcony_edge", [(x, LIP(x) - o, z) for o, z in ((0, 2.9), (0, 4.58), (.17, 4.58), (.17, FLOOR_B)) for x in X], [(j * m + i, j * m + i + 1, (j + 1) * m + i + 1, (j + 1) * m + i) for j in range(3) for i in range(m - 1)]); solid("balcony_floor", [(x, y, FLOOR_B) for x, y in ((-11.6, -10.2), (11.6, -10.2), (11.6, CORNER - .3), (-11.6, CORNER - .3))], [(0, 1, 2, 3)]); cgrid("soffit", [-11.6, 0, 11.6], [REAR, -10.6], lambda x, y: SOFFIT)
+    for i in range(1, 5): cbox(f"tier{i}", -7.61, 7.61, TIER[i - 1], REAR, FLOOR_B, FLOOR_B + RISE * i)
+    cbox("booth", -2.70, 2.70, -14.90, REAR, FLOOR_B, 7.8); cgrid("ceiling", [-11.6, 0, 11.6], [-11.1, 5.0], lambda x, y: plane(y) - .05 if abs(x) < 1 else plane(y) - .05); cgrid("balcony_ceiling", [-11.6, 0, 11.6], [REAR, -11.1], lambda x, y: 7.6)
+    # seats: one solid for each row, too tight to walk in
+    for k, run in enumerate(seat_blocks()): x0, x1 = run[0][0] - .33, run[-1][0] + .33; y, z = run[0][1:]; solid(f"row{k}", [(x, y + b, z + c) for x in (x0, x1) for b, c in ((-.12, -.3), (-.12, .97), (.03, .97), (.20, .64), (.46, .64), (.46, -.3))], [(0, 1, 2, 3, 4, 5), (11, 10, 9, 8, 7, 6)] + [(i, 6 + i, 6 + (i + 1) % 6, (i + 1) % 6) for i in range(6)])
 
 
-# ---------------------------------------------------------------- light bake
-def bake(objs, spp):
-    """Path-trace irradiance at every vertex.
-
-    Each vertex gets a 3 mm probe triangle floating just off the surface, nudged towards its own
-    faces so corners never sample from inside the neighbouring wall. Probes own one texel each.
-    """
-    scene = bpy.context.scene
-    info = []
-    co, no = [], []
-    for o in objs:
-        me = o.data
-        n = len(me.vertices)
-        V = np.empty(n * 3, np.float32); me.vertices.foreach_get("co", V); V = V.reshape(-1, 3)
-        cs = np.zeros((n, 3)); ns = np.zeros((n, 3)); k = np.zeros(n)
-        for f in me.polygons:
-            for i in f.vertices:
-                cs[i] += f.center; ns[i] += np.array(f.normal) * f.area ** .5; k[i] += 1
-        cs /= np.maximum(k, 1)[:, None]
-        ns /= np.linalg.norm(ns, axis=1)[:, None] + 1e-9
-        d = cs - V
-        L = np.linalg.norm(d, axis=1)[:, None] + 1e-9
-        P = V + d / L * np.minimum(.05, .35 * L) + ns * .008 + np.array(o.location)
-        info.append((o, len(co), n))
-        co.extend(P); no.extend(ns)
-    co, no = np.array(co), np.array(no)
-    N = len(co)
-    size = int(math.ceil(math.sqrt(N)))
-    ref = np.where(np.abs(no[:, 2:3]) < .9, [[0, 0, 1.]], [[1., 0, 0]])
-    a = np.cross(ref, no); a /= np.linalg.norm(a, axis=1)[:, None]
-    b = np.cross(no, a)
-    e = .003
-    tri = np.stack([co - a * e - b * e, co + a * e - b * e, co + b * e], 1).reshape(-1, 3)
-    me = bpy.data.meshes.new("probe")
-    me.from_pydata(tri.tolist(), [], np.arange(3 * N).reshape(-1, 3).tolist())
-    uv = me.uv_layers.new(name="UVMap")
-    ix = np.arange(N)
-    cx, cy = ix % size + .5, ix // size + .5
-    q = np.stack([np.c_[cx - .45, cy - .45], np.c_[cx + .45, cy - .45], np.c_[cx, cy + .45]], 1).reshape(-1, 2) / size
-    uv.data.foreach_set("uv", q.astype(np.float32).ravel())
-    m = bpy.data.materials.new("probe"); m.use_nodes = True
-    im = bpy.data.images.new("probe", size, size, float_buffer=True)
-    t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = im
-    m.node_tree.nodes.active = t
-    bs = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    bs.inputs["Base Color"].default_value = (1, 1, 1, 1)
-    bs.inputs["Roughness"].default_value = 1
-    me.materials.append(m)
-    pr = bpy.data.objects.new("probe", me)
-    scene.collection.objects.link(pr)
-    for at in ("visible_camera", "visible_diffuse", "visible_glossy", "visible_transmission", "visible_shadow"):
-        setattr(pr, at, False)
-    scene.render.engine = "CYCLES"
-    c = scene.cycles
-    c.device, c.samples, c.use_denoising, c.max_bounces, c.diffuse_bounces = "CPU", spp, False, 6, 6
-    c.use_light_tree = True
-    c.sample_clamp_indirect = 8
-    bpy.context.view_layer.update()
-    for o in [q for q in bpy.context.view_layer.objects if q]:
-        o.select_set(False)
-    pr.select_set(True)
-    bpy.context.view_layer.objects.active = pr
-    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=0, use_clear=True)
-    px = np.empty(size * size * 4, np.float32)
-    im.pixels.foreach_get(px)
-    E = px.reshape(-1, 4)[:N, :3]
-    bpy.data.objects.remove(pr)
-    return info, E
+# ------------------------------------------------------------------ materials
+def tex_grain(n=1024, k=1.0):
+    """Nearly white timber grain along u, for wood that gets its colour from the vertices."""
+    g = flat(scan("wood_floor", n)); return np.repeat(np.clip(.86 + (g.T - 1) * k, .3, 1)[..., None], 3, 2)
 
 
-def apply_bake(info, E):
-    lum = E @ np.array([.2126, .7152, .0722])
-    print("irradiance percentiles", np.percentile(lum, [1, 5, 25, 50, 75, 95, 99]).round(3))
-    np.savez(os.path.join(TMP, "bake.npz"), E=E)
-    for o, i, n in info:
-        e = np.maximum(E[i:i + n], 0)
-        ed = np.empty(len(o.data.edges) * 2, np.int32)
-        o.data.edges.foreach_get("vertices", ed)
-        ed = ed.reshape(-1, 2)
-        deg = np.maximum(np.bincount(ed.ravel(), minlength=n), 1)[:, None]
-        for _ in range({"hall_paint": 3, "hall_mesh": 2, "hall_velvet": 2}.get(o.name, 1)):   # denoise along the surface
-            m = np.zeros_like(e)
-            np.add.at(m, ed[:, 0], e[ed[:, 1]])
-            np.add.at(m, ed[:, 1], e[ed[:, 0]])
-            e = .55 * e + .45 * m / deg
-        l = (e @ np.array([.2126, .7152, .0722]))[:, None] + 1e-6
-        # soft shoulder on brightness, mild desaturation: real-time lights add the rest
-        v = (l / EREF) ** .72
-        v = v / (1 + (v / 1.6) ** 2) ** .5
-        hue = e / l
-        hue = 1 + (hue - 1) * {"hall_paint": .28, "hall_travertine": .95}.get(o.name, .5)
-        c = np.clip(hue * np.maximum(v, .035), 0, 1)
-        t = np.empty(n * 4, np.float32)
-        o.data.attributes["Tint"].data.foreach_get("color", t)
-        t = t.reshape(-1, 4)
-        t[:, :3] *= c
-        o.data.attributes["Col"].data.foreach_set("color", t.astype(np.float32).ravel())
-        o.data.update()
+def tex_stair(n=256): g = fnoise(n, n, .9, .9) * .05 + fnoise(n, n, 5, 5) * .03; return np.repeat(np.clip(.90 + g, 0, 1)[..., None], 3, 2)
 
 
-EREF = 1.0
+def tex_grille(n=128): return np.repeat((.55 + .45 * (np.arange(n) % 32 < 20))[:, None, None] * np.ones((n, n, 3)), 1, 2)
 
 
-# ---------------------------------------------------------------- main
+# picture, roughness, metal, extra settings for the traced pictures
+MATS = dict(slats=(tex_slats, .55, 0, dict(bump=.35)), wood=(tex_grain, .38, 0, {}), lipwood=(lambda: tex_grain(1024, .8), .20, 0, dict(coat=.6)), floorwood=(lambda: tex_planks("#563022", "#8f5c45"), .32, 0, dict(coat=.25)), stagewood=(lambda: tex_planks("#514237", "#94806a", worn=1.0), .34, 0, dict(coat=.15)),
+            tiles=(tex_tiles, .16, 0, {}), marble=(tex_marble, .12, 0, {}), travertine=(tex_travertine, .22, 0, {}), maple=(tex_maple, .30, 0, dict(coat=.2)), felt=(tex_felt, .95, 0, dict(bump=.2)), grid=(tex_grid, .92, 0, dict(bump=.3)), mesh=(tex_mesh, .9, 0, {}), corridor=(tex_corridor, .35, 0, {}), stair=(tex_stair, .45, 0, {}),
+            grille=(tex_grille, .6, 0, {}), signs=(tex_signs, .45, 0, {}), signs2=(tex_signs, .85, 0, dict(double=True)), seat=(tex_seat, .60, 0, dict(bump=.25)), paint=(None, .70, 0, {}), velvet=(None, .95, 0, dict(double=True)), gloss=(None, .22, 0, {}), leather=(None, .42, 0, {}), leaf=(None, .5, 0, dict(double=True)), steel=(None, .32, 1, {}), chrome=(None, .10, 1, {}), gold=(None, .24, 1, {}), crystal=(None, .05, 0, {}))
+GLOWS = dict(LAMP_white=("#fff6ea", 1.6), LAMP_warm=("#ffca8a", 1.5), LAMP_violet=("#6a12b8", 1.0), LAMP_blue=("#5c0eb8", 1.0), LAMP_step=("#ffb066", .8), LAMP_day=("#dfeaf5", 1.0), LAMP_crystal=("#ffd9a0", 1.0), LAMP_sign=(None, .8), screen=(None, .42))
+MAT, MEAN, IMG = {}, {}, {}
+
+
+def picture(name, make):
+    """Texture as a file and as an image of the scene; its mean colour is kept for the light bake."""
+    if make not in IMG: a = np.clip(make(), 0, 1); p = os.path.join(TMP, name + ".png"); Image.fromarray((a * 255 + .5).astype(np.uint8)).save(p); IMG[make] = (bpy.data.images.load(p), tuple(_linear(a).reshape(-1, 3).mean(0)))
+    MEAN[name] = IMG[make][1]; return IMG[make][0]
+
+
+def shader(name, nice):
+    """Material for the page, or with `nice` the richer one for traced pictures."""
+    m = MAT.get(name) or bpy.data.materials.new(name); MAT[name] = m; m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); out, b = nt.nodes.new("ShaderNodeOutputMaterial"), nt.nodes.new("ShaderNodeBsdfPrincipled"); nt.links.new(b.outputs[0], out.inputs[0]); m.use_backface_culling = not nice; MEAN.setdefault(name, WHITE)
+    if name.startswith("GLASS"):
+        b.inputs["Base Color"].default_value = (.75, .85, .88, 1); b.inputs["Roughness"].default_value = .04; b.inputs["Alpha"].default_value = .22 if name == "GLASS_acrylic" else .12; m.surface_render_method = "BLENDED"; return m
+    if name in GLOWS:
+        color, power = GLOWS[name]; b.inputs["Base Color"].default_value = (.02, .02, .02, 1); b.inputs["Roughness"].default_value = .5; b.inputs["Emission Strength"].default_value = power * ({"LAMP_white": 6, "LAMP_warm": 4, "LAMP_day": 1.6}.get(name, 1.6) if nice else 1)
+        if color: b.inputs["Emission Color"].default_value = (*lin(color), 1)
+        else: t = nt.nodes.new("ShaderNodeTexImage"); t.image = picture(name, tex_screen if name == "screen" else tex_signs); nt.links.new(t.outputs[0], b.inputs["Emission Color"])
+        m.cycles.emission_sampling = "NONE"; return m
+    make, rough, metal, more = MATS[name]; b.inputs["Roughness"].default_value = rough; b.inputs["Metallic"].default_value = metal if nice else metal * .35; m.use_backface_culling = not nice and not more.get("double"); src = None
+    if make: t = nt.nodes.new("ShaderNodeTexImage"); t.image = picture(name, make); src = t.outputs[0]; nt.links.new(src, b.inputs["Base Color"])
+    if nice:
+        a = nt.nodes.new("ShaderNodeAttribute"); a.attribute_name = "Tint"; x = nt.nodes.new("ShaderNodeMix"); x.data_type, x.blend_type = "RGBA", "MULTIPLY"; x.inputs["Factor"].default_value = 1; nt.links.new(a.outputs["Color"], x.inputs[7]); x.inputs[6].default_value = (1, 1, 1, 1)
+        if src: nt.links.new(src, x.inputs[6])
+        nt.links.new(x.outputs[2], b.inputs["Base Color"])
+        if more.get("coat"): b.inputs["Coat Weight"].default_value = more["coat"]; b.inputs["Coat Roughness"].default_value = .12
+        if more.get("bump"): k = nt.nodes.new("ShaderNodeBump"); k.inputs["Strength"].default_value = more["bump"]; k.inputs["Distance"].default_value = .003; nt.links.new(src, k.inputs["Height"]); nt.links.new(k.outputs[0], b.inputs["Normal"])
+        if name == "velvet": b.inputs["Sheen Weight"].default_value = .4
+    return m
+
+
+# ------------------------------------------------------------------ meshes
+def mesh(name, V, F, UV, T, mat, sharp=35, off=OFF):
+    me = bpy.data.meshes.new(name); V = np.asarray(V, np.float64) + np.array(off); me.from_pydata(V.tolist(), [], F); li = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", li)
+    if UV is not None: me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.asarray(UV, np.float32)[li].ravel())
+    if T is not None: a = me.color_attributes.new("Tint", "FLOAT_COLOR", "POINT"); a.data.foreach_set("color", np.c_[np.asarray(T, np.float32), np.ones(len(V))].astype(np.float32).ravel())
+    if mat: me.materials.append(MAT[mat])
+    me.polygons.foreach_set("use_smooth", [sharp > 0] * len(me.polygons))
+    if sharp > 0: me.set_sharp_from_angle(angle=math.radians(sharp))
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
+
+
+def loops(me): li = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", li); return li
+
+
+def layer(o, name, uv): l = o.data.uv_layers.get(name) or o.data.uv_layers.new(name=name); l.data.foreach_set("uv", np.asarray(uv, np.float32).ravel())
+
+
+def assemble(nice):
+    """All parts as objects of the scene: name -> object."""
+    for _, mat in PARTS: shader(mat, nice)
+    shader("seat", nice); return {(g, m): mesh(f"{g}_{m}", p.v, p.f, p.uv, p.t, m) for (g, m), p in PARTS.items()}
+
+
+def seat_objects(down):
+    """One mesh for each kind of seat and each zone of the hall, whose places are listed beside it."""
+    P = seat_pieces(); runs = seat_blocks(); up, dn, arms = [[], [], []], [[], [], []], [[], [], []]; i = 0; zone = lambda y, z: 2 if z > 3 else 0 if y > -8.2 else 1
+    for run in runs:
+        for x, y, z in run: k = zone(y, z); (dn if i in down else up)[k].append((x, y, z)); i += 1
+        x, y, z = run[0]; k = zone(y, z); arms[k] += [(x + SEAT * (j - .5), y, z) for j in range(len(run) + 1)]
+    out = []
+    for kind, parts, places_ in (("up", ("back", "up"), up), ("down", ("back", "down"), dn), ("arm", ("arm",), arms)):
+        for k in range(3):
+            if not places_[k]: continue
+            V, F, U = [], [], []
+            for q in parts: o = len(V); V += P[q].v; U += P[q].uv; F += [tuple(o + i for i in f) for f in P[q].f]
+            out.append((mesh(f"hall_d_seat_{kind}_{'abc'[k]}", V, F, U, [WHITE] * len(V), "seat", 40, (0, 0, 0)), [tuple(a + b for a, b in zip(p, OFF)) for p in places_[k]]))
+    return out
+
+
+def lamps():
+    """The lamps of the hall as area lights."""
+    for p, d, w, color, size, size_y, spread, along in LAMPS:
+        if spread == 360: l = bpy.data.lights.new("lamp", "POINT"); l.shadow_soft_size = size / 2
+        else:
+            l = bpy.data.lights.new("lamp", "AREA"); l.spread = math.radians(spread)
+            if size_y: l.shape, l.size, l.size_y = "RECTANGLE", size, size_y
+            else: l.shape, l.size = "DISK", size
+        l.energy, l.color = w * GAIN, color; o = bpy.data.objects.new("lamp", l); d = Vector(d).normalized(); o.location = Vector(p) + Vector(OFF)
+        if along: x = Vector(along); x = (x - d * x.dot(d)).normalized(); o.rotation_euler = Matrix((x, (-d).cross(x), -d)).transposed().to_euler()
+        else: o.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+        o.visible_camera = o.visible_glossy = False; bpy.context.scene.collection.objects.link(o)
+
+
+GAIN = 1.0
+
+
+# ------------------------------------------------------------------ light
+def plain(name):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); d = nt.nodes.new("ShaderNodeBsdfDiffuse"); a = nt.nodes.new("ShaderNodeAttribute"); a.attribute_name = "Tint"; o = nt.nodes.new("ShaderNodeOutputMaterial"); nt.links.new(a.outputs["Color"], d.inputs[0]); nt.links.new(d.outputs[0], o.inputs[0]); return m
+
+
+def together(name, keys, m):
+    """Some of the parts as one plain mesh that carries the mean colour of every surface."""
+    V, F, T, C = [], [], [], []
+    for k in keys: p = PARTS[k]; o = len(V); V += p.v; F += [tuple(o + i for i in f) for f in p.f]; T += (np.asarray(p.t) * np.array(MEAN[k[1]]) * (.5 if MATS[k[1]][2] else 1)).tolist(); C += p.c
+    o = mesh(name, V, F, None, np.clip(T, 0, .9), None, 0); o.data.materials.append(m); return o, C
+
+
+def trace_scene(spp):
+    S_ = bpy.context.scene; addon_utils.enable("cycles"); S_.render.engine = "CYCLES"; C = S_.cycles; C.device, C.samples = "CPU", spp; C.use_denoising = C.use_adaptive_sampling = False; C.max_bounces = C.diffuse_bounces = 6; C.glossy_bounces = 0; C.sample_clamp_indirect = 6; C.use_light_tree = True; S_.render.use_persistent_data = False
+    if os.environ.get("NEU_THREADS"): S_.render.threads_mode = "FIXED"; S_.render.threads = int(os.environ["NEU_THREADS"])
+    w = bpy.data.worlds.new("dark"); S_.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0, 0, 0, 1)
+
+
+def run_bake(o, target):
+    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o; b = bpy.context.scene.render.bake; b.use_pass_direct = b.use_pass_indirect = True; b.use_pass_color = False; b.margin = 3; b.use_clear = True; b.target = target; bpy.ops.object.bake(type="DIFFUSE", target=target, margin=3)
+
+
+def probes(P, N):
+    """Light at points P that look along N, as if a white sheet of paper lay there."""
+    N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); a = np.cross(N, np.where(np.abs(N[:, 2:3]) < .9, [[0, 0, 1.]], [[1., 0, 0]])); a /= np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-9); b = np.cross(N, a); r = .003
+    V = np.stack([P + a * r, P + b * r, P - (a + b) * r], 1).reshape(-1, 3); me = bpy.data.meshes.new("probe"); me.from_pydata(V.tolist(), [], np.arange(len(V)).reshape(-1, 3).tolist()); me.materials.append(bake.plain_material("probe", (.8, .8, .8))); ca = me.color_attributes.new("Light", "FLOAT_COLOR", "POINT"); me.color_attributes.active_color = ca
+    o = bpy.data.objects.new("probe", me); bpy.context.scene.collection.objects.link(o); o.visible_diffuse = o.visible_shadow = o.visible_glossy = o.visible_transmission = False; run_bake(o, "VERTEX_COLORS"); x = np.empty(len(V) * 4, np.float32); me.color_attributes["Light"].data.foreach_get("color", x); bpy.data.objects.remove(o); return x.reshape(-1, 3, 4).mean(1)[:, :3]
+
+
+def vertex_points(me):
+    """For every vertex a point just off the surface, moved a little into its faces, and the direction it looks to."""
+    n = len(me.vertices); V = np.empty(n * 3, np.float32); me.vertices.foreach_get("co", V); V = V.reshape(-1, 3); li = loops(me); s = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("loop_total", s); f = np.repeat(np.arange(len(s)), s); nn = np.empty(len(s) * 3, np.float32); me.polygons.foreach_get("normal", nn); nn = nn.reshape(-1, 3); ar = np.empty(len(s), np.float32); me.polygons.foreach_get("area", ar)
+    c = np.stack([np.bincount(f, V[li, k], len(s)) for k in range(3)], 1) / s[:, None]; m = np.maximum(np.bincount(li, minlength=n), 1)[:, None]; cs = np.stack([np.bincount(li, c[f, k], n) for k in range(3)], 1) / m; N = np.stack([np.bincount(li, nn[f, k] * np.sqrt(ar[f]), n) for k in range(3)], 1); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    d = cs - V; L = np.linalg.norm(d, axis=1, keepdims=True) + 1e-9; return V + d / L * np.minimum(.04, .25 * L) + N * .004, N
+
+
+def store(o, light):
+    """Light of the vertices in two texture coordinates, as the page reads it; glTF turns v round."""
+    e = np.sqrt(np.clip(light / SCALE, 0, 1))[loops(o.data)]; layer(o, "LightA", np.stack([e[:, 0], 1 - e[:, 1]], 1)); layer(o, "LightB", np.stack([e[:, 2], np.ones(len(e))], 1))
+
+
+def denoise(a, guide):
+    """Open Image Denoise, the library that comes with Blender. `guide` has another colour in every chart, so that light never runs from one into the next."""
+    import ctypes as C
+    import glob
+    L = C.CDLL(sorted(glob.glob(os.path.join(os.path.dirname(bpy.utils.resource_path("LOCAL")), "lib", "libOpenImageDenoise.so*")))[0]); p, s, n = C.c_void_p, C.c_char_p, C.c_size_t; h, w = a.shape[:2]; out = np.zeros_like(a)
+    for name, args, res in (("NewDevice", [C.c_int], p), ("CommitDevice", [p], None), ("NewFilter", [p, s], p), ("SetSharedFilterImage", [p, s, p, C.c_int, n, n, n, n, n], None), ("SetFilterBool", [p, s, C.c_bool], None), ("CommitFilter", [p], None), ("ExecuteFilter", [p], None), ("GetDeviceError", [p, C.POINTER(s)], C.c_int), ("SetDeviceInt", [p, s, C.c_int], None)): f = getattr(L, "oidn" + name); f.argtypes, f.restype = args, res
+    d = L.oidnNewDevice(1); L.oidnSetDeviceInt(d, b"numThreads", int(os.environ.get("NEU_THREADS", 0))); L.oidnCommitDevice(d); f = L.oidnNewFilter(d, b"RT"); images = [np.ascontiguousarray(q, np.float32) for q in (a, np.full_like(a, .5), guide)] + [out]
+    for name, q in zip((b"color", b"albedo", b"normal", b"output"), images): L.oidnSetSharedFilterImage(f, name, q.ctypes.data, 3, w, h, 0, 0, 0)
+    L.oidnSetFilterBool(f, b"hdr", True); L.oidnSetFilterBool(f, b"cleanAux", True); L.oidnCommitFilter(f); L.oidnExecuteFilter(f); why = s(); code = L.oidnGetDeviceError(d, C.byref(why))
+    if code: print("no denoising:", why.value); return a
+    return out
+
+
+def light_map(objs, side, spp):
+    """Traces the large surfaces into one map and gives every mesh its place in it."""
+    d, pos, px = bake.pack(np.array(CHARTS), side); print(f"{len(CHARTS)} charts at {d:.1f} pixels per metre", flush=True)
+    at = lambda c: (lambda k: (pos[k] + 1.5 + c[:, 1:] * np.maximum(px[k] - 3, 1)) / side)(c[:, 0].astype(int))
+    for (g, m), o in objs.items():
+        if g == "hall": layer(o, "Light", at(np.array(PARTS[g, m].c, np.float64))[loops(o.data)])
+    m = plain("large"); big, C = together("large", [k for k in PARTS if k[0] == "hall"], m); layer(big, "Light", at(np.array(C, np.float64))[loops(big.data)]); small = together("small", [k for k in PARTS if k[0] == "hall_d" and k[1] in MATS], plain("small"))[0]
+    if not spp: return None, big, small
+    img = bpy.data.images.new("light", side, side, alpha=False, float_buffer=True); img.colorspace_settings.name = "Non-Color"; t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; m.node_tree.nodes.active = t; bpy.context.scene.cycles.samples = spp; run_bake(big, "IMAGE_TEXTURES")
+    a = np.empty(side * side * 4, np.float32); img.pixels.foreach_get(a); a = a.reshape(side, side, 4)[:, :, :3].copy(); bake.fill_hidden(a, np.zeros((side, side), np.float32), (pos, px))
+    guide = np.zeros_like(a); color = np.random.default_rng(1).normal(size=(len(px), 3)); color /= np.linalg.norm(color, axis=1, keepdims=True)
+    for (x, y), (w, h), c in zip(pos, px, color): guide[y:y + h, x:x + w] = c
+    return bake.smooth(denoise(a, guide), (pos, px), 1), big, small
+
+
+def wear(side, r=np.random.default_rng(5)):
+    """Soft unevenness of paint and dust, 1 is clean."""
+    f = fnoise(side // 2, side // 2, 30, 30, r) * .014 + fnoise(side // 2, side // 2, 5, 5, r) * .010; return np.asarray(Image.fromarray(np.clip(1 + f, .9, 1.06).astype(np.float32)).resize((side, side), Image.BICUBIC))
+
+
+def light_small(objs, seats):
+    """Light of everything that keeps it in its vertices, in one go. Of the seats a few of every kind and zone give the pattern of light on one
+    seat; three points on each tell how bright it stands."""
+    r = np.random.default_rng(3); look_ = np.array([(0, .9, .35), (0, .7, .7), (0, .1, 1.)]); test = lambda o: np.array([(0, .05, .73), (0, .25, .73), (0, .42, .73)] if "_arm_" in o.name else [(0, .06, .85), (0, .20, .62), (0, .02, .99)]); P, N = [], []
+
+    def ask(p, n): P.append(np.asarray(p, np.float64)); N.append(np.asarray(n, np.float64)); return len(P) - 1
+    parts = [(o, ask(*vertex_points(o.data))) for o in objs]; rows = []
+    for o, p in seats: p = np.array(p); pick = r.choice(len(p), min(len(p), 10), replace=False); q, n = vertex_points(o.data); rows.append((o, p, pick, ask((p[:, None] + test(o)).reshape(-1, 3), np.tile(look_, (len(p), 1))), ask(np.concatenate([q + p[i] for i in pick]), np.tile(n, (len(pick), 1)))))
+    e = np.split(probes(np.concatenate(P), np.concatenate(N)), np.cumsum([len(p) for p in P])[:-1]); out = []; print("points with light:", sum(map(len, P)), flush=True)
+    for o, i in parts: store(o, e[i])
+    for o, p, pick, i, j in rows: own = e[i].reshape(-1, 3, 3).mean(1); mean = own.mean(0); shape = (e[j].reshape(len(pick), -1, 3) / np.maximum(own[pick][:, None], 1e-3)).mean(0); store(o, np.maximum(shape, .02) * mean); out.append((o, [tuple(q) for q in p], own / np.maximum(mean, 1e-4)))
+    return out
+
+
+# ------------------------------------------------------------------ files
+def pack_glb(src, seats, out):
+    """Lists the places of all seats in the file, so that the page draws them in a few calls: EXT_mesh_gpu_instancing."""
+    raw = open(src, "rb").read(); n = struct.unpack_from("<I", raw, 12)[0]; g = json.loads(raw[20:20 + n]); body = bytearray(raw[28 + n:28 + n + struct.unpack_from("<I", raw, 20 + n)[0]]); nodes = g["nodes"]; by = {q.get("name"): q for q in nodes}
+
+    def accessor(a):
+        while len(body) % 4: body.append(0)
+        a = np.asarray(a, np.float32); g["bufferViews"].append(dict(buffer=0, byteOffset=len(body), byteLength=a.nbytes)); body.extend(a.tobytes()); g["accessors"].append(dict(bufferView=len(g["bufferViews"]) - 1, componentType=5126, count=len(a), type=f"VEC{a.shape[1]}")); return len(g["accessors"]) - 1
+    for o, places_, color in seats:
+        q = by[o.name]
+        while "mesh" not in q: q = nodes[q["children"][0]]
+        if "matrix" in q: M = q.pop("matrix"); t, s = M[12:15], [M[0], M[5], M[10]]
+        else: t, s = q.pop("translation", [0, 0, 0]), q.pop("scale", [1, 1, 1])
+        assert "rotation" not in q; P = np.array([(x, z, -y) for x, y, z in places_]) + np.array(t); k = len(P); q["extensions"] = dict(EXT_mesh_gpu_instancing=dict(attributes=dict(TRANSLATION=accessor(P), SCALE=accessor(np.tile(s, (k, 1))), ROTATION=accessor(np.tile([0, 0, 0, 1.], (k, 1))), _COLOR_0=accessor(color))))
+    for key in ("extensionsUsed", "extensionsRequired"): g.setdefault(key, []); g[key] = sorted({*g[key], "EXT_mesh_gpu_instancing"})
+    while len(body) % 4: body.append(0)
+    g["buffers"][0]["byteLength"] = len(body); text = json.dumps(g, separators=(",", ":")).encode(); text += b" " * (-len(text) % 4)
+    with open(out, "wb") as f: f.write(struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(body)) + struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", len(body), 0x004E4942) + body)
+
+
+def notes():
+    """docs/hall.json for the page, the tour and the forum. Coordinates of the page: x, height, -y, and the direction somebody looks to."""
+    put = lambda x, y, z: [round(x + OFF[0], 3), round(z + OFF[2], 3), round(-(y + OFF[1]), 3)]; bulb = lambda p, c, i, d: dict(position=put(*p), color=c, intensity=i, distance=d); z = STAGE_Z
+    data = dict(name="University Hall", min=[-12.6, -1.6, -31.5], max=[12.6, 7.8, 0.6], exposure=.42, envIntensity=.5, light="hall",
+                lights=[bulb((0, -20.0, 3.2), "#ffe9d0", 14, 12), bulb((-4.6, -4.5, 5.0), "#fff0e2", 120, 26), bulb((4.6, -4.5, 5.0), "#fff0e2", 120, 26), bulb((0, 3.4, 4.6), "#ffe0b8", 90, 18)],
+                camera=dict(position=put(.7, -11.65, 5.19), target=put(0, 6.4, 1.75)), stop=put(-.8, -20.4, FLOOR0), seats=[[*put(x, y + .55, z), round(pi, 3)] for run in seat_blocks() for x, y, z in run])          # below the front edge of the seat, where the seated clips have their root
+    data["places"] = dict(lectern=[*put(LECTERN[0], LECTERN[1] + .42, z), 0], guest1=[*put(GUESTS[0][0], GUESTS[0][1] - .27, z), 0], guest2=[*put(GUESTS[1][0], GUESTS[1][1] - .27, z), 0], camera=[*put(-8.95, -9.2, floor(8.95, -9.2)), round(pi, 3)])
+    data["arrive"], data["leave"] = [*put(-1.1, -20.15, FLOOR0), round(pi, 3)], put(-1.1, -21.9, FLOOR0); return data               # through the glass doors, which stand open
+
+
+def trace(objs, seats, side, spp):
+    """All light at once: the map of the large surfaces, the vertices of the small parts, the seats."""
+    for o in objs.values(): o.hide_render = True
+    copies = [c for o, q in seats for c in spread_out(o, q, True)]; light, big, small = light_map(objs, side, spp); bpy.context.scene.cycles.samples = max(160, spp * 2)
+    seats = light_small([o for (g, m), o in objs.items() if g == "hall_d" and m in MATS], seats)
+    for o in [*copies, big, small, *(o for o in bpy.data.objects if o.type == "LIGHT")]: bpy.data.objects.remove(o)
+    return light, seats
+
+
 def main():
-    T = {}
-    T["slats"] = save_img("hall_slats", tex_slats(1024))
-    T["wood"] = save_img("hall_wood", tex_planks(1024, 16, 2, S("#5f2f14"), S("#a9602e"), S("#8a7a70")))
-    T["stage"] = save_img("hall_stage", tex_planks(1024, 16, 2, S("#352b23"), S("#75675a"), S("#8a7a70"), .17, .26))
-    T["trav"] = save_img("hall_travertine", tex_travertine(1024))
-    T["marble"] = save_img("hall_marble", tex_marble(1024))
-    T["seat"] = save_img("hall_seat", tex_seat(1024))
-    T["mesh"] = save_img("hall_mesh", tex_mesh(128))
-    T["glow"] = save_img("hall_glow", tex_glow(128))
-    g = np.linspace(1, 0, 128)[:, None] * np.ones((1, 16))   # top row = v 1
-    fas = mix(S("#4a3cff"), S("#0d0a78"), np.clip(1.15 * g ** .7, 0, 1))
-    T["fascia"] = save_img("hall_fascia", fas)
-    T["flags"] = save_img("hall_flags", tex_flags(512))
-
-    material("slats", img=T["slats"], rough=.52)
-    material("wood", img=T["wood"], rough=.45)
-    material("stagewood", img=T["stage"], rough=.5)
-    material("travertine", img=T["trav"], rough=.27)
-    material("marble", img=T["marble"], rough=.24)
-    material("seat", img=T["seat"], rough=.62)
-    material("mesh", img=T["mesh"], rough=.8)
-    material("paint", rough=.7)
-    material("velvet", rough=.9, double=True)
-    material("gloss", rough=.22)
-    material("steel", rough=.38, metal=1.)
-    material("crystal", color=(.95, .93, .9), rough=.05, metal=.6)
-    material("flags", img=T["flags"], rough=.8, double=True)
-    blk = srgb("#05051a")
-    material("glow", color=blk, eimg=T["glow"], emit=(1, 1, 1), estr=1.0, bake_emit=5)
-    material("fascia", color=blk, eimg=T["fascia"], emit=(1, 1, 1), estr=1.0, bake_emit=4)
-    material("GLASS_entrance", color=(.45, .55, .58), rough=.05, alpha=.10, double=True)
-    lamp = lambda n, c, s, b: material(n, color=tuple(min(1, x) for x in c), rough=.5, emit=c, estr=s, bake_emit=b)
-    lamp("LAMP_white", (1, .96, .9), 1.6, 4)
-    lamp("LAMP_cove", (.80, .82, 1), 1.0, 9)
-    lamp("LAMP_step", (1, .72, .45), 1.0, 5)
-    lamp("LAMP_blue", srgb("#4632ff"), 1.1, 14)
-    lamp("LAMP_green", srgb("#0a9a44"), 0.55, 2)
-    lamp("LAMP_red", srgb("#d01818"), 0.55, 2)
-    lamp("LAMP_crystal", (1, .78, .48), 0.9, 3)
-
-    foyer()
-    house()
-    balcony()
-    ceiling()
-    stage()
-    objs = [to_object(k if k.split("_")[0] in ("LAMP", "GLASS") else "hall_" + k, p, k) for k, p in PARTS.items()]
-    inst = seats()
-    cols = collision()
-
-    tri = lambda o: sum(len(f.vertices) - 2 for f in o.data.polygons)
-    for o in sorted(objs, key=tri, reverse=True):
-        print(f"{o.name:18} {tri(o):7} tris {len(o.data.vertices):7} verts")
-    print("seat rows", {k: tri(o) for k, o in inst.items()})
-    vis = [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.name.startswith("COL_")]
-    print("TOTAL visible tris", sum(map(tri, vis)), "col", sum(map(tri, cols)))
-
-    for x, y, z, w, col, sz in LIGHTS:
-        l = bpy.data.lights.new("L", "AREA")
-        l.shape, l.size, l.energy, l.color = "DISK", sz, w, col
-        o = bpy.data.objects.new("L", l)
-        o.location = (x, y, z)
-        o.visible_camera = o.visible_glossy = False
-        bpy.context.scene.collection.objects.link(o)
-    for o in cols:
-        o.hide_render = True
-    wd = bpy.data.worlds.new("w"); bpy.context.scene.world = wd
-    wd.use_nodes = True
-    wd.node_tree.nodes["Background"].inputs[0].default_value = (0, 0, 0, 1)
-
+    p = argparse.ArgumentParser(); a = p.add_argument; a("--out", default=ROOT); a("--spp", type=int, default=0); a("--size", type=int, default=2048); a("--still"); a("--quick", action="store_true"); a("--front", action="store_true"); a("--no-bake", action="store_true"); A = p.parse_args()
+    bpy.ops.wm.read_factory_settings(use_empty=True); build(); data = notes(); down = taken(data); data["taken"] = sorted(down); objs, seats = assemble(bool(A.still)), seat_objects(down); count = lambda o: sum(len(f.vertices) - 2 for f in o.data.polygons)
+    print("triangles:", sum(map(count, objs.values())), "and in seats", sum(count(o) * len(q) for o, q in seats), "lamps", len(LAMPS), "seats down", len(down), flush=True); lamps(); trace_scene(A.spp or 64)
     if A.still:
-        tint_nodes(True)
-        return still()
-    if not A.no_bake:
-        tint_nodes(True)
-        targets = [o for o in objs if not o.name.startswith(("LAMP", "GLASS", "hall_glow", "hall_fascia"))]
-        targets += [inst["full", "R"], inst["short", "R"]]
-        info, E = bake(targets, A.spp)
-        apply_bake(info, E)
-        for nm in ("full", "short"):
-            a, b = inst[nm, "R"].data, inst[nm, "L"].data
-            buf = np.empty(len(a.vertices) * 4, np.float32)
-            a.attributes["Col"].data.foreach_get("color", buf)
-            b.attributes["Col"].data.foreach_set("color", buf)
-        if A.render:
-            render()
-        tint_nodes(False)
-
-    for o in bpy.context.scene.objects:
-        o.hide_render = False
-    for me in bpy.data.meshes:
-        if "Tint" in me.attributes:
-            me.attributes.remove(me.attributes["Tint"])
-            me.color_attributes.active_color_name = "Col"
-            me.color_attributes.render_color_index = 0
-    # emissive and glass surfaces need no vertex colour
-    for o in bpy.data.objects:
-        if o.type == "MESH" and o.name.startswith(("LAMP", "GLASS", "hall_glow", "hall_fascia")):
-            o.data.attributes.remove(o.data.attributes["Col"])
-    if A.blend:
-        bpy.ops.wm.save_as_mainfile(filepath=A.blend)
-    os.makedirs(os.path.dirname(A.out), exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=A.out, export_format="GLB", export_yup=True, export_apply=False,
-                              export_image_format="JPEG", export_image_quality=86, export_vertex_color="ACTIVE",
-                              export_all_vertex_colors=False, export_active_vertex_color_when_no_material=False,
-                              export_lights=False, export_cameras=False, export_animations=False, export_extras=False,
-                              export_tangents=False)
-    print("GLB MB", os.path.getsize(A.out) / 1e6)
-    write_json()
+        import places, shot, stills
+        for o, q in seats: spread_out(o, q)
+        os.makedirs(A.still, exist_ok=True); shot.engine(64, 64, A.spp or 40, int(os.environ.get("NEU_THREADS", 0))); return stills.take(places.hall()[1], A.still, A.spp or 40, A.quick, A.front, None, tuple(-v for v in places.HALL))
+    collision(); cols = [mesh("COL_hall_" + n, V, F, None, None, None, 0) for n, V, F in COLS]; light = None
+    for o in cols: o.hide_render = True
+    if not A.no_bake: light, seats = trace(objs, seats, A.size, A.spp or 96)
+    else:                                                               # even light, to try the shapes on the page
+        light_map(objs, A.size, 0); seats = [(o, q, np.ones((len(q), 3))) for o, q in seats]; [bpy.data.objects.remove(bpy.data.objects[n]) for n in ("large", "small")]; light = np.full((A.size, A.size, 3), .5, np.float32)
+        for o in [*(o for (g, m), o in objs.items() if g == "hall_d" and m in MATS), *(o for o, *_ in seats)]: store(o, np.full((len(o.data.vertices), 3), .5))
+    path = lambda *q: os.path.join(A.out, *q); [os.makedirs(path(q), exist_ok=True) for q in ("public/models", "public/light", "docs")]; lum = light @ np.array([.2126, .7152, .0722]); print("light, percentiles", np.percentile(lum[lum > 1e-4], [5, 25, 50, 75, 95, 99]).round(3))
+    export([*objs.items()], cols, seats, os.path.join(TMP, "hall.glb")); both = np.dstack([np.sqrt(np.clip(light / SCALE, 0, 1)), wear(A.size) / 2])[::-1]
+    Image.fromarray((both * 255 + .5).astype(np.uint8), "RGBA").save(path("public/light/hall.webp"), quality=88, alpha_quality=60, exact=True, method=5); Image.new("RGB", (64, 64)).save(path("public/light/hall_sun.webp"), quality=80)
+    shutil.move(os.path.join(TMP, "hall.glb"), path("public/models/hall.glb")); json.dump(data, open(path("docs/hall.json"), "w"), separators=(",", ":"))
 
 
-VIEWS = {   # three.js space: position, target, vertical fov
-    "foyer": ((2.6, 1.65, -.7), (-1.2, 1.55, -5.2), 62),
-    "rear": ((0, 1.7, -7.0), (0, .3, -30), 60),
-    "aisle": ((0, .75, -17.5), (0, .5, -34), 60),
-    "stage": ((0, .8, -34.6), (0, 1.9, -10), 64),
-}
+def spread_out(o, q, flat_=False):
+    """Real copies of a seat at all of its places."""
+    out = []; m = None
+    if flat_:
+        m = bpy.data.materials.get("t_seat")
+        if not m:
+            m = bpy.data.materials.new("t_seat"); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); d, t, e = nt.nodes.new("ShaderNodeBsdfDiffuse"), nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeOutputMaterial"); t.image = picture("seat", tex_seat); nt.links.new(t.outputs[0], d.inputs[0]); nt.links.new(d.outputs[0], e.inputs[0])
+    me = o.data.copy() if flat_ else o.data
+    if flat_: me.materials.clear(); me.materials.append(m)
+    for p in q: c = bpy.data.objects.new("copy", me); c.location = p; bpy.context.scene.collection.objects.link(c); out.append(c)
+    o.hide_render = True; return out
 
 
-def render():
-    sc = bpy.context.scene
-    sc.cycles.samples, sc.cycles.use_denoising = 48, True
-    sc.render.resolution_x, sc.render.resolution_y = 1200, 700
-    sc.view_settings.view_transform = "AgX"
-    sc.view_settings.exposure = -.3
-    sc.render.image_settings.file_format = "JPEG"
-    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-    sc.collection.objects.link(cam)
-    sc.camera = cam
-    for n, (p, t, fov) in VIEWS.items():
-        p, t = (Vector((q[0], -q[2], q[1])) for q in (p, t))
-        cam.location = p
-        cam.rotation_euler = (t - p).to_track_quat("-Z", "Y").to_euler()
-        cam.data.sensor_fit = "VERTICAL"
-        cam.data.angle = math.radians(fov)
-        cam.data.clip_start = .05
-        sc.render.filepath = os.path.join(ROOT, f"renders/hall/cycles_{n}.jpg")
-        bpy.ops.render.render(write_still=True)
+def export(objs, cols, seats, out):
+    bpy.ops.object.select_all(action="DESELECT")
+    for (g, m), o in objs:
+        a = o.data.color_attributes.get("Tint")
+        if m not in MATS: o.data.color_attributes.remove(a)
+        else: o.data.color_attributes.active_color_name = "Tint"; o.data.color_attributes.render_color_index = 0
+        o.hide_render = False; o.select_set(True)
+    for o, *_ in seats: o.hide_render = False; o.data.color_attributes.remove(o.data.color_attributes["Tint"]); o.select_set(True)
+    for o in cols: o.hide_render = False; o.select_set(True)
+    raw, packed = os.path.join(TMP, "raw.glb"), os.path.join(TMP, "packed.glb"); bpy.ops.export_scene.gltf(filepath=raw, export_format="GLB", use_selection=True, export_yup=True, export_image_format="AUTO", export_animations=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=False, export_extras=False)
+    tool = os.environ.get("GLTFPACK")
+    if tool: subprocess.run([tool, "-i", raw, "-o", packed, "-cc", "-kn", "-km", "-kv", "-tc", "-tq", "8", "-tl", "1024", "-vp", "16", "-vtf", "-vc", "16", "-tj", os.environ.get("NEU_THREADS", "4")], check=True)
+    else: shutil.copy(raw, packed)
+    os.makedirs(os.path.dirname(out), exist_ok=True); pack_glb(packed, seats, out); print("hall.glb", round(os.path.getsize(raw) / 1e6, 1), "->", round(os.path.getsize(out) / 1e6, 2), "MB", flush=True)
 
 
-def still():
-    import places
-    import shot
-    import stills
-    _, stop, _ = places.hall()
-    os.makedirs(A.still, exist_ok=True)
-    shot.engine(64, 64, A.spp, int(os.environ.get("NEU_THREADS", 0)))
-    stills.take(stop, A.still, A.spp, A.quick, A.front, None, tuple(-v for v in places.HALL))
+def build():
+    """The whole hall. The sheet of signs comes first, because it says where every sign lies."""
+    picture("signs", tex_signs); house(); rear(); balcony(); ceiling(); stage(); lobby()
 
 
-def write_json():
-    L = lambda p, c, i, d: {"position": p, "color": c, "intensity": i, "distance": d}
-    data = {
-        "name": "University Hall",
-        "min": [-13.5, -3, -41.2], "max": [13.5, 9.5, 0],
-        "exposure": 1.0, "envIntensity": .5,
-        "lights": [
-            # four, so the app's medium quality (4 light slots) keeps all of them on
-            L([0, 3.0, -2.3], "#ffe2bd", 20, 14),
-            L([-6.4, 5.2, -20.5], "#ffeedd", 210, 34),
-            L([6.4, 5.2, -20.5], "#ffeedd", 210, 34),
-            L([0, 4.6, -34.6], "#fff0e0", 100, 22),
-        ],
-        "camera": {"position": [0, 1.3, -35.2], "target": [0, 1.7, -12]},
-    }
-    if A.out == OUT:
-        with open(os.path.join(ROOT, "docs/hall.json"), "w") as f:
-            json.dump(data, f, indent=2)
-
-
-main()
+if __name__ == "__main__":
+    try: main()
+    finally: shutil.rmtree(TMP, ignore_errors=True)

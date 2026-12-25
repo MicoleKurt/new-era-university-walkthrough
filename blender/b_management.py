@@ -19,7 +19,7 @@ from shapely.geometry import Polygon
 R = random.Random(2019)
 for _n, _f, _c, _o in (
     ("som_wall", "smooth", "#eae4d6", dict(dirt=0.3, streak=0.3)), ("som_green", "smooth", "#0f6b4a", dict(dirt=0.2, streak=0.15)), ("som_eave", "smooth", "#079d6c", dict(dirt=0.25, streak=0.2)), ("som_soffit", "smooth", "#0c5c42", dict(dirt=0.2, streak=0.0)),
-    ("som_roof", "seam", "#4c807f", dict(pitch=0.26, dirt=0.35)), ("som_ridge", "metal", "#5c8c8a", dict(dirt=0.4)), ("som_groove", "smooth", "#aeaba4", dict(dirt=0.3)), ("som_mirror", "mirror", "#93b0b8", {}), ("som_mull", "metal", "#23474a", dict(dirt=0.1)),
+    ("som_roof", "seam", "#64807a", dict(pitch=0.26, dirt=0.35)), ("som_ridge", "metal", "#718b85", dict(dirt=0.4)), ("som_groove", "smooth", "#aeaba4", dict(dirt=0.3)), ("som_mirror", "mirror", "#93b0b8", {}), ("som_mull", "metal", "#23474a", dict(dirt=0.1)),
     ("som_frame", "metal", "#eceae4", dict(dirt=0.25)), ("som_glass", "glass", "#0b1114", {}), ("som_glass2", "glass", "#141f24", {}), ("som_blind", "glass", "#8a9092", {}), ("som_slab", "concrete", "#8d7a57", dict(dirt=0.9)), ("som_cream", "smooth", "#d9cda9", dict(dirt=0.4, streak=0.35)),
     ("som_floor", "tile", "#b5ada0", dict(dirt=0.4)), ("som_step", "slab", "#c3b9a8", dict(dirt=0.5)), ("som_rail", "steel", "#b4b8ba", {}), ("som_dark", "metal", "#1f2322", {}), ("som_door", "metal", "#1c4a39", {}), ("som_unit", "metal", "#d3cec3", dict(dirt=0.5)), ("som_cage", "metal", "#cbb594", dict(dirt=0.5)),
     ("som_post", "smooth", "#e4dccb", dict(dirt=0.4, streak=0.35)), ("som_bars", "metal", "#b7a68a", dict(dirt=0.4)), ("som_lantern", "light", "#efe9da", dict(power=0.30)), ("som_letter", "plastic", "#ecebf0", {}), ("som_stone", "smooth", "#cdc5bb", dict(dirt=0.3, streak=0.25)),
@@ -80,7 +80,7 @@ def facade(K, F, L, bays, stairs, strips, singles, gap=None, aside=(), tilted=No
     for u in bays:
         for f in range(5):
             a = u[0] if isinstance(u, tuple) else u
-            a = a - 0.25 if (a, f) == aside else a; half = isinstance(u, tuple) and f == 0; b = a + (1.88 if half else W); o = [(R.randrange(4), 0)] if R.random() < 0.12 and not half else ()
+            a = a - 0.25 if (a, f) == aside else a; half = isinstance(u, tuple) and f == 0; b = a + (1.88 if half else W); o = [(R.randrange(4), 1)] if R.random() < 0.12 and not half else ()
             add(a, b, SILL[f], HEAD[f], lambda a=a, b=b, f=f, n=2 if half else 4, o=o: window(K, F, a, b, SILL[f], HEAD[f], n, 3, o))
     for u in stairs:
         add(u, u + 1.90, 14.53, 16.77, lambda u=u: window(K, F, u, u + 1.90, 14.53, 16.77, 2, 3))
@@ -140,7 +140,7 @@ def main_building(K):
     for q in ([a, b, f, e], [d, c, g, h], [a, e, h, d], [b, f, g, c]): K.poly("som_eave", q, (0, 1, 0))
     K.box("som_green", r0, r1, LIP + 0.05, EAVE, s0, s1, "yY"); hip(K, "som_roof", r0 - 0.05, r1 + 0.05, s0 - 0.05, s1 + 0.05, EAVE + 0.02, RIDGE - EAVE - 0.02, None, 0.06); caps(K, r0, r1, s0, s1, EAVE + 0.03, RIDGE + 0.01, 0.20)
     # lift housing on the rear slope
-    a, b, c, d = -147.75, -143.6, 127.6, 133.5; K.box("som_green", a, b, 18.3, 22.1, c, d, "yY"); K.box("som_roof2", a - 0.35, b + 0.35, 22.1, 22.32, c - 0.35, d + 0.35); Face(K, (a, 0, c), "x").box("som_dark", 1.6, 2.7, 20.9, 21.7, 0, 0.03); Face(K, (b, 0, d), "X").box("som_door", 2.4, 3.3, 19.6, 21.6, 0, 0.03)
+    a, b, c, d = -147.75, -143.6, 127.6, 133.5; K.box("som_eave", a, b, 18.3, 21.75, c, d, "yY"); K.box("som_eave", a - 0.12, b + 0.12, 21.75, 21.87, c - 0.12, d + 0.12); Face(K, (a, 0, c), "x").box("som_dark", 1.6, 2.7, 20.9, 21.7, 0, 0.03); Face(K, (b, 0, d), "X").box("som_door", 2.4, 3.3, 19.6, 21.6, 0, 0.03)
     # flat piers between the bays, narrower ones round the corners; the rear is an estimate
     w = PIER_W / 2
     for F, at in ((S, [u(x) for x in PIERS]), (N, (8.4, 15.4, 37.0, 44.0, 51.0, 58.0, 65.2))):

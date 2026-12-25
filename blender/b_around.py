@@ -22,7 +22,7 @@ ONLY = [n for n in os.environ.get("NEU_AROUND", "").split(",") if n]        # bu
 
 for _n, _f, _c, _o in (
     ("ar_white", "stucco", "#e8e2d9", dict(dirt=0.45, streak=0.5)), ("ar_white_old", "stucco", "#d9d5cb", dict(dirt=0.8, streak=0.8)), ("ar_blush", "stucco", "#d6c3b4", dict(dirt=0.5, streak=0.45)), ("ar_tan", "stucco", "#cdb995", dict(dirt=0.5, streak=0.5)),
-    ("ar_terra", "granite", "#a0694f", dict(keep=0.04, m=2.6, rough=(0.35, 0.7), dirt=0.4, streak=0.35)), ("ar_terra_dark", "smooth", "#7d4433", {}), ("ar_stone", "stucco", "#aaa59b", dict(dirt=0.6, streak=0.5)),
+    ("ar_terra", "granite", "#b0704f", dict(keep=0.04, m=2.6, rough=(0.35, 0.7), dirt=0.4, streak=0.35)), ("ar_terra_dark", "smooth", "#7d4433", {}), ("ar_stone", "stucco", "#aaa59b", dict(dirt=0.6, streak=0.5)), ("ar_attic", "stucco", "#d3ccbf", dict(dirt=0.6, streak=0.6)), ("ar_house_roof", "corrugated", "#73777a", dict(dirt=0.9)),
     ("ar_gold", "tile", "#c59a5c", dict(m=1.1, keep=0.04, rough=(0.30, 0.55), dirt=0.5, streak=0.6)), ("ar_glass_teal", "glass", "#1c6670", {}), ("ar_fence", "stucco", "#e0ccb2", dict(dirt=0.7, streak=0.6)), ("ar_picket", "metal", "#4a4039", dict(dirt=0.4)), ("ar_gold_top", "tile", "#8d6a55", dict(m=1.1, keep=0.04, dirt=0.4)),
     ("ar_glass", "glass", "#14352f", {}), ("ar_glass_grey", "glass", "#1b2226", {}), ("ar_screen", "glass", "#4b626c", {}), ("ar_frame", "metal", "#dcdad4", {}), ("ar_dark", "metal", "#24262a", {}), ("ar_letters", "metal", "#2b2a2b", {}),
     ("ar_roof_pale", "seam", "#cfcdc6", dict(pitch=0.45, dirt=0.6)), ("ar_roof_grey", "seam", "#8d8a88", dict(pitch=0.5, dirt=0.7)), ("ar_roof_teal", "seam", "#4f7a75", dict(pitch=0.45)), ("ar_deck", "concrete", "#a39d92", dict(dirt=0.8)), ("ar_porch", "smooth", "#bfa99a", dict(dirt=0.5)),
@@ -108,10 +108,10 @@ def bays(K, F, centres, half=1.4, near=True):
 
 def attic(K, F, length, y=25.62, pitch=3.5):
     """Screen round the roof: kerb, pillars, grey glass and a beam on top."""
-    F.box("ar_stone", 0, length, y - 0.02, y + 0.42, -0.75, -0.25, ENDS[F.facing]); F.box("ar_stone", 0, length, 27.65, 28.35, -0.8, -0.2, ENDS[F.facing]); F.quad("ar_screen", 0, length, y + 0.42, 27.65, -0.5)
+    F.box("ar_attic", 0, length, y - 0.02, y + 0.42, -0.75, -0.25, ENDS[F.facing]); F.box("ar_attic", 0, length, 27.65, 28.35, -0.8, -0.2, ENDS[F.facing]); F.quad("ar_screen", 0, length, y + 0.42, 27.65, -0.5)
     K.poly("ar_screen", [F.p(u, v, -0.51) for u, v in ((0, y + 0.42), (length, y + 0.42), (length, 27.65), (0, 27.65))], (-F.n[0], 0, -F.n[1]))
     n = max(1, round(length / pitch)); g = K.group
-    for i in range(n + 1): u = length * i / n; F.box("ar_stone", max(0, u - 0.24), min(length, u + 0.24), y + 0.42, 27.65, -0.75, -0.25, "yY")
+    for i in range(n + 1): u = length * i / n; F.box("ar_attic", max(0, u - 0.24), min(length, u + 0.24), y + 0.42, 27.65, -0.75, -0.25, "yY")
     fine(K)
     for i in range(n * 3): u = length * (i + 0.5) / (n * 3); F.quad("ar_frame", u - 0.03, u + 0.03, y + 0.42, 27.65, -0.47)
     K.group = g
@@ -261,7 +261,7 @@ def rendered_wall(px=51.2, w=40.0, h=12.2):
     """Painted plaster of the grey hall as in g1.jpg and lokal_4.jpg, 40 by 12.2 m from 0.6 m below the ground: pale blue grey, a few long cracks, rain runs
     below the gutter, damp at the foot."""
     rng = np.random.default_rng(11); W, H = int(w * px), int(h * px); Y = lambda v: (h - 0.6 - v) * px; up = lambda n, m: np.asarray(Image.fromarray((rng.random((m, n)) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC), np.float32) / 255 - 0.5
-    a = np.ones((H, W, 3), np.float32) * np.array([186, 195, 202]); tone = 0.075 * up(9, 4) + 0.055 * up(40, 12) + 0.030 * up(340, 90) + 0.018 * up(1000, 24); a *= 1 + tone[..., None]; a *= 1 + np.dstack([up(7, 3)] * 3) * np.array([0.030, 0.012, -0.010])
+    a = np.ones((H, W, 3), np.float32) * np.array([194, 198, 200]); tone = 0.075 * up(9, 4) + 0.055 * up(40, 12) + 0.030 * up(340, 90) + 0.018 * up(1000, 24); a *= 1 + tone[..., None]; a *= 1 + np.dstack([up(7, 3)] * 3) * np.array([0.030, 0.012, -0.010])
     soft = np.convolve(rng.random(W + 60), np.ones(41) / 41, "same")[30 : 30 + W]; soft = (soft - soft.min()) / np.ptp(soft)
     for y0, n, reach in ((Y(9.4), 520, 2.4), (Y(6.4), 90, 1.4), (Y(3.2), 60, 1.0)):                    # runs of dirt, longest below the gutter
         for _ in range(n):
@@ -357,14 +357,16 @@ def rows(K, F, u0, u1, floors, y0, fh, step, w, h, sill=0.95, cols=2, rows_=2, g
 
 def brown(K, D):
     import random
-    b = B["brown"]; groups(K, "brown"); rnd = random.Random(4); (ax0, az0, ax1, az1), (bx0, bz0, bx1, bz1) = b["roofs"]; e = b["eave"]
+    b = B["brown"]; groups(K, "brown"); rnd = random.Random(4); (ax0, az0, ax1, az1), (bx0, bz0, bx1, bz1) = b["roofs"]; e = 19.6          # the shadow in the satellite view gives 20 m, the drone photograph of February 2026 19.5 to 20; site_plan has 15
     with Shift(K, -305, -8):
         for x0, z0, x1, z1 in b["roofs"]:
             w = (x0 + 1.3, z0 + 1.3, x1 - 1.3, z1 - 1.3); K.box("ar_white_old", w[0], w[2], -0.8, e, w[1], w[3], "yY"); parts.hip(K, "ar_roof_brown", x0, x1, z0, z1, e + 0.05, 3.4, soffit="ar_white_old", thick=0.22)
-            for f, x, z, L in (("Z", w[0], w[3], w[2] - w[0]), ("z", w[2], w[1], w[2] - w[0]), ("X", w[2], w[3], w[3] - w[1]), ("x", w[0], w[1], w[3] - w[1])): rows(K, Wall(K, x, 0, z, f), 0.6, L - 0.6, 4, 0, 3.7, 3.6, 2.1, 1.5, 1.0, 3, 2, ac=0.35, rnd=rnd, ledge="ar_tan")
+            for f, x, z, L in (("Z", w[0], w[3], w[2] - w[0]), ("z", w[2], w[1], w[2] - w[0]), ("x", w[0], w[1], w[3] - w[1])): rows(K, Wall(K, x, 0, z, f), 0.6, L - 0.6, 5, 0, 3.8, 3.6, 2.1, 1.5, 1.0, 3, 2, ac=0.35, rnd=rnd, ledge="ar_tan")
+        for x0, z0, x1, z1 in b["roofs"]:                    # the east ends have no windows, only joints
+            W = Wall(K, x1 - 1.3, 0, z1 - 1.3, "X"); L = z1 - z0 - 2.6; [W.quad("ar_tan", 0.0, L, v - 0.05, v + 0.05, 0.012) for v in (2.9, 5.8, 8.7, 11.6, 14.5, 17.4)]
         x0, z0, x1, z1 = min(b["roofs"], key=lambda r: r[1]); W = Wall(K, x1 - 1.3, 0, z1 - 1.3, "X"); c = (z1 - z0 - 2.6) / 2          # dark upright recess in the east front of the northern block (drone, February 2026)
         slab(W, "ar_white_old", c - 1.75, c - 1.35, -0.8, e, 0, 0.62, True); slab(W, "ar_white_old", c + 1.35, c + 1.75, -0.8, e, 0, 0.62, True); W.quad("ar_dark", c - 1.35, c + 1.35, -0.8, e, 0.56)
-        K.box("ar_white_old", -311.0, -302.4, -0.8, e, az1 - 1.3, bz0 + 1.3, "yYzZ"); K.box("ar_white_old", -311.0, -302.4, e, 18.2, az1 - 5.5, bz0 + 5.5, "y", "ar_deck"); parts.ring(K, "ar_white_old", -311.0, -302.4, az1 - 5.5, bz0 + 5.5, 18.2, 19.0, 0.18); [K.cyl("ar_tank", (x, -9.8), 0.9, 18.3, 20.4, 14) for x in (-309.2, -306.6, -304.2)]
+        K.box("ar_white_old", -311.0, -302.4, -0.8, e, az1 - 1.3, bz0 + 1.3, "yYzZ"); K.box("ar_white_old", -311.0, -302.4, e, e + 3.2, az1 - 5.5, bz0 + 5.5, "y", "ar_deck"); parts.ring(K, "ar_white_old", -311.0, -302.4, az1 - 5.5, bz0 + 5.5, e + 3.2, e + 4.0, 0.18); [(K.cyl("ar_white", (x, z), 0.95, e + 3.3, e + 5.0, 14, caps=False), K.cyl("ar_white", (x, z), 0.95, e + 5.0, e + 5.5, 14, 0.25)) for x, z in ((-304.2, -15.5), (-304.2, -11.0), (-304.2, -8.6), (-304.2, -4.2))]          # four white domed tanks
 
 
 def warehouse(K, D):
@@ -681,7 +683,7 @@ def ministry_wall_south(K, D):
 
 
 for _n, _f, _c, _o in (
-    ("ar_shed_cream", "seam", "#cdc3b6", dict(pitch=0.4, dirt=0.7)), ("ar_roof_cream", "seam", "#d8d0ba", dict(pitch=0.35, dirt=0.7)), ("ar_roof_mauve", "seam", "#a59d9e", dict(pitch=0.6, dirt=0.5)), ("ar_roof_shed", "seam", "#8e9294", dict(pitch=0.3, dirt=0.9)), ("ar_roof_zinc", "seam", "#b9b7ae", dict(pitch=0.25, dirt=1.0, rust=0.12)), ("ar_sky", "plastic", "#c4c8c0", {}),
+    ("ar_shed_cream", "seam", "#cdc3b6", dict(pitch=0.4, dirt=0.7)), ("ar_roof_cream", "seam", "#d8d0ba", dict(pitch=0.35, dirt=0.7)), ("ar_roof_mauve", "seam", "#8f898a", dict(pitch=0.6, dirt=0.5)), ("ar_roof_shed", "seam", "#8e9294", dict(pitch=0.3, dirt=0.9)), ("ar_roof_zinc", "seam", "#b9b7ae", dict(pitch=0.25, dirt=1.0, rust=0.12)), ("ar_sky", "plastic", "#c4c8c0", {}),
     ("ar_roof_brown", "seam", "#5c4a42", dict(pitch=0.45)), ("ar_roof_brick", "seam", "#876150", dict(pitch=0.4, dirt=0.6)), ("ar_roof_red", "seam", "#8f3f39", dict(pitch=0.4, dirt=0.6)), ("ar_roof_slate", "seam", "#55656f", dict(pitch=0.4, dirt=0.7)), ("ar_roof_blue", "seam", "#4d7ea6", dict(pitch=0.4, dirt=0.6)), ("ar_roof_green", "seam", "#4c7a5c", dict(pitch=0.45, dirt=0.7)), ("ar_roof_sky", "seam", "#7ba3bd", dict(pitch=0.45, dirt=0.5)),
     ("ar_clad", "seam", "#b9c0c8", dict(pitch=0.9, dirt=0.5)), ("ar_clad_pale", "seam", "#ccd6db", dict(pitch=1.5, dirt=0.4)), ("ar_clad_low", "smooth", "#cbd4d8", dict(dirt=0.7, streak=0.6)), ("ar_clad_old", "seam", "#9ba0a0", dict(pitch=0.25, dirt=0.9, rust=0.1)), ("ar_clad_base", "stucco", "#a6a8a8", dict(dirt=0.9, streak=0.7)), ("ar_render", "stucco", "#b2b5b3", dict(dirt=0.9, streak=0.9)), ("ar_render_foot", "stucco", "#8e908c", dict(dirt=1.0, streak=0.6)), ("ar_clad_trim", "metal", "#c3c8cd", {}), ("ar_shutter", "shutter", "#a9adb0", dict(dirt=0.7)),
     ("ar_tank", "steel", "#c4c8cb", {}), ("ar_tank_paint", "steel", "#c3c8cc", dict(dirt=0.6)), ("ar_letter_blue", "metal", "#2f5f8f", {}), ("ar_door_dark", "wood", "#4c3a30", {}), ("ar_cream", "stucco", "#dccb9c", dict(dirt=0.6, streak=0.7)), ("ar_apricot", "stucco", "#e0ab5c", dict(dirt=0.5, streak=0.5)), ("ar_peach", "stucco", "#e3cbb4", dict(dirt=0.5, streak=0.6)), ("ar_sky_blue", "stucco", "#6fb0dd", dict(dirt=0.45, streak=0.5)), ("ar_navy", "glass", "#1b2f63", {}),
@@ -691,7 +693,23 @@ for _n, _f, _c, _o in (
 ): look.define(_n, _f, _c, **_o)
 
 LOW = P.LOW
-TIER_A = dict(ministry=ministry, yard=ministry_grounds, hall=hall_lokal, brown=brown, warehouse=warehouse, tower=water_tower, barn=barn, dzem=dzem, dorms_east=dorms_east, houses_east=houses_east, front_walls=front_walls, tall_house=tall_house, dorm_4=dorm_4, blue=blue_dorms, sheds=north_sheds, striped=striped, south_wall=ministry_wall_south)
+def walk_house(K, D):
+    """Low house with a dark grey sheet roof beside the covered walk. Outline from the satellite view, height from its shadow; walls and openings are an estimate."""
+    groups(K, "walk_house"); x0, z0, x1, z1 = 18.0, 120.2, 29.6, 131.6; e = 3.1
+    with Shift(K, 24, 126):
+        parts.slope(K, "ar_house_roof", [(x0, e, z1), (x1, e, z1), (x1, e + 0.75, z0), (x0, e + 0.75, z0)]); K.poly("ar_dark", [(x0, e - 0.06, z1), (x1, e - 0.06, z1), (x1, e + 0.69, z0), (x0, e + 0.69, z0)], (0, -1, 0))
+        for (u, h, v), (w, i, q), n in (((x0, e, z1), (x1, e, z1), (0, 0, 1)), ((x0, e + 0.75, z0), (x1, e + 0.75, z0), (0, 0, -1)), ((x0, e, z1), (x0, e + 0.75, z0), (-1, 0, 0)), ((x1, e, z1), (x1, e + 0.75, z0), (1, 0, 0))): K.poly("ar_dark", [(u, h - 0.06, v), (w, i - 0.06, q), (w, i + 0.03, q), (u, h + 0.03, v)], n)
+        a, b, c, d = x0 + 0.45, x1 - 0.45, z0 + 0.4, z1 - 0.45; y = lambda z: e - 0.05 + 0.75 * (z1 - z) / (z1 - z0)
+        for f, x, z, L in (("Z", a, d, b - a), ("z", b, c, b - a)): Wall(K, x, 0, z, f).quad("ar_render", 0, L, -0.8, y(z))
+        for x, s in ((a, -1), (b, 1)): K.poly("ar_render", [(x, -0.8, d), (x, -0.8, c), (x, y(c), c), (x, y(d), d)], (s, 0, 0))
+        W = Wall(K, a, 0, c, "x"); W.quad("ar_door_dark", 4.6, 5.5, 0.02, 2.1, 0.03); [pane(K, W, u, u + 1.3, 1.0, 2.1, 2, 1, "ar_glass_grey", d=0.03) for u in (1.6, 7.6)]
+        W = Wall(K, a, 0, d, "Z"); W.quad("ar_door_dark", 4.4, 5.3, 0.02, 2.1, 0.03); pane(K, W, 6.6, 7.9, 1.0, 2.1, 2, 1, "ar_glass_grey", d=0.03)
+        for p, q, r, t, h in ((19.0, 129.2, 21.6, 131.9, 2.5), (27.0, 128.8, 29.9, 134.6, 2.6)):          # two white lean-tos
+            parts.slope(K, "ar_roof_cream", [(p, h, t), (r, h, t), (r, h + 1.25, q), (p, h + 1.25, q)]); [K.cyl("ar_steel", (x, t - 0.15), 0.04, -0.3, h, 6, caps=False) for x in (p + 0.15, r - 0.15)] if t > z1 else None
+    parts.col(K, a, b, LOW - 1, 4, c, d)
+
+
+TIER_A = dict(walk_house=walk_house, ministry=ministry, yard=ministry_grounds, hall=hall_lokal, brown=brown, warehouse=warehouse, tower=water_tower, barn=barn, dzem=dzem, dorms_east=dorms_east, houses_east=houses_east, front_walls=front_walls, tall_house=tall_house, dorm_4=dorm_4, blue=blue_dorms, sheds=north_sheds, striped=striped, south_wall=ministry_wall_south)
 
 
 def count(K, before={}):
