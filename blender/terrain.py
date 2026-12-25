@@ -86,7 +86,8 @@ def shape(K, D):
         field = ground if (key[1] if key[0] == "COL" else key[0]).startswith(FOLLOW) else building
         P = np.array(V, np.float64); UV = np.array(U, np.float64).reshape(-1, 2); sizes = np.array([len(f) for f in F]); start = np.concatenate([[0], np.cumsum(sizes)[:-1]]); q = P[np.fromiter((i for f in F for i in f), np.int64)]
         lo, hi = np.minimum.reduceat(q, start), np.maximum.reduceat(q, start); cut = {}
-        for i in _bends(q, start, sizes, np.nonzero((hi - lo)[:, [0, 2]].max(1) > CELL * 0.75)[0], field):
+        rigid = key[0].startswith("around")              # these houses already stand level on the slope
+        for i in [] if rigid else _bends(q, start, sizes, np.nonzero((hi - lo)[:, [0, 2]].max(1) > CELL * 0.75)[0], field):
             todo = [(q[start[i] : start[i] + sizes[i]], UV[start[i] : start[i] + sizes[i]])]
             for axis in (0, 2):
                 for at in np.arange(np.floor(lo[i][axis] / CELL) + 1, np.ceil(hi[i][axis] / CELL)) * CELL: todo = [r for p, u in todo for r in (_split(p, u, axis, at) if p[:, axis].min() < at < p[:, axis].max() else [(p, u)])]

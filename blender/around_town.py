@@ -28,7 +28,7 @@ NEAR, MID, SQUARE = 60.0, 250.0, 120.0
 BEHIND = 120.0                     # beyond this distance the backs of houses are left out
 LOW = P.LOW
 #            new grey, grey, rust, rust and grey, patched, red, faded red, teal, dark green, blue, royal, brown, cream, deck, deck with junk, junk
-ROOF_MIX = np.array([7, 14, 13, 13, 8, 6, 8, 9, 5, 6, 2, 6, 4, 4, 4, 5], float)
+ROOF_MIX = np.array([4, 12, 16, 15, 8, 6, 9, 9, 6, 6, 2, 8, 3, 4, 4, 6], float)
 WALL_MIX = np.array([5, 5, 4, 6, 6, 4, 3, 4, 2, 2, 1, 3, 5, 4, 5, 4, 3, 3, 3, 3, 2, 3, 1.5, 4, 5, 1, 1.5, 1.5, 1, 5, 3, 2], float)
 LIGHT = [6, 7, 8, 9, 10, 11]                                                                            # iron and board walls, for upper floors
 
@@ -240,7 +240,9 @@ def lanes(K, poly, tree, d, walkable):
     try: from b_ground import outlines; ext = outlines()["extent"].buffer(0.3)
     except ImportError: ext = Polygon()
     road = unary_union(streets).difference(ext).buffer(0).simplify(0.5); yard = quarter.difference(road).difference(ext)
-    for g, mat, step in ((yard, "ar_yard", 24.0), (road, "ar_lane", 24.0)):
+    # paved ground round the dormitories in the east, trodden earth behind the shops on the avenue, forecourts in the west
+    paved = unary_union([box(101.5, 101, 177, 183.4), box(56, 141, 101.5, 183.4), box(98.4, 68, 178, 96)]).difference(ext).difference(road); earth = Polygon([(-114, 186.4), (-106, 165), (-90, 140), (-60, 141), (-34, 143), (-14, 142), (-12.4, 186.4)]).difference(ext)
+    for g, mat, step in ((yard, "ar_yard", 24.0), (paved, "ar_yard", 24.0), (earth, "ar_earth", 24.0), (road, "ar_lane", 24.0)):
         x0, z0, x1, z1 = g.bounds
         for i in range(int((x1 - x0) // step) + 1):
             for j in range(int((z1 - z0) // step) + 1):
@@ -248,20 +250,20 @@ def lanes(K, poly, tree, d, walkable):
                 if not q.is_empty: K.flat(mat, q.simplify(0.4), y)
 
 
-def trees(T, K, poly, tree, walkable, d):
-    """Crowns as rough bodies between the houses, and closed canopy where nothing is built."""
+def trees(T, K, D, poly, tree, walkable, d):
+    """Copies of the campus trees between the nearer houses, rough crowns farther out, closed canopy where nothing is built."""
     r = np.random.default_rng(5); clear = [Polygon(_open(c, 0)).buffer(0) for c in d["open"]]; clear = unary_union(clear + [LineString(_open(c)).buffer(c[0] / 20 + 1) for c in d["roads"]]); shapely.prepare(clear); shapely.prepare(walkable)
-    try: from b_ground import outlines; keep = unary_union([outlines()["extent"], box(-345, 200, 172, 214)])
-    except ImportError: keep = walkable
-    keep = unary_union([keep, box(100, 105, 178, 184), box(56, 105, 101, 184), box(133, 25, 176, 96), box(-345, -95, -255, 20), box(-120, 85, -12, 187), box(0, 222, 72, 272), Polygon([(-101, -167), (-62, -78), (118, -82), (160, -110), (176, -236), (40, -250), (-84, -190)])]); shapely.prepare(keep)
+    # every tree inside this rectangle is listed by the plants module
+    keep = unary_union([box(-347, -242, 172, 217), box(-2, 222, 72, 272), box(133, 25, 180, 96), Polygon([(-101, -167), (118, -82), (160, -110), (176, -236), (40, -262), (-84, -250)])]); shapely.prepare(keep)
+    count = 0
     def crown(x, z, R_, H, seed, far):
         """Twenty-odd faces, pushed in and out; sits on the ground."""
         T.K.group = square(x, z, far); q = np.random.default_rng(seed); n = 6; rows = [(0.55, 0.26), (1.0, 0.58), (0.55, 0.95)]; P_ = [[(x + R_ * a * q.uniform(0.8, 1.15) * math.cos(2 * math.pi * (i + 0.5 * (j % 2)) / n), LOW + H * b * q.uniform(0.92, 1.06), z + R_ * a * q.uniform(0.8, 1.15) * math.sin(2 * math.pi * (i + 0.5 * (j % 2)) / n)) for i in range(n)] for j, (a, b) in enumerate(rows)]; V, F, U, S = T.K._p("ar_canopy"); add = lambda f: (F.append(tuple(range(len(V), len(V) + len(f)))), V.extend(f), U.extend((p[0] / 8, (p[2] + p[1]) / 8) for p in f), S.append(True))
         for lo, hi in zip(P_, P_[1:]):
             for i in range(n): j = (i + 1) % n; add([lo[j], lo[i], hi[i], hi[j]])
         add(P_[-1][::-1]); add(P_[0])
-    for step, a0, a1 in ((11.0, 0, 260), (20.0, 260, 760)):
-        xs, zs = np.arange(-1080, 900, step), np.arange(-960, 960, step); X, Z = np.meshgrid(xs, zs); X = X + r.uniform(-0.3, 0.3, X.shape) * step; Z = Z + r.uniform(-0.3, 0.3, Z.shape) * step; pts = shapely.points(X, Z); D = shapely.distance(walkable, pts); ok = (D >= a0) & (D < a1) & ~shapely.contains_xy(keep, X, Z) & ~shapely.contains_xy(clear, X, Z)
+    for step, a0, a1 in ((11.0, 0, 260), (23.0, 260, 760)):
+        xs, zs = np.arange(-1080, 900, step), np.arange(-960, 960, step); X, Z = np.meshgrid(xs, zs); X = X + r.uniform(-0.3, 0.3, X.shape) * step; Z = Z + r.uniform(-0.3, 0.3, Z.shape) * step; pts = shapely.points(X, Z); away = shapely.distance(walkable, pts); ok = (away >= a0) & (away < a1) & ~shapely.contains_xy(keep, X, Z) & ~shapely.contains_xy(clear, X, Z)
         idx = np.nonzero(ok.ravel())[0]; near = tree.query(pts.ravel()[idx], predicate="dwithin", distance=step * 0.42); full = np.zeros(ok.size, bool); full[idx[near[0]]] = True; full = full.reshape(ok.shape); free = ok & ~full
         dens = np.zeros(ok.shape); q = tree.query(pts.ravel()[idx], predicate="dwithin", distance=32); np.add.at(dens.reshape(-1), idx[q[0]], shapely.area(np.array(poly, dtype=object))[q[1]]); dens /= math.pi * 32 ** 2
         green = free & (dens < 0.22); H = np.where(green, r.uniform(6.5, 11.5, ok.shape), 0.0); H = np.where(green, H, 0)
@@ -269,13 +271,22 @@ def trees(T, K, poly, tree, walkable, d):
         Hc = np.zeros((ok.shape[0] + 1, ok.shape[1] + 1)); n = np.zeros_like(Hc)
         for a in (0, 1):
             for b in (0, 1): Hc[a : ok.shape[0] + a, b : ok.shape[1] + b] += H; n[a : ok.shape[0] + a, b : ok.shape[1] + b] += green
-        Hc = np.where(n == 4, Hc / 4 * r.uniform(0.78, 1.25, Hc.shape), np.where(n > 0, Hc / np.maximum(n, 1) * 0.42, 0)); gx = np.concatenate([X[:, :1] - step, (X[:, 1:] + X[:, :-1]) / 2, X[:, -1:] + step], 1); gx = np.concatenate([gx, gx[-1:]], 0); gz = np.concatenate([Z[:1] - step, (Z[1:] + Z[:-1]) / 2, Z[-1:] + step], 0); gz = np.concatenate([gz, gz[:, -1:]], 1)
+        Hc = np.where(n == 4, Hc / 4 * r.uniform(0.62, 0.95, Hc.shape), np.where(n > 0, Hc / np.maximum(n, 1) * 0.40, 0)); gx = np.concatenate([X[:, :1] - step, (X[:, 1:] + X[:, :-1]) / 2, X[:, -1:] + step], 1); gx = np.concatenate([gx, gx[-1:]], 0); gz = np.concatenate([Z[:1] - step, (Z[1:] + Z[:-1]) / 2, Z[-1:] + step], 0); gz = np.concatenate([gz, gz[:, -1:]], 1)
         for i, j in zip(*np.nonzero(green)):
-            x, z = X[i, j], Z[i, j]; K.group = square(x, z, step > 12); c = [(gx[a, b], LOW + Hc[a, b], gz[a, b]) for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]; V, F, U, S = K._p("ar_canopy"); m = np.mean(c, 0); m[1] += r.uniform(0.6, 2.6) if step < 12 else r.uniform(0.5, 4.0); m = tuple(m)
-            faces = [(c[k], c[(k + 1) % 4], m) for k in range(4)] if step < 12 else [tuple(c)]
-            for f in faces: a = len(V); V.extend(f); F.append(tuple(range(a, a + len(f)))); U.extend((p[0] / 8, p[2] / 8) for p in f); S.append(True)
+            x, z = X[i, j], Z[i, j]; K.group = square(x, z, step > 12); c = [(gx[a, b], LOW + Hc[a, b], gz[a, b]) for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]; V, F, U, S = K._p("ar_canopy"); m = np.mean(c, 0); m[1] = LOW + H[i, j] * r.uniform(0.98, 1.22); m = tuple(m)
+            for k, (e, g) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):                       # foot of the canopy where it ends
+                u, v = i + g, j + e
+                if not (0 <= u < green.shape[0] and 0 <= v < green.shape[1] and green[u, v]):
+                    p, q = {(0, -1): (c[3], c[0]), (0, 1): (c[1], c[2]), (1, 0): (c[2], c[3]), (-1, 0): (c[0], c[1])}[(e, g)]; V2, F2, U2, S2 = K._p("ar_canopy_dark"); a = len(V2); V2.extend([(p[0], LOW - 1, p[2]), (q[0], LOW - 1, q[2]), q, p][::-1]); F2.append((a, a + 1, a + 2, a + 3)); U2.extend([(0, 0)] * 4); S2.append(False)
+            for f in [(c[k], c[(k + 1) % 4], m) for k in range(4)]: a = len(V); V.extend(f); F.append(tuple(range(a, a + len(f)))); U.extend((p[0] / 8, p[2] / 8) for p in f); S.append(True)
         for i, j in zip(*np.nonzero(free & ~green)):
-            if r.random() < (0.30 if step < 12 else 0.42): crown(X[i, j], Z[i, j], r.uniform(2.4, 4.6) * (1 if step < 12 else 1.5), r.uniform(5, 9.5), int(i * 7919 + j), step > 12)
+            if r.random() > (0.26 if step < 12 else 0.5): continue
+            x, z = float(X[i, j]), float(Z[i, j])
+            if step < 12: k = str(r.choice(["mango", "mango_young", "narra", "narra_young", "small_tree", "talisay", "palm_coconut", "banana", "airy_tree"], p=[0.2, 0.2, 0.1, 0.12, 0.14, 0.06, 0.06, 0.06, 0.06])); D.put(k, x, z, float(r.uniform(0, 6.28)), float(r.uniform(0.75, 1.1)), y=P.ground(x, z)); count += 1
+            else: crown(x, z, r.uniform(3.4, 6.5), r.uniform(5.5, 9.5), int(i * 7919 + j), True)
+
+
+    print("  around trees as copies", count)
 
 
 def slab_block(K, x, z, w, d, h, turn, mat, base=0.0, cell=(3.2, 3.1), roof="ar_far_roof"):
@@ -283,6 +294,18 @@ def slab_block(K, x, z, w, d, h, turn, mat, base=0.0, cell=(3.2, 3.1), roof="ar_
     a = math.radians(turn); u, v = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a)); c = [(x + u[0] * s * w / 2 + v[0] * t * d / 2, z + u[1] * s * w / 2 + v[1] * t * d / 2) for s, t in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
     for (ax, az), (bx, bz), L in zip(c, c[1:] + c[:1], (w, d, w, d)): r = round(L / cell[0]) / 8, round(h / cell[1]) / 8; K.poly(mat, [(ax, base, az), (bx, base, bz), (bx, base + h, bz), (ax, base + h, az)], ((ax + bx) / 2 - x, 0, (az + bz) / 2 - z), [(0, 0), (r[0], 0), r, (0, r[1])])
     K.poly(roof, [(px, base + h, pz) for px, pz in c], (0, 1, 0), [(0, 0)] * 4)
+
+
+def _land(path):
+    """City seen from far away: tree tops with roofs between them."""
+    from PIL import Image, ImageDraw
+    from kit import fbm
+    n = 1024; a = fbm(n, 24, 5, 91); b = fbm(n, 5, 4, 92); r = np.random.default_rng(12); g = (np.array([0.20, 0.25, 0.16]) + (a[..., None] - 0.5) * 0.34 + (b[..., None] - 0.5) * 0.10); im = Image.fromarray((np.clip(g, 0.03, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(im)
+    for _ in range(5200):
+        x, y = r.uniform(0, n, 2)
+        if b[int(y), int(x)] < 0.47: continue
+        w, h = r.uniform(4, 13), r.uniform(4, 11); c = r.choice([(176, 172, 164), (142, 138, 131), (122, 88, 70), (150, 84, 74), (118, 146, 150), (206, 202, 194), (108, 124, 148), (98, 74, 60)]); d.rectangle([x + 1, y - 2, x + w + 1, y + h - 2], fill=(30, 34, 28)); d.rectangle([x, y, x + w, y + h], fill=tuple(int(v * r.uniform(0.8, 1.05)) for v in c))
+    im.save(path); return path
 
 
 def _facade(path):
@@ -299,7 +322,14 @@ def _facade(path):
 
 def skyline(K):
     """Towers and landmarks beyond the houses. Directions and heights were measured in photographs taken from a drone."""
-    K.group = "around_far"; B = lambda *a, **k: slab_block(K, *a, **k)
+    K.group = "around_far"; B = lambda *a, **k: slab_block(K, *a, **k); L = np.linspace(-1, 1, 13); ring = [(t, -1) for t in L[:-1]] + [(1, t) for t in L[:-1]] + [(-t, 1) for t in L[:-1]] + [(-1, -t) for t in L[:-1]]
+    for (r0, r1, m) in ((698, 1150, "ar_land"), (1150, 2000, "ar_land_haze"), (2000, 4200, "ar_land_far")):         # land beyond the modelled square
+        for (a, b), (c, d) in zip(ring, ring[1:] + ring[:1]): q = [(a * r0, -1.7, b * r0), (c * r0, -1.7, d * r0), (c * r1, -1.7, d * r1), (a * r1, -1.7, b * r1)]; K.poly(m, q, (0, 1, 0), [(x / 420, z / 420) for x, _, z in q])
+    with K.transform(lambda x, y, z: (x, y - relief.relief(x, z), z)): towers(K, B)
+
+
+def towers(K, B):
+    """Heights here count from the road in front of the Main Building."""
     # west, along the avenue towards Commonwealth
     B(-846, 36, 16, 50, 49, 0, "ar_far_beige", -6); B(-846, 92, 16, 36, 47, 0, "ar_far_beige", -6); B(-846, 14, 10, 8, 53, 0, "ar_far_beige", -6); B(-1010, 150, 150, 26, 46, -26, "ar_far_dark", -6); B(-960, 160, 90, 40, 27, -8, "ar_far_blue", -6)
     B(-832, -172, 12, 26, 50, 8, "ar_far_white", -6); B(-1210, -479, 24, 30, 84, 20, "ar_far_blue", -6); B(-1840, 386, 40, 190, 92, 12, "ar_far_haze", -8)
@@ -321,6 +351,10 @@ def skyline(K):
 def masts(K):
     """The television mast in the north-west, 237 m of red and white lattice, the radio mast by the transmitters and some lattice masts for phones."""
     from b_around import lattice
+    with K.transform(lambda x, y, z: (x, y - relief.relief(x, z), z)): _masts(K, lattice)
+
+
+def _masts(K, lattice):
     def mast(x, z, base, h, w0, w1, n, colours, r, name, big=False):
         K.group = "around_" + name; ys = np.linspace(0, h, n + 1)
         for i in range(n):
@@ -329,13 +363,16 @@ def masts(K):
     for x, z, b, h, c in ((-255, -478, -5, 48, ("ar_mast_red", "ar_mast_white")), (205, -330, 6, 42, ("ar_steel",)), (-418, 120, -2, 38, ("ar_steel",)), (60, 330, 7, 40, ("ar_mast_red", "ar_mast_white"))): mast(x, z, b, h, 3.0, 1.0, 7, c, 0.08, "mast_phone")
 
 
-for _n, _f, _c, _o in (("ar_yard", "slab", "#8f8a80", dict(dirt=1.0, m=4.0)), ("ar_lane", "roadconc", "#948f86", dict(joint=4.5, joint2=3.5, dirt=0.9)), ("ar_canopy", "lawn", "#46602c", dict(m=11.0, relief=260.0)), ("ar_far_wall", "smooth", "#e7e5df", {}), ("ar_far_roof", "bitumen", "#8b8a86", {}), ("ar_mast_red", "metal", "#a8402f", {}), ("ar_mast_white", "metal", "#dcd9d2", {})): look.define(_n, _f, _c, **_o)
+for _n, _f, _c, _o in (("ar_yard", "slab", "#8f8a80", dict(dirt=1.0, m=4.0)), ("ar_earth", "soil", "#85796a", {}), ("ar_lane", "roadconc", "#948f86", dict(joint=4.5, joint2=3.5, dirt=0.9)), ("ar_canopy", "lawn", "#3b4c27", dict(m=9.0, relief=300.0)), ("ar_canopy_dark", "plain", "#1d2614", {}), ("ar_far_wall", "smooth", "#e7e5df", {}), ("ar_far_roof", "bitumen", "#8b8a86", {}), ("ar_mast_red", "metal", "#a8402f", {}), ("ar_mast_white", "metal", "#dcd9d2", {})): look.define(_n, _f, _c, **_o)
 
 
 def build(K, D):
     from kit import TEX
     p = _facade(os.path.join(TEX, "ar_facade.png"))
     for n, c in (("ar_far_white", "#e9e6df"), ("ar_far_beige", "#d6c7ab"), ("ar_far_dark", "#7c8790"), ("ar_far_haze", "#b4c0cb"), ("ar_far_blue", "#8fa9c2")): look.define(n, "image", c, image=p, roughness=0.6)
+    from PIL import Image
+    p = _land(os.path.join(TEX, "ar_land.png")); im = Image.open(p)
+    for n, c, m in (("ar_land", "#9fb0ba", 0.12), ("ar_land_haze", "#a3b4c0", 0.42), ("ar_land_far", "#aabac6", 0.72)): q = os.path.join(TEX, n + "_.png"); Image.blend(im, Image.new("RGB", im.size, c), m).save(q); look.define(n, "image", "#ffffff", image=q, roughness=0.9)
     try: from b_ground import outlines; walkable = outlines()["walkable"].simplify(1.0)
     except ImportError: walkable = box(-320, -110, 130, 186)
-    T = Town(K); poly, tree, lane, d = houses(T, walkable); mosque(T); lanes(K, poly, tree, d, walkable); trees(T, K, poly, tree, walkable, d); skyline(K); masts(K)
+    T = Town(K); poly, tree, lane, d = houses(T, walkable); mosque(T); lanes(K, poly, tree, d, walkable); trees(T, K, D, poly, tree, walkable, d); skyline(K); masts(K)

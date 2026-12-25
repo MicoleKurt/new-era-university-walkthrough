@@ -167,7 +167,9 @@ def cladding(w, h, nx, ny, seed, runs=1.0, px=400):
             x = int(rng.integers(0, W)); L = int(rng.exponential(0.30) * px * (0.4 + soft[x])) + 4; k = rng.uniform(0.04, 0.30) * (0.3 + soft[x]); t = rng.integers(1, 5); q = a[y0 : y0 + L, x : x + t]
             q *= 1 - k * np.linspace(1, 0, L)[: q.shape[0], None, None]
     a = (np.roll(a, 1, 1) + 2 * a + np.roll(a, -1, 1)) / 4
-    if h > 4 and w > 0.5: yy, xx = np.mgrid[0:H, 0:W]; a *= 1 + 0.17 * np.exp(-(((xx / W - 0.42) / 0.11) ** 4 + ((yy / H - 0.32) / 0.03) ** 4))[..., None] + 0.05 * ((abs(xx / W - 0.45) < 0.07) & (yy / H > 0.33) & (yy / H < 0.58))[..., None]       # pale patch and run on the avenue side, as in fbgroup_sites.jpg
+    if h > 4 and w > 0.5:                                   # pale patch and run high on the side, as in fbgroup_sites.jpg
+        yy, xx = np.mgrid[0:H, 0:W]; yy, xx = yy / H, xx / W; patch = np.exp(-(((xx - 0.42) / 0.11) ** 4 + ((yy - 0.32) / 0.03) ** 4)); run = (abs(xx - 0.45) < 0.07) & (yy > 0.33) & (yy < 0.58)
+        a *= 1 + 0.17 * patch[..., None] + 0.05 * run[..., None]
     for x in X[1:-1]: a[:, x - 1 : x + 1] *= 0.62; a[:, x + 1 : x + 3] *= 1.05
     for y in Y[1:-1]: a[y - 1 : y + 1] *= 0.62; a[y + 1 : y + 3] *= 1.05
     yy, xx = np.mgrid[-4:5, -4:5]; dot = np.clip(2.5 - np.hypot(xx, yy), 0, 1)[..., None]

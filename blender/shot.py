@@ -51,7 +51,7 @@ class Data:
 
 def make(mods, slopes=False):
     """Builds modules. `slopes` adds the real relief; without it everything stands on the two flat levels of site_plan."""
-    K, D = Kit(), Data(); K.tile = Tiles()
+    K, D = Kit(), Data(); K.tile = Tiles(); K.owner = {}           # group -> module that made it
     for m in mods:
         t = time.time()
         try:
@@ -61,6 +61,7 @@ def make(mods, slopes=False):
             raise
         if not hasattr(mod, "build"): print("not ready:", m); continue
         K.group = m; before = set(K.parts); mod.build(K, D); print(f"built {m} in {time.time() - t:.1f} s", flush=True)
+        K.owner.update({g: m for g, _ in set(K.parts) - before if g != "COL"})
         for key in [k for k in K.parts if k[0] == "COL" and k not in before]:        # colliders remember their module
             V, F, U, S = K.parts.pop(key); v, f, u, s = K.parts.setdefault(("COL", m), ([], [], [], [])); n = len(v); v.extend(V); f.extend(tuple(i + n for i in q) for q in F); u.extend(U); s.extend(S)
     if slopes: import terrain; terrain.shape(K, D)
@@ -125,7 +126,7 @@ def camera(name, x, y, z, tx, ty, tz, fov, blur=0.0):
     return c
 
 
-def engine(w, h, spp, threads=0, exposure=0.0):
+def engine(w, h, spp, threads=0, exposure=0.35):
     addon_utils.enable("cycles"); S = bpy.context.scene; S.render.engine = "CYCLES"; C = S.cycles
     C.device = "CPU"; C.samples = spp; C.use_adaptive_sampling = True; C.adaptive_threshold = 0.02 if spp >= 64 else 0.05
     C.use_denoising = True; C.denoiser = "OPENIMAGEDENOISE"; C.denoising_input_passes = "RGB_ALBEDO_NORMAL"; C.denoising_prefilter = "ACCURATE"
@@ -187,7 +188,7 @@ def scatter(D, only=("plants", "street", "people")):
 def main():
     p = argparse.ArgumentParser(); A = p.add_argument
     A("--mods", default="all"); A("--cam", action="append", required=True); A("--size", default="960x540"); A("--spp", type=int, default=24); A("--out", default=os.path.join(ROOT, "renders/tmp"))
-    A("--ref"); A("--sun", default="152"); A("--exposure", type=float, default=0.0); A("--threads", type=int, default=int(os.environ.get("NEU_THREADS", 0))); A("--blur", type=float, default=0.0)
+    A("--ref"); A("--sun", default="152"); A("--exposure", type=float, default=0.35); A("--threads", type=int, default=int(os.environ.get("NEU_THREADS", 0))); A("--blur", type=float, default=0.0)
     A("--slopes", action="store_true", help="real relief instead of two flat levels; cameras are lifted with the ground"); A("--no-copies", action="store_true"); A("--floor", type=float, default=None, help="add a plain floor at this height"); A("--save", help="also store the scene as a .blend")
     a = p.parse_args(); t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)

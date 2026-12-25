@@ -6,7 +6,7 @@
     python blender/farm.py web DIR              # builds the files of the web page with the light traced by other jobs
     python blender/farm.py collect DIR          # sorts finished parts, joins the film
 
-render.json: {"views": ["--mods|all|--cam|name x y z tx ty tz fov|--slopes"], "stills": ["main", ...] or "all", "stills_spp": 64, "film": ["gate", ...] or "all", "film_spp": 28, "chunk": 36,
+render.json: {"views": ["--mods|all|--cam|name x y z tx ty tz fov|--slopes"], "stills": ["main", ...] or "all", "stills_spp": 64, "stills_quick": false, "film": ["gate", ...] or "all", "film_spp": 28, "chunk": 36,
               "web": true, "light_quality": 1.0, "light_scale": 1.0}
 """
 import glob
@@ -27,7 +27,7 @@ def plan():
     pick = lambda key, names: names if want.get(key) == "all" else [n for n in names if n in (want.get(key) or [])]
     index = json.load(open(os.path.join(HERE, "farm_index.json")))      # names are kept here, so that planning needs no Blender
     if want.get("web"): jobs += [dict(name=f"light-{g}", run=["campus.py", "--trace", g, "--raw", os.path.join(OUT, "light"), *fineness(want)]) for g in index["light"]]
-    for s in pick("stills", index["stills"]): jobs.append(dict(name=f"still-{s}", run=["stills.py", "--stops", s, "--spp", str(want.get("stills_spp", 64)), "--out", OUT]))
+    for s in pick("stills", index["stills"]): jobs.append(dict(name=f"still-{s}", run=["stills.py", "--stops", s, "--spp", str(want.get("stills_spp", 64)), "--out", OUT, *(["--quick"] if want.get("stills_quick") else [])]))
     step = want.get("chunk", 36)
     for s in pick("film", list(index["film"])):
         for a in range(0, index["film"][s], step): jobs.append(dict(name=f"film-{s}-{a:04d}", run=["film.py", "--shot", s, "--frames", f"{a}:{min(a + step, index['film'][s])}", "--spp", str(want.get("film_spp", 28)), "--out", OUT]))

@@ -273,9 +273,10 @@ def shopfront(K, F, u0, u1, H=2.3, door=None, d=-0.10, posters=()):
 
 
 def fascia(K, pts, y, h=0.46):
-    """Blue eave of three horizontal ribs along (x, z) points, outside to the right of their direction."""
-    for j in range(3): K.prism("unlad_blue", LineString(pts).buffer(-(0.10 + 0.03 * (j % 2 == 0)), single_sided=True, join_style=2, cap_style=2), y + h * j / 3 + 0.012, y + h * (j + 1) / 3 - 0.012, bottom=True)
-    K.prism("unlad_blue", LineString(pts).buffer(-0.095, single_sided=True, join_style=2, cap_style=2), y, y + h)
+    """Blue eave with three horizontal ribs along (x, z) points, outside to the right of their direction."""
+    side = lambda d: LineString(pts).buffer(d, single_sided=True, join_style=2, cap_style=2)       # above zero = outwards
+    K.prism("unlad_blue", side(-0.09), y, y + h)
+    for j in range(3): K.prism("unlad_blue", side(0.030 if j % 2 == 0 else 0.010), y + h * j / 3 + 0.012, y + h * (j + 1) / 3 - 0.012, bottom=True)
 
 
 def signbox(K, F, u, v, image, w=2.2, h=0.68, d=0.16):

@@ -35,6 +35,7 @@ def picture(path, w, h, spp):
     a = np.maximum(a.reshape(h, w, 4)[::-1, :, :3], 0); code = (1 - np.exp(-K * a)) ** (1 / 2.2)
     noise = np.random.default_rng(1).uniform(-0.5, 0.5, code.shape).astype(np.float32)          # hides banding in the sky
     Image.fromarray(np.clip(code * 255 + 0.5 + noise * 0.8, 0, 255).astype(np.uint8)).save(path + ".webp", quality=84, method=6)
+    if "--quick" in sys.argv: shown = code ** 2.2; shown = 1 - np.exp(1.55 * np.log(np.maximum(1 - shown, 1e-6)) / K); Image.fromarray(np.clip(shown ** (1 / 2.2) * 255, 0, 255).astype(np.uint8)).save(path + ".jpg", quality=88)      # to look at
     print(os.path.basename(path), f"{w}x{h} at {spp} samples in {time.time() - t:.0f} s,", round(os.path.getsize(path + ".webp") / 1e6, 2), "MB", flush=True)
 
 
