@@ -30,7 +30,7 @@ for n, f, c, o in (
     ("unlad_glass", "glass", "#121a1c", {}), ("unlad_frost", "plastic", "#9ca39f", {}),
     ("unlad_floor", "tile", "#c9c4ba", {}), ("unlad_kerb", "concrete", "#b5b1a8", {}), ("unlad_shutter", "shutter", "#b9bcbb", {}), ("unlad_box", "metal", "#6f757a", {}), ("unlad_back", "metal", "#9aa0a6", dict(rust=0.15)),
     ("utc_white", "metal", "#dcdbd3", dict(dirt=0.8, streak=0.9, rust=0.12)), ("utc_green", "metal", "#0f5f49", dict(dirt=0.4)), ("utc_blue", "metal", "#2350b4", dict(dirt=0.8, streak=0.7, rust=0.05)),
-    ("tent_top", "fabric", "#f1ebdd", dict(dirt=0.5, streak=0.6)), ("tent_seam", "fabric", "#a39a87", dict(dirt=0.7)), ("utc_stain", "metal", "#b0a48d", dict(dirt=0.6)), ("hall_steel", "metal", "#a9a89c", dict(dirt=0.5, rust=0.08)), ("hall_floor", "concrete", "#8d8a82", dict(dirt=0.35)), ("hall_under", "metal", "#5b6a78", dict(dirt=0.4)), ("hall_post", "metal", "#d8cba6", dict(rust=0.45, dirt=0.9)), ("hall_pipe", "metal", "#7f7a70", dict(rust=0.25, dirt=0.7)), ("tent_grime", "fabric", "#9d9585", dict(dirt=0.6)), ("utc_rust", "metal", "#7d4a2c", {}), ("utc_scratch", "metal", "#1d2c55", {}), ("leaf_dry", "plastic", "#7a5a34", {}), ("tent_peach", "fabric", "#f6e6d2", dict(dirt=0.25)), ("tent_blue", "fabric", "#1c3f9c", dict(dirt=0.3)), ("tent_pole", "metal", "#c9ccc8", dict(rust=0.15, dirt=0.6)),
+    ("tent_top", "fabric", "#f1ebdd", dict(dirt=0.5, streak=0.6)), ("tent_seam", "fabric", "#a39a87", dict(dirt=0.7)), ("utc_stain", "metal", "#b0a48d", dict(dirt=0.6)), ("hall_steel", "metal", "#a9a89c", dict(dirt=0.5, rust=0.08)), ("hall_floor", "concrete", "#8d8a82", dict(dirt=0.35)), ("hall_under", "metal", "#5b6a78", dict(dirt=0.4)), ("hall_post", "metal", "#d8cba6", dict(rust=0.45, dirt=0.9)), ("hall_pipe", "metal", "#7f7a70", dict(rust=0.25, dirt=0.7)), ("tent_grime", "fabric", "#9d9585", dict(dirt=0.6)), ("utc_rust", "metal", "#7f5a41", {}), ("utc_scratch", "metal", "#1d2c55", {}), ("leaf_dry", "plastic", "#7a5a34", {}), ("tent_peach", "fabric", "#f6e6d2", dict(dirt=0.25)), ("tent_blue", "fabric", "#1c3f9c", dict(dirt=0.3)), ("tent_pole", "metal", "#c9ccc8", dict(rust=0.15, dirt=0.6)),
     ("pallet_a", "wood", "#a9805a", dict(keep=0.35, dirt=0.4)), ("pallet_b", "wood", "#8f6c4e", dict(keep=0.35, dirt=0.4)), ("pallet_c", "wood", "#b3a796", dict(keep=0.25, dirt=0.5)), ("stall_top", "wood", "#cfc4b2", dict(keep=0.3)),
     ("barricade", "metal", "#dcd8c9", dict(rust=0.22, dirt=0.7)), ("mono_white", "plastic", "#e9e9e6", {}), ("mono_blue", "plastic", "#23509f", {}), ("mono_green", "plastic", "#1f7a4a", {}), ("table_top", "plastic", "#d8d3c8", {}),
     ("gen_red", "metal", "#b8242a", dict(dirt=0.5)), ("cooler_blue", "plastic", "#234a9c", {}), ("drum_green", "plastic", "#0f7a56", {}), ("cooler_dark", "plastic", "#14306b", {}),
@@ -792,9 +792,8 @@ def weather(K, b, h):
         if len(q) != 2 or len(f) != 4: continue
         a, c = np.array(q[0][:2]), np.array(q[1][:2]); L = np.linalg.norm(c - a)
         if L < 0.02: continue
-        d = (c - a) / L; n = np.array((-d[1], d[0])); n = n if front.contains(Point((a + c) / 2 + n * 0.02)) else -n; k = max(1, int(L / 0.16))
-        for i in range(k):
-            if rng.random() < 0.86: u, v, w = a + d * L * i / k, a + d * L * (i + rng.uniform(.6, 1)) / k, rng.uniform(0.012, 0.034) * (0.5 + rng.random()); K.poly("utc_rust", [(*u, 0.0022), (*v, 0.0022), (*(v + n * w), 0.0022), (*(u + n * w), 0.0022)], (0, 0, 1))
+        d = (c - a) / L; n = np.array((-d[1], d[0])); n = n if front.contains(Point((a + c) / 2 + n * 0.02)) else -n; k = max(2, int(L / 0.07)); W_ = 0.003 + 0.030 * rng.random(k + 1) ** 2.6
+        for i in range(k): u, v = a + d * L * i / k, a + d * L * (i + 1) / k; K.poly("utc_rust", [(*u, 0.0022), (*v, 0.0022), (*(v + n * W_[i + 1]), 0.0022), (*(u + n * W_[i]), 0.0022)], (0, 0, 1))
     x0_, _, x1_, _ = front.bounds; got = 0          # dirt that ran down the white faces
     for i in range(900):
         x, t, l, w = rng.uniform(x0_, x1_), h + rng.uniform(0.35, 1.74), rng.uniform(0.15, 0.60), rng.uniform(0.006, 0.022)
