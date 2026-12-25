@@ -454,7 +454,7 @@ def build(K, D):
                 put("motorcycle", x0 + drift * (z - 28) + rnd.gauss(0, 0.09), z + rnd.gauss(0, 0.03), head + (180 if rnd.random() < 0.18 else 0) + rnd.gauss(0, 4))
     for x, z, h in BIKES: put("motorcycle", x, z, h + rnd.gauss(0, 5))
     posts = []
-    for k, x, z, a in LAMPS: D.put(k, x, z, math.radians(a), 0.86 if k == "lamp_curved" else 1.0); posts.append((x, z, 0.2))
+    for k, x, z, a in LAMPS: D.put(k, x, z, math.radians(a), 0.70 if k == "lamp_curved" else 1.0); posts.append((x, z, 0.2))
     for i, (x, z) in enumerate(AVENUE + SOUTH): D.put("pole_line", x, z, 0.0); posts.append((x, z, 0.2))
     for k, x, z in LANE: D.put(k, x, z, math.radians(90)); posts.append((x, z, 0.22))
     D.put("pole_mast", -200.3, 73.1, math.radians(35)); posts.append((-200.3, 73.1, 0.26))

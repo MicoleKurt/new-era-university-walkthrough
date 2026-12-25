@@ -87,26 +87,28 @@ def hall():
     return room, view, put
 
 
-CROWD = "models/people_crowd.glb"             # six light students of people_web.py
+CROWD = [f"models/people_crowd_{s}.glb" for s in "fm"]             # light students of people_web.py
 
 
 def walkers():
     """Students on their way (closed loops: out along the points, back beside them) and small groups that stand and talk."""
-    person = {"f": cycle(("f2", "f3", "f4")), "m": cycle(("m2", "m3", "m5"))}
+    person = {s: cycle([f"{s}{i}" for i in (2, 3, 4, 5)]) for s in "fm"}
 
     def loop(model, speed, tint, pts, back=0.9):
         ret = list(LineString(pts).parallel_offset(back, "left").coords)
         if math.dist(ret[0], pts[-1]) > math.dist(ret[-1], pts[-1]): ret.reverse()
-        return dict(model=next(person[model]), speed=speed, tint=tint, yaw=0, path=[at(x, 0, z) for x, z in list(pts) + ret])
+        way = LineString(list(pts) + ret).segmentize(3.0).simplify(0).segmentize(3.0)            # a point every three metres follows the bends of the road
+        return dict(model=next(person[model]), speed=speed, tint=tint, yaw=0, path=[at(x, 0, z) for x, z in way.coords])
 
     F, M = "f", "m"
     out = [
-        loop(F, 1.2, 0.1, [(10.2, 148), (10.2, 110), (10.2, 62)]), loop(M, 1.35, 0.6, [(11.6, 66), (11.6, 105), (11.6, 146)]), loop(F, 1.25, 0.35, [(10.9, 130), (10.9, 90)], 0.7),
+        # the posts of the covered walk stand in its middle, at x 11
+        loop(F, 1.2, 0.1, [(9.0, 104), (9.0, 62)], 0.8), loop(M, 1.35, 0.6, [(12.9, 64), (12.9, 105), (12.9, 146)], 0.8), loop(F, 1.25, 0.35, [(9.0, 146), (9.0, 108)], 0.8),
         loop(M, 1.3, 0.25, [(-26, 12.3), (30, 12.3), (88, 12.3)], 0.5), loop(F, 1.2, 0.75, [(80, 20.4), (20, 20.4)], 0.5),
         loop(F, 1.25, 0.5, [(-100.2, 8), (-100.2, -20), (-100.2, -47)], 0.8), loop(M, 1.3, 0.85, [(-108, -90), (-108, -40), (-108, 4)], 1.2),
-        loop(M, 1.3, 0.4, [(-120, 14.5), (-160, 13.5), (-205, 12.5)], 1.0), loop(F, 1.2, 0.2, [(-118, -97.5), (-180, -97.5), (-240, -97.5)], 1.2),
-        loop(F, 1.25, 0.9, [(-300, -121), (-287, -108)], 1.0), loop(M, 1.3, 0.55, [(-196, 154.5), (-150, 154.5), (-128, 154.5)], 1.0),
-        loop(F, 1.2, 0.65, [(76, 40), (76, 66)], 1.0), loop(M, 1.25, 0.15, [(-208, 84), (-150, 84)], 1.0),
+        loop(M, 1.3, 0.4, [(-120, 14.5), (-160, 13.5), (-205, 12.5)], 1.0), loop(F, 1.2, 0.2, [(-118, -97.5), (-180, -97.5), (-221, -97.5)], 1.2),
+        loop(F, 1.25, 0.9, [(-300, -121), (-287, -108)], 1.0), loop(M, 1.3, 0.55, [(-178, 155.7), (-150, 155.7), (-130, 155.7)], 0.8),
+        loop(F, 1.2, 0.65, [(79.6, 41), (79.6, 66)], 0.9), loop(M, 1.25, 0.15, [(-206, 87.4), (-150, 87.4)], 1.0),
     ]
     groups = [
         ((6.0, 14.2), 0.75, [(F, 0.3), (F, 0.7), (M, 0.5)]), ((-131.0, 11.6), 0.7, [(M, 0.2), (F, 0.8)]), ((-146.0, 11.4), 0.75, [(F, 0.45), (M, 0.9), (F, 0.15)]),
@@ -155,9 +157,9 @@ def campus_map():
 
 def data(D):
     S = stops(); room, view, put = hall(); S.insert(next(i for i, s in enumerate(S) if s["id"] == "main") + 1, view); x, y, z = HALL_DOOR
-    here = os.path.exists(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", CROWD))
+    here = [c for c in CROWD if os.path.exists(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", c))]
     return dict(
-        **(dict(crowd=CROWD) if here else {}), spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[dict(url="models/hall.glb", position=list(HALL), yaw=0)],
+        crowd=here, spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[dict(url="models/hall.glb", position=list(HALL), yaw=0)],
         interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[]), room],
         portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym", to=dict(position=on(-67.3, 9.45, -9.6), yaw=-2.61)),
                  dict(position=on(-67.3, 9.45, -7.7), radius=1.3, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),
