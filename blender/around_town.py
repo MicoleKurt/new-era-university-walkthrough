@@ -29,8 +29,9 @@ NEAR, MID, SQUARE = 60.0, 250.0, 120.0
 BEHIND = 120.0                     # beyond this distance the backs of houses are left out
 LOW = P.LOW
 #            new grey, grey, rust, rust and grey, patched, red, faded red, teal, dark green, blue, royal, brown, cream, deck, deck with junk, junk
-ROOF_MIX = np.array([4, 12, 16, 15, 8, 6, 9, 9, 6, 6, 2, 8, 3, 4, 4, 6], float)
-WALL_MIX = np.array([5, 5, 4, 6, 6, 4, 3, 4, 2, 2, 1, 3, 5, 4, 5, 4, 3, 3, 3, 3, 2, 3, 1.5, 4, 5, 1, 1.5, 1.5, 1, 5, 3, 2], float)
+# shares as measured on two drone photographs of February 2026: grey brown sheets, a tenth red or rust, little teal, hardly any blue or white
+ROOF_MIX = np.array([11, 21, 13, 15, 6, 3.5, 5, 4, 3, 2, 0.6, 8, 3, 4, 4, 9], float)
+WALL_MIX = np.array([8, 8, 6, 8, 7, 7, 3, 4, 2, 2, 1.5, 3, 3, 1, 5, 3, 2.5, 2, 1.5, 2, 1.2, 2.5, 1, 5, 6, 1, 1.5, 1, 0.8, 4, 3.5, 2], float)
 LIGHT = [6, 7, 8, 9, 10, 11]                                                                            # iron and board walls, for upper floors
 
 
@@ -138,8 +139,8 @@ class Town:
         way = uz * r.choice([-1, 1]) if W > 0 else ux; top = (lambda x, z: H + rise * (np.dot(np.array([x, z]) - m, way) / W + 0.5)) if kind == "shed" else (lambda x, z: H)
         g = int(r.choice(32, p=WALL_MIX / WALL_MIX.sum())) if walls is None else walls[0]; ks = [g] + [(int(r.choice(LIGHT)) if j == s - 1 and s > 1 and r.random() < 0.28 else g if r.random() < 0.72 else int(r.choice(32, p=WALL_MIX / WALL_MIX.sum()))) for j in range(1, s)]
         if walls is not None: ks = (list(walls) + [walls[-1]] * s)[:s]
-        if big and walls is None: ks = [int(r.choice([12, 13, 14, 24, 29, 23]))] * s
-        door = None; face_ = front or str(r.choice(["ar_far_white", "ar_far_beige", "ar_far_white", "ar_far_dark"], p=[0.4, 0.3, 0.2, 0.1]))
+        if big and walls is None: ks = [int(r.choice([14, 24, 29, 23, 3, 4, 12, 15, 30, 5]))] * s
+        door = None; face_ = front or str(r.choice(["ar_far_white", "ar_far_beige", "ar_far_sand", "ar_far_cement", "ar_far_dark", "ar_far_rose"], p=[0.2, 0.22, 0.2, 0.2, 0.1, 0.08]))
         if lane is not None and lod < 2: d = [lane.distance(Point((q[i] + q[(i + 1) % n]) / 2)) - 0.12 * np.linalg.norm(q[(i + 1) % n] - q[i]) + (99 if hidden[i] > 2 else 0) for i in range(n)]; door = int(np.argmin(d))
         for i in range(n):
             a, b = q[i], q[(i + 1) % n]; l = math.hypot(*(b - a)); cover = hidden[i]
@@ -188,7 +189,7 @@ class Town:
             plane(pt(-low * -X, low * Z_, f(0, low * Z_)), pt(low * -X * -1 * -1, low * Z_, f(0, low * Z_)), pt(low * -X, -low * Z_, f(0, -low * Z_)), pt(low * X, -low * Z_, f(0, -low * Z_))) if False else plane(*((pt(-X, Z_, f(0, Z_)), pt(X, Z_, f(0, Z_)), pt(X, -Z_, f(0, -Z_)), pt(-X, -Z_, f(0, -Z_))) if low > 0 else (pt(X, -Z_, f(0, -Z_)), pt(-X, -Z_, f(0, -Z_)), pt(-X, Z_, f(0, Z_)), pt(X, Z_, f(0, Z_)))))
         else: self.cover(k, poly, lambda x, z: top(x, z) + 0.01)
         if lod == 0: self.clutter(poly, kind, H, rise, m, ux, uz, L, W, k, ks)
-        elif lod == 1 and kind == "deck" and r.random() < 0.6: x, z = m + ux * r.uniform(-L / 4, L / 4) + uz * r.uniform(-W / 4, W / 4); self.tank(int(r.choice([0, 1, 1])), x, H, z, 0.6, 1.5, 7)
+        elif lod == 1 and r.random() < (0.6 if kind == "deck" else 0.16): x, z = m + ux * r.uniform(-L / 4, L / 4) + uz * r.uniform(-W / 4, W / 4); self.tank(int(r.choice([0, 1, 1])), x, H + (0 if kind == "deck" else rise * 0.5), z, 0.6, 1.5, 7)
 
     def clutter(self, poly, kind, H, rise, m, ux, uz, L, W, k, ks):
         """Tanks, aerials, posts with reinforcing bars, clothes lines and things kept on roofs."""
@@ -212,7 +213,7 @@ class Town:
 
 # ------------------------------------------------------------------ what is known house by house
 # centre of the building -> settings, read off the satellite view and photographs
-KNOWN = [((-166.0, -214.3), dict(kind="shed", roof=7, storeys=1)), ((-166.9, -231.0), dict(kind="shed", roof=9)), ((-174.6, -245.6), dict(kind="gable", roof=6)), ((-309.1, -105.4), dict(kind="shed", roof=1, storeys=1)), ((-307.7, -99.7), dict(kind="shed", roof=0, storeys=1)), ((-298.7, -100.9), dict(kind="shed", roof=3, storeys=1)), ((-290.3, -99.3), dict(kind="shed", roof=2, storeys=1)), ((-277.0, -94.1), dict(kind="shed", roof=15, storeys=1)), ((-93.6, -110.6), dict(kind="gable", roof=12, storeys=1)), ((-92.0, -121.6), dict(kind="shed", roof=9, storeys=1)), ((-239.1, -269.7), dict(kind="deck", roof=13, walls=[29], storeys=5)), ((34.5, -223), dict(roof=9, kind="gable", walls=[6], storeys=1)), ((146, -121), dict(roof=9, kind="hip", walls=[29], storeys=2)), ((140, -142), dict(roof=5, kind="gable", walls=[24])), ((132, -157), dict(roof=5, kind="gable", walls=[24])), ((148, -160), dict(roof=6, kind="shed")), ((123, -172), dict(kind="deck", roof=13, walls=[29])),
+KNOWN = [((-166.0, -214.3), dict(kind="shed", roof=7, storeys=1)), ((-168.9, -219.4), dict(kind="shed", roof=9)), ((-174.6, -245.6), dict(kind="gable", roof=6)), ((-309.1, -105.4), dict(kind="shed", roof=1, storeys=1)), ((-307.7, -99.7), dict(kind="shed", roof=0, storeys=1)), ((-298.7, -100.9), dict(kind="shed", roof=3, storeys=1)), ((-290.3, -99.3), dict(kind="shed", roof=2, storeys=1)), ((-277.0, -94.1), dict(kind="shed", roof=15, storeys=1)), ((-93.6, -110.6), dict(kind="gable", roof=12, storeys=1)), ((-92.0, -121.6), dict(kind="shed", roof=9, storeys=1)), ((-239.1, -269.7), dict(kind="deck", roof=13, walls=[29], storeys=5)), ((34.5, -223), dict(roof=9, kind="gable", walls=[6], storeys=1)), ((146, -121), dict(roof=9, kind="hip", walls=[29], storeys=2)), ((140, -142), dict(roof=5, kind="gable", walls=[24])), ((132, -157), dict(roof=5, kind="gable", walls=[24])), ((148, -160), dict(roof=6, kind="shed")), ((123, -172), dict(kind="deck", roof=13, walls=[29])),
          ((-51, -88), dict(roof=9, kind="gable")), ((-60, -87), dict(roof=9, kind="shed")), ((6, -104), dict(roof=10, kind="gable")), ((-6, -86), dict(roof=12, kind="shed")), ((-10, -86), dict(roof=12, kind="shed")), ((-33, -86), dict(roof=7, kind="gable")), ((12, -134), dict(roof=11, kind="hip")), ((-76, -113), dict(roof=9, kind="hip")), ((-76, -106), dict(roof=11, kind="shed")), ((-68, -98), dict(roof=6, kind="shed")),
          ((-34, -204), dict(roof=11, kind="hip")), ((-26, -207), dict(roof=7, kind="shed")), ((-34, -143), dict(roof=9, kind="gable")), ((37, -121), dict(roof=12, kind="deck")), ((84, -103), dict(kind="deck", roof=13, walls=[13])), ((101, -84), dict(roof=5, kind="shed")), ((102, -98), dict(roof=11, kind="hip")), ((130, -181), dict(roof=10, kind="gable")), ((104, -205), dict(kind="deck", roof=13)), ((97, -193), dict(roof=5, kind="gable")), ((101, -181), dict(roof=7, kind="gable"))]
 # pictures of the shop fronts, by sign: open stalls for the two sari-sari stores, a glass case for the bakery, roller shutters for the rest
@@ -275,6 +276,27 @@ def mosque(T):
         for i in range(n): a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n; T.face("ar_openings", [(x + r0 * math.cos(b), y0, z + r0 * math.sin(b)), (x + r0 * math.cos(a), y0, z + r0 * math.sin(a)), (x + r1 * math.cos(a), y1, z + r1 * math.sin(a)), (x + r1 * math.cos(b), y1, z + r1 * math.sin(b))], [uv] * 4)
 
 
+def wires(K, d, poly, tree, walkable):
+    """Poles with bundles of sagging wires along the lanes between the nearer houses, outside the campus and the avenue."""
+    K.group = "around_wires"; r = np.random.default_rng(8); n = 0; keep = box(-347, 176, 172, 217)
+    for c in d["roads"]:
+        l = LineString(_open(c)); w = c[0] / 10
+        if l.length < 40 or l.distance(walkable) > 120: continue
+        k = max(1, round(l.length / 32)); q = []
+        for i in range(k + 1):
+            p = l.interpolate(i / k, normalized=True); e = l.interpolate(min(1, i / k + 0.02), normalized=True); a = l.interpolate(max(0, i / k - 0.02), normalized=True); t = np.array([e.x - a.x, e.y - a.y]); t /= max(1e-6, np.linalg.norm(t)); q.append((p.x - t[1] * (w / 2 + 0.4), p.y + t[0] * (w / 2 + 0.4)))
+        good = [9 < walkable.distance(Point(p)) < 150 and not keep.contains(Point(p)) and not len(tree.query(Point(p), predicate="dwithin", distance=0.3)) for p in q]; y = [P.ground(*p) for p in q]; h = [float(r.uniform(6.6, 8.2)) for _ in q]
+        for i, (x, z) in enumerate(q):
+            if not good[i]: continue
+            K.cyl("ar_pole", (x, z), 0.13, y[i] - 0.5, y[i] + h[i], 5, 0.09, caps=False); n += 1
+            if i + 1 < len(q) and good[i + 1]:
+                a, b = np.array([x, y[i] + h[i], z]), np.array([q[i + 1][0], y[i + 1] + h[i + 1], q[i + 1][1]])
+                for drop, sag, thick in ((0.2, 0.7, 0.03), (1.2, 1.1, 0.07)):
+                    m = [a + (b - a) * u - [0, drop + sag * 4 * u * (1 - u), 0] for u in (0, 0.33, 0.67, 1)]
+                    for p, o in zip(m, m[1:]): v = [0, thick, 0]; side = (float((b - a)[2]), 0, -float((b - a)[0])); K.poly("ar_wire", [p, o, o + v, p + v], side); K.poly("ar_wire", [p, o, o + v, p + v], tuple(-t for t in side))
+    print("  around poles", n)
+
+
 def apartments(K):
     """Two rows of cream four-storey apartments with pale roofs beside the avenue in the west."""
     from b_around import rows, Wall
@@ -295,11 +317,11 @@ def level(x, z, turn=lambda a, b, c: (a, b, c)):
 
 def depot(K):
     """Garage east of the open field: one storey, 3.8 m by its shadow on the satellite view, two open bays towards the field (fair_7.jpg), a flat deck with low cross walls."""
-    x0, x1, z0, z1, top, dk = -110.4, -102.3, -131.0, -119.9, 3.8, 3.2; bays = ((-129.9, -126.6), (-126.0, -122.7)); w = "ar_cream"
+    x0, x1, z0, z1, top, dk = -110.4, -102.3, -131.0, -119.9, 3.8, 3.2; bays = ((-129.9, -126.6), (-126.0, -122.7)); w = "ar_white_old"
     K.box(w, x0, x1, -1, top, z0, z1, "xyY"); K.box("ar_deck", x0 + 0.2, x1 - 0.2, dk - 0.1, dk, z0 + 0.2, z1 - 0.2, "yxXzZ")
-    for a, b in ((z0, bays[0][0]), (bays[0][1], bays[1][0]), (bays[1][1], z1)): K.box(w, x0, x0 + 0.25, -1, 2.4, a, b, "yYX")
+    for a, b in ((z0, bays[0][0]), (bays[0][1], bays[1][0]), (bays[1][1], z1)): K.box(w, x0, x0 + 0.25, -1, 2.4, a, b, "yYX" + ("z" if a == z0 else "") + ("Z" if b == z1 else ""))
     K.box(w, x0, x0 + 0.2, 2.4, top, z0, z1, "zZ"); K.box(w, x1 - 0.2, x1, dk, top, z0, z1, "yXzZ"); K.box(w, x0 + 0.2, x1 - 0.2, dk, top, z0, z0 + 0.2, "yzxX"); K.box(w, x0 + 0.2, x1 - 0.2, dk, top, z1 - 0.2, z1, "yZxX")
-    K.box(w, -106.3, -106.1, dk, dk + 0.35, z0 + 0.2, z1 - 0.2, "yzZ"); K.box(w, x0 + 0.2, x1 - 0.2, dk, dk + 0.35, -125.6, -125.4, "yxX")
+    K.box(w, -106.3, -106.1, dk, dk + 0.35, z0 + 0.2, z1 - 0.2, "yzZ"); K.box(w, x0 + 0.2, x1 - 0.2, dk, dk + 0.33, -125.6, -125.4, "yxX")
     a, b, c = bays[0][0] - 0.5, bays[1][1] + 0.5, -104.6                                              # the room behind the bays
     K.poly("ar_clad_base", [(c, 0, a), (c, 0, b), (c, 2.8, b), (c, 2.8, a)], (-1, 0, 0)); K.poly("ar_clad_base", [(x0, 0.03, a), (c, 0.03, a), (c, 0.03, b), (x0, 0.03, b)], (0, 1, 0)); K.poly("ar_clad_base", [(x0 + 0.2, 2.8, a), (c, 2.8, a), (c, 2.8, b), (x0 + 0.2, 2.8, b)], (0, -1, 0))
     for z, s in ((a, 1), (b, -1)): K.poly("ar_clad_base", [(x0 + 0.25, 0, z), (c, 0, z), (c, 2.8, z), (x0 + 0.25, 2.8, z)], (0, 0, s))
@@ -392,17 +414,22 @@ def trees(T, K, D, poly, tree, walkable, d):
         if np.linalg.norm(np.cross(p[1] - p[0], p[2] - p[0])) < 1e-4: return
         K.group = group; V, F, U, S = K._p(mat); a = len(V); V.extend(pts); F.append(tuple(range(a, a + len(pts)))); U.extend((p[0] / 8, (p[2] + p[1]) / 8) for p in pts); S.append(smooth)
 
-    def clump(x, z, R_, H, seed):
-        """One to three squashed domes of uneven height, eight or nine sides each."""
-        q = np.random.default_rng(seed); g = square(x, z, True); m = LEAVES[seed % 3]
-        for k in range(int(q.integers(1, 4))):
-            n = int(q.integers(8, 10)); e, t = q.uniform(0, 2 * math.pi), q.uniform(0.7, 1.1) * R_ * min(k, 1); u, v, w, h = x + t * math.cos(e), z + t * math.sin(e), R_ * q.uniform(0.6, 1.0), H * q.uniform(0.65, 1.05); turn = q.uniform(0, 6)
-            P_ = [[(u + w * a * q.uniform(0.86, 1.12) * math.cos(turn + 2 * math.pi * (i + 0.5 * j) / n), LOW + h * b * q.uniform(0.9, 1.1), v + w * a * q.uniform(0.86, 1.12) * math.sin(turn + 2 * math.pi * (i + 0.5 * j) / n)) for i in range(n)] for j, (a, b) in enumerate(((1.0, 0.16), (0.72, 0.76)))]; top = (u + w * q.uniform(-0.15, 0.15), LOW + h, v + w * q.uniform(-0.15, 0.15))
-            for i in range(n): j = (i + 1) % n; add(m, g, [P_[0][j], P_[0][i], P_[1][i]]); add(m, g, [P_[0][j], P_[1][i], P_[1][j]]); add(m, g, [P_[1][j], P_[1][i], top])
+    share = np.array([[int(v) for v in row] for row in d["green"]["rows"]]) / 9.0                          # tree tops as seen from the air
+    seen = lambda x, z: share[np.clip((z + 960) // 60, 0, share.shape[0] - 1).astype(int), np.clip((x + 1080) // 60, 0, share.shape[1] - 1).astype(int)]
 
-    for step, a0, a1 in ((11.0, 0, 250), (25.0, 250, 760)):
+    def crown(x, z, R_, H, seed):
+        """Round tree top of uneven outline, seven sides, on a dark foot."""
+        q = np.random.default_rng(seed); g = square(x, z, True); m = LEAVES[seed % 3]; n = 7; t = 2 * math.pi * (np.arange(n) + q.uniform(-0.2, 0.2, n)) / n + q.uniform(0, 6); ring = lambda a, b, w: [(x + R_ * a * k * math.cos(e), LOW + H * b * l, z + R_ * a * k * math.sin(e)) for e, k, l in zip(t + w, q.uniform(0.8, 1.15, n), q.uniform(0.92, 1.08, n))]
+        lo, hi = ring(0.95, 0.30, 0.0), ring(0.62, 0.86, math.pi / n); top = (x + R_ * q.uniform(-0.2, 0.2), LOW + H, z + R_ * q.uniform(-0.2, 0.2))
+        for i in range(n): j = (i + 1) % n; add(m, g, [lo[j], lo[i], hi[i]]); add(m, g, [lo[j], hi[i], hi[j]]); add(m, g, [hi[j], hi[i], top])
+
+    step = 21.0; xs, zs = np.arange(-1080, 900, step), np.arange(-960, 960, step); X, Z = np.meshgrid(xs, zs); X = (X + r.uniform(-0.4, 0.4, X.shape) * step).ravel(); Z = (Z + r.uniform(-0.4, 0.4, Z.shape) * step).ravel(); pts = shapely.points(X, Z); away = shapely.distance(walkable, pts)
+    ok = (away >= 250) & (away < 900) & ~shapely.contains_xy(keep, X, Z) & ~shapely.contains_xy(clear, X, Z) & (r.random(len(X)) < np.clip(1.35 * seen(X, Z) - 0.12, 0.03, 1)); i = np.nonzero(ok)[0]; ok[i[tree.query(pts[i], predicate="dwithin", distance=0.8)[0]]] = False
+    for i in np.nonzero(ok)[0]: crown(float(X[i]), float(Z[i]), r.uniform(6.5, 11.0), r.uniform(7.5, 12.5), int(i))
+    print("  around far trees", int(ok.sum()))
+    for step, a0, a1 in ((11.0, 0, 250),):
         xs, zs = np.arange(-1080, 900, step), np.arange(-960, 960, step); X, Z = np.meshgrid(xs, zs); X = X + r.uniform(-0.27, 0.27, X.shape) * step; Z = Z + r.uniform(-0.27, 0.27, Z.shape) * step; pts = shapely.points(X, Z); away = shapely.distance(walkable, pts); ok = (away >= a0) & (away < a1) & ~shapely.contains_xy(keep, X, Z) & ~shapely.contains_xy(clear, X, Z)
-        idx = np.nonzero(ok.ravel())[0]; near = tree.query(pts.ravel()[idx], predicate="dwithin", distance=step * 0.42); full = np.zeros(ok.size, bool); full[idx[near[0]]] = True; free = ok & ~full.reshape(ok.shape); dens = np.zeros(ok.shape); q = tree.query(pts.ravel()[idx], predicate="dwithin", distance=32); np.add.at(dens.reshape(-1), idx[q[0]], area[q[1]]); green = free & (dens / (math.pi * 32 ** 2) < 0.22)
+        idx = np.nonzero(ok.ravel())[0]; near = tree.query(pts.ravel()[idx], predicate="dwithin", distance=2.2); full = np.zeros(ok.size, bool); full[idx[near[0]]] = True; free = ok & ~full.reshape(ok.shape); dens = np.zeros(ok.shape); q = tree.query(pts.ravel()[idx], predicate="dwithin", distance=32); np.add.at(dens.reshape(-1), idx[q[0]], area[q[1]]); green = free & (dens / (math.pi * 32 ** 2) < 0.22)
         pad = np.pad(green.astype(int), 1); around = sum(pad[1 + a : pad.shape[0] - 1 + a, 1 + b : pad.shape[1] - 1 + b] for a in (-1, 0, 1) for b in (-1, 0, 1)) - green; wood = green & (around >= 5) & (away > 95)
         # skin of domes: high over each trunk, lower between two, lowest where four meet, down to the ground at the edge
         I_, J_ = wood.shape; H = r.uniform(7.0, 11.0, wood.shape); big = lambda a, m: np.pad(a, 1, mode=m); w, h, x_, z_ = big(wood, "constant"), big(H, "edge"), big(X, "reflect"), big(Z, "reflect")
@@ -415,10 +442,9 @@ def trees(T, K, D, poly, tree, walkable, d):
             for k, there in enumerate((side[i, j], flat[i + 1, j], side[i, j + 1], flat[i, j])):
                 if not there: [add("ar_canopy_dark", g, [q, p, (p[0], LOW - 1, p[2]), (q[0], LOW - 1, q[2])], False) for p, q in ((c[k], e[k]), (e[k], c[(k + 1) % 4]))]
         for i, j in zip(*np.nonzero(free & ~wood)):
-            if r.random() > (0.62 if green[i, j] and away[i, j] < 95 else 0.24 if step < 12 else 0.34): continue
             x, z = float(X[i, j]), float(Z[i, j])
-            if step < 12: k = str(r.choice(KINDS, p=[0.22, 0.2, 0.12, 0.13, 0.12, 0.06, 0.05, 0.04, 0.06])); D.put(k, x, z, float(r.uniform(0, 6.28)), float(r.uniform(0.75, 1.1)), y=P.ground(x, z)); count += 1
-            else: clump(x, z, r.uniform(3.8, 6.8), r.uniform(4.5, 9.0), int(i * 7919 + j))
+            if r.random() > (0.62 if green[i, j] and away[i, j] < 95 else 0.42 * float(seen(np.array(x), np.array(z)))): continue
+            k = str(r.choice(KINDS, p=[0.22, 0.2, 0.12, 0.13, 0.12, 0.06, 0.05, 0.04, 0.06])); D.put(k, x, z, float(r.uniform(0, 6.28)), float(r.uniform(0.75, 1.1)), y=P.ground(x, z)); count += 1
     print("  around trees as copies", count)
 
 
@@ -456,7 +482,7 @@ def _facade(path):
 def skyline(K):
     """Towers and landmarks beyond the houses. Directions and heights were measured in photographs taken from a drone."""
     K.group = "around_far"; B = lambda *a, **k: slab_block(K, *a, **k); L = np.linspace(-1, 1, 13); ring = [(t, -1) for t in L[:-1]] + [(1, t) for t in L[:-1]] + [(-t, 1) for t in L[:-1]] + [(-1, -t) for t in L[:-1]]
-    for (r0, r1, m) in ((698, 1150, "ar_land"), (1150, 2000, "ar_land_haze"), (2000, 4200, "ar_land_far")):         # land beyond the modelled square
+    for (r0, r1, m) in ((698, 1150, "ar_land"), (1150, 2000, "ar_land"), (2000, 4200, "ar_land")):         # land beyond the modelled square
         for (a, b), (c, d) in zip(ring, ring[1:] + ring[:1]): q = [(a * r0, -1.7, b * r0), (c * r0, -1.7, d * r0), (c * r1, -1.7, d * r1), (a * r1, -1.7, b * r1)]; K.poly(m, q, (0, 1, 0), [(x / 420, z / 420) for x, _, z in q])
     with K.transform(lambda x, y, z: (x, y - relief.relief(x, z), z)): towers(K, B)
 
@@ -465,9 +491,11 @@ def towers(K, B):
     """Heights here count from the road in front of the Main Building."""
     # west, along the avenue towards Commonwealth
     B(-846, 47, 16, 71, 49, 0, "ar_far_beige", -6); B(-846, 98, 16, 26, 47, 0, "ar_far_beige", -6); B(-846, 28, 9, 9, 53, 0, "ar_far_beige", -6); B(-846, 66, 9, 9, 53, 0, "ar_far_beige", -6); B(-1010, 150, 150, 26, 46, -26, "ar_far_dark", -6); B(-960, 160, 90, 40, 27, -8, "ar_far_blue", -6)
-    B(-832, -172, 12, 26, 50, 8, "ar_far_white", -6); B(-1210, -479, 24, 30, 84, 20, "ar_far_haze", -6); B(-1888, 397, 40, 186, 92, 12, "ar_far_haze", -8)
+    B(-832, -172, 12, 26, 50, 8, "ar_far_white", -6); B(-1210, -479, 24, 30, 84, 20, "ar_far_cement", -6); B(-1888, 397, 40, 186, 92, 12, "ar_far_sand", -8)
     for az, el, wide, dist in ((221.5, 3.36, 0.85, 2400), (224.3, 2.27, 1.0, 2400), (226.6, 1.25, 2.7, 2300), (234.0, 0.70, 1.5, 2000), (237.3, 1.07, 3.7, 2100), (250.0, 0.42, 3.8, 1900), (243.0, 0.15, 1.2, 2300), (268.0, 0.25, 1.6, 2600), (275.0, 0.12, 2.2, 2700), (304.0, 0.15, 1.5, 2500), (318.0, 0.10, 2.4, 2300), (331.0, 0.18, 1.6, 2600), (352.0, 0.10, 2.8, 2700), (12.0, 0.12, 1.4, 2700), (31.0, 0.2, 1.8, 2500), (56.8, 1.07, 0.75, 1900), (62.5, 0.5, 2.6, 1700), (108.0, 0.6, 2.2, 1800), (131.0, 0.9, 1.4, 2000), (158.0, 0.5, 3.0, 1900), (171.0, 0.8, 1.0, 2100), (196.0, 0.7, 2.4, 2000)):
-        a = math.radians(az); h = 50 + dist * math.tan(math.radians(el)); B(-173 + dist * math.sin(a), 47 - dist * math.cos(a), dist * math.radians(wide), 40, h + 8, az, "ar_far_haze", -8)
+        a = math.radians(az); h = 50 + dist * math.tan(math.radians(el)); W = dist * math.radians(wide); n = max(1, round(W / 55)); q = np.random.default_rng(int(az * 10))
+        for i in range(n):                                                               # a wide group is several buildings of uneven height
+            o = (i + 0.5) / n - 0.5; w = W / n * (0.94 if n == 1 else q.uniform(0.62, 0.92)); t = h + 8 if i == n // 2 else (h + 8) * q.uniform(0.62, 0.97); c = str(q.choice(["ar_far_white", "ar_far_cement", "ar_far_sand", "ar_far_blue", "ar_far_dark"])); x, z = -173 + dist * math.sin(a) + math.cos(a) * o * W, 47 - dist * math.cos(a) + math.sin(a) * o * W; B(x, z, w, 30, t, az, c, -8); B(x, z, w * 0.5, 14, 6, az, "ar_far_cement", t - 8)
     # east: offices with great arches, temple with its spires, round pavilion, single spire
     B(640, -58, 34, 64, 30, 0, "ar_far_white", 11); B(690, 18, 40, 60, 24, 0, "ar_far_white", 12)
     for i in range(5):                                                                    # arches on the west front
@@ -496,17 +524,14 @@ def _masts(K, lattice):
     for x, z, b, h, c in ((-255, -478, -5, 48, ("ar_mast_red", "ar_mast_white")), (205, -330, 6, 42, ("ar_steel",)), (-418, 120, -2, 38, ("ar_steel",)), (60, 330, 7, 40, ("ar_mast_red", "ar_mast_white"))): mast(x, z, b, h, 3.0, 1.0, 7, c, 0.08, "mast_phone")
 
 
-for _n, _f, _c, _o in (("ar_yard", "slab", "#8f8a80", dict(dirt=1.0, m=4.0)), ("ar_earth", "soil", "#85796a", {}), ("ar_lane", "roadconc", "#948f86", dict(joint=4.5, joint2=3.5, dirt=0.9)), ("ar_canopy", "lawn", "#363f21", dict(m=9.0, relief=300.0)), ("ar_canopy_b", "lawn", "#414a27", dict(m=9.0, relief=300.0)), ("ar_canopy_c", "lawn", "#2c351c", dict(m=9.0, relief=300.0)), ("ar_canopy_dark", "plain", "#1d2614", {}), ("ar_wall_pale", "castcrete", "#c3c4c2", dict(dirt=0.7, streak=0.8)), ("ar_far_cream", "smooth", "#ddd5bf", {}), ("ar_navy_paint", "metal", "#27417f", {}), ("ar_red_paint", "metal", "#b03a33", {}), ("ar_far_wall", "smooth", "#e7e5df", {}), ("ar_far_roof", "bitumen", "#8b8a86", {}), ("ar_mast_red", "metal", "#a8402f", {}), ("ar_mast_white", "metal", "#dcd9d2", {})): look.define(_n, _f, _c, **_o)
+for _n, _f, _c, _o in (("ar_pole", "castcrete", "#8f8b84", {}), ("ar_wire", "plain", "#1c1c1e", {}), ("ar_yard", "slab", "#8f8a80", dict(dirt=1.0, m=4.0)), ("ar_earth", "soil", "#85796a", {}), ("ar_lane", "roadconc", "#948f86", dict(joint=4.5, joint2=3.5, dirt=0.9)), ("ar_canopy", "lawn", "#363f21", dict(m=9.0, relief=300.0)), ("ar_canopy_b", "lawn", "#414a27", dict(m=9.0, relief=300.0)), ("ar_canopy_c", "lawn", "#2c351c", dict(m=9.0, relief=300.0)), ("ar_canopy_dark", "plain", "#1d2614", {}), ("ar_wall_pale", "castcrete", "#c3c4c2", dict(dirt=0.7, streak=0.8)), ("ar_far_cream", "smooth", "#ddd5bf", {}), ("ar_navy_paint", "metal", "#27417f", {}), ("ar_red_paint", "metal", "#b03a33", {}), ("ar_far_wall", "smooth", "#e7e5df", {}), ("ar_far_roof", "bitumen", "#8b8a86", {}), ("ar_mast_red", "metal", "#a8402f", {}), ("ar_mast_white", "metal", "#dcd9d2", {})): look.define(_n, _f, _c, **_o)
 
 
 def build(K, D):
     from kit import TEX
     p = _facade(os.path.join(TEX, "ar_facade.png"))
-    for n, c in (("ar_far_white", "#e9e6df"), ("ar_far_beige", "#d6c7ab"), ("ar_far_dark", "#7c8790"), ("ar_far_mint", "#dbe6dc"), ("ar_far_blue", "#a9bccd")): look.define(n, "image", c, image=p, roughness=0.6)
-    from PIL import Image
-    im = Image.open(p); q = os.path.join(TEX, "ar_facade_haze.png"); Image.blend(im, Image.new("RGB", im.size, "#c3ccd4"), 0.66).save(q); look.define("ar_far_haze", "image", "#dfe4e8", image=q, roughness=0.8)
-    p = _land(os.path.join(TEX, "ar_land.png")); im = Image.open(p)
-    for n, c, m in (("ar_land", "#9fb0ba", 0.12), ("ar_land_haze", "#a3b4c0", 0.42), ("ar_land_far", "#aabac6", 0.72)): q = os.path.join(TEX, n + "_.png"); Image.blend(im, Image.new("RGB", im.size, c), m).save(q); look.define(n, "image", "#ffffff", image=q, roughness=0.9)
+    for n, c in (("ar_far_white", "#d3cdc1"), ("ar_far_beige", "#c6b594"), ("ar_far_sand", "#bfb09a"), ("ar_far_cement", "#a29d94"), ("ar_far_rose", "#c09c8a"), ("ar_far_dark", "#77808a"), ("ar_far_mint", "#cad5cb"), ("ar_far_blue", "#8fa3b5")): look.define(n, "image", c, image=p, roughness=0.6)
+    look.define("ar_land", "image", "#ffffff", image=_land(os.path.join(TEX, "ar_land.png")), roughness=0.9)
     try: from b_ground import outlines; walkable = outlines()["walkable"].simplify(1.0)
     except ImportError: walkable = box(-320, -110, 130, 186)
-    T = Town(K); poly, tree, lane, d = houses(T, walkable); mosque(T); T.settle(); lanes(K, poly, tree, d, walkable); trees(T, K, D, poly, tree, walkable, d); apartments(K); station(K); long_shed(K); pale_wall(K); skyline(K); masts(K)
+    T = Town(K); poly, tree, lane, d = houses(T, walkable); mosque(T); T.settle(); lanes(K, poly, tree, d, walkable); trees(T, K, D, poly, tree, walkable, d); apartments(K); station(K); long_shed(K); wires(K, d, poly, tree, walkable); pale_wall(K); skyline(K); masts(K)

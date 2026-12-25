@@ -12,7 +12,7 @@ import site_plan as P
 
 CELL = 4.0
 EASE = 6.0                                      # metres over which the ground eases to a building's level
-FOLLOW = ("ground", "street", "plants")         # modules that stand on the ground everywhere
+FOLLOW = ("ground", "street", "plants", "barriers")         # modules that stand on the ground everywhere
 # these stand on a slope, with walls that go down to the lowest side
 ON_SLOPE = ("library", "barn", "dzem", "dorm", "condominium", "grey_house", "warehouse", "brown", "water_tower", "walk")
 # the shops and their yard lie on one level

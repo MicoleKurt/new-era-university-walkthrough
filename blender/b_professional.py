@@ -3,7 +3,7 @@
 Drawn with its front facing -z, then turned onto its outline. All positions were measured in a photograph of the front and north-west
 side whose camera was solved against the satellite plan (fit 0.5 px) and checked in a second one taken from the field. Two blue end
 blocks, 34 m wide, hold a white middle of five storeys; each block has a tower at its north-west corner and plant on its deck. The long
-sides differ on the ground: cars stand under the building in the north-west, boards and a blue wall close the south-east (picture of May 2023).
+sides differ on the ground: cars stand under the building in the north-west, boards and a pale blue wall close the south-east (pictures of May 2023 and February 2026).
 The helpers at the top are shared with b_management.py and b_library.py.
 """
 import math
@@ -98,14 +98,14 @@ def room(name, w, h, seed, blind=0.0, tone=1.0, tint=(255, 250, 240)):
 
 # ------------------------------------------------------------------ surfaces
 for _n, _f, _c, _o in (
-    ("psb_blue", "smooth", "#2b4b84", dict(dirt=0.45, streak=0.4)), ("psb_white", "smooth", "#e2e4e4", dict(dirt=0.45, streak=0.6)), ("psb_wall", "smooth", "#dcdcd8", dict(dirt=0.7, streak=1.0)),
-    ("psb_roof", "seam", "#5a6883", dict(pitch=0.30, dirt=0.35)), ("psb_shed", "seam", "#4d5363", dict(pitch=0.25, dirt=0.8)), ("psb_eave", "smooth", "#78726f", dict(dirt=0.7, streak=0.7)),
+    ("psb_blue", "smooth", "#2f4b79", dict(dirt=0.45, streak=0.4)), ("psb_white", "smooth", "#e2e4e4", dict(dirt=0.45, streak=0.6)), ("psb_wall", "smooth", "#d5d2c9", dict(dirt=0.7, streak=1.0)),
+    ("psb_roof", "seam", "#345a97", dict(pitch=0.30, dirt=0.35)), ("psb_shed", "seam", "#4d5363", dict(pitch=0.25, dirt=0.8)), ("psb_eave", "smooth", "#78726f", dict(dirt=0.7, streak=0.7)),
     ("psb_acp", "metal", "#b3b5b8", dict(dirt=0.5, streak=0.5)), ("psb_joint", "metal", "#55575b", dict(dirt=0.2)), ("psb_soffit", "smooth", "#c9cbcc", dict(dirt=0.3, streak=0.0)),
     ("psb_frame", "metal", "#d5d9dc", dict(dirt=0.25)), ("psb_glass", "glass", "#0c151c", {}), ("psb_glass2", "glass", "#0f1b28", {}), ("psb_glass3", "glass", "#142536", {}), 
     ("psb_unit", "metal", "#b3a99c", dict(dirt=0.6)), ("psb_dark", "metal", "#2b2d2f", dict(dirt=0.3)), ("psb_tank", "steel", "#d3d6d8", dict(rough=(0.16, 0.34), dirt=0.3)), ("psb_rail", "steel", "#a9adaf", dict(dirt=0.3)),
     ("psb_deck", "slab", "#a7a49b", dict(dirt=0.8)), ("psb_floor", "tile", "#a8a29b", dict(dirt=0.4)), ("psb_step", "slab", "#c4b9a6", dict(dirt=0.5)), ("psb_pipe", "plastic", "#8fb0d6", dict(dirt=0.4)),
     ("psb_pot", "castcrete", "#8a4a38", dict(dirt=0.7)), ("psb_soil", "soil", "#6c5a45", {}), ("psb_door", "metal", "#d9dad4", dict(dirt=0.5)), ("psb_mat", "fabric", "#1d2220", {}),
-    ("psb_board", "smooth", "#a9a8a2", dict(dirt=0.6, streak=0.7)), ("psb_seam", "smooth", "#1a3563", dict(dirt=0.3)), ("psb_red", "metal", "#9c2320", dict(dirt=0.4)), ("psb_void", "plain", "#0b0c0d", {}), ("psb_duct", "metal", "#c6bca9", dict(dirt=0.6, streak=0.6)), ("psb_park", "slab", "#8f8b82", dict(dirt=0.9)),
+    ("psb_board", "smooth", "#a9a8a2", dict(dirt=0.6, streak=0.7)), ("psb_pale", "smooth", "#6f8b9c", dict(dirt=0.5, streak=0.5)), ("psb_seam", "smooth", "#3d5768", dict(dirt=0.3)), ("psb_red", "metal", "#9c2320", dict(dirt=0.4)), ("psb_void", "plain", "#0b0c0d", {}), ("psb_duct", "metal", "#c6bca9", dict(dirt=0.6, streak=0.6)), ("psb_park", "slab", "#8f8b82", dict(dirt=0.9)), ("psb_tube", "light", "#dcdcd6", dict(power=0.3)),
 ): look.define(_n, _f, _c, **_o)
 
 
@@ -335,7 +335,7 @@ def side(K, west):
     n = 61
     for i in range(1, n): F.quad("psb_joint", L * i / n - 0.006, L * i / n + 0.006, b0, b1, out + 0.004)
     if west:       # four big units on a frame beside the rooms
-        for i in range(4, 9): c = F.p(u(ZR + BAY * (i - 0.5)), under - 0.02, out * 0.5); K.box("lamp", c[0] - 0.08, c[0] + 0.08, c[1] - 0.05, c[1], c[2] - 0.6, c[2] + 0.6, "Y")
+        for i in range(4, 9): c = F.p(u(ZR + BAY * (i - 0.5)), under - 0.02, out * 0.5); K.box("psb_tube", c[0] - 0.08, c[0] + 0.08, c[1] - 0.05, c[1], c[2] - 0.6, c[2] + 0.6, "Y")
         for i in range(4): z = -33.1 + i * 1.28; fan_unit(K, XW - 1.05, z, 0.42, "psb_unit", "psb_dark", 1.22, 0.78, 1.62, "z", 1, "x")
         for z in (-33.75, -31.2, -28.65): [K.box("metal", x - 0.03, x + 0.03, 0, 0.42, z - 0.03, z + 0.03, "yY") for x in (XW - 1.42, XW - 0.68)]
         for x in (XW - 1.42, XW - 0.68): K.box("metal", x - 0.03, x + 0.03, 0.34, 0.42, -33.8, -28.6)
@@ -365,11 +365,11 @@ def closed(K, top):
     to the top. Openings are (from, to, foot, head, kind) along z."""
     F = Face(K, (15.98, 0, ZB), "X"); u = lambda z: ZB - z; m = 2.90; L = ZB - ZR
     holes = ((35.50, 37.02, ROAD, m, "gate"), (32.75, 33.65, ROAD, 1.95, "door"), (30.05, 30.40, 1.88, 2.23, "vent"), (26.10, 27.73, 1.05, 1.98, "bars"), (23.40, 23.77, 1.98, 2.33, "vent"), (12.30, 13.50, ROAD, m, "dark"), (-17.70, -16.30, ROAD, m, "dark"))
-    wall_with_openings(K, F, "psb_blue", 0, L, -0.25, m, [(u(b), u(a), c, d) for a, b, c, d, _ in holes], 0.12, "psb_blue")
-    for a, b, mat in ((ZB, 21.29, "psb_board"), (21.29, 13.89, "psb_blue"), (13.89, -17.70, "psb_board"), (-17.70, ZR, "psb_blue")): F.quad(mat, u(a), u(b), m, top, 0)
+    w = u(-17.70); wall_with_openings(K, F, "psb_pale", 0, w, -0.25, m, [(u(b), u(a), c, d) for a, b, c, d, _ in holes], 0.12, "psb_pale"); wall_with_openings(K, F, "psb_blue", w, L, -0.25, m, [], 0.12)
+    for a, b, mat in ((ZB, 21.29, "psb_board"), (21.29, 13.89, "psb_pale"), (13.89, -17.70, "psb_board"), (-17.70, ZR, "psb_blue")): F.quad(mat, u(a), u(b), m, top, 0)
     K.group = "professional_d"
     for a, b, c, d, kind in holes:
-        p, q = u(b), u(a); F.quad("psb_blue" if kind == "door" else "psb_void", p, q, c, d, -0.12 if kind != "door" else -0.05)
+        p, q = u(b), u(a); F.quad("psb_pale" if kind == "door" else "psb_void", p, q, c, d, -0.12 if kind != "door" else -0.05)
         if kind == "gate":              # a red leaf stands inside, a pipe grille in front of the lower part
             F.quad("psb_red", p + 0.02, p + 0.78, c, d - 0.02, -0.11); [K.tube("psb_frame", F.p(p + 0.06 + (q - p - 0.12) * i / 11, c + 0.08, -0.05), F.p(p + 0.06 + (q - p - 0.12) * i / 11, 2.23, -0.05), 0.011, 5) for i in range(12)]; [K.tube("psb_frame", F.p(p + 0.04, v, -0.05), F.p(q - 0.04, v, -0.05), 0.018, 5) for v in (c + 0.08, 1.1, 2.23)]
         elif kind in ("door", "vent"): [bar(K, F, "psb_frame" if kind == "door" else "psb_dark", *r, -0.05, 0.02) for r in ((p, p + 0.05, c, d), (q - 0.05, q, c, d), (p + 0.05, q - 0.05, d - 0.05, d))]
