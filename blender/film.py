@@ -133,6 +133,11 @@ def main():
     if not a.no_people:
         crowd(s, first, last)
         if not inside: scenes(s, total)
+    if not inside:
+        # Moving traffic. People in open vehicles have no faces, so those keep 8 m from the camera. The path has to be that of the whole shot.
+        import traffic as cars
+        way = [(q[0] * s["seconds"], q[1], q[3]) for q in s["keys"]]; begin = max(first - 1, 0)
+        cars.scene(begin / FPS, (last + 1) / FPS, FPS, seed=3, near=(way[0][1], way[0][2], 200), first=begin, path=way, clear=8, without=())
     if not inside: sway(first, last); traffic(s, first, last)
     cam = shot.camera(a.shot, 0, 2, 0, 0, 2, -10, s["fov"]); cam.rotation_mode = "XYZ"; S.camera = cam; os.makedirs(a.out, exist_ok=True)
     for n in range(first - 1, last + 2):

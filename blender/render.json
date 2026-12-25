@@ -2,58 +2,69 @@
  "views": [
   [
    "--mods",
-   "lab3da81d11",
-   "--cam",
-   "end 0 1.5 3 0 1.4 0 20",
-   "--size",
-   "64x64",
-   "--spp",
-   "1"
-  ],
-  [
-   "--mods",
-   "ground,main,lab0bb501a8",
-   "--cam",
-   "entrance3 0.3 1.6 19.2 0.2 1.35 15.8 42",
-   "--cam",
-   "entrance6 0.3 1.6 22.0 0.2 1.2 15.8 40",
-   "--size",
-   "1280x720",
-   "--spp",
-   "64"
-  ],
-  [
-   "--mods",
-   "ground,sports,labb2246f42",
-   "--cam",
-   "court3 -79.6 0.22 -57.8 -79.7 -0.03 -61.2 42",
-   "--cam",
-   "court6 -79.6 0.22 -55.0 -79.7 -0.18 -61.2 40",
-   "--size",
-   "1280x720",
-   "--spp",
-   "64"
-  ],
-  [
-   "--mods",
-   "all",
+   "ground,integrated,field,plants",
    "--slopes",
    "--cam",
-   "g1 -203.19 0.34 85.01 -191.08 3.10 69.34 47.7",
+   "crit -212.4 -0.61 -47.8 -162.4 -0.61 -47.8 118.07",
    "--cam",
-   "front -262 6 196 -283 13 150 60",
+   "crit2 -206 0.1 -46 -199 5.5 -59 66",
    "--size",
-   "1280x960",
+   "1280x720",
    "--spp",
    "40"
+  ],
+  [
+   "--mods",
+   "labd95c3f6a,ground,main,integrated,field,plants",
+   "--slopes",
+   "--size",
+   "1280x853",
+   "--spp",
+   "40",
+   "--cam",
+   "lawn -209 0.1 -47.8 -160 4.0 -48.2 70",
+   "--cam",
+   "yard -205 0.1 -14 -196 -1.2 -10 60",
+   "--cam",
+   "eyard -96 0.1 -57 -92 -1.4 -52 60"
+  ],
+  [
+   "--mods",
+   "ground,main,street,plants,library",
+   "--slopes",
+   "--cam",
+   "lot 35.3 0.2 54 30.5 -0.6 41 62",
+   "--cam",
+   "front 36.5 0.0 33 30 -0.7 38.5 55",
+   "--cam",
+   "bikes 68.7 0.15 42 63.5 -0.9 31 60",
+   "--size",
+   "1280x854",
+   "--spp",
+   "64"
+  ],
+  [
+   "--mods",
+   "labffdbf380,ground,main,integrated,field,sports,professional,management,library,lokal,unlad,gate,around,plants,street",
+   "--slopes",
+   "--size",
+   "1500x977",
+   "--spp",
+   "48",
+   "--cam",
+   "drone -238.9 39.41 201.9 -197.1 22.04 162.2 63.4",
+   "--cam",
+   "chapel -203.19 0.34 85.01 -191.08 3.10 69.34 47.7",
+   "--cam",
+   "rot 6.54 0.10 57.16 -2.28 6.04 28.49 81.9"
   ]
  ],
  "folders": {
-  "0": "3da81d11",
-  "1": "0bb501a8",
-  "2": "b2246f42",
-  "3": "01a40776"
+  "0": "1815d59b",
+  "1": "d95c3f6a",
+  "2": "e767eb7e",
+  "3": "ffdbf380"
  },
  "assets": false,
- "n": 1798188119.6010888
+ "n": 1798189672.7644153
 }

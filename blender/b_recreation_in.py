@@ -22,13 +22,13 @@ from parts import col, picture
 INTER = "/usr/share/fonts/opentype/inter/Inter-%s.otf"
 for n, f, c, o in (
     ("ri_concrete", "castcrete", "#9d978b", dict(dirt=0.35, streak=0.25)), ("ri_panel", "concrete", "#8f8a80", dict(dirt=0.3)), ("ri_groove", "smooth", "#57534c", dict(dirt=0)), ("ri_yellow", "smooth", "#d8b04e", dict(dirt=0.12, streak=0)), ("ri_grey", "smooth", "#77787a", dict(dirt=0.12, streak=0)), ("ri_dark", "smooth", "#46484c", dict(dirt=0.15, streak=0)),
-    ("ri_deck", "seam", "#34363a", dict(pitch=0.25, dirt=0.1)), ("ri_beam", "metal", "#24262b", dict(dirt=0.15)), ("ri_duct", "steel", "#b9bcbc", dict(dirt=0.3)), ("ri_wood", "wood", "#d3a76c", dict(keep=0.4, dirt=0.1)), ("ri_line", "plastic", "#efeee8", {}), ("ri_mat", "plastic", "#2b3140", dict(dirt=0.3)), ("ri_pad", "plastic", "#2c3364", dict(dirt=0.15)),
-    ("ri_blind", "fabric", "#b9b3a6", dict(dirt=0.1)), ("ri_black", "metal", "#1b1c1e", dict(dirt=0.15)), ("ri_bench", "plastic", "#23302e", dict(dirt=0.2)), ("ri_white", "plastic", "#ecebe6", dict(dirt=0.1)), ("ri_glass", "clear", "#8fa39a", {}), ("ri_frost", "plastic", "#93aeb4", dict(dirt=0.05)), ("ri_olive", "glass", "#4d5230", {}),
+    ("ri_deck", "seam", "#34363a", dict(pitch=0.25, dirt=0.1)), ("ri_beam", "metal", "#24262b", dict(dirt=0.15)), ("ri_duct", "metal", "#b3b6b6", dict(dirt=0.25)), ("ri_wood", "wood", "#d3a76c", dict(keep=0.4, dirt=0.1)), ("ri_line", "plastic", "#efeee8", {}), ("ri_mat", "plastic", "#2b3140", dict(dirt=0.3)), ("ri_pad", "plastic", "#2c3364", dict(dirt=0.15)),
+    ("ri_blind", "smooth", "#b4aea1", dict(dirt=0.1, streak=0.05)), ("ri_black", "metal", "#1b1c1e", dict(dirt=0.15)), ("ri_bench", "plastic", "#23302e", dict(dirt=0.2)), ("ri_white", "plastic", "#ecebe6", dict(dirt=0.1)), ("ri_glass", "clear", "#8fa39a", {}), ("ri_frost", "plastic", "#93aeb4", dict(dirt=0.05)), ("ri_olive", "glass", "#4d5230", {}),
     ("ri_tile", "granite", "#4a4b50", dict(dirt=0.15, rough=(0.12, 0.35))), ("ri_joint", "plain", "#2c2d30", {}), ("ri_coffer", "smooth", "#e9e6dd", dict(dirt=0.12, streak=0)), ("ri_rib", "smooth", "#cfcbc1", dict(dirt=0.15, streak=0)), ("ri_steel", "steel", "#c3c5c6", dict(dirt=0.1)), ("ri_ply", "wood", "#d9b07a", dict(keep=0.35)), ("ri_top", "smooth", "#8d9198", dict(dirt=0.05, rough=(0.2, 0.4))),
     ("ri_rubber", "plastic", "#22302b", dict(dirt=0.3)), ("ri_carpet", "fabric", "#3b4149", {}), ("ri_leather", "plastic", "#3a1f1c", dict(dirt=0.1, rough=(0.3, 0.5))), ("ri_red", "plastic", "#b3202a", dict(dirt=0.05)), ("ri_blue", "plastic", "#2f62b4", {}), ("ri_banner", "fabric", "#9c2230", {}), ("ri_mint", "plastic", "#45b7a6", {}), ("ri_lane", "wood", "#e6cfa9", dict(keep=0.3, rough=(0.08, 0.2))), ("ri_gutter", "plastic", "#33373c", {}), ("ri_cap", "plastic", "#b9bdc2", {}),
     ("ri_leaf", "plastic", "#3f6a34", {}), ("ri_rope", "plastic", "#efeee6", {}), ("ri_canvas", "fabric", "#e4e0d2", {}), ("ri_skirt", "fabric", "#1d3a24", {}), ("ri_ball_a", "plastic", "#2a6f9e", dict(rough=(0.05, 0.15))), ("ri_ball_b", "plastic", "#7d2130", dict(rough=(0.05, 0.15))), ("ri_ball_c", "plastic", "#1a1a1d", dict(rough=(0.05, 0.15))), ("ri_plate", "plastic", "#d1a423", {}),
     # names that begin with utc_ keep their light by day on the page
-    ("utc_rec_lamp", "light", "#fff8ea", dict(power=30.0)), ("utc_rec_sky", "light", "#eef4fb", dict(power=2.6)), ("utc_rec_slot", "light", "#f0f5f2", dict(power=2.0)), ("utc_rec_glow", "light", "#ffd9a0", dict(power=5.0)), ("utc_rec_red", "light", "#ff3020", dict(power=1.5)),
+    ("utc_rec_lamp", "light", "#fff8ea", dict(power=30.0)), ("utc_rec_soft", "light", "#fff4e2", dict(power=7.0)), ("utc_rec_sky", "light", "#eef4fb", dict(power=2.6)), ("utc_rec_slot", "light", "#f0f5f2", dict(power=2.0)), ("utc_rec_glow", "light", "#ffd9a0", dict(power=5.0)), ("utc_rec_red", "light", "#ff3020", dict(power=1.5)),
 ): look.define(n, f, c, **o)
 
 DEEP, SIDE, F1 = 53.0, 17.1, 4.95                       # inner depth, half width between the long walls, floor of the hall
@@ -220,7 +220,7 @@ def hall_walls(B):
     # long sides: piers and windows above the stands. The north side is only seen at its edge and gets the same windows
     for S, sg in ((B.south, 1), (B.north, -1)):
         U = lambda a, b: (a, b) if sg > 0 else (-b, -a); wins = [U(p + E / 2 - 2.0, p + E / 2 + 2.0) for i, p in enumerate(BAY[:-1]) if sg < 0 or i > 1]; holed(S, m, *U(0.36, DEEP), f, EAVE, [(a, b, f + 1.0, f + 2.70) for a, b in wins])
-        for a, b in wins: window(B, S, a, b, f + 1.0, f + 2.70, 4, 2)
+        for a, b in wins: window(B, S, a, b, f + 1.0, f + 2.70, 4, 2, d=-0.09)
         for p in BAY: S.box(m, *U(p - 0.38, p + 0.38), f, EAVE, 0, 0.32, "yY")
         K.group = "rec_in_d"
         for v in (f + 2.9, f + 5.3): S.quad("ri_groove", *U(0.4, DEEP), v - 0.006, v + 0.006, 0.004)
@@ -331,7 +331,7 @@ def stairs(B):
         L = s * (n - 1) * t; B.poly("ri_rib", [(a, ya - 0.18, z0), (a, ya - 0.18, z1), (a + L, ya + n * r - 0.18 - r, z1), (a + L, ya + n * r - 0.18 - r, z0)], (0, -1, 0)); B.ramp(a - s * 0.05, ya, a + L, ya + n * r, z0, z1)
     flight(1, s0, f0, c0, cm - 0.05); flight(-1, x, ym, cm + 0.05, SIDE); B.box("ri_rib", x, a1, ym - 0.2, ym, c0, SIDE, top="ri_tile"); B.deck(x - 0.02, a1, c0, SIDE, ym); B.box("ri_rib", PART[0], s0, RIB - 0.02, f - 0.002, c0, SIDE, "Y"); B.deck(a0 - 0.05, s0 + 0.02, c0, SIDE, f); B.flat("ri_tile", a0, s0, c0, SIDE, f)
     B.wall("ri_rib", PART[0], c0, a1, c0, RIB, f, (0, 1)); B.wall("ri_dark", a1, c0, a1, SIDE, f0, f, (-1, 0)); B.wall("ri_panel", a1 + 0.1, c0, a1 + 0.1, SIDE, f0, RIB, (1, 0)); B.wall("ri_dark", PART[0] + 0.02, PART[2], PART[0] + 0.02, SIDE, f, f + 3.5, (1, 0)); B.wall("ri_dark", PART[1] - 0.02, PART[2], PART[1] - 0.02, SIDE, f, f + 3.5, (-1, 0)); S = B.south; S.quad("ri_dark", PART[0], a1, f0, f, 0.004); S.quad("ri_dark", PART[0], PART[1], f, f + 3.5, 0.33); B.flat("ri_rib", PART[0], PART[1], PART[2], SIDE, f + 3.5, -1); B.flat("ri_dark", PART[0], a1, SIDE - 0.33, SIDE, f)
-    F = Face(K, (B.X, 0, B.C + PART[2] + 0.02), "Z"); [F.quad("ri_dark", -u1, -u0, lo, f + 3.5, 0) for u0, u1, lo in ((PART[0], 9.95, f), (13.35, PART[1], f), (9.95, 13.35, f + 2.3))]; [B.box("utc_rec_lamp", a, a + 0.6, f + 3.44, f + 3.5, c, c + 0.25, "Y") for a, c in ((10.6, 13.2), (9.6, 15.3), (14.6, 14.8))]; B.box("utc_rec_lamp", a1 - 0.05, a1, ym + 2.0, ym + 2.2, c0 + 0.6, c0 + 1.8, "A"); K.group = "rec_in_d"
+    F = Face(K, (B.X, 0, B.C + PART[2] + 0.02), "Z"); [F.quad("ri_dark", -u1, -u0, lo, f + 3.5, 0) for u0, u1, lo in ((PART[0], 9.95, f), (13.35, PART[1], f), (9.95, 13.35, f + 2.3))]; [B.box("utc_rec_soft", a, a + 0.6, f + 3.44, f + 3.5, c, c + 0.25, "Y") for a, c in ((10.6, 13.2), (9.6, 15.3), (14.6, 14.8))]; B.box("utc_rec_soft", a1 - 0.05, a1, ym + 2.0, ym + 2.2, c0 + 0.6, c0 + 1.8, "A"); K.group = "rec_in_d"
     def guard(p, q):                                                                      # black mesh in a black frame
         A, D = np.array(p, float), np.array(q, float); up = np.array([0, 1.0, 0]); L = np.linalg.norm(D - A); d = (D - A) / L; m = max(1, round(L / 1.2)); k = round(L / 0.16)
         for v in (0.08, 0.98): B.tube("ri_black", tuple(A + up * v), tuple(D + up * v), 0.025, 6)
@@ -397,7 +397,7 @@ def rooms_below(B):
     K.group = "rec_in_d"; [B.flat("ri_joint", a, a + 0.006, GYMW, SIDE, f + 0.002) for a in np.arange(0.6, 9.0, 0.6)]; [B.flat("ri_joint", 0.36, 9.0 if c < 7.3 else W1, c, c + 0.006, f + 0.002) for c in np.arange(GYMW + 1.2, SIDE, 1.2)]; [B.flat("ri_joint", a, a + 0.006, 7.3, SIDE, f + 0.002) for a in np.arange(9.0, W1, 0.6)]
     K.group = "rec_in"; holed(F, m, -SIDE, SIDE, f, t, [(*door, f, 2.42)] + [(a, b, 2.02, 2.40) for a, b in slots]); [window(B, F, a, b, 2.02, 2.40, 4, 1, light="utc_rec_slot") for a, b in slots]
     for S, sg in ((B.south, 1), (B.north, -1)):
-        U = lambda a, b: (a, b) if sg > 0 else (-b, -a); W = [U(BAY[i] + 2.26, BAY[i] + 5.16) for i in range(4) if not (sg > 0 and i == 1)]; holed(S, m, *U(0.36, E), f, t, [(a, b, 2.02, 2.40) for a, b in W]); [window(B, S, a, b, 2.02, 2.40, 4, 1, light="utc_rec_slot") for a, b in W]
+        U = lambda a, b: (a, b) if sg > 0 else (-b, -a); W = [U(BAY[i] + 2.26, BAY[i] + 5.16) for i in range(4) if not (sg > 0 and i == 1)]; holed(S, m, *U(0.36, E), f, t, [(a, b, 2.02, 2.40) for a, b in W]); [window(B, S, a, b, 2.02, 2.40, 4, 1, d=-0.09, light="utc_rec_slot") for a, b in W]
         K.group = "rec_in_d"; [S.quad("ri_groove", *U(0.36, E), v - 0.006, v + 0.006, 0.003) for v in (1.35, 2.7)]; [S.quad("ri_groove", U(a, a)[0] - 0.006, U(a, a)[0] + 0.006, f, t, 0.003) for a in np.arange(2.0, E, 2.4)]; K.group = "rec_in"
         for p in BAY[1:5]: (S.box("ri_concrete", *U(p - 0.38, p + 0.38), f, t, 0, 0.35, "yY") if not (sg > 0 and p < 14) else None)
     B.wall(m, E, GYMW, E, SIDE, f, t, (-1, 0)); G = Face(K, (B.X - E, 0, B.C), "X"); [G.quad("ri_black", -c - 0.95, -c + 0.95, f, f + 2.15, 0.02) for c in (1.2, 6.2, 12.0)]
@@ -481,7 +481,7 @@ def bowling(B):
     for c, g in ((-SIDE + 0.36, 1), (GYMW, -1)):                                          # short light strips in both side walls
         S = Face(K, (B.X, 0, B.C + c), "Z" if g > 0 else "z")
         for i in range(24): a = rng.uniform(9.4, m0 - 2.2); l = rng.uniform(0.5, 1.8); v = rng.choice((0.75, 1.0, 1.25, 1.5, 1.75, 2.0)); S.quad("utc_rec_glow", *((-a - l, -a) if g > 0 else (a, a + l)), v, v + 0.05, 0.006 + 0.0002 * i)
-    B.wall("ri_dark", 9.0, -SIDE + 0.36, m0, -SIDE + 0.36, f, 2.6, (0, 1)); B.flat("ri_dark", 9.0, m0, -SIDE, -SIDE + 0.36, 2.6); B.wall("ri_dark", 9.0, -SIDE, 9.0, -SIDE + 0.36, f, 2.6, (-1, 0))
+    B.wall("ri_dark", 9.0, -SIDE + 0.36, a1 + 0.35, -SIDE + 0.36, f, 2.6, (0, 1)); B.flat("ri_dark", 9.0, a1 + 0.35, -SIDE, -SIDE + 0.36, 2.6); B.wall("ri_dark", 9.0, -SIDE, 9.0, -SIDE + 0.36, f, 2.6, (-1, 0))
     for i in range(0, n, 2):                                                            # a ball return for each pair of lanes, white and red seats
         c = Z[i] + L + e / 2 - L / 2 + 0.0; q = [(8.75 - 0.75 * math.cos(math.pi * t / 8), f + 0.02 + 0.78 * math.sin(math.pi * t / 8) ** 0.8) for t in range(9)]
         for (a, v), (b, w) in zip(q, q[1:]): B.poly("ri_cap", [(a, v, c - 0.23), (b, w, c - 0.23), (b, w, c + 0.23), (a, v, c + 0.23)], ((a + b) / 2 - 8.75, 0.6, 0), None, True)
