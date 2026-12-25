@@ -14,7 +14,7 @@ from shapely.geometry import Polygon, box as rect
 from shapely.ops import unary_union
 
 import look
-from kit import Face
+from kit import Face, Kit
 from parts import FONTS, col, gable, hip, picture, rail, slope, text, wall_with_openings
 
 for _n, _f, _c, _o in (
@@ -48,6 +48,7 @@ GAL = 2.4                                               # depth of the galleries
 HALL_W, HALL_E = -9.6, 10.05
 WEST_X, C1_E, C2_W, C2_E = -54.5, 24.1, 41.8, 55.5      # west side of the large court; east side of the first, west and east side of the second small court
 COURTS = ((-52.9, -31.6, -11.1, -11.7), (11.6, -28.7, 22.5, -11.7), (43.4, -28.7, 53.9, -11.7))     # roof openings
+STAGE, STAGE_Y = (-45.0, -31.6, -32.3, -21.3), -0.25    # raised platform in the large court, the performer's floor in fair_2.jpg
 BLOCK = (-14.30, -14.30, HALL_W, N_FRONT, 13.76)        # washrooms in the corner of the large court
 PAV_W, PAV_E = (-87.5, -36.2, -58.1, -7.0), (58.6, -32.8, 84.6, -7.2)
 PAV_W_FLOOR, PAV_W_SOFFIT, PAV_W_TOP = 9.45, 16.40, 17.30      # the gym's floor, underside and top of the pavilion's eave
@@ -55,7 +56,7 @@ TI, TO, TZ = 6.14, 9.75, 1.76                           # entrance towers: inner
 T_RED, T_TOP = 14.94, 16.01                             # where the cream cap begins and ends
 SP, COL_Z = 2.03, 1.26                                  # tulip columns: spacing and axis
 WALK, BAND, TERRACE = 0.18, 1.05, 1.92                  # walk at the road, white landing, terrace
-OPEN_SPANS = (0, 4)                                     # the two outer gates stand open on a normal day (entrance.jpg, tiktok_tour_a.jpg)
+OPEN_SPANS = (0, 1, 2, 3, 4)                            # all gates stand folded against the columns, as in firedrill2026.jpg
 R = random.Random(1975)
 _X = str.maketrans("xX", "Xx")
 
@@ -237,9 +238,9 @@ def eave(F, u0, u1, over=OVER, soffit=True):
 
 
 # ------------------------------------------------------------------ galleries towards the courts
-def lattice(F, a, b, v0, v1, d, pitch=0.20, solid=False):
+def lattice(F, a, b, v0, v1, d, pitch=0.17, solid=False):
     """Pierced balustrade: two layers of slanting bars, three-sided where people walk past them."""
-    K = F.k; H = v1 - v0; w = 0.034
+    K = F.k; H = v1 - v0; w = 0.035
     for k, s in ((0, 1), (1, -1)):
         o = d + (0.018 if k else -0.018); x = a - H
         while x < b:
@@ -377,7 +378,7 @@ def roofs(K):
 
 
 # ------------------------------------------------------------------ long facades
-AC_FRONT = {(-1, 0, 3): 0.52, (-1, 0, 2): 0.50, (-1, 0, 1): 0.52, (-1, 1, 3): 0.44, (-1, 1, 2): 0.44, (-1, 1, 1): 0.45, (1, 0, 3): 0.46, (1, 0, 2): 0.05, (1, 1, 3): 0.51, (1, 1, 2): 0.79, (1, 1, 1): 0.10, (1, 2, 3): 0.51, (1, 2, 1): 0.50, (1, 3, 1): 0.42}   # (side, bay, row) -> place across the bay, from entrance.jpg
+AC_FRONT = {(-1, 0, 3): 0.52, (-1, 0, 2): 0.50, (-1, 0, 1): 0.52, (-1, 1, 3): 0.44, (-1, 1, 2): 0.44, (-1, 1, 1): 0.45, (1, 0, 3): 0.46, (1, 0, 2): 0.05, (1, 1, 3): 0.48, (1, 1, 2): 0.73, (1, 1, 1): 0.09, (1, 2, 3): 0.42, (1, 2, 1): 0.44, (1, 3, 1): 0.42}   # (side, bay, row) -> place across the bay, from entrance.jpg
 
 
 def front(K):
@@ -448,32 +449,32 @@ def courts(K):
     for i, (x0, x1, z0, z1) in enumerate(((WEST_X, HALL_W, w, n), (HALL_E, C1_E, e, n), (C2_W, C2_E, e, n))):
         S = rect(x0, z0, x1, z1)
         if i == 0:
-            brown, green, west = rect(-45.0, -31.6, -32.3, -21.3), rect(-27.8, -31.4, -16.9, -21.9), rect(-51.4, -32.0, -45.0, -18.3); K.flat("main_court_a", brown, -1.25); K.flat("main_court_b", green, -1.25)
+            brown, green, west = rect(*STAGE), rect(-27.8, -31.4, -16.9, -21.9), rect(-51.4, -32.0, -45.0, -18.3); K.flat("main_court_b", green, -1.25)
             K.box("main_court_c", -51.4, -45.0, -1.30, -0.95, -32.0, -18.3, "y"); col(K, -51.4, -45.0, -1.3, -0.95, -32.0, -18.3); S = S.difference(unary_union([brown, green, west, rect(*BLOCK[:4])]))
         K.flat("main_slab", S, -1.25); deck(K, rect(x0, z0, x1, z1), -1.25)
-    sheds(K)
+    court_things(K)
 
 
 def post(K, x, z, y0, y1, r=0.05, seg=8): K.cyl("main_white", (x, z), r, y0, y1, seg, caps=False); col(K, x - r, x + r, y0, y1, z - r, z + r)
 
 
-def sheds(K):
-    """Covered walk and shed of the large court, the shed and the tent in the small ones (satellite view; heights estimated)."""
-    r = "main_roof"; y = -1.25
-    gable(K, r, -31.1, -27.8, -30.0, -20.85, 1.75, 0.45, "z", "main_white", 0.06); gable(K, r, -31.1, -15.7, -20.8, -14.2, 1.95, 0.85, "x", "main_white", 0.06); gable(K, r, -31.1, -27.9, -14.15, -11.9, 1.75, 0.45, "z", "main_white", 0.06)
-    for x, z in [(x, z) for x in (-30.9, -28.0) for z in (-29.8, -26.8, -23.8)] + [(x, z) for x in (-31.0, -27.2, -23.4, -19.6, -15.9) for z in (-20.6, -14.4)] + [(x, -12.1) for x in (-30.9, -28.0)]: post(K, x, z, y, 1.93)
-    with fine(K):
-        for x in (-31.0, -27.2, -23.4, -19.6, -15.9): K.tube("main_white", (x, 1.88, -20.7), (x, 1.88, -14.3), 0.035, 5); K.tube("main_white", (x, 1.88, -17.5), (x, 2.72, -17.5), 0.03, 5)
-        for z in (-20.7, -14.3): K.tube("main_white", (-31.0, 1.88, z), (-15.8, 1.88, z), 0.035, 5)
-        for x in (-30.9, -28.0): K.tube("main_white", (x, 1.70, -29.9), (x, 1.70, -20.9), 0.03, 5)
-        for x in range(-30, -16, 4): K.box("main_white", x, x + 1.2, 1.78, 1.84, -17.6, -17.4); K.box("main_tube", x + 0.02, x + 1.18, 1.75, 1.78, -17.52, -17.48, "Y")
-        for x in (-29.0, -25.5, -22.0, -18.5):
-            for z in (-18.8, -16.2):
-                K.box("wood", x - 0.9, x + 0.9, -0.82, -0.77, z - 0.2, z + 0.2)
-                for q in (-0.75, 0.75): K.box("main_iron", x + q - 0.03, x + q + 0.03, y, -0.82, z - 0.17, z + 0.17, "yY")
+def canopy(K, x0, x1, z0, z1, y=0.95, rise=0.75):
+    """White event tent on four thin legs."""
+    hip(K, "tent", x0, x1, z0, z1, y, rise, "tent", 0.22); [post(K, x, z, -1.25, y - 0.2, 0.025, 6) for x in (x0 + 0.08, x1 - 0.08) for z in (z0 + 0.08, z1 - 0.08)]
+    with fine(K): [K.tube("main_white", p, q, 0.018, 4) for p, q in (((x0 + 0.08, y - 0.24, z0 + 0.08), (x1 - 0.08, y - 0.24, z0 + 0.08)), ((x0 + 0.08, y - 0.24, z1 - 0.08), (x1 - 0.08, y - 0.24, z1 - 0.08)))]
+
+
+def court_things(K):
+    """Stage and white canopies of the large court, shed and tent in the small ones: outlines from the satellite view, heights from fair_2.jpg."""
+    K.group = "main"; y = -1.25; x0, z0, x1, z1 = STAGE; K.box("main_plinth", x0, x1, y, STAGE_Y, z0, z1, "y", top="main_court_a"); n = 5; r = (STAGE_Y - y) / n
+    with fine(K): Wall(K, z1, "Z").bar("main_trim", x0, x1, STAGE_Y - 0.08, STAGE_Y + 0.001, 0.0, 0.03, "Y")
+    for a in (x0 + 0.6, x1 - 2.4):                                               # steps on the audience's side
+        for i in range(1, n): K.box("main_slab", a, a + 1.8, y, STAGE_Y - i * r, z1 + (i - 1) * 0.3, z1 + i * 0.3, "yz")
+        ramp(K, (a, STAGE_Y, z1 - 0.05), (a + 1.8, STAGE_Y, z1 - 0.05), (a + 1.8, y, z1 + 1.25), (a, y, z1 + 1.25))
+    col(K, x0, x1, y, STAGE_Y, z0, z1); deck(K, rect(*STAGE), STAGE_Y)
+    for q in ((-31.1, -27.8, -30.0, -25.3), (-31.1, -27.8, -25.2, -20.9), (-31.0, -23.4, -20.8, -14.3), (-23.3, -15.7, -20.8, -14.3)): canopy(K, *q)
     gable(K, "main_roof_grey", 13.6, 18.1, -28.2, -18.7, 1.35, 0.55, "z", "main_white", 0.05); [post(K, x, z, y, 1.33) for x in (13.8, 17.9) for z in (-28.0, -25.0, -21.9, -18.9)]
-    hip(K, "tent", 44.9, 49.0, -23.9, -19.1, 1.2, 1.35, "tent", 0.18); [post(K, x, z, y, 1.1, 0.035) for x in (45.0, 48.9) for z in (-23.8, -19.2)]
-    K.box("main_deck", 44.9, 47.2, y, 0.95, -28.6, -25.2, "y"); col(K, 44.9, 47.2, y, 0.95, -28.6, -25.2)
+    canopy(K, 44.9, 49.0, -23.9, -19.1, 1.0, 1.2); K.box("main_deck", 44.9, 47.2, y, 0.95, -28.6, -25.2, "y"); col(K, 44.9, 47.2, y, 0.95, -28.6, -25.2)
 
 
 # ------------------------------------------------------------------ end pavilions
@@ -506,6 +507,9 @@ def pavilion(K, P, sides, top, seed, roof):
         F.bar("main_corner", u0, u1, 15.35, soffit, 0.0, out, "eY"); ends = []
         for ok, p, q, s in ((free[0], a - out, u0, 1), (free[1], u1, b + out, -1)):
             if ok: F.quad("main_corner", p, q, B, soffit, out); F.side("main_corner", u0 if s > 0 else u1, B, 15.35, 0.0, out, s); w = sorted((F.p(p, 0, 0), F.p(q, 0, out))); ring = ring.union(rect(min(w[0][0], w[1][0]), min(w[0][2], w[1][2]), max(w[0][0], w[1][0]), max(w[0][2], w[1][2]))); ends.append(p + 0.25 if s > 0 else q - 0.25)
+        for ok, p, q in ((free[0], u0, u0 + 0.28), (free[1], u1 - 0.28, u1)):
+            if ok: F.bar("main_pil", p, q, B, 15.35, 0.0, 0.22, "Y")
+        F.bar("main_pil", q0 + (0.28 if free[0] else 0), q1 - (0.28 if free[1] else 0), 15.17, 15.35, 0.0, 0.22, "eY")
         with fine(K):
             for v in (5.62, 9.44): F.quad("main_ledge", q0, q1, v, v + 0.03, 0.004)
         # open storeys: columns between the window groups, a parapet on the upper one
@@ -672,9 +676,11 @@ def seal(size=1024):
     return im
 
 
-def words(K, s, x0, x1, y, z, h, mat, depth, spacing=0.95):
-    """Raised letters of cap height h that fill x0..x1."""
-    size = h / 0.72; f = ImageFont.truetype(FONTS["sans"], 1000); W = (sum(f.getlength(c) for c in s) * spacing - 130) / 1000 * size; text(K, s, (x0 + x1) / 2, y, z + depth / 2, size, mat, (x1 - x0) / W, depth, spacing=spacing)
+def words(K, s, x0, x1, y0, y1, z, mat, depth, spacing=1.0):
+    """Raised letters that fill the rectangle x0..x1, y0..y1 exactly and stand `depth` out of the wall at z."""
+    T = Kit(); T.tile = K.tile; T.group = "t"; text(T, s, 0, 0, 0, 1.0, mat, 1.0, 1.0, spacing=spacing); V, F, _, _ = T.parts["t", mat]; V = np.array(V); a, b = V.min(0), V.max(0)
+    V = np.array([x0, y0, z]) + (V - a) / (b - a) * np.array([x1 - x0, y1 - y0, depth])
+    for f in F: q = V[list(f)]; n = sum(np.cross(q[i] - q[0], q[i + 1] - q[0]) for i in range(1, len(q) - 1)); K.poly(mat, q, n)
 
 
 def rim(K, mat, y, r, z0, z1, n=48):
@@ -697,10 +703,10 @@ def parapet(K):
     with fine(K):
         for i in range(21): x = -6.0 + 0.6 * i; K.box("main_joist", x - 0.05, x + 0.05, 12.78, 12.95, -0.34, Z - 0.20, "YzZ")
         for i in range(12):
-            c = -5.6265 + 1.023 * i; hw, sp, ap, sl = 0.40, 11.74, 12.38, 10.95; arc = [(c + hw * math.cos(math.pi * j / 10), sp + (ap - sp) * math.sin(math.pi * j / 10) ** 0.8) for j in range(6)]; L = [(2 * c - x, v) for x, v in arc]
+            c = -5.6265 + 1.023 * i; hw, sp, ap, sl = 0.38, 11.72, 12.38, 10.95; arc = [(c - hw + 2 * hw * math.cos(math.pi * j / 15), sp + 2 * hw * math.sin(math.pi * j / 15)) for j in range(6)]; L = [(2 * c - x, v) for x, v in arc]
             G.poly("main_pane" if i in (2, 9) else "main_glass", [(c - hw, sl), (c + hw, sl)] + arc + L[::-1][1:], 0.012)
             for q in (arc, L):
-                O = [(c + (x - c) * 1.17, sp + (v - sp) * 1.13) for x, v in q]
+                O = [(c + (x - c) * 1.18, sp + (v - sp) * 1.13) for x, v in q]
                 for j in range(5): G.poly("main_trim", [q[j], O[j], O[j + 1], q[j + 1]], 0.05)
             for s in (-1, 1):
                 G.bar("main_trim", min(c + s * hw, c + s * (hw + 0.07)), max(c + s * hw, c + s * (hw + 0.07)), sl, sp, 0.0, 0.05, "yY"); p = [(c - s * hw * (1 - t) + s * hw * 0.72 * t, sp - 0.05 + (ap - sp) * 0.72 * math.sin(t * math.pi / 2)) for t in (0, 0.33, 0.66, 1.0)]
@@ -716,7 +722,7 @@ def sign_box(K):
     for y, up in ((y1, 1), (y2, -1)):
         for (xa, za), (xb, zb), (ua, wa), (ub, wb) in zip(P, P[1:], O, O[1:]): K.poly("main_trim", [(xa, y, za), (xb, y, zb), (ub, y, wb), (ua, y, wa)], (0, up, 0))
     K.flat("main_trim", Polygon(O + [(TI, 1.76), (TI, 2.2), (-TI, 2.2), (-TI, 1.76)]), y3); Wall(K, 2.2, "Z").inside("main_trim", -TI, TI, 9.9, y3, 0.0); K.poly("soil", [(-TI, 10.12, -0.34), (TI, 10.12, -0.34), (TI, 10.12, 2.2), (-TI, 10.12, 2.2)], (0, 1, 0))
-    for w, a, b in (("NEW", -5.41, -3.23), ("ERA", -2.74, -0.81), ("UNIVERSITY", -0.31, 5.36)): words(K, w, a, b, 9.385, 2.54, 0.80, "main_copper", 0.15)
+    for w, a, b in (("NEW", -5.41, -3.23), ("ERA", -2.74, -0.81), ("UNIVERSITY", -0.31, 5.36)): words(K, w, a, b, 8.98, 9.79, 2.54, "main_copper", 0.14, 0.97)
     with fine(K): K.box("main_white", -5.6, 5.55, 8.80, 8.85, 2.56, 2.60, "yz")
 
 
@@ -790,9 +796,9 @@ def steps(K):
     deck(K, rect(-W, 9.80, W, 11.0), BAND); deck(K, rect(-W, 2.40, W, 8.95), TERRACE); deck(K, rect(-W, 11.75, W, 12.2), WALK)
     for s in (-1, 1): side_stairs(K, Half(K, s), W)
     z = 9.62                                                                     # green name plate on two posts in the east planter
-    for x in (6.94, 7.37): K.tube("main_black", (x, 2.6, z), (x, 3.86, z), 0.028, 6)
-    K.box("main_sign", 6.62, 7.76, 3.50, 3.87, z + 0.03, z + 0.06)
-    with fine(K): words(K, "MAIN BUILDING", 6.70, 7.68, 3.685, z + 0.06, 0.125, "main_white", 0.008, 1.0)
+    for x in (6.94, 7.37): K.tube("main_black", (x, 2.6, z), (x, 3.76, z), 0.028, 6)
+    K.box("main_sign", 6.68, 7.76, 3.44, 3.77, z + 0.03, z + 0.06)
+    with fine(K): words(K, "MAIN BUILDING", 6.78, 7.66, 3.54, 3.67, z + 0.06, "main_white", 0.008, 1.05)
 
 
 def side_stairs(K, H, W):
@@ -813,12 +819,12 @@ def side_stairs(K, H, W):
                 for q in (-0.09, 0.09): H.tube(m, (x + q, y, z), (x + q, y + 0.40, z), 0.008, 3); H.tube(m, (x + q, y + 0.40, z), (x, y + 0.52, z), 0.008, 3)
             for x, y in ((c - 0.1, BAND), (b + 0.1, -1.5)): H.tube("main_blue", (x, y, z), (x, y + 0.92, z), 0.03, 6)
     H.col(c, b, FOOT, BAND + 0.9, z0 - 0.05, z0 + 0.02)
-    p0, p1, w0, w1 = W, 8.00, 2.40, 9.75; red = "main_redpaint"; H.box(red, p0, p1, 1.80, 2.58, w0, w1, "Yx"); quad(red, p0, p0, TERRACE, 2.58, w0, 8.90, (-1, 0, 0)); quad(red, p0, p0, BAND, 2.58, 8.90, w1, (-1, 0, 0))
-    for u0, u1, v0, v1 in ((p0 - 0.05, p1 + 0.05, w1 - 0.16, w1 + 0.05), (p0 - 0.05, p1 + 0.05, w0, w0 + 0.16), (p0 - 0.05, p0 + 0.16, w0 + 0.16, w1 - 0.16), (p1 - 0.16, p1 + 0.05, w0 + 0.16, w1 - 0.16)): H.box(m, u0, u1, 2.58, 2.90, v0, v1)
-    K.flat("soil", H.area(p0 + 0.1, w0 + 0.1, p1 - 0.1, w1 - 0.1), 2.74); quad("main_plinth", 6.5, 6.5, FOOT, 1.80, w0, 9.80, (1, 0, 0)); H.box("main_plinth", 7.5, 7.95, FOOT, 1.80, 2.4, 2.9, "yY"); quad("main_plinth", W, 6.5, FOOT, BAND, 9.80, 9.80, (0, 0, 1)) if False else None
-    H.col(p0, p1, 1.5, 2.95, w0, w1); H.col(W, 6.5, FOOT, 1.8, 2.4, 9.8)
+    p0, p1, w0, w1 = W, 8.00, 2.40, 9.75; red = "main_redpaint"; H.box(red, p0, p1, 1.66, 2.42, w0, w1, "Yx"); quad(red, p0, p0, TERRACE, 2.42, w0, 8.90, (-1, 0, 0)); quad(red, p0, p0, BAND, 2.42, 8.90, w1, (-1, 0, 0))
+    for u0, u1, v0, v1 in ((p0 - 0.03, p1 + 0.05, w1 - 0.16, w1 + 0.05), (p0 - 0.03, p1 + 0.05, w0, w0 + 0.16), (p0 - 0.03, p0 + 0.16, w0 + 0.16, w1 - 0.16), (p1 - 0.16, p1 + 0.05, w0 + 0.16, w1 - 0.16)): H.box(m, u0, u1, 2.42, 2.73, v0, v1)
+    K.flat("soil", H.area(p0 + 0.1, w0 + 0.1, p1 - 0.1, w1 - 0.1), 2.56); quad("main_plinth", 6.5, 6.5, FOOT, 1.66, w0, 9.80, (1, 0, 0)); H.box("main_plinth", 7.5, 7.95, FOOT, 1.66, 2.4, 2.9, "yY")
+    H.col(p0, p1, 1.4, 2.75, w0, w1); H.col(W, 6.5, FOOT, 1.7, 2.4, 9.8)
     with fine(K):
-        for z in (3.9, 5.65, 7.40, 9.12): H.box("main_black", p0 - 0.02, p0, 2.24, 2.42, z - 0.17, z + 0.17, "X"); quad("main_paper", p0 - 0.024, p0 - 0.024, 2.27, 2.39, z - 0.13, z + 0.13, (-1, 0, 0))       # step lights
+        for z in (3.9, 5.65, 7.40, 9.12): H.box("main_black", p0 - 0.02, p0, 2.02, 2.17, z - 0.16, z + 0.16, "X"); quad("main_paper", p0 - 0.024, p0 - 0.024, 2.045, 2.145, z - 0.13, z + 0.13, (-1, 0, 0))       # step lights
 
 
 # ------------------------------------------------------------------ lobby
@@ -885,12 +891,12 @@ def cross_corridor(K, zc):
     for y0, y1, L in ((LOBBY, 5.55, ((-TI, -5.60), (-2.62, -1.75), (1.75, 2.62), (5.60, TI))), (5.97, 8.3, ((-TI, -5.60), (-2.62, -1.90), (1.90, 2.62), (5.60, TI)))): [B.quad(m, a, b, y0, y1) for a, b in L]     # back of the rear wall
     K.poly("main_trim", [(-TI, LOBBY, zc), (TI, LOBBY, zc), (TI, FL[1], zc), (-TI, FL[1], zc)], (0, 0, 1)); ramp(K, (-TI, LOBBY, zc + 0.35), (TI, LOBBY, zc + 0.35), (TI, FL[1], zc), (-TI, FL[1], zc)); col(K, -TO, TO, FOOT, 13.0, ze - 0.4, ze); [col(K, -TI, TI, FL[l], FL[l] + (1.0 if l == 2 else 2.6), zc - 0.05, zc + 0.3) for l in (0, 2, 3)]
     # front of University Hall: marble wall, dark glazed double door, polished letters with a blue glow
-    y, top, dw, dh = FL[1], TOPS[1], 1.35, 2.30
+    y, top, dw, dh = FL[1], TOPS[1], 1.35, 2.15
     for a, b, lo, mat in ((-TO, -4.2, y, m), (-4.2, -dw - 0.10, y, "main_marble"), (-dw - 0.10, dw + 0.10, y + dh + 0.10, "main_marble"), (dw + 0.10, 4.2, y, "main_marble"), (4.2, TO, y, m)): F.quad(mat, a, b, lo, top)
     F.quad("main_glass", -dw, dw, y, y + dh, -0.04); F.bar("main_black", -dw, dw, y + dh, y + dh + 0.1, -0.05, 0.03, "e"); F.bar("main_black", -dw, dw, y, y + 0.09, -0.04, 0.02, "ey"); [F.bar("main_black", u - 0.05, u + 0.05, y, y + dh + 0.1, -0.05, 0.034, "y") for u in (-dw - 0.05, 0.0, dw + 0.05)]
     with fine(K):
         for s in (-1, 1): K.tube("alu", (s * 0.14, y + 0.55, ze + 0.07), (s * 0.14, y + 1.85, ze + 0.07), 0.021, 8); [K.tube("alu", (s * 0.14, y + q, ze - 0.03), (s * 0.14, y + q, ze + 0.07), 0.012, 5) for q in (0.75, 1.65)]
-        words(K, "UNIVERSITY HALL", -2.02, 2.02, y + dh + 0.43, ze + 0.008, 0.42, "main_halo", 0.006); words(K, "UNIVERSITY HALL", -2.0, 2.0, y + dh + 0.43, ze + 0.04, 0.38, "main_tank", 0.05)
+        words(K, "UNIVERSITY HALL", -1.62, 1.62, y + dh + 0.17, y + dh + 0.51, ze + 0.008, "main_halo", 0.006); words(K, "UNIVERSITY HALL", -1.6, 1.6, y + dh + 0.18, y + dh + 0.50, ze + 0.04, "main_tank", 0.05)
         for r, a, b in ((0.42, 7.70, 7.78), (0.32, 7.55, 7.63), (0.20, 7.42, 7.50)): K.cyl("main_spot", (0, -8.9), r, a, b, 14, r1=r * 0.94)          # chandelier over the middle of the upper floor
         K.tube("gold", (0, 7.78, -8.9), (0, TOPS[2], -8.9), 0.02, 5); K.cyl("gold", (0, -8.9), 0.10, 7.78, 8.1, 8, r1=0.02)
 

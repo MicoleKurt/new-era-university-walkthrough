@@ -5,7 +5,7 @@ Large faces are first cut along one common grid, so that neighbouring surfaces b
 """
 import numpy as np
 import shapely
-from shapely.geometry import Polygon, box
+from shapely.geometry import Polygon
 
 import relief as R
 
@@ -14,8 +14,11 @@ EASE = 6.0                                      # metres over which the ground e
 FOLLOW = ("ground", "street", "plants")         # modules that stand on the ground everywhere
 # these stand on a slope, with walls that go down to the lowest side
 ON_SLOPE = ("library", "barn", "dzem", "dorm", "condominium", "grey_house", "warehouse", "brown", "water_tower", "walk")
-_ALL = [(Polygon(q), h) for _, q, h in R.HOLD]
-_LEVEL = [(Polygon(q), h) for n, q, h in R.HOLD if not n.startswith(ON_SLOPE + ("unlad", "main", "covered_court"))] + [(box(-111.5, 110.5, -88.0, 161.0), next(h for n, _, h in R.HOLD if n == "unlad"))]
+# the shops and their yard lie on one level
+_UNLAD = Polygon([(-153.6, 161.2), (-140, 160), (-110.7, 160), (-110.7, 111.5), (-88.7, 111.5), (-88.7, 150), (-104.1, 160), (-108.5, 167), (-112, 176), (-140.7, 176), (-140.7, 181.4), (-153.6, 181.4)])
+_ALL = [(Polygon(q), h) for n, q, h in R.HOLD if n != "walk_school"]
+_WALK, _AXIS = next(Polygon(q).buffer(0.4) for n, q, _ in R.HOLD if n == "walk_school"), -100.25      # this roof follows the slope along its length only
+_LEVEL = [(Polygon(q), h) for n, q, h in R.HOLD if not n.startswith(ON_SLOPE + ("unlad", "main", "covered_court"))] + [(_UNLAD, next(h for n, _, h in R.HOLD if n == "unlad"))]
 
 
 def _eased(x, z, outlines):
@@ -37,6 +40,8 @@ def building(x, z):
     """Lift of building parts: one height per building, easing out for what reaches beyond its outline."""
     x, z = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float)); h = np.atleast_1d(np.asarray(R.hold(x, z), float)); k = np.isnan(h)
     if k.any(): h[k] = _eased(x[k], z[k], _ALL)
+    k = np.nonzero(shapely.contains_xy(_WALK, x, z))[0]
+    if len(k): h[k] = ground(np.full(len(k), _AXIS), z[k])
     return h
 
 

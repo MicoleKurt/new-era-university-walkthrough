@@ -30,6 +30,11 @@ def _noise(n, base, seed, stretch=1):
     return np.roll(fbm(n, base, 6, seed, stretch), int(seed * 37 % n), 0)
 
 
+def _dust(a, sat, dust):
+    """Takes some colour out and lays a film of grey-brown dust over a picture."""
+    l = a @ np.array([0.30, 0.59, 0.11], np.float32); return (l[..., None] + (a - l[..., None]) * sat) * (1 - dust) + rgb("#8a8174") * dust
+
+
 def _mix(a, b, m): return a * (1 - m[..., None]) + b * m[..., None]
 
 
@@ -54,7 +59,7 @@ def _roof(n, k, s):
     else:
         a = np.zeros((n, n, 3), np.float32); w = int(0.8 * px); rust = np.zeros((n, n), np.float32); tone = np.ones((n, n), np.float32)
         for i in range(8):
-            off = r.uniform(-1.3, 0.1); y = off; j = 0
+            off = r.uniform(-1.3, 0.0); y = off; j = 0
             while y < 6.4:
                 h = r.choice([1.83, 2.13, 2.44, 3.05]); y0, y1 = int(max(0, y) * px), int(min(6.4, y + h) * px); y += h
                 if y1 <= y0: continue
@@ -159,7 +164,7 @@ def _opening(n, k):
 def sheets():
     """Paths of the three sheets, painted once and kept beside the scans."""
     folder = os.path.join(assets.DIR, "around"); os.makedirs(folder, exist_ok=True); out = {}; stamp = str(int(os.path.getmtime(__file__)))
-    for name, cols, rows, fn in (("roofs", 4, 4, lambda w, h, k: _roof(w, k, ROOFS[k])), ("walls", 4, 8, lambda w, h, k: _wall(w, h, k, *WALLS[k])), ("openings", 8, 8, lambda w, h, k: _opening(w, k))):
+    for name, cols, rows, fn in (("roofs", 4, 4, lambda w, h, k: _dust(_roof(w, k, ROOFS[k]), 0.74, 0.14)), ("walls", 4, 8, lambda w, h, k: _dust(_wall(w, h, k, *WALLS[k]), 0.80, 0.12)), ("openings", 8, 8, lambda w, h, k: _dust(_opening(w, k), 0.88, 0.05))):
         path = os.path.join(folder, f"{name}_{SIZE}_{stamp}.png")
         if not os.path.exists(path):
             side = SIZE if name != "openings" else SIZE // 2; w, h = side // cols, side // rows; S = np.zeros((side, side, 3), np.uint8)
