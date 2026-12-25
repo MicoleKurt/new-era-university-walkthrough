@@ -35,6 +35,7 @@ def picture(path, w, h, spp):
     a = np.maximum(a.reshape(h, w, 4)[::-1, :, :3], 0); code = (1 - np.exp(-K * a)) ** (1 / 2.2)
     noise = np.random.default_rng(1).uniform(-0.5, 0.5, code.shape).astype(np.float32)          # hides banding in the sky
     Image.fromarray(np.clip(code * 255 + 0.5 + noise * 0.8, 0, 255).astype(np.uint8)).save(path + ".webp", quality=84, method=6)
+    if "--quick" in sys.argv: shown = code ** 2.2; shown = 1 - np.exp(1.55 * np.log(np.maximum(1 - shown, 1e-6)) / K); Image.fromarray(np.clip(shown ** (1 / 2.2) * 255, 0, 255).astype(np.uint8)).save(path + ".jpg", quality=88)      # to look at
     print(os.path.basename(path), f"{w}x{h} at {spp} samples in {time.time() - t:.0f} s,", round(os.path.getsize(path + ".webp") / 1e6, 2), "MB", flush=True)
 
 
@@ -51,7 +52,7 @@ def main():
     a = p.parse_args(); path = os.path.join(ROOT, "public/data/campus.json")
     bpy.ops.wm.read_factory_settings(use_empty=True); K_, D = shot.make([*shot.ORDER, "people"] if a.mods == "all" else a.mods.split(","), slopes=True)
     shot.emit(K_); shot.scatter(D); stops = [s for s in places.stops() if not a.stops or s["id"] in a.stops.split(",")]
-    shot.engine(64, 64, a.spp, int(os.environ.get("NEU_THREADS", 0))); shot.sky(152.0); os.makedirs(a.out, exist_ok=True); S = bpy.context.scene
+    shot.engine(64, 64, a.spp, int(os.environ.get("NEU_THREADS", 0))); shot.sky(152.0); shot.air(); os.makedirs(a.out, exist_ok=True); S = bpy.context.scene
     big, wide, spp = ((960, 540), (1024, 512), 12) if a.quick else ((2560, 1440), (3072, 1536), a.spp)
     for s in stops:
         strew(s["camera"]["position"], s["id"])

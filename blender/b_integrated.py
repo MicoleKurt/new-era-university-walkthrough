@@ -27,13 +27,13 @@ def level(x, z):
 
 
 for _n, _f, _c, _o in (
-    ("is_wall", "stucco", "#dfd2b9", dict(dirt=0.6, streak=0.6)), ("is_pier", "stucco", "#e4d8c1", dict(dirt=0.6, streak=0.5)), ("is_trim", "smooth", "#ede5d4", dict(dirt=0.7, streak=0.55)),
-    ("is_frame", "metal", "#cdab92", dict(dirt=0.5, streak=0.3)), ("is_frame_pale", "metal", "#d9d2c4", dict(dirt=0.5, streak=0.3)),
-    ("is_pane", "plastic", "#bfc0a8", dict(dirt=0.5, streak=0.5)), ("is_pane_b", "plastic", "#adb5a4", dict(dirt=0.5, streak=0.5)), ("is_pane_c", "plastic", "#cbc6a9", dict(dirt=0.6, streak=0.6)), ("is_pane_sky", "plastic", "#8ea4aa", dict(dirt=0.3, streak=0.3)),
+    ("is_wall", "stucco", "#e4cfae", dict(dirt=0.45, streak=0.28)), ("is_pier", "stucco", "#e8d5b6", dict(dirt=0.45, streak=0.25)), ("is_trim", "smooth", "#efe4cf", dict(dirt=0.6, streak=0.45)),
+    ("is_frame", "metal", "#c8987a", dict(dirt=0.4, streak=0.2)), ("is_frame_pale", "metal", "#d9d2c4", dict(dirt=0.5, streak=0.3)),
+    ("is_pane", "plastic", "#d2d1b4", dict(dirt=0.45, streak=0.4)), ("is_pane_b", "plastic", "#bcc3ae", dict(dirt=0.45, streak=0.4)), ("is_pane_c", "plastic", "#d9d2b0", dict(dirt=0.5, streak=0.5)), ("is_pane_sky", "plastic", "#8ea4aa", dict(dirt=0.3, streak=0.3)),
     ("is_curtain", "plastic", "#979c99", dict(dirt=0.2, streak=0.2)), ("is_curtain_b", "plastic", "#aca699", dict(dirt=0.2, streak=0.2)), ("is_veil", "plastic", "#b3b3b5", dict(dirt=0.2, streak=0.2)), ("is_dark", "plain", "#15140f", dict(dirt=0.0)), ("is_core", "smooth", "#7d756a", dict(dirt=0.6)),
-    ("is_soffit", "seam", "#6e3527", dict(pitch=0.17, dirt=0.35)), ("is_fascia", "castcrete", "#827e76", dict(dirt=1.0, streak=1.0)), ("is_plinth", "castcrete", "#7b7266", dict(dirt=0.8, streak=0.4)),
+    ("is_soffit", "seam", "#6e3527", dict(pitch=0.17, dirt=0.35)), ("is_fascia", "castcrete", "#938a80", dict(dirt=0.9, streak=0.9)), ("is_plinth", "castcrete", "#7b7266", dict(dirt=0.8, streak=0.4)),
     ("is_ac", "metal", "#ddd4bf", dict(dirt=0.8, streak=0.6, rust=0.12)), ("is_mesh", "metal", "#2b2a27", {}), ("is_louvre", "metal", "#5d5547", dict(dirt=0.6)), ("is_slat", "metal", "#b3aa96", dict(dirt=0.6, streak=0.5)), ("is_shelf", "metal", "#8d8674", dict(dirt=0.9, streak=0.6, rust=0.35)), ("is_strut", "metal", "#7f8286", dict(rust=0.3)),
-    ("is_stain", "stucco", "#c0b196", dict(dirt=0.8, streak=0.9)), ("is_rust", "stucco", "#b39470", dict(dirt=0.8, streak=0.9)), ("is_cement", "concrete", "#aeaaa0", dict(dirt=0.8, streak=0.9)), ("is_cement_pale", "concrete", "#c3c0b8", dict(dirt=0.7, streak=0.9)),
+    ("is_stain", "stucco", "#cdb890", dict(dirt=0.6, streak=0.7)), ("is_rust", "stucco", "#c5a273", dict(dirt=0.6, streak=0.7)), ("is_cement", "concrete", "#aeaaa0", dict(dirt=0.8, streak=0.9)), ("is_cement_pale", "concrete", "#c3c0b8", dict(dirt=0.7, streak=0.9)),
     ("is_cap", "metal", "#cfcdc6", dict(dirt=0.8)), ("is_flash", "metal", "#9b9990", dict(dirt=0.9)), ("is_vent", "metal", "#a39d92", dict(dirt=0.6)), ("is_barge", "metal", "#d9d2b4", dict(dirt=0.6)), ("is_inner", "smooth", "#8b7263", dict(dirt=0.4)), ("is_pipe", "plastic", "#c9c3b4", dict(dirt=0.6)),
     ("is_globe", "plastic", "#eeeae0", dict(dirt=0.2)), ("is_walkroof", "seam", "#7f9b94", dict(pitch=0.22, dirt=0.7)), ("is_purlin", "metal", "#8d867a", dict(dirt=0.6, rust=0.2)), ("is_post", "metal", "#d8d4c8", dict(dirt=0.6, rust=0.1)), ("is_barge_white", "metal", "#dcd8ce", dict(dirt=0.6)),
     ("is_greyroof", "corrugated", "#97968f", dict(dirt=0.9)), ("is_soffit_pale", "smooth", "#cfc6b5", dict(dirt=0.4)), ("lamp_off", "plastic", "#e8e8e2", {}), ("is_bench", "wood", "#3a2f28", {}),
@@ -91,10 +91,11 @@ def aircon(F, u, v, w=0.66, h=0.42):
 
 
 def drips(F, u, v0, v1, rng, mat="is_stain", w=0.5, d=0.009):
-    """Tapering water marks down a wall from v1 towards v0."""
-    for i in range(rng.randint(2, 4)):
-        c = u + rng.uniform(-w / 2, w / 2); a = rng.uniform(0.015, 0.07); L = (v1 - v0) * rng.uniform(0.45, 1.0)
-        F.poly(mat, [(c - a * 0.25, v1 - L), (c + a * 0.25, v1 - L), (c + a * 0.8, v1 - L * 0.55), (c + a, v1), (c - a, v1), (c - a * 0.7, v1 - L * 0.5)], d + i * 0.004)
+    """Faint water marks that taper down a wall from v1 towards v0. Most units drain without a trace."""
+    if rng.random() > 0.4: return
+    for i in range(rng.choice((1, 1, 2, 3))):
+        c = u + rng.uniform(-w / 2, w / 2); a = rng.uniform(0.008, 0.035); L = (v1 - v0) * rng.uniform(0.5, 1.0); q = rng.uniform(-0.4, 0.4) * a
+        F.poly(mat, [(c - a * 0.3 + q, v1 - L), (c + a * 0.3 + q, v1 - L), (c + a * 0.9, v1 - L * 0.45), (c + a, v1), (c - a, v1), (c - a * 0.8, v1 - L * 0.55)], d + i * 0.004)
 
 
 # ------------------------------------------------------------------ windows
@@ -144,7 +145,7 @@ def glazing(F, u0, u1, v0, vt, v1, n, rng, look_, frame, ac, lights=None):
                     if solid and run is None: run = i
                     if not solid and run is not None: F.bar(frame, u0 + run * w, u0 + i * w, y - 0.011, y + 0.011, GLASS, GLASS + 0.022, "eY"); run = None
         for i in range(n + 1):                                             # uprights
-            u = u0 + i * w; e = 0.03 if 0 < i < n else 0.045; hi = ay if (ac is not None and i == ac + 1) else vt
+            u = u0 + i * w; e = 0.036 if 0 < i < n else 0.045; hi = ay if (ac is not None and i == ac + 1) else vt
             F.bar(frame, max(u0, u - e), min(u1, u + e), v0, hi, GLASS, GLASS + 0.05, "yY")
             if i % 2 == 0 or n < 5: F.bar(frame, max(u0, u - 0.028), min(u1, u + 0.028), vt, max(vt + 0.03, top(u) + 0.02), GLASS, GLASS + 0.045, "yY")
         F.bar(frame, u0, u1, vt - 0.035, vt + 0.035, GLASS, GLASS + 0.06, "e"); F.bar(frame, u0, u1, v0, v0 + 0.045, GLASS, GLASS + 0.055, "ey")
@@ -163,7 +164,7 @@ def rect_storey(F, a, b, v0, vL, rng, look_, frame, ac, ledge=True):
     glazing(F, u0, u1, foot, head - 0.38, head, n, rng, look_, frame, ac if n >= 6 else None)
     if ac is not None and n >= 6:
         with fine(K):
-            c = u0 + (ac + 1) * (u1 - u0) / n; drips(F, c, v0, foot - 0.15, rng, rng.choice(("is_stain", "is_stain", "is_rust")), 0.6)
+            c = u0 + (ac + 1) * (u1 - u0) / n; drips(F, c, v0, foot - 0.15, rng, rng.choice(("is_stain", "is_stain", "is_stain", "is_rust")), 0.6)
 
 
 def arch(hw, spring, apex, r=0.45):
@@ -465,7 +466,8 @@ def block(K, zc, n, seed):
     for a, b in (RX["c1"], RX["c2"]):
         q = lambda e: [(a - e, zc - CZ - e), (b + e, zc - CZ - e), (b + e, zc + CZ + e), (a - e, zc + CZ + e)]; eaves(K, q(0), q(1.55), y0, y1, BASE + soffit); court(K, a, b, zc, n, L, S, soffit)
     roof(K, zc, y1)
-    col(K, x0, x1, BASE, BASE + 6, zc - WZ - 0.1, zc + WZ + 0.1); col(K, RX["wwall"], RX["ewall"], BASE, BASE + 6, zc - WGW - 0.1, zc + WGW + 0.1)
+    p = OUT_PIER                                                         # people are stopped at the face of the piers
+    col(K, x0, x1, BASE, BASE + 6, zc - WZ - p, zc + WZ + p); col(K, RX["wwall"] - p, RX["ewall"] + p, BASE, BASE + 6, zc - WGW - 0.1, zc + WGW + 0.1)
 
 
 # ------------------------------------------------------------------ ramp tower
@@ -654,7 +656,7 @@ def west_block(K):
     eaves(K, q, w, BASE + S + 3.54, y1, BASE + soffit); r = (R[1] - R[0]) / 2; xc = (R[0] + R[1]) / 2; Y = y1 + SLOPE * r; P0, P1 = (xc, Y, R[2] + r), (xc, Y, R[3] - r); c = [(x, y1, z) for x, z in q]
     for f in ([c[0], c[1], P0], [c[1], c[2], P1, P0], [c[2], c[3], P1], [c[3], c[0], P0, P1]): slope(K, "roof_white", f)
     for g in ([c[0], P0, P1, c[3]], [c[1], P0], [c[2], P1]): ribbon(K, g)
-    col(K, x0, x1, BASE, BASE + 6, z0, z1); K.box("is_cement_pale", -217.7, -217.45, BASE - 0.05, BASE + 0.26, -58.6, -38.2, "y")
+    p = OUT_PIER; col(K, x0 - p, x1 + p, BASE, BASE + 6, z0 - p, z1 + p); col(K, x1, x1 + 0.98, BASE, BASE + 1, z0 + us[1], z0 + us[-2]); K.box("is_cement_pale", -217.7, -217.45, BASE - 0.05, BASE + 0.26, -58.6, -38.2, "y")
 
 
 # ------------------------------------------------------------------ covered walks
@@ -696,7 +698,7 @@ def walks(K):
     q = [(a, y(e), c), (b, y(e), c), (b, y(e), d), (a, y(e), d)]; m0, m1 = (a + h, y(e + r), c + h), (b, y(e + r), c + h)
     for f in ([q[0], q[1], m1, m0], [q[2], q[3], m0, m1], [q[3], q[0], m0]): slope(K, "roof_white", f)
     K.box("is_fascia", a, b, y(e - 0.35), y(e), c, d, "yY"); K.poly("is_soffit_pale", [(a, y(e - 0.2), c), (b, y(e - 0.2), c), (b, y(e - 0.2), d), (a, y(e - 0.2), d)], (0, -1, 0)); K.poly("is_wall", [q[1], q[2], m1], (1, 0, 0)); ribbon(K, [q[0], m0, m1], 0.25); ribbon(K, [q[3], m0], 0.25)
-    for x in (a + 0.6, a + 4.3, a + 8.2, b - 0.5):
+    for x in (a + 0.6, -97.6, b - 0.5):                                  # the walk passes between the first two pairs
         for z in (c + 0.6, d - 0.6): K.box("is_pier", x - 0.18, x + 0.18, y(0.3), y(e - 0.2), z - 0.18, z + 0.18, "yY"); K.box("is_plinth", x - 0.24, x + 0.24, y(POST), y(0.35), z - 0.24, z + 0.24, "y"); col(K, x - 0.2, x + 0.2, y(0), y(3), z - 0.2, z + 0.2)
     # canopy over the lane
     a, b, c, d = RX["ee"] - 0.1, -100.8, -79.6, -71.9; e = 3.2; zc = (c + d) / 2; q = [(a, y(e), c), (b, y(e), c), (b, y(e), d), (a, y(e), d)]; m0, m1 = (a, y(e + 0.42), zc), (b - 3.6, y(e + 0.42), zc)

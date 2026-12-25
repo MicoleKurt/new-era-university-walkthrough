@@ -28,7 +28,9 @@ import places
 import shot
 
 ROOT = shot.ROOT
+# light maps and their size in pixels; every module has one, the gym has its own because its light does not follow the day
 MAPS = dict(main=4096, integrated=4096, professional=2048, management=2048, library=2048, lokal=2048, sports=2048, gym=2048, gate=2048, unlad=2048)
+HOST = dict(ground="gate")         # walls, fences and the rotunda of the ground module share the gate's light map
 TILE = 64.0            # metres; parts are cut into tiles so that the browser can skip what is out of view
 DETAIL = 130.0         # fine parts disappear beyond this distance
 # files in the order in which the page loads them; the first one is needed to start walking
@@ -40,12 +42,22 @@ def centred_uv(uv):
     a = np.floor(np.array(uv).min(0)); return [(u - a[0], v - a[1]) for u, v in uv]
 
 
+def mapped(K):
+    """group -> light map, for groups of large faces. Everything else keeps its light in the vertices."""
+    size = {}; home = lambda g: HOST.get(K.owner[g], K.owner[g])
+    for (g, _), (V, F, U, S) in K.parts.items():
+        if g in ("COL", "ground", "ground_base", "ground_far") or g.endswith("_d") or home(g) not in MAPS or not len(F): continue
+        P = np.array(V); n = np.array([len(f) for f in F]); at = np.concatenate([[0], np.cumsum(n)[:-1]]); i = np.fromiter((v for f in F for v in f), np.int64); j = np.arange(len(i)) + 1; j[at + n - 1] = at
+        a = size.setdefault(g, [0.0, 0]); a[0] += np.linalg.norm(np.add.reduceat(np.cross(P[i], P[i[j]]), at), axis=1).sum() / 2; a[1] += len(F)
+    return {g: (g if g in MAPS else home(g)) for g, (area, faces) in size.items() if area > 60 and area / faces > 0.15}
+
+
 def cut(K):
     """Splits parts into tiles, and the ground into what is seen from above and what is not."""
-    out = {}
+    out = {}; K.maps = mapped(K); print("light maps for", K.maps, flush=True)
     for (g, mat), (V, F, U, S) in K.parts.items():
         if g == "COL": out[(g, mat)] = (V, F, U, S); continue
-        whole = g in MAPS; k = 0; far = g.startswith("around")
+        whole = g in K.maps; k = 0; far = g.startswith("around")
         for f, s in zip(F, S):
             uv = U[k : k + len(f)]; k += len(f); p = [V[i] for i in f]
             if whole: key = (g, mat)
@@ -167,21 +179,20 @@ def main():
     seen = [o for o in objs if o["group"] != "COL"]; tris = sum(len(p.vertices) - 2 for o in seen for p in o.data.polygons); print("triangles", tris, "meshes", len(seen), flush=True)
     if "--no-light" not in sys.argv:
         import bake
-        k = arg("--scale", 1.0); maps = {g: ([o for o in seen if o["group"] == g], max(1024, int(side * k))) for g, side in MAPS.items()}; flat = [o for o in seen if o["group"].split("@")[0] == "ground"]
+        k = arg("--scale", 1.0); maps = {f: ([o for o in seen if K.maps.get(o["group"]) == f], max(1024, int(side * k))) for f, side in MAPS.items()}; flat = [o for o in seen if o["group"].split("@")[0] == "ground"]
         light = bake.Baker(seen, maps, (flat, max(1024, int(4096 * k))), places.BOUNDS, ROOT, os.path.abspath(arg("--raw", os.path.join(ROOT, "renders/light"))), lambda: bake.occluders(D), arg("--quality", 1.0))
         if arg("--trace", ""): return light.trace(arg("--trace", ""))
-        data["light"] = light.apply()
+        data["light"] = light.apply(); data["light"]["maps"] = {"ground": "ground", **K.maps}
     data["detail"] = {g: DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
     solid = [o for o in objs if o["group"] == "COL"]; t = time.time(); seen = merge(seen); print("merged in", round(time.time() - t), "s into", len(seen), "meshes", flush=True); data["later"] = []
     for o in seen + solid: recentre(o)
     export(solid, "collision", exact=True); data["models"].append(dict(url="models/collision.glb", position=[0, 0, 0], yaw=0))
+    home = lambda o: K.owner["ground" if o["group"].startswith("ground@") else o["group"].split("@")[0].replace("ground_d", "ground")]; known = data.get("light", {}).get("maps", {})
     for name, modules in FILES.items():
-        part = [o for o in seen if o["group"].split("@")[0].removesuffix("_d") in modules]
+        part = [o for o in seen if home(o) in modules]
         if not part: continue
-        export(part, name, 512 if name == "around" else 1024)
-        if name != "campus": data["later"].append(dict(model=f"models/{name}.glb", maps=[m for m in modules if m in data.get("light", {}).get("maps", {})]))
-    rest = {o["group"] for o in seen} - {o["group"] for o in seen if any(o["group"].split("@")[0].removesuffix("_d") in m for m in FILES.values())}
-    if rest: print("not exported:", rest)
+        export(part, name, 2048 if name == "around" else 1024)
+        if name != "campus": data["later"].append(dict(model=f"models/{name}.glb", maps=sorted({o["group"] for o in part if o["group"] in known})))
     export(surfaces(), "surfaces")
     for o in seen + solid: bpy.data.objects.remove(o)
     made, data["instances"] = props(D); export(made, "props")
