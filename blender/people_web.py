@@ -16,7 +16,7 @@ import numpy as np
 import scipy.sparse as sp
 from mathutils import Matrix, Vector
 from PIL import Image, ImageDraw
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter
 from scipy.sparse.csgraph import connected_components
 
 import people as P
@@ -29,6 +29,7 @@ from people_cloth import njit
 
 OUT = os.path.join(os.path.dirname(P.HERE), "public", "models")
 FPS = 30
+HAIR_TURN = (.25, .75, 1.0)                               # how far the three hair bones turn with the back instead of the head: what lies on the back moves with it
 
 # bones of the page's skeleton: name -> (MakeHuman bone that turns it, parent, MakeHuman bones whose skin it takes)
 def skeleton():
@@ -59,14 +60,9 @@ def fill(uv, val, size):
     W, H = size; out = np.zeros((H, W, val.shape[2])); hit = np.zeros((H, W), np.uint8); _fill(np.asarray(uv, float), np.zeros((len(uv), 1), np.int64), np.asarray(val, float), W, H, out, hit); return out, hit > 0
 
 
-def spread(a, hit, r=6):
-    """Grows colours past the edges of the islands so that small mip levels do not pick up the background."""
-    a = a.copy(); m = hit.copy()
-    for _ in range(r):
-        s = np.zeros_like(a); c = np.zeros(m.shape)
-        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)): q = np.roll(m, (dy, dx), (0, 1)); s += np.roll(a, (dy, dx), (0, 1)) * q[..., None]; c += q
-        n = ~m & (c > 0); a[n] = s[n] / c[n][:, None]; m |= n
-    return a
+def flood(a, hit):
+    """Every empty pixel takes the colour of the nearest covered one, so that small versions of the picture, which the browser uses at a distance, do not darken the seams."""
+    i = distance_transform_edt(~hit, return_distances=False, return_indices=True); return a[i[0], i[1]]
 
 
 @njit(fastmath=True, cache=True)
@@ -164,7 +160,7 @@ class Web:
             if nm == "SKIN": d = pos; g_ = np.exp(-((np.abs(d[..., 0]) - .036) / .017) ** 2 - ((d[..., 2] + .036) / .016) ** 2) * (d[..., 1] < .03) + .7 * np.exp(-(d[..., 0] / .010) ** 2 - ((d[..., 2] + .036) / .010) ** 2) * (d[..., 1] < -.01); c = c * (1 + g_[..., None] * (.5 + mk) * V(.030, -.065, -.055))          # a little blood in cheeks and nose
             k = lip * (.30 + .45 * mk); c = c * (1 - k) + lips * k; c = c * .90 + .10 * (c @ V(.25, .65, .10))[..., None]; c = c * (1 - .55 * sc) + c.mean(2, keepdims=True) * V(.95, .97, 1.0) * .55 * sc; stub = np.clip(sc * (1 + .5 * noise(pos, 1500, 5, 2)[..., None]), 0, 1); c = c * (1 - stub) + V(.013, .010, .009) * stub
             if nm == "SKIN": c = s.paint_brows(c, T, TU, size)
-            c = spread(srgb(c), hit); s.images[nm] = Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8))
+            c = flood(srgb(c), hit); s.images[nm] = Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8))
             if nm == "SKIN": h = noise(pos, 520, 7, 3) * .00010 + np.abs(noise(pos, 1000, 8, 2)) * .00006 * (1 + oil[..., 0]) + sc[..., 0] * noise(pos, 1300, 9, 1) * .00012; s.images[nm + "_N"] = Image.fromarray(((normals_from(np.where(hit, h, 0), side * 1.35 / size) * .5 + .5) * 255).astype(np.uint8))
             us, inv = np.unique(T, return_inverse=True); x = m.v[us].copy()
             if s.dense < .6 and nm == "SKIN_BODY":
@@ -208,7 +204,7 @@ class Web:
         def pack(ppm):
             x = y = shelf = 6; out = []
             for r in sorted(rects, key=lambda r: -r[3][1]):
-                w, h = r[3] * ppm + 10
+                w, h = r[3] * ppm + 20
                 if x + w > size - 6: x, y, shelf = 6, y + shelf, 0
                 if y + h > size - 6 or x + w > size - 6: return None
                 out.append((r[0], r[1], r[2], x, y)); x += w; shelf = max(shelf, h)
@@ -218,7 +214,7 @@ class Web:
         at = {(n, k): (lo, x, y) for n, k, lo, x, y in place}; s.log(f"  cloth picture: {ppm / 1000:.2f} pixels a millimetre")
         def atlas(n, tp, u):
             o = np.empty_like(u)
-            for k in np.unique(tp): lo, x, y = at[(n, int(k))]; h = next(r[3][1] for r in rects if r[0] == n and r[1] == k); q = tp == k; o[q, :, 0] = (u[q, :, 0] - lo[0]) * ppm + x + 5; o[q, :, 1] = size - ((lo[1] + h - u[q, :, 1]) * ppm + y + 5)
+            for k in np.unique(tp): lo, x, y = at[(n, int(k))]; h = next(r[3][1] for r in rects if r[0] == n and r[1] == k); q = tp == k; o[q, :, 0] = (u[q, :, 0] - lo[0]) * ppm + x + 10; o[q, :, 1] = size - ((lo[1] + h - u[q, :, 1]) * ppm + y + 10)
             return o / size
         nrm = np.zeros((size, size, 3)); nrm[..., 2] = 1; col = np.zeros((size, size, 3)); mask = np.zeros((size, size), bool); Whole = {}
         for n, g in D.g.items():
@@ -226,7 +222,7 @@ class Web:
             if flat: X, T, rest, tp, sunk = low[n]; Nl = K.vnormals(X, T); w = np.zeros((len(X), len(s.bones)))          # its bones are set in make()
             else: _, T, rest, tp, (Bt, Bw) = low[n]; X = (fx[Bt] * Bw[:, :, None]).sum(1); X = X + K.vnormals(X, T) * .0008
             if not flat and n == "shirt":                   # the folded collar covers its seam at the back, which long stitches would leave open
-                c_ = tp == g["names"].index("collar"); q = np.full((len(X), 2), -9.); q[T[c_]] = rest[c_]; k = ss(g["info"]["hc"] - .020, g["info"]["hc"] - .008, q[:, 1]) * ss(.150, .110, np.abs(q[:, 0])); o_ = (X - np.median(X[q[:, 1] > -1], 0)) * V(1, 1, 0); X = X + k[:, None] * (V(0, 0, -.009) + .0022 * o_ / (np.linalg.norm(o_, axis=1, keepdims=True) + 1e-9))
+                c_ = tp == g["names"].index("collar"); q = np.full((len(X), 2), -9.); q[T[c_]] = rest[c_]; k = ss(g["info"]["hc"] - .020, g["info"]["hc"] - .008, q[:, 1]) * ss(.150, .110, np.abs(q[:, 0])); o_ = (X - np.median(X[q[:, 1] > -1], 0)) * V(1, 1, 0); X = X + k[:, None] * (V(0, 0, -.013) + .0026 * o_ / (np.linalg.norm(o_, axis=1, keepdims=True) + 1e-9))
             if not flat: Nl = K.vnormals(X, T); W = s.cloth_w(n); w = (W[Bt] * Bw[:, :, None]).sum(1)
             AU = atlas(n, tp, rest); s.parts.append(Part("CLOTH", X, T, AU, w, Nl)); Whole[n] = (X, T, w)
             # folds of the fine surface in the same picture
@@ -242,13 +238,13 @@ class Web:
             if q.mat == "CLOTH" and q.v is Whole[top][0]:   # and the hem stands off a little from what moves under it
                 k = ss(hem + .16, hem, q.v[:, 2])[:, None]; c_ = np.median(q.v[q.v[:, 2] < hem + .03], 0); d = (q.v - c_) * V(1, 1, 0); q.v += d / (np.linalg.norm(d, axis=1, keepdims=True) + 1e-9) * .007 * k
             elif q.mat == "CLOTH": k = q.v[q.T][:, :, 2].min(1) < hem + .055; q.T, q.uv = q.T[k], q.uv[k]
-        s.images["CLOTH"] = Image.fromarray((np.clip(spread(srgb(col), mask, 8), 0, 1) * 255).astype(np.uint8)).resize((size // 2, size // 2), Image.LANCZOS) if s.dense >= .6 else Image.fromarray((np.clip(spread(srgb(col), mask, 6), 0, 1) * 255).astype(np.uint8)); s.images["CLOTH_N"] = Image.fromarray(((spread(nrm, mask, 6) * .5 + .5) * 255).clip(0, 255).astype(np.uint8)); s.low = Whole
+        s.images["CLOTH"] = Image.fromarray((np.clip(flood(srgb(col), mask), 0, 1) * 255).astype(np.uint8)).resize((size // 2, size // 2), Image.LANCZOS) if s.dense >= .6 else Image.fromarray((np.clip(flood(srgb(col), mask), 0, 1) * 255).astype(np.uint8)); s.images["CLOTH_N"] = Image.fromarray(((flood(nrm, mask) * .5 + .5) * 255).clip(0, 255).astype(np.uint8)); s.low = Whole
 
     def shade(s, name, pos, nor, hit):
         """Soft shade where cloth faces the body or other cloth closely: under the arms, below the collar, inside pleats."""
         D, m = s.D, s.m; pts = np.concatenate([m.cloth[n] for n in D.g] + [m.v[np.unique(s.p.q)]]); tree = K.cKDTree(pts); out = np.ones(hit.shape); i = np.where(hit.ravel())[0]; j = i[::1]; st = max(1, len(j) // 60000); k = j[::st]; P_ = pos.reshape(-1, 3)[k]; N = nor.reshape(-1, 3)[k]; o = np.zeros(len(k))
         for d, w in ((.012, .30), (.03, .35), (.065, .30)): r, _ = tree.query(P_ + N * d); o += w * np.clip(1 - r / d, 0, 1)
-        g = np.zeros(hit.size); q = np.zeros(hit.size); g[k] = o; q[k] = 1; f = lambda x: gaussian_filter(x.reshape(hit.shape), max(1.5, math.sqrt(st))); return np.where(hit, 1 - .75 * f(g) / np.maximum(f(q), 1e-6), out)
+        g = np.zeros(hit.size); q = np.zeros(hit.size); g[k] = o; q[k] = 1; f = lambda x: gaussian_filter(x.reshape(hit.shape), max(1.5, math.sqrt(st))); return np.where(hit, 1 - (.42 if D.g[name]["kind"] == "shirt" else .75) * f(g) / np.maximum(f(q), 1e-6), out)
 
     def finish(s, name, g, uv, pid, hit, ppm):
         """Colour and fine relief that the pattern carries: hems, seams, stripes, front band, pocket, buttons."""
@@ -318,7 +314,7 @@ class Web:
                 for j in range(M): w = np.exp(-(((t - T_[i, j] + np.pi) % (2 * np.pi) - np.pi) / .13) ** 2); cw = np.cumsum(w); N_[i, j] = cw[-1] / len(A); R[i, j] = r[min(np.searchsorted(cw, .70 * cw[-1]), len(r) - 1)] if cw[-1] > 1e-3 else 0
                 if zc[i] > -.06: R[i] = np.maximum(R[i], (sc.ear[0] + .005 - part * np.sign(T_[i])) * ss(.75, .25, np.abs(np.abs(T_[i]) - np.pi / 2)))          # over the ears
         sure = ((N_ > .008) & (R > .02)) * 1.0; wide = lambda q: gaussian_filter(q, (1.0, 3.0), mode="nearest"); R = np.where(sure > 0, R, wide(R * sure) / np.maximum(wide(sure), 1e-6)); Rs = gaussian_filter(R, (.8, 1.1), mode="nearest"); R = np.where(np.arange(n)[:, None] < nd - 2, R, Rs); R[0] = R[0].mean()
-        ok = N_ > .05; ok[:, 1:-1] &= (N_[:, 2:] > .03) & (N_[:, :-2] > .03); low = zc < -.055; ok[~low] = True; q = ok.copy(); q[:, 1:-1] &= ok[:, 2:] & ok[:, :-2]; ok = np.where(low[:, None], q, ok)          # closed down to the ear lobe; where hair parts at the shoulder its edge hides behind the cards
+        ok = N_ > .05; ok[:, 1:-1] &= (N_[:, 2:] > .03) & (N_[:, :-2] > .03); low = zc < -.055; ok[~low] = True; R += (.012 * ss(-.15, -.22, zc) * (np.arange(n) >= nd))[:, None] * (np.abs(T_) < np.pi / 2); q = ok.copy(); q[:, 1:-1] &= ok[:, 2:] & ok[:, :-2]; ok = np.where(low[:, None], q, ok)          # closed down to the ear lobe; where hair parts at the shoulder its edge hides behind the cards
         x = np.stack([R * np.cos(el)[:, None] * np.sin(T_), R * np.cos(el)[:, None] * np.cos(T_), np.where(np.arange(n)[:, None] < nd, z0 + R * np.sin(el)[:, None], zc[:, None])], 2); I = np.arange(n * M).reshape(n, M); f_ = x + c; ok &= ~((np.abs(f_[..., 0]) < .058) & (f_[..., 1] < .016) & (f_[..., 2] < .040) & (f_[..., 2] > -.14)); keep = (ok[:-1, :-1] & ok[1:, :-1] & ok[1:, 1:] & ok[:-1, 1:]).ravel(); a, b, c_, d = (q.ravel()[keep] for q in (I[:-1, :-1], I[1:, :-1], I[1:, 1:], I[:-1, 1:])); T = np.r_[np.stack([a, b, c_], 1), np.stack([a, c_, d], 1)]; v = x.reshape(-1, 3) + c; nn = K.vnormals(v, T); out_ = (v - c) * V(1, 1, 0); nn = -nn if (nn * out_).sum() < 0 else nn; nn[:M] = V(0, 0, 1); nn = np.where(np.linalg.norm(nn, axis=1, keepdims=True) < .5, out_ / (np.linalg.norm(out_, axis=1, keepdims=True) + 1e-9), nn)
         l = np.r_[np.zeros((1, M)), np.cumsum(np.linalg.norm(np.diff(x, axis=0), axis=2), 0)]; l /= l[-1:].max(); p = np.arange(M) % 8; lane = np.where(p > 4, 8 - p, p) / 8 * 1.0; return v, nn, T, np.stack([np.broadcast_to(lane[None] * .996 + .002, l.shape), 1 - l * .97], 2).reshape(-1, 2)
 
@@ -427,10 +423,10 @@ class Web:
                 m_ = top + bent(q[k, 1] - top, math.radians(50)) * la; m_ = m_ + e * max(room(m_, e), room(top + (m_ - top) * .75, e) / .75); da = (m_ - top) / np.linalg.norm(m_ - top); m_ = top + da * la; end = m_ + bent(q[k, 2] - q[k, 1], math.radians(26)) * lb
                 end = end + e * max(room(m_ + (end - m_) * f, e) / f for f in (.4, .7, 1.0)); R[f"skirt{k}a"] = B.swing(h @ (a1 - a0), da) @ h; R[f"skirt{k}b"] = B.swing(h @ (b1 - a1), end - m_) @ h
             q = s.lock(x[s.D.C.parts["hair"]].reshape(*s.D.hair["shape"], 3))
-            for k in range(3): a, b = s.rest[f"hair{k + 1}"]; h = R["head"]; w = B.swing(h @ (b - a), q[k + 1] - q[k]); R[f"hair{k + 1}"] = w @ B.slerp(h, R["chest"], .3 * k)
+            for k in range(3): a, b = s.rest[f"hair{k + 1}"]; h = R["head"]; w = B.swing(h @ (b - a), q[k + 1] - q[k]); R[f"hair{k + 1}"] = w @ B.slerp(h, R["chest"], HAIR_TURN[k])
         return R, r.at(G, "root") - r.at(s.G, "root")
 
-    def carrier(s, R, bone): return R["hips"] if bone.startswith("skirt") else B.slerp(R["head"], R["chest"], .3 * int(bone[-1]))
+    def carrier(s, R, bone): return R["hips"] if bone.startswith("skirt") else B.slerp(R["head"], R["chest"], HAIR_TURN[int(bone[-1]) - 1])
 
     def clip(s, pose, T, rate, sim=True, lids=()):
         """Rotations of all bones along a clip. Only skirt and long hair need the cloth to run, and only when somebody moves."""
