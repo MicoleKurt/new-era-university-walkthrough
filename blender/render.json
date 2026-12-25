@@ -2,69 +2,54 @@
  "views": [
   [
    "--mods",
-   "ground,integrated,field,plants",
+   "all",
    "--slopes",
+   "--raw",
+   "--sky",
+   "kloofendal_38d_partly_cloudy_puresky",
    "--cam",
-   "crit -212.4 -0.61 -47.8 -162.4 -0.61 -47.8 118.07",
+   "walk0 9.5 0.26 113 9.9 0.54 90 70",
    "--cam",
-   "crit2 -206 0.1 -46 -199 5.5 -59 66",
+   "walk1 9.4 0.17 107.5 10.3 0.6 80 70",
+   "--cam",
+   "school0 -212.0 0.12 -48.2 -160 4.1 -48.2 74",
+   "--cam",
+   "drone 238.9 39 0 0 5 0 60",
    "--size",
-   "1280x720",
+   "960x540",
    "--spp",
-   "40"
+   "32"
   ],
   [
    "--mods",
-   "labd95c3f6a,ground,main,integrated,field,plants",
-   "--slopes",
+   "labd10c69ff",
+   "--cam",
+   "x 0 1.5 4 0 1 0 40",
+   "--floor",
+   "0",
    "--size",
-   "1280x853",
+   "64x64",
    "--spp",
-   "40",
-   "--cam",
-   "lawn -209 0.1 -47.8 -160 4.0 -48.2 70",
-   "--cam",
-   "yard -205 0.1 -14 -196 -1.2 -10 60",
-   "--cam",
-   "eyard -96 0.1 -57 -92 -1.4 -52 60"
+   "1"
   ],
   [
    "--mods",
-   "ground,main,street,plants,library",
-   "--slopes",
+   "lab2a794b1c",
    "--cam",
-   "lot 35.3 0.2 54 30.5 -0.6 41 62",
-   "--cam",
-   "front 36.5 0.0 33 30 -0.7 38.5 55",
-   "--cam",
-   "bikes 68.7 0.15 42 63.5 -0.9 31 60",
+   "x 0 1.5 4 0 1 0 40",
+   "--floor",
+   "0",
    "--size",
-   "1280x854",
+   "64x64",
    "--spp",
-   "64"
-  ],
-  [
-   "--mods",
-   "labffdbf380,ground,main,integrated,field,sports,professional,management,library,lokal,unlad,gate,around,plants,street",
-   "--slopes",
-   "--size",
-   "1500x977",
-   "--spp",
-   "48",
-   "--cam",
-   "drone -238.9 39.41 201.9 -197.1 22.04 162.2 63.4",
-   "--cam",
-   "chapel -203.19 0.34 85.01 -191.08 3.10 69.34 47.7",
-   "--cam",
-   "rot 6.54 0.10 57.16 -2.28 6.04 28.49 81.9"
+   "1"
   ]
  ],
  "folders": {
-  "0": "1815d59b",
-  "1": "d95c3f6a",
-  "2": "e767eb7e",
-  "3": "ffdbf380"
+  "0": "6a86eb21",
+  "1": "d10c69ff",
+  "2": "2a794b1c"
  },
  "assets": false,
- "n": 1798189672.7644153
+ "n": 1798191199.4541883
 }

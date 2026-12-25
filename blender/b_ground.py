@@ -51,6 +51,7 @@ for _n, _f, _c, _o in (
     ("g_tan_a", "concrete", "#968f80", FINE), ("g_tan_b", "concrete", "#90897a", FINE), ("g_tan_c", "concrete", "#9c9585", FINE), ("g_median", "concrete", "#74705f", dict(OLD, dirt=0.6)), ("g_up_a", "concrete", "#626158", OLD), ("g_up_b", "concrete", "#5d5c54", OLD), ("g_up_c", "concrete", "#67665d", OLD),
     ("g_staff_a", "concrete", "#7c786e", CONC), ("g_staff_b", "concrete", "#767269", CONC), ("g_staff_c", "concrete", "#827e74", CONC), ("g_yard_a", "concrete", "#7e7a6e", CONC), ("g_yard_b", "concrete", "#78756a", CONC),
     ("g_dirt", "soil", "#7b7361", DIRT), ("g_dirt_grey", "soil", "#827c6d", DIRT), ("g_dirt_dark", "soil", "#6b6455", DIRT), ("g_dirt_track", "soil", "#7f7460", DIRT), ("g_utc_a", "concrete", "#7d776c", dict(CONC, dirt=0.8)), ("g_utc_b", "concrete", "#797368", dict(CONC, dirt=0.8)), ("g_plank", "wood", "#8a7458", {}), ("g_tarp", "fabric", "#3f5f94", {}), ("g_tarp_white", "seam", "#dfe0dc", dict(pitch=0.25, dirt=0.8)),
+    ("g_line", "concrete", "#aaa79d", dict(CONC, var=1.0)), ("g_line_worn", "concrete", "#928f85", dict(CONC, var=1.0)),
     ("g_base", "wildgrass", "#77785a", {}),
 ): look.define(_n, _f, _c, **_o)
 
@@ -486,11 +487,28 @@ def grime(K, S, feet, rnd=random.Random(12)):
             A, B = np.array([q.x, q.y]) - u * 0.2 + v * 0.004, np.array([q.x, q.y]) + u * 0.2 + v * 0.004; K.poly("g_crack", [(A[0], y + 0.01, A[1]), (B[0], y + 0.01, B[1]), (B[0], y + 0.10, B[1]), (A[0], y + 0.10, A[1])], (v[0], 0, v[1]))
 
 
+def worn_line(l, w):
+    """Painted line that has worn off: its edges wander, it gets thinner and fainter towards both ends, small pieces are missing."""
+    rnd = random.Random(int(l.coords[0][0] * 97 + l.coords[0][1] * 13)); n = max(4, int(l.length / 0.15)); near = lambda t: min(1.0, min(t, 1 - t) * l.length / 0.9 + 0.12); P, a, b = [], 0.0, 0.0
+    for i in range(n + 1):
+        t = i / n; c, d = l.interpolate(max(0, t - 0.01), True), l.interpolate(min(1, t + 0.01), True); m = l.interpolate(t, True); k = math.hypot(d.x - c.x, d.y - c.y); q = np.array((-(d.y - c.y) / k, (d.x - c.x) / k)); a, b = 0.6 * a + rnd.gauss(0, 0.05), 0.6 * b + rnd.gauss(0, 0.05); h = w / 2 * near(t) ** 0.6
+        P.append((np.array((m.x, m.y)) + q * h * min(1, 0.9 + a), np.array((m.x, m.y)) - q * h * min(1, 0.9 + b)))
+    out, tone = [], 0.0
+    for i, ((p, q), (r, s)) in enumerate(zip(P, P[1:])):
+        f = near((i + 0.5) / n); tone = 0.7 * tone + rnd.gauss(0, 0.16)
+        if rnd.random() > 0.55 + 0.43 * f: continue
+        out.append(("g_line" if f + tone > 0.75 else "g_line_worn", [p, r, s, q]))
+    return out
+
+
 def markings(K, S):
-    K.group = "ground"; low = unary_union([a["g"] for a in areas() if a["h"] == 0 and a["m"] not in SOFT]).buffer(0.01).buffer(-0.06); shapely.prepare(low); items = []
+    K.group = "ground"; low = unary_union([a["g"] for a in areas() if a["h"] == 0 and a["m"] not in SOFT]).buffer(0.01).buffer(-0.06); shapely.prepare(low); items, thin = [], []
     for q in data()["marks"]:
-        for l in _lines(LineString(q["p"]).intersection(low)): c = list(l.coords); items += [(q["m"], band(a, b, q["w"])) for a, b in zip(c, c[1:])]
-    S.drape(K, items, 0.006); K.group = "ground_d"; plate, slots, top = [], [], []
+        for l in _lines(LineString(q["p"]).intersection(low)):
+            c = list(l.coords)
+            if q["m"] in ("g_line", "g_line_worn"): thin += worn_line(l, q["w"]); continue
+            items += [(q["m"], band(a, b, q["w"])) for a, b in zip(c, c[1:])]
+    S.drape(K, items, 0.006); S.drape(K, thin, 0.003); K.group = "ground_d"; plate, slots, top = [], [], []
     for x, z, w, d, t in data()["grates"]:       # cast covers and gutter grates
         a = math.radians(t); T = lambda u, v: (x + u * math.cos(a) - v * math.sin(a), z + u * math.sin(a) + v * math.cos(a)); n = 9 if w > 0.7 else 7; b = (w - 0.1) / n * 0.32
         if w == d:

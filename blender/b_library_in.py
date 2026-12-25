@@ -24,7 +24,7 @@ for n, f, c, o in (
     ("libin_frost", "plastic", "#bccbc9", dict(dirt=0.05, rough=(0.15, 0.25))), ("libin_edge", "plastic", "#5f8580", {}), ("libin_steel", "steel", "#c3c6c7", {}), ("libin_glass", "clear", "#dfeae8", {}), ("libin_frame", "metal", "#c9cccd", {}), ("libin_back", "plastic", "#cfc6b4", dict(dirt=0.1)),
     ("libin_olive", "smooth", "#8a7a34", dict(dirt=0.1, streak=0.0)), ("libin_dark", "metal", "#26272a", {}), ("libin_leather", "plastic", "#1b1c1f", dict(dirt=0.1)), ("libin_sofa", "fabric", "#8d8b86", dict(dirt=0.1, streak=0.0)),
     ("libin_blue", "plastic", "#1f3f7c", dict(rough=(0.1, 0.25))), ("libin_terra", "plastic", "#a5492c", dict(rough=(0.1, 0.25))), ("libin_soil", "soil", "#5a4636", {}), ("libin_leaf", "plastic", "#4b7a34", {}), ("libin_flower", "plastic", "#e3b92c", {}), ("libin_screen", "glass", "#0b0d10", {}),
-    ("library_glow", "light", "#ffe0a2", dict(power=1.6)), ("library_spot", "light", "#f3f7ff", dict(power=85.0)), ("library_panel", "light", "#f3f7ff", dict(power=26.0)),
+    ("library_glow", "light", "#ffe0a2", dict(power=1.9)), ("library_spot", "light", "#f3f7ff", dict(power=85.0)), ("library_panel", "light", "#f3f7ff", dict(power=26.0)),
 ): look.define(n, f, c, **o)
 
 F0, SLAB, UP, TOP = 1.42, 5.05, 5.50, 8.95                      # ground floor, underside and top of the galleries, ceiling
@@ -107,7 +107,7 @@ def shell(K):
     # end wall of the hall: two piers, a drip edge, a sunk field with five blinds
     for a, b in ((47.61, 48.30), (58.00, 58.69)): K.box("libin_wall", XB - 0.18, XB, UP, TOP, a, b, "yYX")
     K.box("libin_wall", XB - 0.10, XB, 8.38, TOP, 48.30, 58.00, "YXzZ"); K.group = "library_in_d"
-    for i in range(5): a = 48.68 + 1.788 * i; shot_of(E, "blind", a - ZA, a - ZA + 1.788, 5.75, 7.62, -0.03); E.box("libin_white", a - ZA + 0.02, a - ZA + 1.768, 7.55, 7.62, -0.03, 0.02, "Y")
+    for i in range(5): a = 48.68 + 1.788 * i; shot_of(E, "blind", a - ZA, a - ZA + 1.788, 5.75, 7.62, -0.015); E.box("libin_white", a - ZA + 0.02, a - ZA + 1.768, 7.55, 7.62, -0.03, 0.02, "Y")
     for x in np.arange(XA + 0.8, XB, 0.8): level(K, "libin_joint", x - 0.0015, x + 0.0015, ZC - FRONT, ZC + FRONT, F0 + 0.004)       # joints of the glossy tiles
     for i in range(-7, 8): z = ZC + 0.8 * i; level(K, "libin_joint", XA, 118.5, z - 0.0015, z + 0.0015, F0 + 0.0045)
     K.group = "COL"

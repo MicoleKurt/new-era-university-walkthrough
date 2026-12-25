@@ -1,6 +1,6 @@
-"""The library with open doors and its hall, for test pictures until it is part of the campus: shot.py --mods ground,library_open."""
+"""The library with open doors and its hall, whatever b_library.OPEN says, for test pictures: shot.py --mods ground,library_open."""
 import b_library
 
 
 def build(K, D):
-    b_library.OPEN = True; b_library.build(K, D); b_library.OPEN = False
+    was, b_library.OPEN = b_library.OPEN, True; b_library.build(K, D); b_library.OPEN = was

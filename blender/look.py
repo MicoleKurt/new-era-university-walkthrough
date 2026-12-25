@@ -325,6 +325,7 @@ def cycles(name):
         else: col = n.mix(n.math("MULTIPLY", joint, n.ramp(mid, 0.3, 0.7, 0.15, 0.75 * min(1, dirt + 0.2))), col, (0.07, 0.06, 0.048, 1))
     # ---------------------------------------------- slow drift in tone, as on any large painted or poured surface
     k = 0.90 if fam in ("concrete", "roadconc") else 1.0; col = times(col, (0.87 * k, 0.86 * k, 0.85 * k, 1), (1.10 * k, 1.10 * k, 1.09 * k, 1), big)
+    if fam == "lawn": bare = n.ramp(n.math("ADD", n.math("MULTIPLY", fine, 0.6), n.math("MULTIPLY", mid, 0.4)), 0.38, 0.58); col = n.mix(n.math("MULTIPLY", bare, 0.65), col, n.mix(fine, (0.060, 0.046, 0.032, 1), (0.135, 0.105, 0.072, 1)))          # earth between the tufts; an even green reads as painted cloth in the shade
     if fam == "seam":      # folded sheets, each a little different, with laps, screws and what the rain washes down
         pitch = s.get("pitch", 0.42); U = p.split(uv); ph = n.math("PINGPONG", n.math("DIVIDE", U[0], pitch), 0.5); lifts.append(n.math("MULTIPLY", n.ramp(ph, 0.0, 0.075, 1.0, 0.0), 0.03)); wide = pitch * max(2, round(0.9 / pitch))
         col_no = n.math("FLOOR", n.math("DIVIDE", U[0], wide)); far = n.math("ADD", n.math("DIVIDE", U[1], 5.7), n.math("MULTIPLY", p.chance(p.join(col_no, 0.0, 3.0))[0], 0.12)); one, many = p.chance(p.join(col_no, n.math("FLOOR", far), 1.0)); lap = n.ramp(n.math("PINGPONG", far, 0.5), 0.0025, 0.0005); tilt = p.split(many)[0]

@@ -21,12 +21,12 @@ from kit import Face
 from parts import col, turned, wall_with_openings
 
 for n, f, c, o in (
-    ("somin_wall", "plastic", "#eceeec", dict(dirt=0.05, rough=(0.28, 0.40))), ("somin_ceiling", "plastic", "#f0f0ee", dict(dirt=0.02, rough=(0.70, 0.85))), ("somin_white", "plastic", "#ecebe7", dict(dirt=0.05)), ("somin_hall", "plastic", "#e3e4e7", dict(dirt=0.04, rough=(0.60, 0.75))),
+    ("somin_wall", "plastic", "#f3f4f3", dict(dirt=0.0, rough=(0.33, 0.36))), ("somin_ceiling", "plastic", "#f3f3f2", dict(dirt=0.0, rough=(0.75, 0.80))), ("somin_white", "plastic", "#ecebe7", dict(dirt=0.05)), ("somin_hall", "plastic", "#e3e4e7", dict(dirt=0.04, rough=(0.60, 0.75))),
     ("somin_floor", "plastic", "#e4e0d6", dict(dirt=0.08, rough=(0.05, 0.12))), ("somin_joint", "plastic", "#bdb8ad", {}), ("somin_grid", "plastic", "#a9adb0", {}), ("somin_tile", "plastic", "#dfe1e2", dict(dirt=0.03, rough=(0.75, 0.90))), ("somin_skirt", "plastic", "#33383a", dict(dirt=0.1)), ("somin_brown", "plastic", "#3b2c26", dict(dirt=0.1)),
-    ("somin_door", "metal", "#8d9291", dict(dirt=0.1)), ("somin_frame", "metal", "#767b7b", dict(dirt=0.1)), ("somin_steel", "steel", "#c3c6c7", {}), ("somin_slit", "glass", "#1b2022", {}), ("somin_beige", "plastic", "#b5a48c", dict(dirt=0.08)), ("somin_taupe", "metal", "#85796b", {}),
-    ("somin_glass", "clear", "#a9d6c2", {}), ("somin_clear", "clear", "#e4eeee", {}), ("somin_line", "metal", "#1c2b26", {}), ("somin_carpet", "fabric", "#5f7d80", dict(dirt=0.15, streak=0.0)), ("somin_black", "plastic", "#17181b", dict(rough=(0.25, 0.45))), ("somin_screen", "glass", "#0b0d12", {}),
-    ("somin_chair", "plastic", "#e9e7df", dict(rough=(0.3, 0.45))), ("somin_wood", "plastic", "#7a4427", dict(rough=(0.3, 0.45))), ("somin_red", "plastic", "#a5262b", {}), ("somin_sign", "plastic", "#2c3d63", {}), ("somin_leaf", "plastic", "#466d34", {}), ("somin_leaf2", "plastic", "#6c7a3c", {}), ("somin_soil", "soil", "#5a4636", {}),
-    ("management_strip", "light", "#ffe9c4", dict(power=9.0)), ("management_panel", "light", "#ffffff", dict(power=11.0)), ("management_spot", "light", "#fff4e2", dict(power=36.0)),
+    ("somin_door", "metal", "#aab0b0", dict(dirt=0.02)), ("somin_frame", "metal", "#8c9292", dict(dirt=0.02)), ("somin_steel", "steel", "#c9cccd", dict(dirt=0.0)), ("somin_lift", "metal", "#99958a", dict(dirt=0.0)), ("somin_slit", "glass", "#1b2022", {}), ("somin_beige", "plastic", "#b5a48c", dict(dirt=0.08)), ("somin_taupe", "metal", "#85796b", {}),
+    ("somin_glass", "clear", "#c6e2d6", {}), ("somin_clear", "clear", "#e4eeee", {}), ("somin_line", "metal", "#1c2b26", {}), ("somin_carpet", "fabric", "#707d81", dict(dirt=0.15, streak=0.0)), ("somin_black", "plastic", "#17181b", dict(rough=(0.25, 0.45))), ("somin_screen", "glass", "#0b0d12", {}),
+    ("somin_chair", "plastic", "#e9e7df", dict(rough=(0.3, 0.45))), ("somin_wood", "plastic", "#6d4a35", dict(rough=(0.3, 0.45))), ("somin_red", "plastic", "#a5262b", {}), ("somin_sign", "plastic", "#2c3d63", {}), ("somin_leaf", "plastic", "#466d34", {}), ("somin_leaf2", "plastic", "#6c7a3c", {}), ("somin_soil", "soil", "#5a4636", {}),
+    ("management_strip", "light", "#fff0d6", dict(power=5.0)), ("management_panel", "light", "#ffffff", dict(power=18.0)), ("management_spot", "light", "#fdfcfa", dict(power=80.0)),
 ): look.define(n, f, c, **o)
 
 F1, LOBBY, C1 = 0.75, 3.55, 3.45                                 # ground floor, ceilings of lobby and corridor
@@ -46,7 +46,7 @@ BAYS = ((-142.54, -138.74), (-135.82, -132.02))                  # windows, the 
 def planks(seed):
     """Stone tile with a soft grain, grey-beige as in the lobby."""
     r = np.random.default_rng(seed); w, h = 256, 128; n = np.repeat(r.normal(0, 1, (h, 8)), 32, 1); im = Image.fromarray((n * 34 + 128).clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur((34, 1.4)))
-    a = np.asarray(im, np.float32) / 128 - 1; c = np.array((146, 136, 125), np.float32) * r.uniform(0.94, 1.06); return Image.fromarray((c * (1 + a * 0.55)[..., None]).clip(0, 255).astype(np.uint8))
+    a = np.asarray(im, np.float32) / 128 - 1; c = np.array((148, 142, 135), np.float32) * r.uniform(0.94, 1.06); return Image.fromarray((c * (1 + a * 0.55)[..., None]).clip(0, 255).astype(np.uint8))
 
 
 def loiter():
@@ -107,9 +107,9 @@ def plant(K, x, z, y, seed):
     r = np.random.default_rng(seed); K.cyl("somin_black", (x, z), 0.17, y, y + 0.34, 14, r1=0.23, caps=False); K.poly("somin_soil", [(x + 0.22 * math.cos(t), y + 0.32, z + 0.22 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 15)[:-1]], (0, 1, 0)); col(K, x - 0.25, x + 0.25, y, y + 1.2, z - 0.25, z + 0.25)
     for i in range(9):
         a, h = r.uniform(0, 6.283), r.uniform(0.7, 1.45); t = np.array([x + 0.30 * h * math.cos(a), y + 0.32 + h, z + 0.30 * h * math.sin(a)]); b = np.array([x, y + 0.32, z]); K.tube("somin_soil", b, t, 0.008, 4)
-        for k in range(9):
-            c = b + (t - b) * r.uniform(0.35, 1.05); q = r.uniform(0, 6.283); l = r.uniform(0.12, 0.20); e = np.array([math.cos(q), r.uniform(-0.5, 0.5), math.sin(q)]); s = np.array([-math.sin(q), 0, math.cos(q)]) * 0.045; m = "somin_leaf2" if r.random() < 0.3 else "somin_leaf"
-            for up in (1, -1): K.poly(m, [c, c + e * l * 0.5 + s, c + e * l, c + e * l * 0.5 - s], (-e[1] * e[0] * up, up, -e[1] * e[2] * up))
+        for k in range(18):
+            c = b + (t - b) * r.uniform(0.35, 1.05); q = r.uniform(0, 6.283); l = r.uniform(0.14, 0.24); e = np.array([math.cos(q), r.uniform(-0.5, 0.5), math.sin(q)]); s = np.array([-math.sin(q), 0, math.cos(q)]) * 0.05; m = "somin_leaf2" if r.random() < 0.3 else "somin_leaf"
+            for up in (1, -1): o = np.array([0, 0.002 * up, 0]); K.poly(m, [c + o, c + e * l * 0.5 + s + o, c + e * l + o, c + e * l * 0.5 - s + o], (-e[1] * e[0] * up, up, -e[1] * e[2] * up))
 
 
 # ------------------------------------------------------------------ ground floor
@@ -199,7 +199,7 @@ def lifts(K, F, L, y):
     """Two lifts in steel frames, call buttons between them; the floor display stays dark."""
     for m in (L / 2 - 1.14, L / 2 + 1.14):
         for a, b in ((m - 0.56, m - 0.42), (m + 0.42, m + 0.56)): bar(K, F, "somin_steel", a, b, y, y + 2.42, 0, 0.03, "flr")
-        bar(K, F, "somin_steel", m - 0.42, m + 0.42, y + 2.10, y + 2.42, 0, 0.03, "fud"); F.quad("somin_door", m - 0.42, m - 0.002, y, y + 2.10, 0.004); F.quad("somin_door", m + 0.002, m + 0.42, y, y + 2.10, 0.004); F.quad("somin_black", m - 0.002, m + 0.002, y, y + 2.10, 0.005); bar(K, F, "somin_black", m - 0.17, m + 0.17, y + 2.20, y + 2.29, 0.03, 0.036, "fudlr")
+        bar(K, F, "somin_steel", m - 0.42, m + 0.42, y + 2.10, y + 2.42, 0, 0.03, "fud"); F.quad("somin_lift", m - 0.42, m - 0.002, y, y + 2.10, 0.004); F.quad("somin_lift", m + 0.002, m + 0.42, y, y + 2.10, 0.004); F.quad("somin_black", m - 0.002, m + 0.002, y, y + 2.10, 0.005); bar(K, F, "somin_black", m - 0.17, m + 0.17, y + 2.20, y + 2.29, 0.03, 0.036, "fudlr")
         s = 0.72 if m < L / 2 else -0.72; bar(K, F, "somin_grid", m + s - 0.05, m + s + 0.05, y + 1.85, y + 2.08, 0, 0.02, "fudlr")
     bar(K, F, "somin_door", L / 2 - 0.05, L / 2 + 0.05, y + 0.95, y + 1.18, 0, 0.012, "fudlr"); [F.quad("somin_steel", L / 2 - 0.02, L / 2 + 0.02, y + v, y + v + 0.04, 0.014) for v in (1.01, 1.08)]; skirt(K, F, ((0, L / 2 - 1.70), (L / 2 - 0.58, L / 2 + 0.58), (L / 2 + 1.70, L)), y)
 
@@ -221,7 +221,7 @@ def ends(K):
 def hall(K):
     y, t = F5, H5; K.group = "management_in"; W, E, S, N = Face(K, (HW, 0, HS), "X"), Face(K, (HE, 0, HN), "x"), Face(K, (HE, 0, HS), "z"), Face(K, (HW, 0, HN), "Z"); D, L, m = HS - HN, HE - HW, HS - HZ; fronts = ((S, lambda x: HE - x), (N, lambda x: x - HW))
     level(K, "somin_carpet", HW, HE, HN, HS, y); level(K, "somin_tile", HW, HE, HN, HS, t, -1); walk(K, HW, HE, HN, HS, y); W.quad("somin_hall", 0, D, y, t); E.quad("somin_hall", 0, D, y, t)
-    for F, u in fronts: wall_with_openings(K, F, "somin_hall", 0, L, y, t, [(*sorted((u(a), u(b))), 15.38, 16.75) for a, b in BAYS], 0.05, "somin_white"); c = u(HC); F.box("somin_hall", c - 0.32, c + 0.32, y, t, 0, 0.16, "yYz" if F is S else "yYZ")
+    for F, u in fronts: wall_with_openings(K, F, "somin_hall", 0, L, y, t, [(*sorted((u(a), u(b))), 15.38, 16.75) for a, b in BAYS], 0.05, "somin_white"); c = u(HC); F.box("somin_hall", c - 0.32, c + 0.32, y, t, 0, 0.16, "yYZ" if F is S else "yYz")
     r = 0.305
     for z in (HZ - 3.36, HZ + 3.36):                    # the row of columns, and flat piers in line with it on the long walls
         K.box("somin_hall", HC - r, HC + r, y, t, z - r, z + r, "yY"); K.box("somin_brown", HC - r - 0.012, HC + r + 0.012, y, y + 0.20, z - r - 0.012, z + r + 0.012, "y"); col(K, HC - r, HC + r, y, t, z - r, z + r)
@@ -261,7 +261,8 @@ def chair(K, x, z, deg, y):
     """White stacking chair of plastic: the arms run round into the back, straps below it; front towards +z before it is turned."""
     m = "somin_chair"
 
-    def both(p, n): K.poly(m, p, n); K.poly(m, p, tuple(-v for v in n))
+    def both(p, n):          # the two sides lie 8 mm apart, otherwise they shade each other
+        e = np.array(n, float); e /= np.linalg.norm(e); K.poly(m, [tuple(np.array(q) + e * 0.004) for q in p], tuple(e)); K.poly(m, [tuple(np.array(q) - e * 0.004) for q in p], tuple(-e))
     with K.transform(turned(x, z, deg)):
         K.box(m, -0.21, 0.21, y + 0.41, y + 0.44, -0.20, 0.22, "")
         for (a, c, l0, h0), (b, d, l1, h1) in zip(BACK, BACK[1:]): both([(a, y + l0, c), (b, y + l1, d), (b, y + h1, d), (a, y + h0, c)], (d - c, 0, a - b))

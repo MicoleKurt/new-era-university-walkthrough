@@ -31,7 +31,7 @@ XW, XE, ZN, ZS = 84.0, 124.5, 37.0, 69.3                       # outer faces
 SOFFIT, BAND, TOP, OUT = 8.76, (8.95, 10.75), 14.55, 0.62      # navy band all round, parapet
 FLOOR, SILL, HEAD, LEDGE, UPPER = 1.42, 1.85, 3.70, (5.08, 5.50), (5.72, 7.67)
 RECESS, FRONT, RISE = 0.78, 0.15, 1.6 / 32.3                   # windows and columns behind the face, slope of the pavement
-OPEN = False                                                  # True lets visitors in: b_library_open.py builds the hall of b_library_in.py as well
+OPEN = True                                                   # lets visitors in: brings the hall of b_library_in.py; False closes the doors behind a picture of the lobby
 SLOTS = ((1.30, 2.20, 6.33, "lib_green"), (3.70, 4.55, 5.17, "lib_white"), (6.05, 6.88, 3.97, "lib_red"))
 
 
