@@ -1,0 +1,24 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+high 1280x720 started after 10906 ms
+complete after 19527 ms
+morning_high_gate.png {"calls":948,"triangles":3145385,"geometries":726,"textures":1126,"programs":79}
+morning_high_rotunda.png {"calls":975,"triangles":3494470,"geometries":769,"textures":1242,"programs":81}
+morning_high_main.png {"calls":795,"triangles":3209034,"geometries":787,"textures":1262,"programs":81}
+morning_high_hall.png {"calls":247,"triangles":2764226,"geometries":845,"textures":1281,"programs":83}
+morning_high_courtyard.png {"calls":1051,"triangles":4050694,"geometries":875,"textures":1330,"programs":83}
+morning_high_gym.png {"calls":983,"triangles":3773449,"geometries":889,"textures":1348,"programs":83}
+morning_high_covered-court.png {"calls":808,"triangles":3077133,"geometries":900,"textures":1348,"programs":83}
+morning_high_school.png {"calls":906,"triangles":4088997,"geometries":902,"textures":1350,"programs":83}
+morning_high_field.png {"calls":743,"triangles":3594784,"geometries":902,"textures":1350,"programs":84}
+morning_high_professional.png {"calls":711,"triangles":2172626,"geometries":916,"textures":1350,"programs":84}
+morning_high_recreation.png {"calls":462,"triangles":1191845,"geometries":921,"textures":1353,"programs":84}
+morning_high_lokal.png {"calls":801,"triangles":2843098,"geometries":935,"textures":1353,"programs":85}
+morning_high_management.png {"calls":924,"triangles":3069265,"geometries":955,"textures":1353,"programs":85}
+morning_high_unlad.png {"calls":1004,"triangles":3688320,"geometries":971,"textures":1353,"programs":85}
+morning_high_utc-hall.png {"calls":1033,"triangles":4142041,"geometries":982,"textures":1353,"programs":85}
+morning_high_utc-shops.png {"calls":945,"triangles":3518326,"geometries":982,"textures":1353,"programs":85}
+morning_high_utc-cafe.png {"calls":901,"triangles":2657622,"geometries":986,"textures":1353,"programs":85}
+morning_high_library.png {"calls":581,"triangles":1955304,"geometries":986,"textures":1353,"programs":85}
+morning_high_barn.png {"calls":428,"triangles":2073206,"geometries":988,"textures":1353,"programs":85}
+textures [["storage 4x4 f8814",[371,5936]],["storage 1x1 f8236",[302,302]],["storage 20x20 f8814",[81,32400]],["storage 16x16 f8814",[74,18944]],["storage 2x2 f8236",[69,276]],["storage 1024x1024 f8e8d",[49,51380224]],["storage 8x8 f8814",[37,2368]],["storage 512x512 f8e8c",[31,8126464]],["storage 1024x1024 f8c43",[28,29360128]],["storage 3x3 f8236",[27,243]],["storage 1024x1024 f8e8c",[25,26214400]],["image 256x256 f881a",[24,1572864]],["storage 512x512 f8058",[22,5767168]],["storage 12x12 f8814",[16,2304]],["storage 5x5 f8236",[11,275]],["storage 2048x2048 f8e8d",[11,46137344]],["storage 4x4 f8236",[10,160]],["storage 512x512 f8e8d",[8,2097152]],["storage 1536x1536 f8058",[8,18874368]],["storage 768x768 f8229",[8,4718592]],["image 1x1 f1908",[7,7]],["storage 256x256 f8e8d",[7,458752]],["storage 7x7 f8236",[6,294]],["storage 512x512 f8c43",[6,1572864]],["storage 6x6 f8236",[5,180]]]
+memory MB 662
