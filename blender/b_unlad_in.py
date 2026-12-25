@@ -27,7 +27,7 @@ for n, f, c, o in (
     ("utc_ply", "wood", "#d8a868", dict(keep=0.35, dirt=0.2)), ("utc_oak", "wood", "#dcb98a", dict(keep=0.35, dirt=0.2)), ("utc_board", "plastic", "#efeee8", dict(dirt=0.15)), ("utc_black", "metal", "#1c1c1f", dict(dirt=0.2)), ("utc_steel", "steel", "#c6c9cb", {}),
     ("utc_mirror", "mirror", "#e9eeee", {}), ("utc_lamp", "light", "#f7f8f3", dict(power=20.0)), ("utc_tube", "light", "#f3f7ff", dict(power=24.0)), ("utc_screen", "glass", "#0b0d10", {}), ("utc_leather", "plastic", "#1b1b1d", dict(dirt=0.15)), ("utc_skin", "plastic", "#cbb49c", {}),
     ("utc_laminate", "plastic", "#cdb796", dict(dirt=0.25)), ("utc_brown", "metal", "#3d2d2d", dict(dirt=0.4)), ("utc_panel", "metal", "#e8ebe4", dict(dirt=0.35, streak=0.3)), ("utc_brass", "metal", "#a8793f", {}), ("utc_paper", "plastic", "#f1efe8", {}), ("utc_kraft", "plastic", "#d3b182", {}),
-    ("utc_rattan", "wood", "#b98a4e", dict(keep=0.35, dirt=0.3)), ("utc_plate", "plastic", "#edecea", {}), ("utc_cupclear", "plastic", "#cfd9dc", {}), ("utc_red", "plastic", "#b5282c", {}), ("utc_label", "plastic", "#3f9fc4", {}), ("utc_leafy", "plastic", "#4c7f35", {}), ("utc_soil", "soil", "#5a4636", {}),
+    ("utc_rattan", "wood", "#b98a4e", dict(keep=0.35, dirt=0.3)), ("utc_plate", "plastic", "#edecea", {}), ("utc_cupclear", "plastic", "#cfd9dc", {}), ("utc_red", "plastic", "#b5282c", {}), ("utc_shelfmint", "plastic", "#b4dcd6", {}), ("hall_mint", "fabric", "#4fc3a1", dict(dirt=0.3)), ("hall_white", "fabric", "#eceeea", dict(dirt=0.35)), ("hall_red", "fabric", "#c8453c", dict(dirt=0.35)), ("hall_blue", "fabric", "#2f8fd6", dict(dirt=0.2)), ("hall_chair", "plastic", "#1d1e21", {}), ("hall_top", "plastic", "#e3dfd3", dict(dirt=0.35)), ("drink_pink", "plastic", "#ea6a5e", {}), ("drink_lime", "plastic", "#d9d84a", {}), ("hall_bulb", "light", "#ffe0a8", dict(power=6.0)), ("utc_label", "plastic", "#3f9fc4", {}), ("utc_leafy", "plastic", "#4c7f35", {}), ("utc_soil", "soil", "#5a4636", {}),
     ("food_rice", "plastic", "#f1eee3", {}), ("food_meat", "plastic", "#74300f", {}), ("food_glaze", "plastic", "#9a4a18", {}), ("food_char", "plastic", "#3d1c10", {}), ("food_green", "plastic", "#5f8a35", {}), ("food_noodle", "plastic", "#d8a64a", {}), ("food_bread", "plastic", "#c98a45", {}), ("food_crust", "plastic", "#9a5f2a", {}),
     ("food_cream", "plastic", "#f0e3c4", {}), ("food_berry", "plastic", "#8f1f3a", {}), ("food_tea", "plastic", "#a9581f", {}), ("food_coffee", "plastic", "#2c1b13", {}), ("toy_pink", "plastic", "#e069a8", {}), ("toy_yellow", "plastic", "#f0b83a", {}), ("toy_blue", "plastic", "#3f8fd0", {}), ("toy_green", "plastic", "#6bbf59", {}),
     *((f"cl_{k}", "fabric", c, dict(dirt=0.05, streak=0.0)) for k, c in CLOTH.items()),
@@ -224,6 +224,16 @@ def tag(t, w=120, h=84, c="#c0392f"):
     im = Image.new("RGB", (w, h), "#f4f1e6"); d = ImageDraw.Draw(im); d.rectangle([3, 3, w - 4, h - 4], outline="#c9c3b2", width=2); d.text((w // 2, h // 2), t, font=_f(int(h * .56)), fill=c, anchor="mm"); return im
 
 
+def hall_menu():
+    """Board in front of a stall of the food hall: green head, columns of print that cannot be read."""
+    W, H = 420, 294; im = Image.new("RGB", (W, H), "#eef3ee"); d = ImageDraw.Draw(im); d.rectangle([0, 0, W, 34], fill="#4f8f6f"); d.rectangle([0, H - 14, W, H], fill="#3f8f5f"); [greek(d, 14 + i * 136, 56, 112, 13, 16, "#5f8f86", 4, 70 + i) for i in range(3)]; d.ellipse([24, 44, 84, 84], fill="#9fcf7f"); return im.resize((240, 168), 3)
+
+
+def hall_sign():
+    """Dark sign with pale capitals. The name cannot be read for certain, so it stays a blur."""
+    W, H = 400, 72; im = Image.new("RGB", (W, H), "#3a2428"); d = ImageDraw.Draw(im); [d.rectangle([22 + i * 45, 16, 50 + i * 45, 56], fill="#d8cfcb") for i in range(8)]; [d.rectangle([32 + i * 45, 26 + (i % 3) * 6, 42 + i * 45, 44 + (i % 2) * 6], fill="#3a2428") for i in range(8)]; return im.filter(ImageFilter.GaussianBlur(4)).resize((200, 36), 3)
+
+
 def cooler_face():
     """Air intake of the evaporative cooler: cardboard honeycomb behind plastic slats."""
     W, H = 260, 300; im = Image.new("RGB", (W, H), "#4c3a24"); d = ImageDraw.Draw(im); rng = np.random.default_rng(2)
@@ -240,7 +250,7 @@ _MADE = []
 def pictures():
     if _MADE: return
     _MADE.append(1); sheet("utc_print", dict(unlad=poster_unlad(), sell=poster_sell(), info=poster_info(), hair=poster_hair(), embrace=menu_embrace(), box=pizza_box(), cooler=cooler_face(), ball=banner_ball(), iced=menu_iced(), fusion=menu_fusion(), hot=menu_hot()), 2048)
-    sheet("utc_cloth", {**patterns(), **{f"tag{v}": tag(f"₱{v}") for v in (50, 100, 150, 200)}, "sale": tag("SALE", 160, 84)}, 1024, 0.7)
+    sheet("utc_cloth", {**patterns(), **{f"tag{v}": tag(f"₱{v}") for v in (50, 100, 150, 200)}, "sale": tag("SALE", 160, 84), "hallmenu": hall_menu(), "hallsign": hall_sign()}, 1024, 0.7)
 
 
 # ------------------------------------------------------------------ shapes
@@ -492,12 +502,14 @@ def officially(K, f):
     B = Face(K, (-128.0, f, z0), "Z")
     for i in range(38): u = x0 + 128 + 0.05 + i * 0.105; bx(B, "utc_board", u, u + 0.05, 2.08, H - 0.02, 0.0, 0.05, "byY")
     bx(B, "utc_board", x0 + 128, 3.95, 2.03, 2.08, 0.0, 0.07, "b")
-    # white bookcase with one pair on every board, right behind the glass
-    a, b, c, d = X_(-0.58), X_(0.06), z1 - 0.44, z1 - 0.12
-    for u in (a, b - 0.022): K.box("utc_board", u, u + 0.022, f, f + 2.10, c, d, "yY")
-    for v in (0.10, 0.62, 1.02, 1.40, 1.76, 2.12): shelf(K, a, b, f + v, c, d)
-    for v, m in ((0.62, "cl_brown"), (1.02, "cl_black"), (1.40, "cl_black"), (1.76, "cl_black"), (2.12, "cl_black")): pair(K, m, (a + b) / 2 + rng.normal(0, .03), f + v, (c + d) / 2, math.pi / 2 + rng.normal(0, .1), heel=0.03)
-    dummy(K, X_(0.78), f, z1 - 0.36, 0.0, "cl_black")
+    # shelves at the window: white with shoes at the opening, pale mint with mugs in the video of October 2025
+    a, b, c, d = X_(-0.68), X_(0.42), z1 - 0.44, z1 - 0.12
+    for u in (a, b - 0.03): [K.box("utc_shelfmint", u, u + 0.03, f, f + 2.10, w, w + 0.03, "yY") for w in (c, d - 0.03)]
+    for v in (0.10, 0.62, 1.02, 1.40, 1.76, 2.12): shelf(K, a, b, f + v, c, d, "utc_shelfmint", 0.045)
+    for v in (0.62, 1.02, 1.40):
+        for i in range(6): x, z = a + 0.13 + i * 0.165, d - 0.11 + rng.normal(0, .008); lathe(K, "utc_plate", x, z, f + v, ((0.036, 0.0), (0.040, 0.095), (0.035, 0.095), (0.0, 0.012)), 9); K.poly(("utc_red", "food_green", "cl_blue")[i % 3], [(x + p_ * 0.018, f + v + q_, z + 0.0415) for p_, q_ in ((-1, 0.03), (1, 0.03), (1, 0.065), (-1, 0.065))], (0, 0, 1)); beam(K, "utc_plate", (x + 0.052, f + v + 0.025, z), (x + 0.052, f + v + 0.075, z), 0.010, 0.010)
+    pair(K, "cl_black", (a + b) / 2, f + 1.76, (c + d) / 2, math.pi / 2, heel=0.03); pair(K, "cl_black", (a + b) / 2 - 0.2, f + 2.12, (c + d) / 2, math.pi / 2, heel=0.03)
+    dummy(K, X_(0.92), f, z1 - 0.36, 0.0, "cl_black")
     # wooden boards on black pipes along the back wall: shirts, caps, shoes
     s0, s1, D = 0.20, 5.70, 0.34; plain = ("white", "sky", "white", "navy", "grey", "blue", "black", "sky", "green")
     for u in np.linspace(s0, s1, 6):
@@ -524,7 +536,7 @@ def officially(K, f):
     K.box("utc_black", p + 0.42, p + 0.76, f + 1.0, f + 1.02, r + 0.10, r + 0.34, "y"); beam(K, "utc_black", (p + 0.42, f + 1.12, s_ - 0.12), (p + 0.76, f + 1.12, s_ - 0.12), 0.012, 0.22, True); pot(K, q - 0.16, f + 1.0, s_ - 0.12, rng, 1.3); lathe(K, "cl_purple", q - 0.42, s_ - 0.13, f + 1.0, ((0.036, 0), (0.040, 0.11), (0.034, 0.11)), 10); K.box("utc_paper", p + 0.98, p + 1.20, f + 1.0, f + 1.012, r + 0.12, r + 0.42, "y"); K.box("utc_cupclear", p + 0.08, p + 0.32, f + 1.0, f + 1.09, s_ - 0.24, s_ - 0.06, "y")
     F = Face(K, (-128.0, f, ZS - 0.15), "Z"); frame(K, F, "unlad", 2.02, 1.32, 0.62, 0.90, 0.10); K.box("utc_board", X_(2.22), X_(2.44), f, f + 2.4, z0 + 3.55, z0 + 3.77, "yY")
     K.group = "unlad_in"; [ceiling_panel(K, X_(u), z, f + H) for u in (0.6, 3.0, 5.4, 7.6) for z in (z0 + 1.15, z0 + 2.95)]
-    block(K, [(x0, z1), (x0, z0), (x1, z0), (x1, z1)], f, f + 2.6, 0.10); col(K, X_(0.1), X_(5.8), f, f + 2.0, z0, z0 + 0.36); col(K, X_(-0.60), X_(1.02), f, f + 1.6, z1 - 0.52, z1); col(K, x1 - 0.52, x1, f, f + 1.6, z0 + 0.7, z0 + 2.8); col(K, X_(5.55), X_(6.95), f, f + 0.8, z0 + 1.62, z0 + 2.32); col(K, p - 0.04, q + 0.04, f, f + 1.0, r - 0.04, s_ + 0.04); col(K, X_(2.20), X_(2.46), f, f + 2.4, z0 + 3.53, z0 + 3.79)
+    block(K, [(x0, z1), (x0, z0), (x1, z0), (x1, z1)], f, f + 2.6, 0.10); col(K, X_(0.1), X_(5.8), f, f + 2.0, z0, z0 + 0.36); col(K, X_(-0.70), X_(1.16), f, f + 1.6, z1 - 0.52, z1); col(K, x1 - 0.52, x1, f, f + 1.6, z0 + 0.7, z0 + 2.8); col(K, X_(5.55), X_(6.95), f, f + 0.8, z0 + 1.62, z0 + 2.32); col(K, p - 0.04, q + 0.04, f, f + 1.0, r - 0.04, s_ + 0.04); col(K, X_(2.20), X_(2.46), f, f + 2.4, z0 + 3.53, z0 + 3.79)
 
 
 def rack(K, x0, x1, z0, z1, f, rng):
@@ -757,11 +769,124 @@ def game(K, y):
     with K.transform(turned(-121.4, 178.0, -6)): h0, h1 = y + 0.40, y + 0.80; e = a + (c - a) * k; K.poly(m, [(-0.765, h0, 0.352), (0.60, h0, 0.352), (0.60, h1, 0.352), (-0.765, h1, 0.352)], (0, 0, 1), [(e, b), (c, b), (c, d), (e, d)]); K.poly(m, [(-0.766, h0, 0.225), (-0.766, h0, 0.352), (-0.766, h1, 0.352), (-0.766, h1, 0.225)], (-1, 0, 0), [(a, b), (e, b), (e, d), (a, d)])
 
 
+# ------------------------------------------------------------------ food hall round the court
+# Solved from the picture of October 2025 (camera at -96.75, 1.42, 143.3, looking north; mean error 3 px against the tent legs of the satellite plan): posts, tents of the stalls, the photographer's row of tables.
+# The other rows, and what stands outside the picture, are an estimate.
+LEGS = (120.3, 124.0, 127.7, 131.3, 135.0, 138.6, 142.3)
+ROWS, GROUPS = (-96.87, -100.15, -102.45), ((120.7, 3), (127.9, 3), (135.55, 4))
+BOOTHS = [  # x, z, turn, valance, crown, kind, half length
+    (-93.25, 134.05, 90, "hall_red", "hall_white", "red", 1.5), (-93.25, 127.3, 90, "hall_mint", "hall_mint", "orange", 2.25), (-93.25, 121.1, 90, "hall_mint", "hall_white", "shelves", 1.5),
+    (-97.48, 116.50, 0, "hall_mint", "hall_white", "dark", 1.32), (-107.25, 120.9, -90, "hall_mint", "hall_white", "shelves", 1.5)]
+
+
+def _hall_seats():
+    """All chairs of the hall: x, z, turn, and whether somebody sits there."""
+    out = []; n = 0
+    for x in ROWS:
+        for g, (z, tables) in enumerate(GROUPS):
+            for t in range(tables):
+                for k in range(4): s_ = 1 if k < 2 else -1; n += 1; out.append((x + s_ * (0.375 + 0.21), z + 0.9 + t * 1.8 + (-0.42 if k % 2 else 0.42), 90 * s_ + (n * 29) % 11 - 5, (n * 7 + g) % 12 < 7))
+    return out
+
+
+def _booth(b, u, v): q = turned(b[0], b[1], b[2])(u, 0, v); return round(q[0], 2), round(q[2], 2)
+def _face(deg): return round((math.radians(-deg) + math.pi) % (2 * math.pi) - math.pi, 3)
+
+
+EAT += [guest(x, z, d) for x, z, d, taken in _hall_seats() if taken]          # students at the long tables
+VENDORS += [(*_booth(b, u, 0.15), _face(b[2])) for b, u in zip(BOOTHS, (0.55, -0.5, 0.3, 0.55, 0.2))] + [(-95.25, 115.6, 0.0), (-101.2, 115.5, 0.0), (-103.0, 115.5, 0.0)]
+QUEUE += [(*_booth(b, u, 1.62), _face(b[2] + 180)) for b, u in zip(BOOTHS[:4], (-0.75, 0.9, 0.2, 0.0))] + [(-95.2, 117.65, math.pi), (-101.9, 117.7, math.pi), (-101.9, 118.45, math.pi)]
+STOPS["hall"] = dict(at=(-96.80, 144.0, 0.0), camera=(-96.75, 143.55, 1.60), target=(-96.95, 130.0, 1.15))
+HALL_BOX = dict(min=(-110.0, -0.2, 111.6), max=(-88.8, 3.6, 157.0))           # for the light of the page, heights above the yard
+
+
+def shell_chair(K, x, z, deg, y):
+    """Black plastic shell with slots in the back on thin metal legs, a paper label on some of them."""
+    with K.transform(turned(x, z, deg)):
+        m = "hall_chair"; K.box(m, -0.21, 0.21, y + 0.415, y + 0.435, -0.20, 0.21); e = lambda v, o: -0.215 - (v - 0.43) * 0.22 + o
+        for a, b, c, d in ((-0.21, -0.15, 0.50, 0.80), (0.15, 0.21, 0.50, 0.80), (-0.15, 0.15, 0.70, 0.80), (-0.15, 0.15, 0.58, 0.64)):
+            for o, n in ((0.0, 1), (-0.012, -1)): K.poly(m, [(a, y + c, e(c, o)), (b, y + c, e(c, o)), (b, y + d, e(d, o)), (a, y + d, e(d, o))], (0, 0.2 * n, n))
+        if int(abs(x * 7 + z * 13)) % 3 == 0: K.poly("utc_paper", [(-0.05, y + 0.715, e(0.715, -0.016)), (0.05, y + 0.715, e(0.715, -0.016)), (0.05, y + 0.785, e(0.785, -0.016)), (-0.05, y + 0.785, e(0.785, -0.016))], (0, 0.2, -1))
+        for s_ in (-1, 1): K.tube("utc_steel", (s_ * 0.17, y + 0.42, 0.14), (s_ * 0.21, y, 0.20), 0.010, 3); K.tube("utc_steel", (s_ * 0.18, y + 0.52, -0.232), (s_ * 0.21, y, -0.24), 0.010, 3)
+
+
+def booth(K, b, y, rng):
+    """Small folding tent with lamps along its hem and a food counter under it; the front looks along local +z."""
+    x, z, deg, top, crown, kind, L = b; w = 1.5; e, p, v = y + 2.04, y + 3.08, y + 1.76; T = turned(x, z, deg)
+    with K.transform(T):
+        C = [(-L, -w), (L, -w), (L, w), (-L, w)]
+        for (a, b_), (c, d) in zip(C, C[1:] + C[:1]):
+            mx, mz = (a + c) / 2, (b_ + d) / 2; k = math.hypot(mx, mz); n = (mx / k, 0, mz / k); m = 6; t = np.linspace(0, 1, m + 1)
+            hem = lambda i: (a + (c - a) * t[i], e - 0.05 * math.sin(math.pi * t[i]), b_ + (d - b_) * t[i]); mid = lambda i: (hem(i)[0] * 0.45, e + (p - e) * 0.42 - 0.03 * math.sin(math.pi * t[i]), hem(i)[2] * 0.45)
+            for s_, o in ((1, 0.0), (-1, 0.012)):
+                lo = lambda q: (q[0], q[1] - o, q[2])
+                for i in range(m): K.poly(crown, [lo(hem(i)), lo(hem(i + 1)), lo(mid(i + 1)), lo(mid(i))], (n[0] * .5 * s_, s_, n[2] * .5 * s_), smooth=True); K.poly(crown, [lo(mid(i)), lo(mid(i + 1)), lo((0, p, 0))], (n[0] * .5 * s_, s_, n[2] * .5 * s_), smooth=True)
+                q_ = lambda i, f: (hem(i)[0] - n[0] * o + n[0] * f * 0.02 * math.sin(i * 2.4), hem(i)[1] if f == 0 else v + 0.018 * math.sin(i * 1.7 + a), hem(i)[2] - n[2] * o + n[2] * f * 0.02 * math.sin(i * 2.4))
+                for i in range(m): K.poly(top, [q_(i, 0), q_(i + 1, 0), q_(i + 1, 1), q_(i, 1)], (n[0] * s_, 0, n[2] * s_), smooth=True)
+        for a, b_ in C: K.box("utc_panel", a * 0.985 - 0.02, a * 0.985 + 0.02, y, e - 0.02, b_ * 0.985 - 0.02, b_ * 0.985 + 0.02, "yY")
+        for i in range(int(L * 9)): u = -L + 0.06 + i * 0.222; h = v - 0.035 - 0.02 * math.sin(i * 1.3); K.poly("hall_bulb", [(u - 0.011, h - 0.011, w + 0.012), (u + 0.011, h - 0.011, w + 0.012), (u + 0.011, h + 0.011, w + 0.012), (u - 0.011, h + 0.011, w + 0.012)], (0, 0, 1))
+        c0, c1, f = -L + 0.28, L - 0.28, 1.14; mat = {"red": "utc_steel", "orange": "cl_orange", "shelves": "utc_board", "dark": "utc_board"}[kind]
+        if kind == "red":            # menu board with a green head on the left, brown post, steel and dark red counter on the right, striped blue cloth behind
+            m, uv = UVS["hallmenu"]; K.box("utc_board", -1.42, -0.20, y + 0.32, y + 1.12, 1.38, 1.42); K.poly(m, [(-1.40, y + 0.33, 1.424), (-0.22, y + 0.33, 1.424), (-0.22, y + 1.10, 1.424), (-1.40, y + 1.10, 1.424)], (0, 0, 1), uv); K.box("utc_brown", -0.16, 0.02, y, y + 1.74, 1.28, 1.40, "y"); c0 = 0.12
+            for i in range(9): a, b_ = 0.10 + i * 0.145, 0.10 + (i + 1) * 0.145; K.poly(("hall_blue", "cl_blue")[i % 2], [(a, y + 0.95, -0.55 + 0.03 * (i % 2)), (b_, y + 0.95, -0.55 + 0.03 * ((i + 1) % 2)), (b_, y + 1.62, -0.55 + 0.03 * ((i + 1) % 2)), (a, y + 1.62, -0.55 + 0.03 * (i % 2))], (0, 0, 1))
+            K.box("cl_wine", 0.75, c1, y + 0.06, y + 0.90, f, f + 0.006, "yYz"); K.box("utc_panel", 0.05, 0.75, y + 1.40, y + 1.66, 0.55, 0.58)
+            K.box("utc_steel", -1.36, -0.24, y + 0.32, y + 0.90, 0.80, 1.37, "y"); [lathe(K, ("food_noodle", "food_bread", "food_glaze")[i % 3], -1.16 + i * 0.26, 1.10, y + 0.90, ((0.09, 0.0), (0.10, 0.10), (0.05, 0.15), (0.0, 0.16)), 8) for i in range(4)]
+        K.box(mat, c0, c1, y + 0.05, y + 0.90, f - 0.52, f, "yY"); K.box("utc_steel" if kind == "red" else "utc_board", c0 - 0.04, c1 + 0.04, y + 0.90, y + 0.94, f - 0.57, f + 0.05)
+        if kind == "orange":
+            for u in (-0.8, 0.8): K.poly("utc_board", [(u + 0.34 * math.cos(q), y + 0.47 + 0.30 * math.sin(q), f + 0.004) for q in np.linspace(0, 2 * math.pi, 14, False)], (0, 0, 1))
+            for u in (-1.9, -1.35): [K.tube("iron_black", (u, y, w_), (u, y + 1.62, w_), 0.010, 4) for w_ in (1.28, 1.58)]
+            for v_ in (0.62, 1.05, 1.45): shelf(K, -1.92, -1.33, y + v_, 1.27, 1.59, "utc_black", 0.015); [K.box(("toy_yellow", "utc_board", "utc_red")[i], -1.86 + i * 0.18, -1.74 + i * 0.18, y + v_, y + v_ + 0.13 + 0.03 * i, 1.36, 1.48, "y") for i in range(3)]
+        if kind == "dark":           # dark kiosk, sign with letters that nobody can read, white counter, warm food pictures on the left
+            K.box("utc_black", -0.10, 0.22, y, y + 1.76, 0.75, 1.16, "y"); m, uv = UVS["hallsign"]; K.box("utc_black", 0.22, 1.24, y + 1.56, y + 1.78, 1.10, 1.15); K.poly(m, [(0.24, y + 1.57, 1.154), (1.22, y + 1.57, 1.154), (1.22, y + 1.77, 1.154), (0.24, y + 1.77, 1.154)], (0, 0, 1), uv)
+            K.box("cl_mustard", -1.12, -0.12, y + 0.94, y + 1.70, 0.05, 0.09); K.box("utc_red", -0.55, -0.12, y + 0.55, y + 0.86, f, f + 0.006, "yYz"); K.box("utc_red", 0.62, 0.80, y + 0.36, y + 0.62, f, f + 0.006, "yYz")
+        for v_ in (1.10, 1.45, 1.76): shelf(K, -L + 0.3, 0.0, y + v_ - 0.06, -1.32, -1.02, "utc_steel", 0.02); [K.box(("utc_red", "food_green", "toy_yellow", "cl_blue", "utc_kraft", "utc_board")[int(rng.integers(6))], u, u + 0.12, y + v_ - 0.06, y + v_ + rng.uniform(0.04, 0.17), -1.24, -1.10, "yz") for u in np.arange(-L + 0.34, -0.14, 0.17)] if v_ < 1.7 else None
+        u = c1 - 0.55; K.box("utc_steel", u, c1 - 0.05, y + 0.94, y + 1.16, f - 0.46, f - 0.08, "y"); K.box("utc_black", u - 0.42, u - 0.12, y + 0.94, y + 1.22, f - 0.44, f - 0.14, "y")
+        for i in range(4): lathe(K, ("utc_cupclear", "utc_paper")[i % 2], c0 + 0.12 + i * 0.10, f - 0.18, y + 0.94, ((0.038, 0.0), (0.045, 0.20 + 0.05 * (i % 2)), (0.0, 0.205 + 0.05 * (i % 2))), 7)
+    q = [T(a, 0, c) for a, c in ((-L + 0.2, f - 0.66), (L - 0.2, f + 0.06))]; col(K, min(q[0][0], q[1][0]), max(q[0][0], q[1][0]), y, y + 1.2, min(q[0][2], q[1][2]), max(q[0][2], q[1][2]))
+
+
+def hall(K, y):
+    """The food hall: stalls under the open wings, long tables in the court, as in the picture of October 2025."""
+    rng = np.random.default_rng(51); K.group = "unlad_in_d"; h = y + 0.74
+    for b in BOOTHS: booth(K, b, y, rng)
+    # bright white stall along the north wall, posters too small to read; blue and white kiosk next to the dark one
+    K.box("utc_panel", -104.3, -99.25, y, y + 2.08, 114.72, 114.78, "y"); K.box("utc_board", -104.1, -100.0, y + 0.04, y + 0.92, 116.15, 116.62, "y"); K.box("utc_steel", -104.14, -99.96, y + 0.92, y + 0.95, 116.10, 116.67); col(K, -104.15, -99.95, y, y + 1.2, 116.1, 116.67); col(K, -104.3, -99.25, y, y + 2, 114.70, 114.8)
+    for i in range(11): u = -104.05 + i * 0.43; v, a, c = y + 1.12 + 0.34 * (i % 2) + rng.uniform(0, .1), rng.uniform(.10, .15), rng.uniform(.10, .18); K.poly(("cl_mustard", "food_green", "utc_red", "cl_grey", "toy_yellow", "cl_brown")[i % 6], [(u - a, v - c, 114.785), (u + a, v - c, 114.785), (u + a, v + c, 114.785), (u - a, v + c, 114.785)], (0, 0, 1))
+    for i in range(9): lathe(K, ("utc_cupclear", "food_berry", "utc_board")[i % 3], -103.8 + i * 0.42, 116.35, y + 0.95, ((0.05, 0.0), (0.06, 0.18 + 0.05 * (i % 2)), (0.0, 0.19 + 0.05 * (i % 2))), 8)
+    a, b, c = -95.85, -94.60, 116.75; K.box("cl_blue", a, b, y + 0.04, y + 0.62, c - 0.5, c, "yY"); K.box("utc_board", a, b, y + 0.62, y + 0.96, c - 0.52, c + 0.02); K.box("cl_blue", a, b, y + 1.64, y + 1.84, c - 0.04, c); K.box("cl_blue", a, a + 0.24, y + 0.96, y + 1.64, c - 0.5, c - 0.02, "yY"); K.box("toy_yellow", b - 0.32, b - 0.24, y + 0.96, y + 1.64, c - 0.06, c - 0.02, "yY"); K.box("cl_sky", b - 0.24, b, y + 0.96, y + 1.64, c - 0.06, c - 0.02, "yY"); K.box("utc_board", a, b, y + 0.04, y + 1.84, c - 1.6, c - 1.56, "y"); col(K, a, b, y, y + 1.2, c - 0.52, c + 0.02)
+    # boards with pictures of the food at the south end of the eastern row
+    x = -94.62; [K.box("utc_brown", x, x + 0.05, y, y + 1.80, z - 0.03, z + 0.03, "y") for z in (136.22, 137.12)]
+    for m, z0, z1, v0, v1, o in (("cl_mustard", 136.25, 136.75, 0.98, 1.72, 0), ("utc_red", 136.75, 137.09, 1.28, 1.72, 0), ("food_green", 136.75, 137.09, 0.98, 1.28, 0), ("utc_board", 136.32, 136.92, 0.42, 0.88, 0), ("food_green", 136.40, 136.84, 0.48, 0.62, 0.006), ("food_bread", 136.32, 136.62, 1.12, 1.42, 0.006), ("toy_yellow", 136.80, 137.02, 1.40, 1.60, 0.006)): K.box(m, x + 0.01 - o, x + 0.03 - o, y + v0, y + v1, z0, z1)
+    col(K, x, x + 0.06, y, y + 1.8, 136.19, 137.15)
+    # long rows of tables end to end
+    for x in ROWS:
+        for z, n in GROUPS:
+            for t in range(n):
+                c = z + 0.9 + t * 1.8; K.box("hall_top", x - 0.375, x + 0.375, h - 0.035, h, c - 0.895, c + 0.895)
+                for a in (-0.30, 0.30): [K.box("cl_grey", x + a - 0.013, x + a + 0.013, y, h - 0.035, c + b - 0.013, c + b + 0.013, "yY") for b in (-0.78, 0.78)]
+            col(K, x - 0.45, x + 0.45, y, y + 0.8, z, z + n * 1.8)
+    for i, (x, z, d, taken) in enumerate(_hall_seats()):
+        shell_chair(K, x, z, d, y)
+        if not taken: continue
+        q = turned(x, z, d)(0.0, 0, 0.44); k = i % 5; s_ = 1 if d < 0 else -1          # what stands on the table: dome cups, paper bowls, boxes with rice
+        if k in (0, 2, 3): a, b = q[0] + 0.03 * s_, q[2] + 0.17; lathe(K, "drink_pink" if k else "drink_lime", a, b, h, ((0.030, 0.0), (0.043, 0.13)), 8); lathe(K, "utc_cupclear", a, b, h + 0.13, ((0.047, 0.0), (0.040, 0.030), (0.012, 0.048), (0.0, 0.048)), 8); K.tube("utc_black", (a, h + 0.12, b), (a + 0.02, h + 0.24, b + 0.01), 0.004, 3)
+        if k in (1, 4): lathe(K, "utc_paper", q[0], q[2], h, ((0.045, 0.0), (0.062, 0.085), (0.054, 0.070)), 9); lathe(K, "food_noodle", q[0], q[2], h + 0.068, ((0.054, 0.0), (0.0, 0.008)), 8)
+        else: a, b = q[0], q[2] - 0.04; K.box("utc_paper", a - 0.075, a + 0.075, h, h + 0.03, b - 0.09, b + 0.09, "y"); K.box("food_rice" if k else "food_noodle", a - 0.06, a + 0.06, h + 0.03, h + 0.04, b - 0.075, b + 0.01, "y"); K.box("food_meat", a - 0.05, a + 0.05, h + 0.03, h + 0.045, b + 0.02, b + 0.07, "y")
+    x, z = -97.05, 141.05; lathe(K, "utc_brass", x, z, h, ((0.05, 0.0), (0.11, 0.045), (0.13, 0.075), (0.115, 0.055)), 14); lathe(K, "food_noodle", x, z, h + 0.055, ((0.115, 0.0), (0.06, 0.012), (0.0, 0.014)), 12)
+    # legs of the big tents: old square tubes in pairs where two rows of tents meet, single pipes along the outer edges
+    for z in LEGS:
+        for x, m in ((-98.91, "hall_post"), (-98.79, "hall_pipe")): K.box(m, x - 0.036, x + 0.036, y, y + 2.86, z - 0.036, z + 0.036, "yY")
+        for x in (-95.32, -103.42): K.tube("hall_pipe", (x, y, z), (x, y + 2.86, z), 0.028, 6); col(K, x - 0.06, x + 0.06, y, y + 2, z - 0.06, z + 0.06)
+        col(K, -98.98, -98.72, y, y + 2.2, z - 0.06, z + 0.06)
+    # two bare lamps on their cables
+    for x, v, z, r in ((-93.9, 2.86, 124.2, 0.09), (-102.2, 2.62, 116.9, 0.045)): lathe(K, "hall_bulb", x, z, y + v, ((0.0, 0.0), (r * 0.8, r * 0.4), (r, r), (r * 0.8, r * 1.6), (r * 0.3, r * 2.0)), 9); K.tube("iron_black", (x, y + v + r * 2, z), (x, y + 3.5, z), 0.005, 3)
+
+
 def yard(K, y):
     """Everything the guests of the food yard need."""
     pictures(); rng = np.random.default_rng(41)
     for n, t in enumerate(TABLES): laid(K, y, t, n, rng)
-    barbecue(K, y, rng); coffee(K, y, rng); toys(K, y, rng); game(K, y); K.group = "unlad_in_d"
+    barbecue(K, y, rng); coffee(K, y, rng); toys(K, y, rng); game(K, y); hall(K, y); K.group = "unlad_in_d"
     at = lambda i, v: (-124.45 + i * 0.18, y + v, 174.03 + 0.035 * math.sin(i * 2.2))              # clear sheet below a blue strip, seen behind the grill in g1.jpg
     for i in range(8):
         for m, v0, v1 in (("tent_blue", 2.18, 2.62), ("unlad_pane", 0.55, 2.18)):

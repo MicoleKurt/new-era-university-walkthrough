@@ -80,7 +80,7 @@ def facade(K, F, L, bays, stairs, strips, singles, gap=None, aside=(), tilted=No
     for u in bays:
         for f in range(5):
             a = u[0] if isinstance(u, tuple) else u
-            a = a - 0.25 if (a, f) == aside else a; half = isinstance(u, tuple) and f == 0; b = a + (1.88 if half else W); o = [(R.randrange(4), 0)] if R.random() < 0.12 and not half else ()
+            a = a - 0.25 if (a, f) == aside else a; half = isinstance(u, tuple) and f == 0; b = a + (1.88 if half else W); o = [(R.randrange(4), 1)] if R.random() < 0.12 and not half else ()
             add(a, b, SILL[f], HEAD[f], lambda a=a, b=b, f=f, n=2 if half else 4, o=o: window(K, F, a, b, SILL[f], HEAD[f], n, 3, o))
     for u in stairs:
         add(u, u + 1.90, 14.53, 16.77, lambda u=u: window(K, F, u, u + 1.90, 14.53, 16.77, 2, 3))

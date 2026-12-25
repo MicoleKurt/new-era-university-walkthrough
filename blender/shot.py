@@ -28,8 +28,9 @@ from kit import Kit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ORDER = ["ground", "main", "integrated", "field", "sports", "professional", "management", "library", "lokal", "unlad", "gate", "barriers", "around", "plants", "street"]
-SKY = "kloofendal_48d_partly_cloudy_puresky"
-HAZE, VEIL = (json.load(open(os.path.join(ROOT, "public/sky/sky.json")))["morning"][k] for k in ("haze", "veil"))        # light of the air near the horizon; colour and share of the humid air in front of the rest of the sky
+DAY = json.load(open(os.path.join(ROOT, "public/sky/sky.json")))["morning"]        # what skies.py made for the page, so that both have the same sky
+SKY, GAIN = DAY.get("scan", "kloofendal_48d_partly_cloudy_puresky"), DAY.get("gain", 1.0)
+HAZE, VEIL = (DAY[k] for k in ("haze", "veil"))        # light of the air near the horizon; colour and share of the humid air in front of the rest of the sky
 
 AIR = (0.55, 0.75, 1.0)         # the air in front of distant things is darker and bluer than the haze at the horizon
 
@@ -96,14 +97,15 @@ def sky(azimuth, elevation=None, strength=1.0, name=SKY, res="8k"):
     m = nt.nodes.new("ShaderNodeMapping"); c = nt.nodes.new("ShaderNodeTexCoord")
     m.inputs["Rotation"].default_value = (0, 0, math.radians(azimuth - here))
     nt.links.new(c.outputs["Generated"], m.inputs[0]); nt.links.new(m.outputs[0], env.inputs[0])
+    own = nt.nodes.new("ShaderNodeVectorMath"); own.operation = "SCALE"; nt.links.new(env.outputs[0], own.inputs[0])
     # milky air above the horizon, the same curve as in src/world/sky.ts
     up = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(c.outputs["Generated"], up.inputs[0]); r = nt.nodes.new("ShaderNodeMapRange"); r.interpolation_type = "SMOOTHSTEP"; r.inputs[1].default_value, r.inputs[2].default_value = -0.012, 0.24; nt.links.new(up.outputs[2], r.inputs[0])
     def mix(share, a, b):
         x = nt.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; sides = [q for q in x.inputs if q.type == "RGBA"]
         for q, v in ((x.inputs[0], share), *zip(sides, (a, b))): nt.links.new(v, q) if isinstance(v, bpy.types.NodeSocket) else setattr(q, "default_value", v)
         return [q for q in x.outputs if q.type == "RGBA"][0]
-    nt.links.new(mix(r.outputs[0], (*HAZE, 1), mix(VEIL[3], env.outputs[0], (*VEIL[:3], 1))), bg.inputs[0])
-    W.cycles.sampling_method = "MANUAL"; W.cycles.sample_map_resolution = 4096
+    nt.links.new(mix(r.outputs[0], (*HAZE, 1), mix(VEIL[3], own.outputs[0], (*VEIL[:3], 1))), bg.inputs[0])
+    own.inputs["Scale"].default_value = GAIN if name == SKY else 1.0; W.cycles.sampling_method = "MANUAL"; W.cycles.sample_map_resolution = 4096
     return (v - 0.5) * 180
 
 

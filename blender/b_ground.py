@@ -40,11 +40,11 @@ for _n, _f, _c, _o in (
     ("g_paver", "pavers", "#7a7169", dict(STONES)), ("g_paver_dark", "pavers", "#6b645e", dict(STONES)), ("g_paver_brown", "pavers", "#8b8072", dict(STONES)), ("g_paver_walk", "pavers", "#786c65", dict(STONES)), ("g_paver_pale", "pavers", "#a59c8b", dict(STONES)), ("g_brick", "brickpave", "#a07866", dict(keep=0.3, var=0.8)),
     ("g_grime", "concrete", "#6a6456", OLD), ("g_moss", "soil", "#6a6a4a", dict(m=1.4)), ("g_oil", "concrete", "#625d54", OLD), ("g_oil_b", "concrete", "#7a756c", OLD), ("g_joint", "plain", "#5b564c", {}), ("g_tar", "asphalt", "#5a5750", dict(TAR, dirt=0.2)), ("g_crack", "plain", "#24211d", {}),
     ("g_white", "paint", "#d9d6cc", dict(wear=0.6)), ("g_white_old", "paint", "#c4c1b7", dict(wear=0.9)), ("g_yellow", "paint", "#dfa32a", dict(wear=0.5)), ("g_yellow_old", "paint", "#c9a257", dict(wear=0.9)),
-    ("g_grass", "lawn", "#6d7a3c", {}), ("g_field", "lawn", "#74803f", dict(m=2.6)), ("g_field_dry", "lawn", "#8f8454", dict(m=2.6)), ("g_wild", "wildgrass", "#6f7a45", {}), ("g_soil", "soil", "#7d6a50", {}), ("g_soil_dark", "soil", "#5d4c3a", {}), ("g_verge", "wildgrass", "#827a60", {}), ("g_dust", "soil", "#8f7f66", {}),
+    ("g_grass", "lawn", "#6d7a3c", {}), ("g_field", "lawn", "#6c7d3a", dict(m=2.6, keep=0.25, var=0.7)), ("g_field_dry", "lawn", "#8f8454", dict(m=2.6)), ("g_wild", "wildgrass", "#6f7a45", {}), ("g_soil", "soil", "#7d6a50", {}), ("g_soil_dark", "soil", "#5d4c3a", {}), ("g_verge", "wildgrass", "#827a60", {}), ("g_dust", "soil", "#8f7f66", {}),
     ("g_wall_cream", "stucco", "#dfcdb6", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_cap_cream", "stucco", "#e6d8c4", dict(dirt=0.5, streak=0.5)), ("g_red", "stucco", "#79342a", dict(dirt=0.35, streak=0.35, base=LOW)), ("g_step", "castcrete", "#8f7b70", dict(dirt=0.7, streak=0.4, base=LOW)), ("g_nose", "castcrete", "#b3a294", dict(dirt=0.5)),
     ("g_tile_cream", "castcrete", "#cfc4ae", dict(dirt=0.7, streak=0.6, base=LOW)), ("g_block", "concrete", "#8f8b82", dict(dirt=0.9, streak=0.9, base=LOW)), ("g_steel", "steel", "#a3a5a4", {}), ("g_white_steel", "metal", "#e4e3de", {}), ("g_wire", "metal", "#7d8181", dict(dirt=0)), ("g_iron", "metal", "#26272a", {}),
     ("g_lamp", "light", "#ffd9a0", dict(power=3.0)), ("g_door", "wood", "#4a3327", {}), ("g_brown", "stucco", "#c9a184", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_block_cap", "concrete", "#9c978c", dict(dirt=0.8)), ("g_pink", "stucco", "#c9a294", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_pinkbar", "metal", "#c9aa9e", {}),
-    ("g_util", "smooth", "#cfcfca", dict(dirt=0.45, streak=0.6, base=LOW)), ("g_cap_white", "smooth", "#dedfda", dict(dirt=0.5, streak=0.3)), ("g_louvre", "shutter", "#8f959b", dict(dirt=0.4)), ("g_louvre_bar", "metal", "#83898f", dict(dirt=0.3)), ("g_rust", "metal", "#8a4f30", dict(dirt=0.6, rust=0.5)), ("g_wall_sand", "stucco", "#b9a78f", dict(dirt=0.7, streak=0.7, base=LOW)),
+    ("g_util", "smooth", "#e2e2de", dict(dirt=0.45, streak=0.65, base=LOW)), ("g_pipe_white", "metal", "#dcddda", dict(dirt=0.35)), ("g_cap_white", "smooth", "#dedfda", dict(dirt=0.5, streak=0.3)), ("g_louvre", "shutter", "#8f959b", dict(dirt=0.4)), ("g_louvre_bar", "metal", "#83898f", dict(dirt=0.3)), ("g_rust", "metal", "#8a4f30", dict(dirt=0.6, rust=0.5)), ("g_wall_sand", "stucco", "#b9a78f", dict(dirt=0.7, streak=0.7, base=LOW)),
     ("g_sheet_white", "seam", "#dcdfdd", dict(pitch=0.25, dirt=0.6)), ("g_sheet_grey", "seam", "#8d959b", dict(pitch=0.25, dirt=0.7)), ("g_sheet_sand", "seam", "#b5ada0", dict(pitch=0.25, dirt=0.8)), ("g_sheet_brown", "seam", "#7f786f", dict(pitch=0.25, dirt=0.8)), ("g_sheet_blue", "seam", "#4c62a0", dict(pitch=0.25, dirt=0.5)), ("g_sheet_green", "seam", "#5f8f80", dict(pitch=0.25, dirt=0.7)), ("g_sheet_mauve", "seam", "#8a8590", dict(pitch=0.25, dirt=0.6)),
     # tones of single places, measured in the aerial view against the drive: median, tan walk of the avenue, embankment road, staff car park, yards, bare lot
     ("g_walk_b", "concrete", "#a29d93", FINE), ("g_walk_c", "concrete", "#aca79d", FINE), ("g_pave_b", "concrete", "#8b867c", dict(OLD, dirt=0.4)), ("g_grey_a", "concrete", "#8d887f", CONC), ("g_grey_b", "concrete", "#87827a", CONC), ("g_grey_c", "concrete", "#928d84", CONC),
@@ -474,8 +474,8 @@ def grime(K, S, feet, rnd=random.Random(12)):
             d = np.array(b) - np.array(a); l = np.linalg.norm(d)
             if l > 0.02 and ok.contains(LineString([a, b])): n = np.array([-d[1], d[0]]) / l / 2; tar.append(("g_tar", [np.array(a) + n * u0, np.array(b) + n * u1, np.array(b) - n * u1, np.array(a) - n * u0]))
     lane = next(a["g"] for a in areas() if a["m"] == "lane_dark").buffer(-0.5); x0, z0, x1, z1 = lane.bounds; r2 = random.Random(24); scuff = []       # pale scrapes on the dark lane (2024-02-03_road_chainlink_fence.jpg)
-    for _ in range(420):
-        x, z, t = r2.uniform(x0, x1), r2.uniform(z0, z1), r2.gauss(math.pi / 2, 0.5); l, w = r2.uniform(0.15, 1.1), r2.uniform(0.006, 0.030); a, b = (x, z), (x + l * math.cos(t), z + l * math.sin(t))
+    for _ in range(300):
+        x, z, t = r2.uniform(x0, x1), r2.uniform(z0, z1), r2.gauss(math.pi / 2, 0.5); l, w = r2.uniform(0.06, 0.38), r2.uniform(0.006, 0.026); a, b = (x, z), (x + l * math.cos(t), z + l * math.sin(t))
         if lane.contains(LineString([a, b])): scuff.append(("g_scuff", band(a, b, w)))
     S.drape(K, scuff, 0.003); S.drape(K, tar, 0.005); S.drape(K, items, 0.004); S.drape(K, wide, 0.003); S.drape(K, dark, 0.006)
     for n in ("psb kerb block", "som block"):
@@ -716,11 +716,14 @@ def utility_house(K):
             for f, o, l, gaps in (("x", (x0, 0, z0), L, doors if v < 3 else ()), ("Z", (x0, 0, z1), x1 - x0, ()), ("X", (x1, 0, z1), L, ()), ("z", (x1, 0, z0), x1 - x0, ())):
                 q = [0.0, *[c for g in gaps for c in g], l]
                 for a, b in zip(q[::2], q[1::2]): Face(K, o, f).box("g_util", a - (0.05 if a == 0 else 0), b + (0.05 if b == l else 0), v, v + t, 0, 0.05)
-        S_ = Face(K, (x0, 0, z1), "Z"); S_.quad("g_louvre", 6.2, 7.7, 3.4, 4.3, 0.012); S_.box("g_louvre_bar", 6.12, 7.78, 4.3, 4.38, 0, 0.05)       # a vent seen from the field (fair_7.jpg)
+        S_, E_ = Face(K, (x0, 0, z1), "Z"), Face(K, (x1, 0, z1), "X"); E_.quad("g_louvre", 1.5, 4.4, 3.3, 4.2, 0.012); [E_.box("g_louvre_bar", a, b, c, d, 0.012, 0.05) for a, b, c, d in ((1.44, 4.46, 4.2, 4.27), (1.44, 4.46, 3.23, 3.3), (2.92, 2.98, 3.3, 4.2))]       # both views of 10 April 2026
+        S_.quad("g_louvre_bar", 1.0, 1.9, 0.1, 2.25, 0.012); S_.box("g_util", 0.92, 1.0, 0.1, 2.33, 0, 0.04); S_.box("g_util", 1.9, 1.98, 0.1, 2.33, 0, 0.04); S_.box("g_util", 1.0, 1.9, 2.25, 2.33, 0, 0.04); S_.box("g_util", 0.3, 2.15, 2.52, 2.62, 0, 0.55)       # small door under a flat slab (NEU Fair 2024)
+        K.tube("g_iron", (x1 + 0.09, -0.3, z1 + 0.09), (x1 + 0.09, H - 0.1, z1 + 0.09), 0.055, 9)
+        for f, o, l in (("x", (x0, 0, z0), L), ("Z", (x0, 0, z1), x1 - x0), ("X", (x1, 0, z1), L), ("z", (x1, 0, z0), x1 - x0)): Face(K, o, f).box("g_util", -0.04, l + 0.04, 6.32, H, 0, 0.04, "Y")
         t = 0.2; K.poly("g_block_cap", [(x0 + t, H - 0.75, z0 + t), (x1 - t, H - 0.75, z0 + t), (x1 - t, H - 0.75, z1 - t), (x0 + t, H - 0.75, z1 - t)], (0, 1, 0))
         for f, o, l in (("X", (x0 + t, 0, z1), L), ("x", (x1 - t, 0, z0), L), ("Z", (x0, 0, z0 + t), x1 - x0), ("z", (x1, 0, z1 - t), x1 - x0)): Face(K, o, f).quad("g_util", t, l - t, H - 0.75, H)
         for a, b, c, d in ((x0 - .03, x1 + .03, z0 - .03, z0 + t), (x0 - .03, x1 + .03, z1 - t, z1 + .03), (x0 - .03, x0 + t, z0 + t, z1 - t), (x1 - t, x1 + .03, z0 + t, z1 - t)): K.box("g_cap_white", a, b, H, H + 0.07, c, d)
-        for z in (-52.25, -51.5): K.tube("g_steel", (x0 - 0.24, 5.15, z), (x0 - 0.24, 8.4, z), 0.13, 12); K.tube("g_rust", (x0 - 0.24, 5.15, z), (x0 + 0.02, 5.05, z), 0.12, 10); K.poly("g_iron", [(x0 - 0.24 + 0.13 * math.cos(q), 8.4, z + 0.13 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 13)[:-1]], (0, 1, 0))
+        for z in (-52.25, -51.5): K.tube("g_pipe_white", (x0 - 0.24, 5.15, z), (x0 - 0.24, 8.4, z), 0.13, 12); K.tube("g_pipe_white", (x0 - 0.24, 5.15, z), (x0 + 0.02, 5.05, z), 0.12, 10); K.poly("g_iron", [(x0 - 0.24 + 0.13 * math.cos(q), 8.4, z + 0.13 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 13)[:-1]], (0, 1, 0))
         col(K, x0, x1, -0.3, H, z0, z1)
 
 
