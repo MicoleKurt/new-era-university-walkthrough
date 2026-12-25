@@ -1,0 +1,7 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+0 {"quality":"medium","size":[640,360],"msOn":5310,"msOff":4342,"on":{"error":7.89,"flicker":6.64,"detail":0.75},"off":{"error":7.66,"flicker":8.59,"detail":1.183},"gl":0}
+warning [.WebGL-0x20dc0018f200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning [.WebGL-0x20dc0018f200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning [.WebGL-0x20dc0018f200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning [.WebGL-0x20dc0018f200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+1 {"quality":"medium","size":[640,360],"msOn":4177,"msOff":4028,"on":{"error":8.91,"flicker":6.46,"detail":0.747},"off":{"error":10.89,"flicker":11.18,"detail":1.254},"gl":0}
