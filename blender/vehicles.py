@@ -492,7 +492,8 @@ class Shell(Model):
 
 
 # ------------------------------------------------------------------ surfaces for photographic renders
-PAINT = dict(white=("#e4e4e0", 0.0), silver=("#a9adb0", 0.75), grey=("#53585c", 0.7), black=("#0b0c0e", 0.1), red=("#8e1118", 0.25), blue=("#10203c", 0.35), brown=("#3f342c", 0.5), orange=("#c8641a", 0.4), yellow=("#d9a514", 0.0), lightblue=("#a9cfd8", 0.0), green=("#1f5b3a", 0.1), steel=("#b4b8ba", 0.95))
+PAINT = dict(white=("#e4e4e0", 0.0), silver=("#a9adb0", 0.75), grey=("#53585c", 0.7), black=("#0b0c0e", 0.1), red=("#8e1118", 0.25), blue=("#10203c", 0.35), brown=("#3f342c", 0.5), orange=("#c8641a", 0.4), yellow=("#d9a514", 0.0), lightblue=("#a9cfd8", 0.0), green=("#1f5b3a", 0.1), steel=("#b4b8ba", 0.95),
+             darkred=("#4d0d12", 0.35), darkblue=("#16243a", 0.55), bronze=("#6b5a48", 0.7), beige=("#a89c88", 0.6), any=("#ffffff", 0.0))
 PLAIN = {      # colour, roughness, metal
     "gloss": ("#08090a", 0.06, 0), "trim": ("#1c1d1f", 0.55, 0), "rubber": ("#121213", 0.75, 0), "under": ("#0d0d0d", 0.9, 0), "chrome": ("#d5d8da", 0.09, 1), "alloy": ("#a6a9ac", 0.28, 0.85), "alloy_dark": ("#3a3c3f", 0.32, 0.7),
     "disc": ("#77787a", 0.35, 1), "cast": ("#6e6f70", 0.6, 0.6), "reflector": ("#dfe2e4", 0.12, 1), "facet": ("#e3e5e6", 0.30, 0.55), "cabin": ("#1d1c1c", 0.8, 0), "seat": ("#2a2827", 0.9, 0), "dash": ("#161616", 0.7, 0), "liner": ("#6d6860", 0.95, 0), "white_metal": ("#d8d9d6", 0.4, 0), "hubcap": ("#8f9396", 0.35, 0.35),

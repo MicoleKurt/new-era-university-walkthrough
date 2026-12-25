@@ -212,7 +212,7 @@ class Town:
 
 # ------------------------------------------------------------------ what is known house by house
 # centre of the building -> settings, read off the satellite view and photographs
-KNOWN = [((-93.6, -110.6), dict(kind="gable", roof=12, storeys=1)), ((-92.0, -121.6), dict(kind="shed", roof=9, storeys=1)), ((-239.1, -269.7), dict(kind="deck", roof=13, walls=[29], storeys=5)), ((34.5, -223), dict(roof=9, kind="gable", walls=[6], storeys=1)), ((146, -121), dict(roof=9, kind="hip", walls=[29], storeys=2)), ((140, -142), dict(roof=5, kind="gable", walls=[24])), ((132, -157), dict(roof=5, kind="gable", walls=[24])), ((148, -160), dict(roof=6, kind="shed")), ((123, -172), dict(kind="deck", roof=13, walls=[29])),
+KNOWN = [((-166.0, -214.3), dict(kind="shed", roof=7, storeys=1)), ((-168.9, -219.4), dict(kind="shed", roof=9)), ((-174.6, -245.6), dict(kind="gable", roof=6)), ((-309.1, -105.4), dict(kind="shed", roof=1, storeys=1)), ((-307.7, -99.7), dict(kind="shed", roof=0, storeys=1)), ((-298.7, -100.9), dict(kind="shed", roof=3, storeys=1)), ((-290.3, -99.3), dict(kind="shed", roof=2, storeys=1)), ((-277.0, -94.1), dict(kind="shed", roof=15, storeys=1)), ((-93.6, -110.6), dict(kind="gable", roof=12, storeys=1)), ((-92.0, -121.6), dict(kind="shed", roof=9, storeys=1)), ((-239.1, -269.7), dict(kind="deck", roof=13, walls=[29], storeys=5)), ((34.5, -223), dict(roof=9, kind="gable", walls=[6], storeys=1)), ((146, -121), dict(roof=9, kind="hip", walls=[29], storeys=2)), ((140, -142), dict(roof=5, kind="gable", walls=[24])), ((132, -157), dict(roof=5, kind="gable", walls=[24])), ((148, -160), dict(roof=6, kind="shed")), ((123, -172), dict(kind="deck", roof=13, walls=[29])),
          ((-51, -88), dict(roof=9, kind="gable")), ((-60, -87), dict(roof=9, kind="shed")), ((6, -104), dict(roof=10, kind="gable")), ((-6, -86), dict(roof=12, kind="shed")), ((-10, -86), dict(roof=12, kind="shed")), ((-33, -86), dict(roof=7, kind="gable")), ((12, -134), dict(roof=11, kind="hip")), ((-76, -113), dict(roof=9, kind="hip")), ((-76, -106), dict(roof=11, kind="shed")), ((-68, -98), dict(roof=6, kind="shed")),
          ((-34, -204), dict(roof=11, kind="hip")), ((-26, -207), dict(roof=7, kind="shed")), ((-34, -143), dict(roof=9, kind="gable")), ((37, -121), dict(roof=12, kind="deck")), ((84, -103), dict(kind="deck", roof=13, walls=[13])), ((101, -84), dict(roof=5, kind="shed")), ((102, -98), dict(roof=11, kind="hip")), ((130, -181), dict(roof=10, kind="gable")), ((104, -205), dict(kind="deck", roof=13)), ((97, -193), dict(roof=5, kind="gable")), ((101, -181), dict(roof=7, kind="gable"))]
 # pictures of the shop fronts, by sign: open stalls for the two sari-sari stores, a glass case for the bakery, roller shutters for the rest
@@ -291,6 +291,31 @@ def level(x, z, turn=lambda a, b, c: (a, b, c)):
     y = P.ground(x, z) + terrain.lift(x, z)
     def f(a, b, c): p = turn(a, b, c); return p[0], p[1] + y - float(terrain.building(p[0], p[2])[0]), p[2]
     return f
+
+
+def depot(K):
+    """Garage east of the open field: one storey, 3.8 m by its shadow on the satellite view, two open bays towards the field (fair_7.jpg), a flat deck with low cross walls."""
+    x0, x1, z0, z1, top, dk = -110.4, -102.3, -131.0, -119.9, 3.8, 3.2; bays = ((-129.9, -126.6), (-126.0, -122.7)); w = "ar_white_old"
+    K.box(w, x0, x1, -1, top, z0, z1, "xyY"); K.box("ar_deck", x0 + 0.2, x1 - 0.2, dk - 0.1, dk, z0 + 0.2, z1 - 0.2, "yxXzZ")
+    for a, b in ((z0, bays[0][0]), (bays[0][1], bays[1][0]), (bays[1][1], z1)): K.box(w, x0, x0 + 0.25, -1, 2.4, a, b, "yYX" + ("z" if a == z0 else "") + ("Z" if b == z1 else ""))
+    K.box(w, x0, x0 + 0.2, 2.4, top, z0, z1, "zZ"); K.box(w, x1 - 0.2, x1, dk, top, z0, z1, "yXzZ"); K.box(w, x0 + 0.2, x1 - 0.2, dk, top, z0, z0 + 0.2, "yzxX"); K.box(w, x0 + 0.2, x1 - 0.2, dk, top, z1 - 0.2, z1, "yZxX")
+    K.box(w, -106.3, -106.1, dk, dk + 0.35, z0 + 0.2, z1 - 0.2, "yzZ"); K.box(w, x0 + 0.2, x1 - 0.2, dk, dk + 0.33, -125.6, -125.4, "yxX")
+    a, b, c = bays[0][0] - 0.5, bays[1][1] + 0.5, -104.6                                              # the room behind the bays
+    K.poly("ar_clad_base", [(c, 0, a), (c, 0, b), (c, 2.8, b), (c, 2.8, a)], (-1, 0, 0)); K.poly("ar_clad_base", [(x0, 0.03, a), (c, 0.03, a), (c, 0.03, b), (x0, 0.03, b)], (0, 1, 0)); K.poly("ar_clad_base", [(x0 + 0.2, 2.8, a), (c, 2.8, a), (c, 2.8, b), (x0 + 0.2, 2.8, b)], (0, -1, 0))
+    for z, s in ((a, 1), (b, -1)): K.poly("ar_clad_base", [(x0 + 0.25, 0, z), (c, 0, z), (c, 2.8, z), (x0 + 0.25, 2.8, z)], (0, 0, s))
+    K.box("ar_clad_base", x0 + 0.2, -102.6, -1, 2.9, -133.6, z0, "yZ", "ar_deck"); K.poly("ar_dark", [(x0 + 0.19, 0.1, -133.1), (x0 + 0.19, 0.1, -131.4), (x0 + 0.19, 2.3, -131.4), (x0 + 0.19, 2.3, -133.1)], (-1, 0, 0))
+    g = K.group; K.group = g.removesuffix("_d") + "_d"; parts.rail(K, "ar_steel", [(x0 + 0.1, top, z0 + 0.1), (x0 + 0.1, top, z1 - 0.1)], 0.9, 0.02, 2, 4); K.group = g
+
+
+def long_shed(K):
+    """Long shed south-west of the Professional Schools Building: outline from the satellite view, height from its shadow there."""
+    from b_around import gable, Wall
+    K.group = "around_long_shed"; a, c, H, r = 17.0, 4.35, 6.3, 1.0; x, z = -331.95, -112.5
+    with K.transform(level(x, z, parts.turned(x, z, 21.4))):
+        K.box("ar_white_old", -a + 0.2, a - 0.2, -1.6, H, -c + 0.15, c - 0.15, "yY"); gable(K, "ar_roof_shed", -a, a, -c, c, H, r, along="x", soffit="ar_roof_shed", thick=0.08)
+        for q, s in ((-a + 0.2, -1), (a - 0.2, 1)): K.poly("ar_white_old", [(q, H, -c + 0.15), (q, H, c - 0.15), (q, H + r - 0.08, 0)], (s, 0, 0))
+        K.box("ar_white", -a, a, H + r - 0.02, H + r + 0.1, -0.25, 0.25, "y")
+        for f, q in (("X", a - 0.2), ("x", -a + 0.2)): Wall(K, q, 0, c if f == "X" else -c, f).quad("ar_shutter", 2.6, 6.1, 0, 3.6, 0.04)
 
 
 def station(K):
@@ -484,4 +509,4 @@ def build(K, D):
     for n, c, m in (("ar_land", "#9fb0ba", 0.12), ("ar_land_haze", "#a3b4c0", 0.42), ("ar_land_far", "#aabac6", 0.72)): q = os.path.join(TEX, n + "_.png"); Image.blend(im, Image.new("RGB", im.size, c), m).save(q); look.define(n, "image", "#ffffff", image=q, roughness=0.9)
     try: from b_ground import outlines; walkable = outlines()["walkable"].simplify(1.0)
     except ImportError: walkable = box(-320, -110, 130, 186)
-    T = Town(K); poly, tree, lane, d = houses(T, walkable); mosque(T); T.settle(); lanes(K, poly, tree, d, walkable); trees(T, K, D, poly, tree, walkable, d); apartments(K); station(K); pale_wall(K); skyline(K); masts(K)
+    T = Town(K); poly, tree, lane, d = houses(T, walkable); mosque(T); T.settle(); lanes(K, poly, tree, d, walkable); trees(T, K, D, poly, tree, walkable, d); apartments(K); station(K); long_shed(K); pale_wall(K); skyline(K); masts(K)
