@@ -908,7 +908,7 @@ for _n, _f, _c, _o in (
     ("rec_cream", "metal", "#e4dcbc", dict(dirt=0.16, streak=0.14)), ("rec_grey", "metal", "#b9bab1", dict(dirt=0.16, streak=0.14)), ("rec_white", "metal", "#d4d6db", dict(dirt=0.16, streak=0.14)), ("rec_pale", "metal", "#dddcd9", dict(dirt=0.16, streak=0.14)),
     ("rec_frame", "metal", "#c6c8cb", dict(dirt=0.25, streak=0.3)), ("rec_joint", "metal", "#8f918f", dict(dirt=0.2, streak=0)), ("rec_groove", "metal", "#3c3d38", dict(dirt=0.2, streak=0)), ("rec_cap", "metal", "#e9e9e6", dict(dirt=0.3)), ("rec_fascia", "metal", "#868a8d", dict(dirt=0.3, streak=0.3)),
     ("rec_base", "smooth", "#eceeef", dict(dirt=0.16, streak=0.10)), ("rec_side", "smooth", "#cfd0cd", dict(dirt=0.5, streak=0.6)), ("rec_soffit", "metal", "#64655f", dict(dirt=0.2, streak=0)), ("rec_roof", "seam", "#7e958c", dict(pitch=0.45, dirt=0.35)), ("rec_win", "metal", "#3d474c", dict(dirt=0.1, streak=0)),
-    ("rec_glass", "mirror", "#bfd9e2", {}), ("rec_letters", "metal", "#1c1d20", dict(dirt=0.1, streak=0)), ("rec_sink", "steel", "#aeb1b2", dict(dirt=0.3)), ("rec_dark", "metal", "#15171a", dict(dirt=0.1, streak=0)), ("rec_kerb", "paint", "#dccb8a", dict(wear=0.45)), ("rec_spot", "light", "#e9ebe6", dict(power=0.7)),
+    ("rec_glass", "mirror", "#bfd9e2", {}), ("rec_letters", "metal", "#1c1d20", dict(dirt=0.1, streak=0)), ("rec_sink", "steel", "#aeb1b2", dict(dirt=0.3)), ("rec_dark", "metal", "#15171a", dict(dirt=0.1, streak=0)), ("rec_kerb", "paint", "#d8ab3a", dict(wear=0.45)), ("rec_block", "stucco", "#cdc0a4", dict(dirt=1.0, streak=0.4)), ("rec_block_b", "stucco", "#b9ad95", dict(dirt=1.0, streak=0.5)), ("rec_rubber", "plastic", "#1a1a1b", dict(dirt=0.45, streak=0)), ("rec_spot", "light", "#e9ebe6", dict(power=0.7)),
     ("shed_floor", "slab", "#b4afa4", dict(dirt=0.3)), ("shed_green", "seam", "#1f7064", dict(pitch=0.30, dirt=0.35)), ("shed_gutter", "metal", "#1c4a40", dict(dirt=0.4)), ("shed_under", "smooth", "#cfccc2", dict(dirt=0.45, streak=0)), ("shed_post", "metal", "#d9d6cc", dict(dirt=0.5, streak=0.4, rust=0.15)), ("shed_cream", "seam", "#d8c9ab", dict(pitch=0.32, dirt=0.35)), ("shed_red", "metal", "#73392c", dict(dirt=0.5, rust=0.2)),
     ("shed_board", "wood", "#a59484", dict(dirt=0.3, keep=0.35)), ("shed_batten", "wood", "#6a5a4e", dict(dirt=0.3, keep=0.35)), ("shed_pale", "smooth", "#bdb1a1", dict(dirt=0.35)), ("rec_blue", "metal", "#2f6fa8", dict(dirt=0.1, streak=0)), ("shed_wall", "smooth", "#c9b99d", dict(dirt=0.7, streak=0.6)), ("shed_panel", "metal", "#dcdcd6", dict(dirt=0.6, streak=0.5)), ("event_tent", "fabric", "#eceae6", dict(dirt=0.45, streak=0.35)), ("event_skirt", "fabric", "#cfd1d3", dict(dirt=0.8, streak=0.7)),
 ):
@@ -1038,15 +1038,17 @@ def recreation(K):
         for i in range(-3, 4): u = 2.27 * i - 0.01; F.quad("rec_white", u - 0.008, u + 0.008, 3.59, 4.19, dc + 0.003)
         for i in range(7):
             for d, u in ((1.75, -6.4 + 2.12 * i), (0.45, -6.3 + 2.12 * i)): c = P(u, 3.36 + 0.0957 * d - 0.012, d); K.poly("rec_spot", [(c[0] + 0.075 * math.cos(t * math.pi / 4), c[1], c[2] + 0.075 * math.sin(t * math.pi / 4)) for t in range(8)], (0, -1, 0))
-        F.box("rec_base", -7.3, 9.4, -0.3, 0.12, 0, 2.05, "b", "shed_floor"); F.box("rec_kerb", -7.3, 9.4, -0.3, 0.125, 2.05, 2.13, "b")
-        # two stainless wash basins left of the entrance, conduit and notice box right of it
-        F.box("rec_base", -5.40, -1.95, 0.12, 1.98, 0.0, 0.05, "b")
-        for u in (-4.42, -2.85): F.box("rec_joint", u, u + 0.01, 0.12, 1.97, 0.05, 0.053, "b")
-        for u in (-4.81, -3.33):
-            F.box("rec_sink", u - 0.38, u + 0.38, 0.72, 0.86, 0.05, 0.58, "b"); c = [P(u + a, 0.863, d) for a, d in ((-0.31, 0.12), (0.31, 0.12), (0.31, 0.52), (-0.31, 0.52))]; K.poly("rec_dark", c, (0, 1, 0)); F.box("rec_sink", u - 0.38, u + 0.38, 0.86, 1.00, 0.05, 0.09, "b"); F.box("rec_sink", u - 0.36, u + 0.36, 0.16, 0.72, 0.54, 0.56)
-            F.box("rec_sink", u - 0.02, u + 0.02, 1.00, 1.18, 0.09, 0.13); F.box("rec_sink", u - 0.02, u + 0.02, 1.14, 1.18, 0.13, 0.28); F.box("rec_fascia", u - 0.46, u - 0.31, 1.12, 1.45, 0.05, 0.15, "b"); F.box("rec_sink", u - 0.005, u + 0.025, 0.40, 0.72, 0.561, 0.60)
-            for a in (-0.36, 0.32): F.box("rec_sink", u + a, u + a + 0.04, 0.12, 0.72, 0.10, 0.14); F.box("rec_sink", u + a, u + a + 0.04, 0.12, 0.72, 0.52, 0.56)
-        F.box("rec_fascia", 6.10, 6.18, 0.12, 3.40, 0, 0.07, "bt"); F.box("rec_blue", 5.62, 5.95, 1.22, 1.78, 0, 0.05, "b")
+        F.box("rec_base", -2.42, 9.4, -0.3, 0.12, 0, 2.05, "bl", "shed_floor"); F.box("rec_kerb", -2.42, 9.4, -0.3, 0.125, 2.05, 2.13, "bl"); F.box("rec_kerb", -2.50, -2.42, -0.3, 0.125, 0, 2.13, "br")          # begins beside the door, as the yellow edge does in the photograph of 2023
+        # Left of the entrance a white board with a hygiene poster, steel box posts under the canopy, a notice box. The two wash basins of 2023 gave way to a flower bed (photograph of May 2026)
+        F.box("rec_base", -5.40, -1.95, 0.0, 1.98, 0.0, 0.05, "bu")
+        for u in (-4.42, -2.85): F.box("rec_joint", u, u + 0.01, 0.0, 1.97, 0.05, 0.053, "bu")
+        F.quad("rec_poster", -2.80, -2.00, 0.16, 1.94, 0.052, UV)
+        for u, v in ((6.03, 0.12), (-5.75, 0.0)): F.box("rec_fascia", u, u + 0.18, v, 3.40, 0, 0.12, "bt")
+        F.box("rec_blue", 5.62, 5.95, 1.22, 1.78, 0, 0.05, "b")
+        # black rubber ramp for trolleys at the left end of the platform
+        a, c, h = -2.42, -0.20, 0.112; K.poly("rec_rubber", [P(a, h, 2.13), P(c, h, 2.13), P(c, 0.012, 2.86), P(a, 0.012, 2.86)], (0, 1, 0)); F.quad("rec_rubber", a, c, 0, 0.012, 2.86)
+        for u, n in ((a, -1), (c, 1)): K.poly("rec_rubber", [P(u, 0, 2.13), P(u, h, 2.13), P(u, 0.012, 2.86), P(u, 0, 2.86)], dirn(n, 0, 0))
+        for k in range(1, 9): t = k / 9; F.box("rec_dark", a + 0.03, c - 0.03, h - (h - 0.012) * t - 0.004, h - (h - 0.012) * t + 0.004, 2.13 + 0.73 * t, 2.14 + 0.73 * t, "bu")
         # bracket with two spikes on the canopy
         for u, t in ((6.02, 0.03), (6.12, -0.02)): K.tube("rec_dark", P(u, 4.15, 1.9), P(u + t, 4.95, 1.9), 0.02, 5)
         K.tube("rec_dark", P(6.12, 4.70, 1.9), P(6.75, 4.20, 1.9), 0.015, 4); F.box("rec_dark", 5.98, 6.16, 4.60, 4.72, 1.84, 1.96)
@@ -1070,7 +1072,7 @@ def recreation(K):
         for z, q in ((C + H, 1), (C - H, -1)):                                               # returns of the front frame
             K.box("rec_frame", X - 0.8, X, 0, He - 0.40, *sorted((z, z - q * 0.45)), "yYX")
         # solid but for the lobby
-        col(K, XW, X - 5.0, 0, He, z0 + 0.4, z1 - 0.4); col(K, X - 5.0, X, 0, He, C - d0, z1 - 0.4); col(K, X - 5.0, X, 0, He, z0 + 0.4, C - d1); col(K, X - 0.02, X + 0.6, 0, 1.2, C + 2.95, C + 5.2); gg, K.group = K.group, "COL"; K.poly("none", [P(-7.3, 0.12, -5), P(9.4, 0.12, -5), P(9.4, 0.12, 2.1), P(-7.3, 0.12, 2.1)], (0, 1, 0)); K.group = gg
+        col(K, XW, X - 5.0, 0, He, z0 + 0.4, z1 - 0.4); col(K, X - 5.0, X, 0, He, C - d0, z1 - 0.4); col(K, X - 5.0, X, 0, He, z0 + 0.4, C - d1); gg, K.group = K.group, "COL"; K.poly("none", [P(-2.5, 0.12, -5), P(9.4, 0.12, -5), P(9.4, 0.12, 2.1), P(-2.5, 0.12, 2.1)], (0, 1, 0)); K.group = gg
 
 
 def sheds(K):
@@ -1124,16 +1126,41 @@ def sheds(K):
             if i in (1, 2, 5, 6): F.box("shed_batten", t + 0.12, t + 1.22, 1.05, 1.10, 0.05, 0.07, "b"); F.box("shed_batten", t + 0.12, t + 1.22, 1.95, 2.00, 0.05, 0.07, "b"); F.quad("shed_pale", t + 0.14, t + 1.20, 1.10, 1.95, 0.056)
     with K.transform(lambda a, y, c: (a, g + y, c)):
         K.group = "recreation_d"
-        tent(K, -256.65, -252.95, 52.6, 55.75, 3.5); tent(K, -252.85, -248.4, 51.95, 55.85, 3.85)
+        tent(K, -262.30, -258.40, 66.50, 71.35, 3.75)          # beside the building in the satellite view and in May 2026; the two tents of 2023 stood across the driveway
+
+
+def poster(w=512, h=1140):
+    """Hygiene poster beside the entrance: red octagon and the words that can be read in the photograph; the others are only strokes."""
+    im = Image.new("RGB", (w, h), "#f1f1ee"); d = ImageDraw.Draw(im); f = lambda n: ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", n)
+    c, m, R = w * 0.5, 235, 172; oct_ = lambda r: [(c + r * math.cos(math.pi * (i + 0.5) / 4), m + r * math.sin(math.pi * (i + 0.5) / 4)) for i in range(8)]
+    d.polygon(oct_(R), fill="#a5181f"); d.line(oct_(R * 0.93) + oct_(R * 0.93)[:1], fill="#f1f1ee", width=6); d.text((c, m), "STOP", fill="#f1f1ee", font=f(98), anchor="mm")
+    def line(y, n, parts_):
+        x = 34
+        for q in parts_:
+            if isinstance(q, str): d.text((x, y), q, fill="#17181a", font=f(n), anchor="ls"); x += d.textlength(q + " ", font=f(n)); continue
+            for k in range(q): u = x + k * n * 0.62; d.rectangle([u, y - n * 0.70, u + n * 0.42, y], fill="#2c2d2f")
+            x += q * n * 0.62 + n * 0.3
+    line(520, 74, [6, 3]); line(628, 74, [8]); line(720, 46, [4, "WITH SOAP"]); line(792, 46, ["AT LEAST", 6]); line(864, 46, ["REDUCE THE", 4]); line(936, 46, [2, "DISEASES"])
+    return im
 
 
 def beds(K, D):
-    """Shrubs on both sides of the entrance, seen from the air; the kerb round them is an estimate."""
-    C = 57.1; g = sp.ground(-262, C); K.group = "recreation"; r = random.Random(7)
-    for z0, z1 in ((C + 7.9, C + 12.1), (C - 12.5, C - 9.6)):
-        K.box("cc_slab", -263.55, -262.35, g - 0.3, g + 0.26, z0, z1, "xyY"); K.poly("soil", [(-263.55, g + 0.22, z0 + 0.1), (-262.45, g + 0.22, z0 + 0.1), (-262.45, g + 0.22, z1 - 0.1), (-263.55, g + 0.22, z1 - 0.1)], (0, 1, 0)); K.box("cc_slab", -262.45, -262.35, g + 0.20, g + 0.26, z0, z1, "Xy"); [K.box("cc_slab", -263.55, -262.45, g + 0.20, g + 0.26, a, a + 0.1, "xXy" + q) for a, q in ((z0, "z"), (z1 - 0.1, "Z"))]
-        col(K, -263.6, -262.3, g, g + 1.5, z0, z1); n = round((z1 - z0) / 0.95)
-        for i in range(n): D.put("bush_lance", -262.95 + r.uniform(-0.1, 0.1), z0 + (z1 - z0) * (i + 0.5) / n, r.uniform(0, 6.28), r.uniform(0.92, 1.12), g + 0.21)
+    """Flower bed left of the entrance as in the photograph of May 2026: a kerb of rough painted blocks, burgundy leaves in front, green ones behind them. Outline from that
+    photograph, good to about 0.7 m. The shrubs on the other side, seen from the air in 2019, are gone in the photograph of 2023."""
+    from shapely.geometry import LineString, Polygon
+    from parts import col_poly
+    g = sp.ground(-262, 57.1); K.group = "recreation"; r = random.Random(7); rim = [(-263.52, 59.74), (-261.45, 59.74), (-260.98, 60.12), (-260.74, 60.90), (-260.26, 62.40), (-259.64, 64.10), (-259.16, 65.32), (-259.34, 65.72), (-263.52, 65.72)]
+    line = LineString(rim); bed = Polygon(rim); n = round(line.length / 0.41); K.flat("soil", bed, g + 0.13)
+    for i in range(n):                                                        # single blocks, not quite level
+        a, b = line.interpolate((i + 0.02) / n, True), line.interpolate((i + 0.98) / n, True); K.prism(("rec_block", "rec_block_b")[r.random() < 0.35], LineString([a, b]).buffer(0.075 + r.uniform(-0.008, 0.006), cap_style=2), g - 0.2, g + 0.165 + r.uniform(-0.014, 0.010))
+    col_poly(K, rim, g - 0.2, g + 0.95)
+    for off, step, kind, lo, hi in ((0.24, 0.30, "ti_plant", 0.30, 0.38), (0.62, 0.62, "bush_green", 0.52, 0.66), (1.05, 0.46, "ti_plant", 0.42, 0.52), (1.70, 0.80, "shrub_bright", 0.55, 0.70)):
+        q = bed.buffer(-off).exterior; m = int(q.length / step)
+        for i in range(m):
+            p = q.interpolate(i * step)
+            if p.x > -262.9 and (off < 1.5 or p.x > -262.4) and p.distance(line) < off + 0.12: D.put(kind, p.x + r.uniform(-0.06, 0.06), p.y + r.uniform(-0.06, 0.06), r.uniform(0, 6.28), r.uniform(lo, hi), g + 0.12)
+    # raised paving between bed and shed with the yellow edge that shows at the left of the photograph
+    K.box("shed_floor", -263.5, -258.2, g - 0.3, g + 0.13, 65.80, 71.7, "yX"); K.box("rec_kerb", -259.10, -258.2, g - 0.3, g + 0.135, 65.72, 65.80, "yZ"); gg, K.group = K.group, "COL"; K.poly("none", [(-263.5, g + 0.13, 65.8), (-258.2, g + 0.13, 65.8), (-258.2, g + 0.13, 71.7), (-263.5, g + 0.13, 71.7)], (0, 1, 0)); K.group = gg
 
 
 def table(K, x, y, z):
@@ -1164,7 +1191,7 @@ def tent(K, x0, x1, z0, z1, p):
 
 def define_pictures():
     if "hunters_floor" in look.SPEC: return
-    look.define("hunters_floor", "image", image=jpg("sp_hunters_floor", hunters_floor()), roughness=0.075); small_pictures()
+    look.define("hunters_floor", "image", image=jpg("sp_hunters_floor", hunters_floor()), roughness=0.075); small_pictures(); look.define("rec_poster", "image", image=picture("sp_rec_poster", poster()), roughness=0.6)
     banner("banner_blue", 1400, 680, "blue"); banner("banner_green", 1400, 660, "green"); banner("banner_dark", 1300, 600, "dark"); look.define("gym_room", "smooth", "#c8ab98", dirt=0.2, streak=0.0, base=-99); look.define("court_floor", "image", image=jpg("sp_court_floor", court_floor()), roughness=0.30)
     look.define("cc_lining", "image", image=jpg("sp_lining", roof_lining()), roughness=0.6); look.define("cc_sheets", "image", image=jpg("sp_sheets", rusty_sheets()), roughness=0.55); look.define("court_score", "image", image=picture("sp_big_score", big_score()), power=0.5, roughness=0.35)
 

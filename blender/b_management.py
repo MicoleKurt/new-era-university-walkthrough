@@ -152,12 +152,11 @@ def main_building(K):
         c = (x, Z1 + PIER_D + 0.09); K.cyl("som_lamp", c, 0.058, 2.84, 3.19, 10, caps=False); K.box("som_lamp", x - 0.035, x + 0.035, 2.95, 3.08, Z1 + PIER_D, Z1 + PIER_D + 0.05, "z"); [K.poly("lamp", [(c[0] + 0.057 * math.cos(t), v, c[1] + 0.057 * math.sin(t)) for t in [math.pi * k / 5 for k in range(10)]], (0, n, 0)) for v, n in ((3.17, 1), (2.86, -1))]
     for i in range(6): S.poly("som_dark", [(u(-185.40) + 0.215 * i + 0.036 * math.cos(t), 1.51 + 0.036 * math.sin(t)) for t in [math.pi * k / 4 for k in range(8)]], 0.004)      # air holes low in the wall
     # two condensers in a cage of angle steel beside the last window
-    a, b, c, d, t = -138.5, -136.55, 1.95, 3.25, 0.02
+    a, b, c, d, t, e = -138.62, -136.98, 1.95, 3.25, 0.02, Z1 + 0.52
     for x in (a, b):
-        for z in (Z1 + PIER_D + 0.02, Z1 + 0.78): K.box("som_cage", x - t, x + t, c, d, z - t, z + t, "")
-        for y in (c, (c + d) / 2, d): K.box("som_cage", x - t, x + t, y - t, y + t, Z1, Z1 + 0.78, "z")
-    for y in (c, (c + d) / 2, d): K.box("som_cage", a, b, y - t, y + t, Z1 + 0.76, Z1 + 0.80, "xX")
-    for x in (a + 0.52, b - 0.52): K.box("som_unit", x - 0.43, x + 0.43, c + 0.03, c + 0.72, Z1 + 0.28, Z1 + 0.60, ""); q = [(x - 0.09 + 0.27 * math.cos(p), c + 0.37 + 0.27 * math.sin(p), Z1 + 0.604) for p in [math.pi * k / 8 for k in range(16)]]; K.poly("som_dark", q, (0, 0, 1))
+        K.box("som_cage", x - t, x + t, c, d, e - t, e + t, ""); [K.box("som_cage", x - t, x + t, y - t, y + t, Z1, e - t, "zZ") for y in (c, (c + d) / 2, d)]
+    for y in (c, (c + d) / 2, d): K.box("som_cage", a + t, b - t, y - t, y + t, e - t, e + t, "xX")
+    for x in (a + 0.44, b - 0.44): K.box("som_unit", x - 0.37, x + 0.37, c + 0.03, c + 0.62, Z1 + 0.14, Z1 + 0.42, ""); K.poly("som_dark", [(x - 0.07 + 0.23 * math.cos(p), c + 0.32 + 0.23 * math.sin(p), Z1 + 0.424) for p in [math.pi * k / 8 for k in range(16)]], (0, 0, 1))
     for x in (X0 + 1.2, X0 + 44.0, X1 - 1.4): K.cyl("som_wall", (x, Z0 - 0.09), 0.055, 0.05, SOFFIT, 8, caps=False)
     col(K, X0, X1, 0, 6, Z0, Z1); K.group = "management"
 

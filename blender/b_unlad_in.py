@@ -510,7 +510,7 @@ def officially(K, f):
             k = rng.random(); p = B.p(u, v + 0.018, 0.18)
             if k < 0.62: folded(K, p[0], p[1], p[2], int(rng.integers(3, 9)) if v < 1.9 else 3, rng, (plain[rng.integers(9)], plain[rng.integers(9)]), 0.25, 0.28); u += 0.31
             elif k < 0.76: pair(K, f"cl_{('black', 'white', 'brown', 'grey')[rng.integers(4)]}", p[0], p[1], p[2], rng.normal(0, .08)); u += 0.27
-            elif k < 0.88: [lathe(K, f"cl_{('navy', 'green', 'white')[rng.integers(3)]}", p[0], p[2], p[1] + 0.03 * j, ((0.088, 0.0), (0.086, 0.055), (0.05, 0.10), (0.0, 0.112)), 12) for j in range(2)]; u += 0.25
+            elif k < 0.88: [lathe(K, f"cl_{('navy', 'green', 'white')[rng.integers(3)]}", p[0], p[2], p[1] + 0.03 * j, ((0.088 + 0.003 * j, 0.0), (0.086 + 0.003 * j, 0.055), (0.05 + 0.003 * j, 0.10), (0.0, 0.112)), 12) for j in range(2)]; u += 0.25
             else: u += rng.uniform(0.12, 0.3)
     # wall boxes with bags and frames towards the right end, a rail of polo shirts on the right wall
     for u, v, w in ((6.25, 1.05, 0.62), (7.15, 1.05, 0.62), (6.70, 1.62, 0.62), (7.60, 1.62, 0.62)): bx(B, "utc_board", u, u + w, v - 0.03, v, 0.0, 0.26, "b"); p = B.p(u + 0.18, v, 0.13); bag(K, f"cl_{('brown', 'black', 'red', 'cream')[int(u * 4) % 4]}", *p[:3], 0.0, 0.26, 0.19, 0.10); p = B.p(u + 0.46, v, 0.10); K.box("utc_oak", p[0] - 0.08, p[0] + 0.08, p[1], p[1] + 0.21, p[2] - 0.05, p[2] - 0.035); K.box("utc_paper", p[0] - 0.065, p[0] + 0.065, p[1] + 0.015, p[1] + 0.195, p[2] - 0.036, p[2] - 0.033, "z")
@@ -555,10 +555,10 @@ def rolls(K, x, z, y, w, d, rng, mat="food_bread", s_=0.05, step=0.095):
 
 def cafe(K, y):
     """Embrace Cafe, after the video of 20 November 2021: grey-white walls, dark floor tiles, cooler and upright screen to the left of the door, counter with a dark edge, flush door behind it, folding table in front. Tables, chairs and the food on the counter are estimates."""
-    rng = np.random.default_rng(34); f = y + CAFE["floor"]; h = 2.94; x0, x1, (z0, z1) = CAFE["x"], -140.84, CAFE["z"]; K.group = "unlad_in"; c = f + h; m = "utc_grey"
-    K.poly("utc_dark", [(x0, f + 0.002, z0), (x1 + 0.14, f + 0.002, z0), (x1 + 0.14, f + 0.002, z1), (x0, f + 0.002, z1)], (0, 1, 0)); K.poly("utc_ceiling", [(x0, c, z0), (x1, c, z0), (x1, c, z1), (x0, c, z1)], (0, -1, 0)); K.poly(m, [(x0, f, z0), (x0, f, z1), (x0, c, z1), (x0, c, z0)], (1, 0, 0)); K.poly(m, [(x0, f, z0), (x1, f, z0), (x1, c, z0), (x0, c, z0)], (0, 0, 1))
-    Z = 181.4; hole = lambda a, b, v: (Z - b - z0, Z - a - z0, v, CAFE["top"]); (d0, d1) = CAFE["door"]; E = Face(K, (x1, f, z0), "x"); wall_with_openings(K, E, m, 0, z1 - z0, 0, h, [hole(d0, d1, 0.0), *(hole(a, b, 0.75) for a, b in CAFE["panes"])], 0.01)
-    S = Face(K, (x1, f, z1), "z"); wall_with_openings(K, S, m, 0, x1 - x0, 0, h, [(x1 + 153.6 - b, x1 + 153.6 - a, 0.75, CAFE["top"]) for a, b in ((8.6, 10.33),)], 0.01)
+    rng = np.random.default_rng(34); f = y + CAFE["floor"]; h = 2.94; x0, x1, (z0, z1) = CAFE["x"], -140.85, CAFE["z"]; K.group = "unlad_in"; c = f + h; m = "utc_grey"
+    K.poly("utc_dark", [(x0, f + 0.002, z0), (x1 + 0.15, f + 0.002, z0), (x1 + 0.15, f + 0.002, z1), (x0, f + 0.002, z1)], (0, 1, 0)); K.poly("utc_ceiling", [(x0, c, z0), (x1, c, z0), (x1, c, z1), (x0, c, z1)], (0, -1, 0)); K.poly(m, [(x0, f, z0), (x0, f, z1), (x0, c, z1), (x0, c, z0)], (1, 0, 0)); K.poly(m, [(x0, f, z0), (x1, f, z0), (x1, c, z0), (x0, c, z0)], (0, 0, 1))
+    Z = 181.4; hole = lambda a, b, v: (Z - b - z0, Z - a - z0, v, CAFE["top"]); (d0, d1) = CAFE["door"]; E = Face(K, (x1, f, z0), "x"); wall_with_openings(K, E, m, 0, z1 - z0, 0, h, [hole(d0, d1, 0.0), *(hole(a, b, 0.75) for a, b in CAFE["panes"])], 0.009)
+    S = Face(K, (x1, f, z1), "z"); wall_with_openings(K, S, m, 0, x1 - x0, 0, h, [(x1 + 153.6 - b, x1 + 153.6 - a, 0.75, CAFE["top"]) for a, b in ((8.6, 10.33),)], 0.009)
     for x in (-145.75, -143.9, -142.05):
         for z in (173.0, 176.1, 179.3): ceiling_panel(K, x, z, c)
     K.group = "unlad_in_d"; zs = lambda s_: Z - d0 - s_; W = Face(K, (x0, f, zs(0)), "X"); skirting(K, [(x1, z0), (x0, z0), (x0, z1), (x1, z1)][::-1], f, "utc_grey", 0.10)
@@ -580,7 +580,7 @@ def cafe(K, y):
     # folding table in front of the counter: pizza boxes, paper towels
     xa, xb, za, zb = -145.44, -144.92, zs(2.35), zs(1.33); K.box("utc_board", xa, xb, f + 0.70, f + 0.745, za, zb); [K.tube("cl_grey", (u, f + 0.70, w), (u + s_ * 0.05, f, w + t * 0.05), 0.013, 6) for u, s_ in ((xa + 0.08, -1), (xb - 0.08, 1)) for w, t in ((za + 0.16, -1), (zb - 0.16, 1))]; [K.tube("cl_grey", (xa + 0.05, f + 0.32, w), (xb - 0.05, f + 0.32, w), 0.010, 5) for w in (za + 0.14, zb - 0.14)]
     for i in range(5): o = rng.normal(0, .008, 2); K.box("utc_kraft", xa + 0.08 + o[0], xa + 0.44 + o[0], f + 0.746 + i * 0.042, f + 0.786 + i * 0.042, za + 0.08 + o[1], za + 0.44 + o[1], "y")
-    m_, uv = UVS["box"]; t = f + 0.746 + 5 * 0.042 - 0.0015; K.poly(m_, [(xa + 0.44, t, za + 0.44), (xa + 0.44, t, za + 0.08), (xa + 0.08, t, za + 0.08), (xa + 0.08, t, za + 0.44)], (0, 1, 0), uv); K.box("utc_paper", xb - 0.22, xb - 0.08, f + 0.745, f + 0.83, zb - 0.32, zb - 0.08, "y")
+    m_, uv = UVS["box"]; t = f + 0.957; K.poly(m_, [(xa + 0.44, t, za + 0.44), (xa + 0.44, t, za + 0.08), (xa + 0.08, t, za + 0.08), (xa + 0.08, t, za + 0.44)], (0, 1, 0), uv); K.box("utc_paper", xb - 0.22, xb - 0.08, f + 0.745, f + 0.83, zb - 0.32, zb - 0.08, "y")
     # round tables with glass tops and cane chairs
     for x, z, r, seats in CAFE_TABLES:
         lathe(K, "utc_rattan", x, z, f, ((0.24, 0.0), (0.21, 0.03), (0.10, 0.20), (0.09, 0.42), (0.20, 0.68), (0.23, 0.71)), 14); lathe(K, "utc_cupclear", x, z, f, ((r - 0.02, 0.710), (r, 0.716), (r, 0.724), (0.0, 0.726)), 24); [seat_rattan(K, *cafe_seat(x, z, r, q), f) for q in seats]; lathe(K, "food_green", x + 0.05, z - 0.04, f + 0.726, ((0.03, 0.0), (0.042, 0.05), (0.018, 0.09), (0.022, 0.12)), 9); [K.tube("utc_leafy", (x + 0.05, f + 0.80, z - 0.04), (x + 0.05 + u, f + 0.98, z - 0.04 + w), 0.003, 3) for u, w in ((0.03, 0.01), (-0.02, 0.03), (0.0, -0.03))]; [lathe(K, ("toy_yellow", "cl_white", "cl_rose")[i], x + 0.05 + u, z - 0.04 + w, f + 0.975, ((0.0, 0.0), (0.022, 0.012), (0.0, 0.022)), 7) for i, (u, w) in enumerate(((0.03, 0.01), (-0.02, 0.03), (0.0, -0.03)))]
