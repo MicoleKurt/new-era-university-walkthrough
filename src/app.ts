@@ -262,8 +262,10 @@ export class App {
     this.focusAhead(position, 0.6);
     this.focus.y = position.y - 1.6;
     for (let i = 0; i < 40; i++) this.updateWorld(0.1);
-    for (let i = 0; i < 3; i++) {
-      this.pipeline.cut();
+    // The picture is gathered from several frames, as while walking.
+    this.pipeline.cut();
+    for (let i = 0; i < 12; i++) {
+      this.updateWorld(0);
       this.draw();
     }
   }

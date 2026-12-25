@@ -10,7 +10,7 @@ Satellite pictures and photographs were used only to look at and measure from. N
 
 ## Surfaces, skies, plants and people
 
-- **Scanned surfaces and skies:** [Poly Haven](https://polyhaven.com), CC0 1.0. `blender/assets.py` lists and downloads them; the skies in `public/sky` are reduced copies.
+- **Scanned surfaces and skies:** [Poly Haven](https://polyhaven.com), CC0 1.0. `blender/assets.py` lists and downloads them; the skies in `public/sky` are reduced copies of kloofendal_38d_partly_cloudy_puresky, kloppenheim_06_puresky and qwantani_moonrise_puresky.
 - **Students:** derived from the [MakeHuman project](http://www.makehumancommunity.org/). Base mesh, morph targets and proxies come from the npm package `makehuman-data` 0.0.2, which labels them AGPL-3.0; MakeHuman itself publishes its core assets under CC0 1.0. The skin pictures belong to MakeHuman's `makehuman_system_assets` (CC0 1.0) and are fetched from the copy in [humanforge](https://github.com/abdulrehman043/humanforge). Clothes, hair and movements are made by the scripts in `blender/people*.py`. No real person was a model for the faces.
 
 ## Sounds

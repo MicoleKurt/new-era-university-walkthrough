@@ -47,7 +47,7 @@ void main() {
   #ifdef OCCLUSION
     x *= occlusion( dot( x, LUMA ) );
   #endif
-  vec2 meter = texture( tMeter, vec2( 0.5 ) ).rg;
+  vec3 meter = texture( tMeter, vec2( 0.5 ) ).rgb;
   float gain = uExposure * exp2( -0.12 + clamp( 0.6 * ( uKey - meter.x ), -1.3, 1.3 ) );
   // White balance: takes back a part of a blue cast. Warm light stays, or grass and lamps would lose their colour.
   float blue = 0.35 * clamp( meter.y, 0.0, 0.6 );
@@ -64,6 +64,15 @@ void main() {
   vec3 c = mix( 12.92 * x, 1.055 * pow( max( x, 1e-6 ), vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, x ) );
   c = clamp( mix( vec3( dot( c, LUMA ) ), c, 0.92 ), 0.0, 1.0 );
   c = c * c * ( 3.0 - 2.0 * c );
+  // Every picture gets its white: if even the brightest patch stays grey, what is bright moves up. Dark and middle tones stay.
+  float t = max( meter.z * gain, 1e-4 );
+  t *= exp2( -0.3 * max( log2( t ) + 1.2, 0.0 ) );
+  t = t < 0.42 ? t : 0.42 + 0.58 * ( 1.0 - exp( ( 0.42 - t ) / 0.58 ) );
+  t = 1.055 * pow( t, 1.0 / 2.4 ) - 0.055;
+  t = t * t * ( 3.0 - 2.0 * t );
+  float white = t > 0.6 ? clamp( 1.0 - 0.035 / max( 1.0 - t, 0.035 ), 0.0, 0.7 ) : 0.0;
+  float k = clamp( ( dot( c, LUMA ) - 0.55 ) / 0.4, 0.0, 1.0 );
+  c = 1.0 - ( 1.0 - c ) * ( 1.0 - white * ( 1.0 - uNight ) * k * k * ( 3.0 - 2.0 * k ) );
   vec2 fromCentre = ( vUv - 0.5 ) * vec2( 1.0, 1.0 / uAspect );
   // Eight bits show steps in a clear sky unless a trace of noise hides them.
   float noise = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5;

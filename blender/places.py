@@ -68,6 +68,7 @@ def stops():
              at(-121, 0, 173), 11, at(-127.0, 1.65, 187.9), at(-114.5, 2.8, 172.3), "https://www.facebook.com/UNLADInc/posts/a-new-chapter-delegates-have-witnessed-the-grand-opening-of-the-unlad-trade-cent/700710992101595/"),
         *utc_inside(),
         *library_inside(),
+        *recreation_inside(),
         stop("library", "NEU Library", "University library since 2024", "The building housed the Iglesia ni Cristo Library until it was turned over to New Era University in 2024.",
              at(79, 0, 47), 10, at(71.8, 1.75, 50), at(84, 7.5, 51), FB + "fact-45-in-2024-the-building-that-once-housed-the-iglesia-ni-cristo-library-was/747001731005685/"),
         stop("barn", "The Barn Studio", "East of the library", "The curved roof belongs to a studio on the edge of the campus, next to the radio station DZEM.",
@@ -92,13 +93,30 @@ def library_inside():
             stop("library-gallery", "Library gallery", "NEU Library", "The split stair leads up to the galleries behind glass railings. What lies along them is an estimate.", put(up["at"]), 5, put(up["camera"]), put(up["target"]), "https://neu.edu.ph/main/about-us")]
 
 
+def recreation_inside():
+    """Stops in the rooms of the recreation centre. Heights count from the flat model, the building's own lift comes on top."""
+    import relief
+    low = float(relief.lift(-275.0, 57.0)); up = lambda x, y, z: [x, round(low + y, 2), z]
+    return [stop("recreation-hall", "Sports hall", "Central Recreation and Fitness Center", "The hall is on the upper floor. Its partition, stands and court follow photographs, and how the rooms lie to each other is an estimate.",
+                 up(-292.0, 3.45, 46.0), 6, up(-293.6, 5.1, 43.1), up(-283.6, 6.1, 73.1), FB + "2169202656512631/"),
+            stop("recreation-lanes", "Bowling lanes", "Central Recreation and Fitness Center", "Eight lanes lie on the ground floor. The lanes follow photographs, and their place in the building is an estimate.",
+                 up(-274.5, -1.4, 53.4), 5, up(-273.2, 0.12, 53.5), up(-291.6, -0.3, 48.1), FB + "2169202656512631/")]
+
+
+def recreation_room():
+    import relief
+    from b_sports import B
+    x0, z0, x1, z1 = B["recreation"]["roof"]; low = float(relief.lift(-275.0, 57.0))
+    return [dict(name="Recreation centre", min=[round(x0 + 0.4, 2), round(low - 2.2, 2), round(z0 + 0.6, 2)], max=[round(x1 - 0.6, 2), round(low + 15.5, 2), round(z1 - 0.6, 2)], exposure=1.05, envIntensity=0.5, lights=[])]
+
+
 def library_room():
     import relief
     from b_library import OPEN
     if not OPEN: return []
     from b_library_in import ROOM
     low = P.LOW + float(relief.lift((ROOM["min"][0] + ROOM["max"][0]) / 2, (ROOM["min"][2] + ROOM["max"][2]) / 2)); up = lambda q: [q[0], round(low + q[1], 2), q[2]]
-    return [dict(name="Library hall", min=up(ROOM["min"]), max=up(ROOM["max"]), exposure=1.05, envIntensity=0.55, lights=[])]
+    return [dict(name="Library hall", min=up(ROOM["min"]), max=up(ROOM["max"]), exposure=1.05, envIntensity=0.55, lights=[dict(position=[x, round(low + ROOM["max"][1] - 0.6, 2), z], color="#fff3de", intensity=26.0, distance=16.0) for x in (98.0, 106.0, 114.0) for z in (47.0, 59.0)])]
 
 
 def utc_inside():
@@ -211,8 +229,8 @@ def data(D):
         lamps=[dict(position=[x, 5.6, z], color="#fff1dc", intensity=30.0, distance=24.0) for x in (-104.0, -90.0, -76.0, -62.0) for z in (-67.0, -55.0)] +
               [dict(position=[-97.0, 7.3, z], color="#fff1dc", intensity=4.5, distance=14.0) for z in (141.0, 133.0, 125.0, 117.0)],
         interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[]), room,
-                   dict(name="UNLAD shops", min=[-128.76, 4.87, 160.42], max=[-109.18, 7.63, 164.44], exposure=1.05, envIntensity=0.55, lights=[]),
-                   *library_room(), dict(name="Embrace Cafe", min=[-147.05, 4.82, 171.2], max=[-140.85, 7.76, 181.25], exposure=1.05, envIntensity=0.55, lights=[])],
+                   dict(name="UNLAD shops", min=[-128.76, 4.87, 160.42], max=[-109.18, 7.63, 164.44], exposure=1.05, envIntensity=0.55, lights=[dict(position=[x, 7.35, 162.4], color="#fff6e8", intensity=8.5, distance=9.0) for x in (-126.4, -121.6, -116.6, -111.6)]),
+                   *library_room(), *recreation_room(), dict(name="Embrace Cafe", min=[-147.05, 4.82, 171.2], max=[-140.85, 7.76, 181.25], exposure=1.05, envIntensity=0.55, lights=[dict(position=[-144.0, 7.4, z], color="#ffe6c2", intensity=7.0, distance=9.0) for z in (173.6, 176.4, 179.2)])],
         portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym", to=dict(position=on(-67.3, 9.45, -9.6), yaw=-2.61)),
                  dict(position=on(-67.3, 9.45, -7.7), radius=1.3, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),
                  dict(position=on(x, y, z + 1.3), radius=1.7, label="Enter University Hall", to=dict(position=put(room_file().get("arrive", [0, 0, -2.6, math.pi])[:3]), yaw=room_file().get("arrive", [0, 0, 0, math.pi])[3])),

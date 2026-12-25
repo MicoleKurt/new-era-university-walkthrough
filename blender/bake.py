@@ -302,7 +302,8 @@ class Baker:
 
         def read(): a = np.empty(side * side * 4, np.float32); img.pixels.foreach_get(a); return a.reshape(side, side, 4)[:, :, :3].copy()
 
-        light, direct = self.passes("IMAGE_TEXTURES", read); facing = np.zeros((side, side), np.float32)   # how squarely each texel faces the sun, to turn its light into a yes or no
+        room = name in ("gym", "unlad", "library", "sports")      # small lamps need many more rays than the open sky
+        light, direct = self.passes("IMAGE_TEXTURES", read, 360 if room else 120); facing = np.zeros((side, side), np.float32)   # how squarely each texel faces the sun, to turn its light into a yes or no
         if above: facing[:] = toward[2]
         else:
             k = 0
@@ -374,4 +375,4 @@ class Baker:
                 n = len(o.data.loops); c = rgba[k : k + n]; k += n       # two texture coordinates, because the vertex colour is taken by the paint; glTF turns v round
                 for layer, u, v in (("LightA", 0, 1), ("LightB", 2, 3)): o.data.uv_layers.new(name=layer).data.foreach_set("uv", np.stack([c[:, u], 1 - c[:, v]], 1).astype(np.float32).ravel())
         groups = {o["group"].split("@")[0] for o in self.objs}
-        return dict(maps={k: k for k in self.jobs}, bounds=list(self.bounds), scale=SCALE, indoor=[k for k in ("gym", "gym_d", "hall", "hall_d", "unlad_in", "unlad_in_d", "library_in", "library_in_d") if k in groups])
+        return dict(maps={k: k for k in self.jobs}, bounds=list(self.bounds), scale=SCALE, indoor=[k for k in ("gym", "gym_d", "hall", "hall_d", "unlad_in", "unlad_in_d", "library_in", "library_in_d", "management_in", "management_in_d", "rec_in", "rec_in_d") if k in groups])
