@@ -27,10 +27,10 @@ U = P.BUILDINGS["unlad"]
 for n, f, c, o in (
     ("unlad_roof", "seam", "#b9c0dc", dict(pitch=0.5, dirt=0.45)), ("unlad_wall", "stucco", "#ede5d2", dict(dirt=0.35, streak=0.22)), ("unlad_grey", "smooth", "#8f8a86", {}), ("unlad_blue", "metal", "#2f6c9c", dict(dirt=0.5, streak=0.6)),
     ("unlad_sign", "metal", "#2b429b", dict(dirt=0.25, streak=0.35)), ("unlad_white", "plastic", "#f3f3f0", dict(dirt=0.2)), ("unlad_soffit", "smooth", "#cfccc4", dict(dirt=0.35)),
-    ("unlad_glass", "glass", "#121a1c", {}), ("unlad_frost", "plastic", "#a9b1b0", {}),
+    ("unlad_glass", "glass", "#121a1c", {}), ("unlad_frost", "plastic", "#9ca39f", {}),
     ("unlad_floor", "tile", "#c9c4ba", {}), ("unlad_kerb", "concrete", "#b5b1a8", {}), ("unlad_shutter", "shutter", "#b9bcbb", {}), ("unlad_box", "metal", "#6f757a", {}), ("unlad_back", "metal", "#9aa0a6", dict(rust=0.15)),
-    ("utc_white", "metal", "#e9e9e4", dict(dirt=0.6, streak=0.6, rust=0.06)), ("utc_green", "metal", "#0f5f49", dict(dirt=0.4)), ("utc_blue", "metal", "#2350b4", dict(dirt=0.5, streak=0.4)),
-    ("tent_top", "fabric", "#f8f3e7", dict(dirt=0.25, streak=0.3)), ("tent_peach", "fabric", "#f6e6d2", dict(dirt=0.25)), ("tent_blue", "fabric", "#1c3f9c", dict(dirt=0.3)), ("tent_pole", "metal", "#c9ccc8", dict(rust=0.15, dirt=0.6)),
+    ("utc_white", "metal", "#dcdbd3", dict(dirt=0.8, streak=0.9, rust=0.12)), ("utc_green", "metal", "#0f5f49", dict(dirt=0.4)), ("utc_blue", "metal", "#2350b4", dict(dirt=0.8, streak=0.7, rust=0.05)),
+    ("tent_top", "fabric", "#f1ebdd", dict(dirt=0.5, streak=0.6)), ("tent_seam", "fabric", "#bdb5a4", dict(dirt=0.6)), ("tent_grime", "fabric", "#9d9585", dict(dirt=0.6)), ("utc_rust", "metal", "#7d4a2c", {}), ("utc_scratch", "metal", "#1d2c55", {}), ("leaf_dry", "plastic", "#7a5a34", {}), ("tent_peach", "fabric", "#f6e6d2", dict(dirt=0.25)), ("tent_blue", "fabric", "#1c3f9c", dict(dirt=0.3)), ("tent_pole", "metal", "#c9ccc8", dict(rust=0.15, dirt=0.6)),
     ("pallet_a", "wood", "#a9805a", dict(keep=0.35, dirt=0.4)), ("pallet_b", "wood", "#8f6c4e", dict(keep=0.35, dirt=0.4)), ("pallet_c", "wood", "#b3a796", dict(keep=0.25, dirt=0.5)), ("stall_top", "wood", "#cfc4b2", dict(keep=0.3)),
     ("barricade", "metal", "#dcd8c9", dict(rust=0.22, dirt=0.7)), ("mono_white", "plastic", "#e9e9e6", {}), ("mono_blue", "plastic", "#23509f", {}), ("mono_green", "plastic", "#1f7a4a", {}), ("table_top", "plastic", "#d8d3c8", {}),
     ("gen_red", "metal", "#b8242a", dict(dirt=0.5)), ("cooler_blue", "plastic", "#234a9c", {}), ("drum_green", "plastic", "#0f7a56", {}), ("cooler_dark", "plastic", "#14306b", {}),
@@ -160,7 +160,7 @@ def lightbox(kind):
         for s in (-1, 1): d.ellipse([132 + s * 34 - 22, 214, 132 + s * 34 + 22, 262], outline="#6f8f86", width=8); d.line([(132 + s * 29, 219), (150 - s * 54, 92)], fill="#6f8f86", width=9)
     elif kind == "goodwill":
         f = _f(62, F_SERIF); e = spaced(d, (62, 122), "UNLAD", f, g, 7); b = spaced(d, (e + 74, 122), "GOODWILL", f, g, 7); c = e + 36; d.ellipse([c - 9, 62, c + 9, 80], fill="#d2453a"); d.polygon([(c - 5, 82), (c + 6, 82), (c + 26, 54), (c + 9, 96), (c + 15, 124), (c + 3, 106), (c - 12, 124), (c - 6, 96)], fill="#d2453a")
-        f = _f(112, "/usr/share/fonts/opentype/inter/Inter-Medium.otf"); t = Image.new("L", (1400, 200), 0); ImageDraw.Draw(t).text((20, 140), "Preloved Goods", font=f, fill=255, anchor="ls"); t = t.crop(t.getbbox()); put(im, t, 60, 272, g, b - 62)
+        f = _f(112, "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf"); t = Image.new("L", (1400, 200), 0); ImageDraw.Draw(t).text((20, 140), "Preloved Goods", font=f, fill=255, anchor="ls"); t = t.crop(t.getbbox()); put(im, t, 60, 272, g, b - 62)
     elif kind == "officially":
         badge(d, (196, 158), 119); d.text((398, 92), "OFFICIALLY", font=_f(58, F_SERIF), fill="#2c7a55", anchor="ls"); t = Image.new("L", (900, 260), 0); ImageDraw.Draw(t).text((20, 200), "UNLAD", font=_f(170, F_SERIF), fill=255, anchor="ls"); t = t.crop(t.getbbox()).resize((560, 124), Image.LANCZOS); put(im, t, 396, 276, "#cf2e33")
     elif kind == "embrace":                  # colours of the word on the LED wall and on the pizza box; cup and heart are the brand's mark
@@ -634,12 +634,12 @@ def guardhouse(K, y):
 UNDERSIDE = os.path.basename(getattr(sys.modules["__main__"], "__file__", "") or "") != "shot.py"
 
 
-def tent(K, x0, x1, z0, z1, y, eave=2.35, peak=1.15, long=None, mat="tent_top", skirt="", drop=0.32, legs=None, ceiling=UNDERSIDE, rolled=""):
-    """Peaked tarpaulin on a tube frame. `long` = "x" or "z" makes a ridge along that direction with hipped ends; `skirt` lists sides with a blue cloth, `rolled` those where it is rolled up under the edge."""
+def tent(K, x0, x1, z0, z1, y, eave=2.35, peak=1.15, long=None, mat="tent_top", skirt="", drop=0.32, legs=None, ceiling=UNDERSIDE, rolled="", fine=1):
+    """Peaked tarpaulin on a tube frame. `long` = "x" or "z" makes a ridge along that direction with hipped ends; `skirt` lists sides with a blue cloth, `rolled` those where it is rolled up under the edge. `fine` > 1 refines the canvas and gives it wrinkles that run out from the corners, seams and a dirty hem."""
     cx, cz, a, b = (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2; m = min(a, b); e = y + eave; K.group = "unlad_d"
     # grid lines that let the hips run along cell diagonals, so that they stay sharp
     if long:
-        L = max(a, b); end = np.linspace(0, m, 5); along = np.unique(np.round(np.concatenate([end - L, np.linspace(m - L, L - m, max(1, round((L - m) / 0.45)) + 1), L - end]), 5)); across = np.linspace(-m, m, 9)
+        L = max(a, b); end = np.linspace(0, m, 4 * fine + 1); along = np.unique(np.round(np.concatenate([end - L, np.linspace(m - L, L - m, max(1, round((L - m) * fine / 0.45)) + 1), L - end]), 5)); across = np.linspace(-m, m, 8 * fine + 1)
         us, vs = (along, across) if long == "x" else (across, along)
     else: us, vs = np.linspace(-a, a, 9), np.linspace(-b, b, 9)
     nx, nz = len(us) - 1, len(vs) - 1
@@ -647,6 +647,10 @@ def tent(K, x0, x1, z0, z1, y, eave=2.35, peak=1.15, long=None, mat="tent_top", 
         k = min(a - abs(u), b - abs(v)) / m if long else min(1 - abs(u) / a, 1 - abs(v) / b)
         k = max(0.0, k); s = peak * (k ** 1.08); p = 2.5
         if long and 0 < k < 0.98: t = (u if long == "x" else v); s -= 0.05 * abs(math.sin(math.pi * (t + 50 * p) / p)) * (1 - abs(2 * k - 1))
+        if fine > 1:
+            for su in (-1, 1):
+                for sv in (-1, 1): q, w = a - su * u, b - sv * v; r = math.hypot(q, w) + 1e-6; s += 0.030 * min(1, r / 0.35) * math.exp(-r / 1.7) * math.sin(13 * math.atan2(w, q) + su + 2 * sv) * (1 if k > 0 else 0.35)
+            s -= 0.045 * math.sin(math.pi * min(1, k * 1.15)) - 0.010 * math.sin(3.1 * u + 1.7 * v) * k
         return e + s
     P_ = [[(cx + u, h(u, v), cz + v) for v in vs] for u in us]
     for i in range(nx):
@@ -654,8 +658,13 @@ def tent(K, x0, x1, z0, z1, y, eave=2.35, peak=1.15, long=None, mat="tent_top", 
             q = [P_[i][j], P_[i + 1][j], P_[i + 1][j + 1], P_[i][j + 1]]; w = (us[i] + us[i + 1]) * (vs[j] + vs[j + 1])
             tri = ((q[0], q[1], q[2]), (q[0], q[2], q[3])) if w > 0 else ((q[0], q[1], q[3]), (q[1], q[2], q[3]))
             for t in tri:
-                K.poly(mat, t, (0, 1, 0), smooth=False)
+                K.poly(mat, t, (0, 1, 0), smooth=fine > 1)
                 if ceiling: K.poly(mat, [(p[0], p[1] - 0.02, p[2]) for p in t], (0, -1, 0))
+    if fine > 1:                # welded seams up the long sides, grey with dirt
+        for t in np.arange(-max(a, b) + 0.9, max(a, b) - 0.5, 1.45):
+            for sd in (-1, 1):
+                top = min(m, max(a, b) - abs(t)) - 0.05; g = [(cx + (sd * (m - q) if long == "z" else t), cz + (t if long == "z" else sd * (m - q))) for q in np.linspace(0.02, top, 9)]; o = (0, 0.016) if long == "z" else (0.016, 0)
+                for (ax, az), (bx_, bz) in zip(g, g[1:]): K.poly("tent_seam", [(X + i * o[0], h(X + i * o[0] - cx, Z + i * o[1] - cz) + 0.006, Z + i * o[1]) for X, Z, i in ((ax, az, -1), (ax, az, 1), (bx_, bz, 1), (bx_, bz, -1))], (0, 1, 0))
     # valance with a slightly wavy hem, both sides
     C = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]; N = [(0, -1), (1, 0), (0, 1), (-1, 0)]
     for s, (p, q, n) in enumerate(zip(C, C[1:] + C[:1], N)):
@@ -663,10 +672,15 @@ def tent(K, x0, x1, z0, z1, y, eave=2.35, peak=1.15, long=None, mat="tent_top", 
         for i in range(k):
             (ax, az), (bx, bz) = pt(T[i]), pt(T[i + 1]); f = [(ax, e, az), (bx, e, bz), (bx, hem[i + 1], bz), (ax, hem[i], az)]; K.poly(mat, f, (n[0], 0, n[1]))
             if ceiling: K.poly(mat, [(x - n[0] * 0.012, yy, z - n[1] * 0.012) for x, yy, z in f], (-n[0], 0, -n[1]))
-        if "nesw"[s] in skirt:
-            for sgn, off in ((1, 0.03), (-1, 0.045)):
-                K.poly("tent_blue", [(p[0] - n[0] * off, e - drop * 0.7, p[1] - n[1] * off), (q[0] - n[0] * off, e - drop * 0.7, q[1] - n[1] * off),
-                        (q[0] - n[0] * off, e - drop - 0.62, q[1] - n[1] * off), (p[0] - n[0] * off, e - drop - 0.62, p[1] - n[1] * off)], (n[0] * sgn, 0, n[1] * sgn))
+        if fine > 1:
+            up = lambda i, c: 0.022 + (0.02 if i % 3 == c else 0); o = (n[0] * .004, n[1] * .004)
+            for i in range(k): (ax, az), (bx, bz) = pt(T[i]), pt(T[i + 1]); K.poly("tent_grime", [(ax + o[0], hem[i], az + o[1]), (bx + o[0], hem[i + 1], bz + o[1]), (bx + o[0], hem[i + 1] + up(i, 0), bz + o[1]), (ax + o[0], hem[i] + up(i, 1), az + o[1])], (n[0], 0, n[1]))
+        if "nesw"[s] in skirt:            # hangs crooked and in folds
+            c = max(8, round(L / 0.3)) * (2 if fine > 1 else 1); fold = lambda i, r: 0.05 + 0.030 * r * math.sin(i * 1.3 + 0.6 * math.sin(i * 0.37))
+            at = lambda i, r: (pt(i / c)[0] - n[0] * fold(i, r), e - drop * 0.7 - r * (drop * 0.3 + 0.60 + 0.10 * math.sin(i / c * 5.0 + 1) + 0.02 * math.sin(i * 0.9)), pt(i / c)[1] - n[1] * fold(i, r))
+            for i in range(c):
+                for r0, r1 in ((0.0, 0.45), (0.45, 1.0)):
+                    for sgn, off in ((1, 0.0), (-1, 0.012)): K.poly("tent_blue", [(x - n[0] * off, yy, z - n[1] * off) for x, yy, z in (at(i, r0), at(i + 1, r0), at(i + 1, r1), at(i, r1))], (n[0] * sgn, 0, n[1] * sgn), smooth=True)
         if "nesw"[s] in rolled:
             for i in range(k):
                 (ax, az), (bx_, bz) = pt(T[i]), pt(T[i + 1]); lo = lambda j: e - drop - 0.21 - 0.045 * math.sin(j * 1.9)
@@ -696,7 +710,7 @@ def tents(K, D, y):
     # front yard; the barbecue tent stands a little turned in g1.jpg, with a steep roof
     tent(K, -132.6, -115.2, 168.95, 174.1, y, 2.6, 1.9, long="x"); tent(K, -122.1, -117.35, 176.2, 181.1, y, 2.3, 1.9, skirt="n", drop=0.24)
     with K.transform(turned(*BBQ)):
-        tent(K, -5.6, 0.0, -9.4, 0.0, y, 2.95, 2.7, long="z", skirt="e", rolled="s", drop=0.33, legs=[(x, z) for x in (-5.5, -0.1) for z in (-0.1, -3.1, -6.2, -9.3)])
+        tent(K, -5.6, 0.0, -9.4, 0.0, y, 2.95, 2.7, long="z", skirt="e", rolled="s", drop=0.33, legs=[(x, z) for x in (-5.5, -0.1) for z in (-0.1, -3.1, -6.2, -9.3)], fine=2)
         K.group = "unlad_d"; F = Face(K, (-3.7, y, 0.02), "Z"); bx(F, "grill_black", 0, 2.75, 2.23, 2.64, 0, 0.03, "f"); F.quad("bbq_banner", 0, 2.75, 2.23, 2.64, 0.03, UV)
 
 
@@ -762,6 +776,28 @@ def utc(K, y):
         with K.transform(lambda x, yy, z: (x + 2.82, yy + b + 0.36, z)): letters(K, "UNLAD TRADE CENTER", 5.03, 0.30, 0.035, "utc_white", font="/usr/share/fonts/truetype/crosextra/Carlito-Bold.ttf", res=2)
         for ch, a, w in (("U", 0.0, 1.73), ("T", 1.76, 1.42), ("C", 3.35, 1.76)):
             with K.transform(lambda x, yy, z: (x + a + w / 2, yy + h + 0.875, z - 0.42)): letters(K, ch, w, 1.75, 0.42, "utc_white", "utc_green", F_BLACK, 5, back="utc_green")
+        weather(K, b, h)
+
+
+def weather(K, b, h):
+    """Rust along the joints of the letters, scratched edges and dry leaves on the base, as in g1.jpg. Local coordinates of the base."""
+    rng = np.random.default_rng(77); V, F, *_r = K.parts[("unlad_d", "utc_green")]; W, G, *_r = K.parts[("unlad_d", "utc_white")]
+    front = unary_union([Polygon([W[i][:2] for i in f]).buffer(1e-4) for f in G if all(abs(W[i][2]) < 1e-3 and W[i][1] > h - 0.01 for i in f)])
+    for f in F:                       # side faces touch the white front with one edge
+        q = [V[i] for i in f if V[i][2] > -0.001 and h - 0.01 < V[i][1] < h + 1.77]
+        if len(q) != 2 or len(f) != 4: continue
+        a, c = np.array(q[0][:2]), np.array(q[1][:2]); L = np.linalg.norm(c - a)
+        if L < 0.02: continue
+        d = (c - a) / L; n = np.array((-d[1], d[0])); n = n if front.contains(Point((a + c) / 2 + n * 0.02)) else -n; k = max(1, int(L / 0.16))
+        for i in range(k):
+            if rng.random() < 0.78: u, v, w = a + d * L * i / k, a + d * L * (i + rng.uniform(.6, 1)) / k, rng.uniform(0.004, 0.013); K.poly("utc_rust", [(*u, 0.0022), (*v, 0.0022), (*(v + n * w), 0.0022), (*(u + n * w), 0.0022)], (0, 0, 1))
+    for yy in (h, b):
+        x = 0.0
+        while x < 5.57: l = rng.uniform(0.05, 0.45); e = min(5.62, x + l); K.poly("utc_scratch", [(x, yy - rng.uniform(.008, .03), 0.003), (e, yy - rng.uniform(.008, .03), 0.003), (e, yy, 0.003), (x, yy, 0.003)], (0, 0, 1)) if yy == h else None; x += l + rng.uniform(0.02, 0.35)
+    for i in range(46):               # leaves gather on the step and in front of it
+        x, z = rng.uniform(-0.95, 5.6), (rng.uniform(0.02, 0.20), rng.uniform(0.24, 0.50), rng.uniform(-1.2, -0.65))[i % 3]; yy = (b if z < 0.22 else b - 0.14) + 0.006; r, t = rng.uniform(0.03, 0.065), rng.uniform(0, 6.28)
+        if 2.8 < x and 0 < z < 0.38: continue
+        K.poly("leaf_dry", [(x + r * math.cos(t), yy, z + r * math.sin(t)), (x + r * .4 * math.cos(t + 1.6), yy, z + r * .4 * math.sin(t + 1.6)), (x - r * math.cos(t), yy, z - r * math.sin(t)), (x + r * .4 * math.cos(t - 1.6), yy, z + r * .4 * math.sin(t - 1.6))], (0, 1, 0))
 
 
 def cloth(K, F, image, u0, u1, v0, v1, d, part=1.0):

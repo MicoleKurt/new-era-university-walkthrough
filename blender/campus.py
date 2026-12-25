@@ -34,7 +34,7 @@ HOST = dict(ground="gate", field="sports")      # walls, fences and the rotunda 
 TILE = 64.0            # metres; parts are cut into tiles so that the browser can skip what is out of view
 DETAIL = 130.0         # fine parts disappear beyond this distance
 # files in the order in which the page loads them; the first one is needed to start walking
-FILES = dict(campus=("ground", "main", "gate", "street"), library=("library",), school=("integrated",), gym=("gym", "sports", "field"), lokal=("lokal", "management"), unlad=("unlad",), professional=("professional",), around=("around",), skyline=("skyline",))
+FILES = dict(campus=("ground", "main", "gate", "street"), library=("library",), school=("integrated",), gym=("gym", "sports", "field"), lokal=("lokal", "management"), unlad=("unlad",), professional=("professional",), around=("around", "barriers"), skyline=("skyline",))
 
 
 def centred_uv(uv):

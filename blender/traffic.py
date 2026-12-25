@@ -162,7 +162,7 @@ AHEAD = 1.15                      # seconds a driver stays behind the next one
 class Vehicle:
     def __init__(self, kind, paint, size, route, at, r):
         self.kind, self.paint, (self.L, self.W, self.H, self.zf, self.zr, self.track, self.radius) = kind, paint, size; self.route, self.at, self.r = route, at, r; c = KINDS[kind]; self.pull = c["pull"]; self.pace = c["pace"] * r.uniform(0.93, 1.08)
-        self.moto = kind == "motorcycle"; self.v = route["v"][min(int(at), len(route["v"]) - 1)] * self.pace; self.a = self.turn = 0.0; self.side = self.home = (route["line"] * -1.6 if r.random() < 0.6 else route["line"] * 0.9) if self.moto and route["line"] else 0.0
+        self.moto = kind == "motorcycle"; self.v = route["v"][min(int(at), len(route["v"]) - 1)] * self.pace; self.a = self.turn = 0.0; self.side = self.home = route["line"] * (1.6 if r.random() < 0.6 else -0.9) if self.moto and route["line"] else 0.0
         self.stops = self.plan(route); self.wait = 0.0; self.calm = r.uniform(2, 8); self.idle = 0.0
 
     def plan(self, route):
@@ -242,7 +242,7 @@ class Traffic:
         for y in r["yield"]:
             left = y["at"] - front
             if not -0.4 < left < 28: continue
-            o_ = routes()[y["to"]]; clear = (2.2 + (left + c.L + 6) / max(2.8, c.v + 1.0)) * (0.62 if c.idle > 12 else 1)      # who has waited for long takes smaller gaps
+            o_ = routes()[y["to"]]; clear = (2.2 + (left + c.L + 6) / max(2.8, c.v + 1.0)) * (0.8 if c.idle > 12 else 1)      # who has waited for long takes smaller gaps
             if any(o.route is o_ and y["span"][0] - max(o.v, 1.0) * clear - o.L / 2 - 2 < o.at < y["span"][1] + o.L / 2 + 0.5 and not (o.v < 0.2 and o.at < y["span"][0] - 6) for o in self.cars if o is not c): a = min(a, self.pull(c, max(left, 0.05) + GAP - 0.4, 0.0, want))
         c.calm -= RATE
         if r["beside"] and c.calm < 0 and not c.stops and c.v < want * 0.75 and gap < 30 and (c.v > 1.5 or gap > 6) and 30 < c.at < len(r["p"]) - 60: self.change(c, a, want)
@@ -267,7 +267,7 @@ class Traffic:
             if o is c or abs(o.x - c.x) > 45: continue
             q = place(o_, o.x, o.z, at - 45, at + c.L)
             if q and abs(q[1]) < 1.9 and at - q[0] < (c.L + o.L) / 2 + 3 + max(0.0, o.v - c.v) * 2.5 + o.v * 0.4: return
-        c.route, c.at, c.side, c.stops, c.calm = o_, at, side, [], 7.0; c.home = o_["line"] * (-1.6 if c.home * -c.route["line"] >= 0 else 0.9) if c.moto and c.home else 0.0
+        c.route, c.at, c.side, c.stops, c.calm = o_, at, side, [], 7.0; c.home = o_["line"] * (1.6 if c.home * o_["line"] < 0 else -0.9) if c.moto and c.home else 0.0
 
     def move(self, dt):
         self.clock += dt; self.late += dt
@@ -298,6 +298,36 @@ def moving(t0, t1, fps=24, seed=1, people=lambda: (), warm=60.0):
     return [q[:3] for q in seen.values()]
 
 
+def scene(t0, t1, fps=24, seed=1, near=None, warm=60.0, first=0):
+    """Puts the traffic between two moments into the Blender scene: bodies on their springs, wheels that turn and steer. One frame for t0 == t1, keys for
+    every frame otherwise, the first of them at frame `first`. `near`: x, z, metres; whoever never comes that close is left out."""
+    import bpy
+    import b_street as B, vehicles as V
+    S = bpy.context.scene.collection.objects; bikes = {}; count = 0; r = random.Random(seed)
+
+    def parts(kind, paint):
+        """Objects of the body, and wheels as (objects, x, y, z in the vehicle's frame, does it steer)."""
+        if kind == "motorcycle_ridden":
+            i = r.randrange(len(B.RIDERS))
+            if i not in bikes: M, W = split(B._rider_bike(i), ((-0.65, 0.252), (0.625, 0.260)), (0.252, 0.260)); mats = lambda n: B.mats(n) if n in B.look.SPEC else V.surface(n); bikes[i] = M.mesh(f"moving_bike{i}", mats), [w.mesh(f"moving_bike{i}_wheel{j}", mats) for j, w in enumerate(W)]
+            m, w = bikes[i]; return [bpy.data.objects.new("rider", m)], [([bpy.data.objects.new("wheel", q)], 0.0, y, z, y < 0) for q, (y, z) in zip(w, ((-0.65, 0.252), (0.625, 0.260)))]
+        objs = V.model(kind, paint) if kind not in V.BIKES else V.model(kind); rolling = [o for o in objs if "_wheel" in o.name]; return [o for o in objs if o not in rolling], [([o], *o.location, o.location.y < -0.3) for o in rolling]
+
+    for kind, paint, frames in moving(t0, max(t1, t0 + 0.01), fps, seed, warm=warm):
+        if near and min(math.hypot(f[1] - near[0], f[3] - near[1]) for f in frames) > near[2]: continue
+        body, wheels = parts(kind, paint); e, spring = (bpy.data.objects.new(n, None) for n in ("moving", "spring")); S.link(e); S.link(spring); spring.parent = e; hubs = []; count += 1
+        for o in body: S.link(o); o.parent = spring
+        for objs, x, y, z, front in wheels:
+            h = bpy.data.objects.new("hub", None); S.link(h); h.parent = spring if kind.startswith("motorcycle") else e; h.location = (x, y, z); hubs.append((h, front))
+            for o in objs: S.link(o); o.parent = h; o.location = (0, 0, 0)
+        start = round(t0 * fps); still = t0 == t1
+        for n, x, y, z, yaw, climb, turn, steer, brake in frames[:1] if still else frames:
+            f = first + n - start; e.location = (x, -z, y); e.rotation_euler = (-climb, 0, yaw); spring.rotation_euler = (0.018 * brake, 0, 0); moved = [(e, "location"), (e, "rotation_euler"), (spring, "rotation_euler")]
+            for h, front in hubs: h.rotation_euler = (turn, 0, steer if front else 0); moved.append((h, "rotation_euler"))
+            if not still: [o.keyframe_insert(k, frame=f) for o, k in moved]
+    print("moving vehicles in the scene:", count, flush=True)
+
+
 # ------------------------------------------------------------------ for the page
 def data():
     """The key "traffic" of campus.json, see docs/CONTRACT.md."""
@@ -317,6 +347,76 @@ def data():
     from vehicles import PAINT
     kinds = {k: dict(size=[round(v, 3) for v in S[k]], share=c["share"], pull=c["pull"], pace=c["pace"], paint=[[*PAINT[n], w] for n, w in c["paint"]]) for k, c in KINDS.items()}
     return dict(model="models/traffic.glb", kinds=kinds, routes=out)
+
+
+def split(M, at, R):
+    """Takes the wheels at `at` (y, z) with radius R out of a two-wheeler. Returns what stays and one model per wheel, standing at the origin."""
+    import vehicles as V
+    rest, out = V.Model(), [V.Model() for _ in at]
+    for mat, V_, T, N, uv in M.parts:
+        home = np.full(len(T), -1)
+        for i, ((y, z), q) in enumerate(zip(at, R)): d = (np.hypot(V_[:, 1] - y, V_[:, 2] - z) < q + 0.006) & (np.abs(V_[:, 0]) < 0.062); home[d[T].all(1)] = i
+        for i, m in enumerate([*out, rest]):
+            t = T[home == (i if i < len(at) else -1)]
+            if len(t): k, inv = np.unique(t, return_inverse=True); m.parts.append([mat, V_[k] - (0, *at[i]) if i < len(at) else V_[k], inv.reshape(-1, 3), N[k], uv[k]])
+    return rest, out
+
+
+def lamps(M, L):
+    """Where a vehicle shines: thin sheets just before its lamps. Head, tail, and the outer parts of both that blink, left and right."""
+    import vehicles as V
+    def sheet(test, most):
+        P = [[p[0], p[1] + p[3] * 0.006, p[2], p[3], p[4]] for p in M.parts if test(p)]; m = V.Model(); m.parts = P
+        return V.slim(m, most) if P else m
+    front, back = (lambda p: p[1][:, 1].mean() < L * 0.3), (lambda p: p[1][:, 1].mean() > L * 0.7); head = sheet(lambda p: p[0] == "lens_clear" and front(p), 90); tail = sheet(lambda p: (p[0] == "lens_red" or p[0] == "red_plastic" and 0.5 < p[1][:, 2].mean() < 1.3 and np.ptp(p[1][:, 0]) < 0.35 and np.ptp(p[1][:, 1]) < 0.1) and back(p), 70); out = dict(head=head, tail=tail)
+    for name, s in (("left", 1), ("right", -1)):
+        m = V.Model(); m.parts = []
+        for q in (head, tail):
+            if not q.parts: continue
+            far = max(p[1][:, 0].max() for p in q.parts)
+            for mat, v, t, n, u in q.parts:
+                v2, t2 = V.clip(v + n * 0.002, t, max(far * 0.80, 0.03) - v[:, 0] * s)
+                if len(t2): m.parts.append([mat, v2, t2, np.tile(n.mean(0), (len(v2), 1)), np.zeros((len(v2), 2))])
+        out[name] = m
+    return out
+
+
+def models():
+    """public/models/traffic.glb: every kind as drive_<kind> with its body, a simple body for the distance (far_), its wheels standing at the origin and
+    its lamps (glow_). Materials carry only their names; the page takes them from props.glb, where the parked vehicles have the same ones."""
+    import copy
+    import bpy
+    import b_street as B, campus, vehicles as V
+    bpy.ops.wm.read_factory_settings(use_empty=True); plain = lambda name: bpy.data.materials.get(name) or bpy.data.materials.new(name); V.web_surface = plain; B.web("cone"); S = shapes(); objs = []
+
+    def put(parent, name, M, mid=0.0, kind=""):
+        if not M.parts: return
+        o = bpy.data.objects.new(f"{name}_{parent.name}", V.web_mesh(f"{name}_{parent.name}", M, kind, "any", (0, mid, 0), sum(map(ord, parent.name)))); o.parent = parent; bpy.context.scene.collection.objects.link(o); objs.append(o)
+
+    for k in KINDS:
+        for i in range(len(B.RIDERS) if k == "motorcycle" else 1):
+            e = bpy.data.objects.new(f"drive_{k}" + (f"_{i}" if i else ""), None); bpy.context.scene.collection.objects.link(e); objs.append(e); L, W, H, zf, zr, track, rad = S[k]
+            if k in ("motorcycle", "tricycle"):
+                was, V.LIGHT[0] = V.LIGHT[0], True
+                try: M = B._rider_bike(i) if k == "motorcycle" else V.tricycle()
+                finally: V.LIGHT[0] = was
+                full = V.build("scooter", B.RIDERS[i][0])[0][1] if k == "motorcycle" else V.build("tricycle")[0][1]; mid = 0.0 if k == "motorcycle" else 1.20
+                for p in M.parts: p[0] = "paint" if p[0].startswith("paint_") else p[0]
+                if k == "motorcycle": M, wheels = split(M, ((0.300 - 0.95, 0.252), (1.575 - 0.95, 0.260)), (0.252, 0.260)); shift = 0.95
+                else: wheels = []; shift = 1.20
+                M = V.slim(M, 2100); shine = lamps(full, 1.9 if k == "motorcycle" else 2.3)
+                for q in shine.values():
+                    for p in q.parts: p[1] = p[1] - (0, shift - mid, 0)
+            else:
+                Q = V.light(k); n = 4 * (6 if k == "truck" else 4); M, w = V.Model(), V.Model(); M.parts = [*Q.parts[:-n], *Q.parts[-n + 16 :]] if k == "truck" else Q.parts[:-n]; w.parts = Q.parts[-n : -n + 4] if k != "truck" else Q.parts[-n : -n + 4]; mid = L / 2
+                c = np.array((track, mid - zf, rad)); w = copy.deepcopy(w); wheels = [w]
+                for p in w.parts: p[1] = p[1] - c
+                shine = lamps(V.build(k)[0][1], L)
+            put(e, "body", M, mid, k); put(e, "far_body", V.slim(copy.deepcopy(M), 620), mid, k)
+            for j, w in enumerate(wheels): put(e, f"wheel{j}", w, 0.0, k)
+            for n, m in shine.items(): put(e, f"glow_{n}", m, mid, k)
+            print(k, i, M.tris(), "triangles, lamps", {n: m.tris() for n, m in shine.items()}, flush=True)
+    campus.export(objs, "traffic", 512)
 
 
 def check(seconds):
@@ -341,5 +441,5 @@ def write():
 
 if __name__ == "__main__":
     if "--drive" in sys.argv: check(float(sys.argv[sys.argv.index("--drive") + 1]))
-    elif "--models" in sys.argv: import traffic_models; traffic_models.export()
+    elif "--models" in sys.argv: models()
     else: write()

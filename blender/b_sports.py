@@ -646,7 +646,7 @@ _r = random.Random(9); _row = lambda x0, x1, z, w, skip=(): [(round(x0 + i * 0.6
 CHAIRS = _row(-96.4, -85.9, -52.35, math.pi, (6, 12)) + _row(-78.4, -66.4, -52.35, math.pi, (4, 11, 17)) + _row(-78.2, -66.0, -70.25, 0.0, (5, 6, 13)) + _row(-88.6, -85.3, -70.25, 0.0, (3,))
 STAND = [(x, z, math.pi) for x, z in ((-95.9, -49.35), (-95.2, -49.25), (-93.4, -49.4), (-92.0, -49.3), (-91.4, -49.35), (-88.8, -49.3), (-87.0, -49.4), (-86.3, -49.25), (-83.4, -49.35), (-79.0, -49.3), (-76.7, -49.4), (-76.0, -49.3), (-72.8, -49.35))] \
     + [(x, z, math.pi / 2) for x, z in ((-97.3, -56.4), (-97.5, -57.2), (-97.2, -60.1), (-97.4, -63.0), (-97.3, -63.8), (-97.2, -66.9))]                    # behind the south fence and at the west end
-FREE = [(-97.9, -69.6, -96.4, -54.4), (-97.9, -53.6, -84.9, -52.95), (-64.6, -70.4, -63.3, -52.0), (-98.0, -49.9, -62.0, -47.6)]                             # x0, z0, x1, z1 where people may stand; the last one is the lane outside the fence
+FREE = [(-97.9, -69.6, -96.4, -54.4), (-95.5, -53.6, -84.9, -52.95), (-64.6, -70.4, -63.3, -52.0), (-98.0, -49.9, -62.0, -47.6)]                             # x0, z0, x1, z1 where people may stand; the last one is the lane outside the fence
 
 
 def arch(q, c): return q[1] + math.sqrt(q[0] ** 2 - c * c)
@@ -861,8 +861,8 @@ def volleyball(K, D):
             for y, s in ((y0, -1), (y1, 1)): K.poly("gym_black", [B(p, y, q) for p, q in Q], (0, s, 0))
             K.poly("gym_line", [B(-w + 0.02, y0 + 0.03, d + 0.004), B(w - 0.02, y0 + 0.03, d + 0.004), B(w - 0.02, y1 - 0.03, d + 0.004), B(-w + 0.02, y1 - 0.03, d + 0.004)], (v, 0, u)); col(K, a - 0.3, a + 0.3, 0, 1.6, c - 0.3, c + 0.3)
     D.put("volleyball", -81.35, -53.02, 0.6, 1.0, g + 0.105)                                                               # spare ball in front of the officials; the page lets the same model fly
-    for x, z, w in CHAIRS: D.put("chair", x, z, w, 1.0, g); col(K, x - 0.24, x + 0.24, g, g + 0.75, z - 0.24, z + 0.24)
-    for x, z, w in TABLE: D.put("chair", x, z, w, 1.0, g); col(K, x - 0.24, x + 0.24, g, g + 0.75, z - 0.24, z + 0.24)
+    for x, z, w in CHAIRS: D.put("chair_white", x, z, w, 1.0, g); col(K, x - 0.24, x + 0.24, g, g + 0.75, z - 0.24, z + 0.24)
+    for x, z, w in TABLE: D.put("chair_white", x, z, w, 1.0, g); col(K, x - 0.24, x + 0.24, g, g + 0.75, z - 0.24, z + 0.24)
 
 
 def big_fan(K, x, y, z):
@@ -1138,8 +1138,9 @@ def poster(w=512, h=1140):
         x = 34
         for q in parts_:
             if isinstance(q, str): d.text((x, y), q, fill="#17181a", font=f(n), anchor="ls"); x += d.textlength(q + " ", font=f(n)); continue
-            for k in range(q): u = x + k * n * 0.62; d.rectangle([u, y - n * 0.70, u + n * 0.42, y], fill="#2c2d2f")
-            x += q * n * 0.62 + n * 0.3
+            z = (int(x), int(y - n * 0.75), int(x + q * n * 0.62), int(y + 4)); s = im.crop(z); e = ImageDraw.Draw(s)          # a word that cannot be read: worn, out of focus
+            for k in range(q): u = k * n * 0.62; e.rectangle([u + 2, n * 0.12, u + n * 0.42, n * 0.70], outline="#55565a", width=max(3, n // 9))
+            im.paste(s.filter(ImageFilter.GaussianBlur(n / 9)), z[:2]); x += q * n * 0.62 + n * 0.3
     line(520, 74, [6, 3]); line(628, 74, [8]); line(720, 46, [4, "WITH SOAP"]); line(792, 46, ["AT LEAST", 6]); line(864, 46, ["REDUCE THE", 4]); line(936, 46, [2, "DISEASES"])
     return im
 
