@@ -120,6 +120,8 @@ def program():
     if area:
         area = Polygon(area); front = part("b_field", "FRONT", None) or area.centroid.coords[0]
         for x, z in spread(r, area, 84, 0.72): d = [["Clap", "Cheer", "Idle"], ["Idle", "Clap", "Phone"], ["Cheer", "Clap"], ["Talk", "Clap"]][r.choices(range(4), (4, 3, 2, 1))[0]]; s.add(s.who("uniform", "shirt"), (x, 0.0, z), math.atan2(front[0] - x, front[1] - z) + r.uniform(-.2, .2), *d, tint=r.choice(SHIRTS))
+    for x, z, w, *_ in part("b_field", "CHAIRS", []):          # under the tents
+        if r.random() < 0.8: s.add(s.who("uniform", "shirt"), (x, 0.0, z), w, "Sit", "SitClap", "SitTalk", tint=r.choice(SHIRTS))
     for x, z, w in part("b_field", "SIT", []): s.add(s.who("uniform"), (x, 0.0, z), w, "Idle", "Phone")
     return s
 
