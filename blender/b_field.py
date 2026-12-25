@@ -30,8 +30,8 @@ TENTS = [(-176.05, -114.90, "field_blue", "field_white"), (-193.75, -114.90, "fi
 CHAIRS = [(-176.9, -115.6, -0.55), (-176.1, -115.8, -0.45), (-175.3, -115.75, -0.60), (-192.9, -115.6, 0.55), (-193.7, -115.8, 0.45), (-194.5, -115.7, 0.60)]      # white garden chairs below the tents: x, z, yaw
 
 for _n, _f, _c, _o in (
-    # dry season: straw with some green left, read against the white lifebuoys in 2026-02-28_open_field_a.jpg
-    ("g_field", "lawn", "#9c8a68", dict(m=2.6)), ("g_field_dry", "lawn", "#b09a78", dict(m=2.6)),
+    # grass with straw in it: between the dry lawn of 2026-02-28_open_field_a.jpg and the green one of 2014-16 and the satellite view; the pure straw tone looks like sand from afar
+    ("g_field", "lawn", "#6c7d3a", dict(m=2.6, keep=0.25, var=0.7)), ("g_field_dry", "lawn", "#8f8454", dict(m=2.6)),
     ("stage_tan", "smooth", "#a48d84", dict(dirt=0.5, streak=0.45)), ("stage_lip", "smooth", "#917c73", dict(dirt=0.6, streak=0.4)), ("stage_wall", "smooth", "#b9b1a2", dict(dirt=0.45, streak=0.35)), ("stage_front", "stucco", "#c0a482", dict(dirt=0.6, streak=0.5)), ("stage_floor", "slab", "#8c8379", dict(dirt=0.8)),
     ("stage_steel", "metal", "#b3a89d", dict(dirt=0.5, streak=0.4, rust=0.08)), ("stage_chord", "metal", "#9d8672", dict(dirt=0.5, streak=0.3, rust=0.12)), ("stage_frame", "metal", "#a27c55", dict(dirt=0.5, streak=0.3)), ("stage_under", "corrugated", "#80604a", dict(dirt=0.6, streak=0.0)), ("stage_purlin", "metal", "#75563f", dict(dirt=0.5)), ("stage_roof", "corrugated", "#8f9ca0", dict(dirt=0.7)),
     ("stage_yellow", "fabric", "#dfb53c", dict(dirt=0.1, streak=0)), ("stage_white", "fabric", "#e9e4d8", dict(dirt=0.12, streak=0)), ("stage_black", "metal", "#1b1c1f", dict(dirt=0.25, streak=0)), ("stage_cone", "metal", "#2c2d31", dict(dirt=0.3, streak=0)), ("stage_flood", "light", "#fff8ea", dict(power=22.0)), ("stage_tube", "light", "#f1f5ff", dict(power=8.0)),

@@ -233,7 +233,7 @@ SHOPS = [(-103.4, 180.2, -99.8, 185.4, 3.2, 6, "shed", 21, 2), (-99.6, 179.0, -9
          (27.0, 94.6, 37.4, 104.4, 3.6, 2, "shed", 0, None), (38.0, 92.0, 53.4, 107.0, 4.6, 1, "gable", 6, None), (41.4, 89.0, 51.6, 95.4, 4.2, 12, "gable", 24, None), (54.0, 95.0, 66.0, 105.0, 4.0, 1, "shed", 3, None), (69.6, 93.2, 76.0, 100.4, 3.6, 12, "deck", 13, None), (-108.6, 37.8, -101.4, 49.6, 3.2, 12, "shed", 7, None), (-96.8, 62.0, -82.2, 76.8, 3.6, 8, "gable", 8, None), (-81.0, 61.0, -75.4, 78.0, 3.2, 0, "shed", 6, None), (-123.6, 94.0, -112.8, 103.0, 3.0, 13, "deck", 1, None), (-86.2, 122.6, -80.4, 138.6, 3.4, 1, "shed", 0, None), (-117.4, 70.6, -109.6, 78.0, 2.8, 15, "shed", 7, None)]
 
 
-OWN = unary_union([box(-593, 150, -538, 206), box(-650, 128, -546, 152), box(-364, 160, -340, 187), box(36, 112, 58, 121)])      # built by apartments() and station(); the last one is only in the map data, not on the satellite view
+OWN = unary_union([box(-593, 150, -538, 206), box(-650, 128, -546, 152), box(-364, 160, -340, 187), box(36, 112, 58, 121), box(224, 111, 244, 132)])      # built by apartments() and station(); the fifth is only in the map data, not on the satellite view; the last is the foot of the radio mast
 
 
 def houses(T, walkable):
@@ -507,6 +507,16 @@ def _stripes(path):
     im.save(path); return path
 
 
+def _bands(path):
+    """Front of the flats in the west: rows of windows between white bands."""
+    from PIL import Image, ImageDraw
+    n = 1024; s = n // 8; im = Image.new("RGB", (n, n), (243, 236, 216)); d = ImageDraw.Draw(im); r = np.random.default_rng(6)
+    for j in range(8):
+        d.rectangle([0, j * s + s * 0.74, n, j * s + s * 0.92], fill=(250, 248, 242))
+        for i in range(8): g = int(r.uniform(60, 105)); d.rectangle([i * s + s * 0.1, j * s + s * 0.26, i * s + s * 0.92, j * s + s * 0.74], fill=(g, g + 6, g + 6)); d.line([(i * s + s * 0.5, j * s + s * 0.26), (i * s + s * 0.5, j * s + s * 0.74)], fill=(214, 210, 198), width=6); r.random() < 0.35 and d.rectangle([i * s + s * 0.12, j * s + s * 0.3, i * s + s * 0.48, j * s + s * 0.72], fill=(188, 180, 162))
+    im.save(path); return path
+
+
 def horizon(K):
     """City beyond the modelled square, out to 4 km: fronts of houses and tree tops, fewer and wider with distance, and the mountains in the east as a far line."""
     r = np.random.default_rng(44); n = 3500; az = r.uniform(0, 2 * math.pi, n); far = 760 * (4100 / 760) ** r.uniform(0, 1, n); roofs = ["ar_far_roof", "ar_far_rust", "ar_far_grey", "ar_far_grey", "ar_far_red"]; walls = ["ar_far_white", "ar_far_beige", "ar_far_sand", "ar_far_cement", "ar_far_cement", "ar_far_rose"]
@@ -528,8 +538,8 @@ def towers(K, B):
     # west, along the avenue towards Commonwealth
     
     for (ax, az), (bx, bz), h in (((-850, 79.5), (-848, 56), 49), ((-848, 56), (-882, 5), 49), ((-883, 110), (-852, 84), 47)):      # condominium of three wings, edges measured on two solved drone photographs
-        L = math.hypot(bx - ax, bz - az); u = ((bx - ax) / L, (bz - az) / L); m = (u[1], -u[0]) if u[1] < 0 or abs(u[1]) > 2 else (-u[1], u[0]); m = m if m[0] < 0 else (-m[0], -m[1]); x, z = (ax + bx) / 2 + m[0] * 8, (az + bz) / 2 + m[1] * 8; B(x, z, L, 16, h, math.degrees(math.atan2(u[1], u[0])), "ar_far_beige", -6); B(x, z, 9, 8, 4.5, math.degrees(math.atan2(u[1], u[0])), "ar_far_sand", h - 6)
-    B(-1010, 150, 150, 26, 46, -26, "ar_far_dark", -6); B(-960, 160, 90, 40, 27, -8, "ar_far_blue", -6)
+        L = math.hypot(bx - ax, bz - az); u = ((bx - ax) / L, (bz - az) / L); m = (u[1], -u[0]) if u[1] < 0 or abs(u[1]) > 2 else (-u[1], u[0]); m = m if m[0] < 0 else (-m[0], -m[1]); x, z = (ax + bx) / 2 + m[0] * 8, (az + bz) / 2 + m[1] * 8; T = math.degrees(math.atan2(u[1], u[0])); B(x, z, L, 16, h, T, "ar_flats", -6, cell=(3.2, 3.0)); [(B(x + u[0] * o, z + u[1] * o, 9, 9, 3.4, T, "ar_flats", h - 6), B(x + u[0] * o, z + u[1] * o, 5, 5, 6.2, T, "ar_flats", h - 6)) for o in ((-L * 0.3, L * 0.3) if L > 40 else (0,))]
+    B(-1010, 150, 150, 26, 40, -26, "ar_office", -6); B(-1010, 150, 151, 27, 6, -26, "ar_far_white", 34); B(-960, 160, 90, 40, 27, -8, "ar_far_blue", -6)
     B(-832, -172, 12, 26, 50, 8, "ar_far_white", -6); B(-1210, -479, 24, 30, 84, 20, "ar_far_cement", -6); [B(-1888 + 9 * math.cos(i * 2.0), 322 + 37 * i, 30, 27, h, 12 + 9 * (i % 2), "ar_tower_pale" if i % 2 else "ar_tower_grey", -8) for i, h in enumerate((84, 92, 78, 90, 70))]
     for az, el, wide, dist in ((221.5, 3.36, 0.85, 2400), (224.3, 2.27, 1.0, 2400), (226.6, 1.25, 2.7, 2300), (234.0, 0.70, 1.5, 2000), (237.3, 1.07, 3.7, 2100), (250.0, 0.42, 3.8, 1900), (243.0, 0.15, 1.2, 2300), (268.0, 0.25, 1.6, 2600), (275.0, 0.12, 2.2, 2700), (304.0, 0.15, 1.5, 2500), (318.0, 0.10, 2.4, 2300), (331.0, 0.18, 1.6, 2600), (352.0, 0.10, 2.8, 2700), (12.0, 0.12, 1.4, 2700), (31.0, 0.2, 1.8, 2500), (56.8, 1.07, 0.75, 1900), (62.5, 0.5, 2.6, 1700), (108.0, 0.6, 2.2, 1800), (131.0, 0.9, 1.4, 2000), (158.0, 0.5, 3.0, 1900), (171.0, 0.8, 1.0, 2100), (196.0, 0.7, 2.4, 2000)):
         a = math.radians(az); h = 50 + dist * math.tan(math.radians(el)); W = dist * math.radians(wide); q = np.random.default_rng(int(az * 10)); n = int(np.clip(round(W / 26), 2, 6)); W = max(W, 62.0)
@@ -557,12 +567,25 @@ def masts(K):
     with K.transform(lambda x, y, z: (x, y - relief.relief(x, z), z)): _masts(K, lattice)
 
 
+def radio_mast(K):
+    """Broadcasting tower east of the campus. Height, bands and taper from two solved drone photographs of February 2026: tip at 222 to 225 m, four legs, big frames with an inverted V."""
+    K.group = "around_mast_radio"; cx, cz = 234.0, 121.5; g = float(relief.relief(cx, cz)) - 2.5; w = lambda y: 9.6 + (1.25 - 9.6) * min(1.0, (y - 17) / 190); at = lambda s, t, y: np.array([cx + s * w(y), y, cz + t * w(y)]); c4 = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+    for y0, y1, n, m in ((17, 53, 2, "ar_mast_red"), (53, 87, 2, "ar_mast_white"), (87, 123, 3, "ar_mast_red"), (123, 146, 2, "ar_mast_white"), (146, 164, 2, "ar_mast_red"), (164, 181, 3, "ar_mast_white"), (181, 207, 5, "ar_mast_red")):
+        for i in range(n):
+            a, b = y0 + (y1 - y0) * i / n, y0 + (y1 - y0) * (i + 1) / n; r = 0.42 - 0.30 * (a - 17) / 190; a_ = g if a == 17 else a
+            for p, q in zip(c4, c4[1:] + c4[:1]):
+                A, B, P_, Q = at(*p, a), at(*p, b), at(*q, a), at(*q, b); top = (B + Q) / 2; K.tube(m, at(*p, a) * [1, 0, 1] + [0, a_, 0], B, r, 4); K.tube(m, B, Q, r * 0.6, 3); K.tube(m, A, top, r * 0.6, 3); K.tube(m, P_, top, r * 0.6, 3)
+                if a < 146: K.tube(m, (A + B) / 2, (A + top) / 2, r * 0.4, 3); K.tube(m, (P_ + Q) / 2, (P_ + top) / 2, r * 0.4, 3); K.tube(m, (A + B) / 2, A * 0.25 + top * 0.75, r * 0.35, 3)
+    for y, o in ((184, 0), (190, 1), (196, 2), (202, 3)): s, t = c4[o]; p = at(s, t, y); K.box("ar_mast_red", p[0] - 0.5, p[0] + 0.5, y, y + 3.2, p[2] - 0.5, p[2] + 0.5)       # aerials
+    K.cyl("ar_mast_white", (cx, cz), 0.62, 207, 214, 8, caps=False); K.cyl("ar_mast_red", (cx, cz), 0.5, 214, 222, 8, 0.25)
+
+
 def _masts(K, lattice):
     def mast(x, z, base, h, w0, w1, n, colours, r, name, big=False):
         K.group = "around_" + name; ys = np.linspace(0, h, n + 1)
         for i in range(n):
             y = [ys[i], ys[i + 1]]; w = lambda q: (w0 + (w1 - w0) * min(1, (q / h) ** 0.7)) / 2; lattice(K, colours[i * 7 // n % len(colours)] if len(colours) > 1 else colours[0], lambda q: [(x + s * w(q), base + q, z + t * w(q)) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))], y, r * (1 - 0.6 * i / n), r * 0.45, 3, big)
-    mast(-874, -639, -4, 230, 26, 2.6, 21, ("ar_mast_red", "ar_mast_white"), 0.45, "mast", True); mast(221, 131, 9, 92, 4.4, 1.0, 18, ("ar_mast_red", "ar_mast_white"), 0.10, "mast_radio")
+    mast(-874, -639, -4, 230, 26, 2.6, 21, ("ar_mast_red", "ar_mast_white"), 0.45, "mast", True); radio_mast(K)
     for x, z, b, h, c in ((-255, -478, -5, 48, ("ar_mast_red", "ar_mast_white")), (205, -330, 6, 42, ("ar_steel",)), (-418, 120, -2, 38, ("ar_steel",)), (60, 330, 7, 40, ("ar_mast_red", "ar_mast_white"))): mast(x, z, b, h, 3.0, 1.0, 7, c, 0.08, "mast_phone")
 
 
@@ -574,6 +597,7 @@ def build(K, D):
     p = _facade(os.path.join(TEX, "ar_facade.png")); q = _stripes(os.path.join(TEX, "ar_tower.png"))
     for n, c in (("ar_tower_pale", "#d8d5cd"), ("ar_tower_grey", "#a7a9aa"), ("ar_tower_blue", "#8c9fb2")): look.define(n, "image", c, image=q, roughness=0.5)
     for n, c in (("ar_far_white", "#d3cdc1"), ("ar_far_beige", "#c6b594"), ("ar_far_sand", "#bfb09a"), ("ar_far_cement", "#a29d94"), ("ar_far_rose", "#c09c8a"), ("ar_far_dark", "#77808a"), ("ar_far_mint", "#cad5cb"), ("ar_far_blue", "#8fa3b5")): look.define(n, "image", c, image=p, roughness=0.6)
+    look.define("ar_flats", "image", "#ece6d6", image=_bands(os.path.join(TEX, "ar_flats.png")), roughness=0.8); look.define("ar_office", "image", "#6f8380", image=q, roughness=0.35)
     look.define("ar_land", "image", "#ffffff", image=_land(os.path.join(TEX, "ar_land.png")), roughness=0.9)
     try: from b_ground import outlines; walkable = outlines()["walkable"].simplify(1.0)
     except ImportError: walkable = box(-320, -110, 130, 186)

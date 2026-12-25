@@ -21,7 +21,7 @@ import trees
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = 9        # raise by one after a change in the shared part of trees.py that should regrow every plant
 
-CARDS = ""       # version of the photographed cards; a new name has them taken again
+CARDS = ""         # version of the photographed cards; a new name has them taken again
 
 DRY = dict(col=("#8d954e", "#c4b978"), dry=0.34, n=420, h=(0.02, 0.055))
 GOLD = dict(col=("#8f9f2a", "#dcd24c"), fresh=0.45, leaf=(0.032, 0.05), core="#23260c", mat="leaf_matt")
@@ -398,7 +398,7 @@ def _photograph(only=()):
             for m in bpy.data.materials:
                 for n in m.node_tree.nodes if m.node_tree else ():
                     if n.type == "BSDF_PRINCIPLED": n.inputs["Specular IOR Level"].default_value = 0
-            shot.engine(w, h, 14, int(os.environ.get("NEU_THREADS", 2))); C = S.cycles; C.max_bounces, C.diffuse_bounces, C.transmission_bounces, C.adaptive_threshold = 3, 2, 2, 0.1; S.render.use_persistent_data = False; S.view_settings.view_transform = "Standard"; S.view_settings.look = "None"; S.render.film_transparent = True; S.render.image_settings.color_mode = "RGBA"; W_ = bpy.data.worlds.new("w"); S.world = W_; W_.use_nodes = True; W_.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1)
+            shot.engine(w, h, 14, int(os.environ.get("NEU_THREADS", 2))); C = S.cycles; C.max_bounces, C.diffuse_bounces, C.transmission_bounces, C.adaptive_threshold = 3, 2, 2, 0.1; S.render.use_persistent_data = False; S.view_settings.view_transform = "Standard"; S.view_settings.look = "None"; S.view_settings.exposure = 0.35; S.render.film_transparent = True; S.render.image_settings.color_mode = "RGBA"; W_ = bpy.data.worlds.new("w"); S.world = W_; W_.use_nodes = True; W_.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1)
             cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); S.collection.objects.link(cam); cam.data.type = "ORTHO"; cam.data.ortho_scale = max(W, H); right = up.cross(eye); from mathutils import Matrix
             cam.matrix_world = Matrix.Translation(Vector(c) + eye * 12) @ Matrix((right, up, eye)).transposed().to_4x4(); S.camera = cam; tmp = os.path.join(trees.CACHE, f"photo.{os.getpid()}.png"); S.render.filepath = tmp; bpy.ops.render.render(write_still=True); a = np.asarray(Image.open(tmp).convert("RGBA"), np.float32) / 255; os.remove(tmp)
             solid = a[..., 3] > 0.5; near = ndimage.distance_transform_edt(~solid, return_indices=True, return_distances=False); rgb = trees._lin(a[..., :3])[near[0], near[1]] * (1.9 if view == "skin" else 1.35); al = np.ones_like(a[..., 3]) if view == "skin" else a[..., 3]
@@ -429,6 +429,13 @@ def cards():
     """The photographs' places and sizes. Takes them first if they are missing, then tones them so that light and detailed plants match."""
     from PIL import Image
     f = os.path.join(trees.CACHE, f"cards{CARDS}.json")
+    ready = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cards")
+    if not CARDS and os.path.isdir(ready):          # photographs that were looked at and found right; without this folder they are taken again
+        import shutil
+        for sheet in SHEETS:
+            png = os.path.join(trees.CACHE, f"cards_{sheet}.png"); source = os.path.join(ready, sheet + ".webp")
+            if not os.path.exists(f) or not os.path.exists(png) or not np.array_equal(np.asarray(Image.open(png)), np.asarray(Image.open(source))): os.makedirs(trees.CACHE, exist_ok=True); Image.open(source).save(png); os.utime(png)
+        shutil.copy(os.path.join(ready, "places.json"), f)
     if not os.path.exists(f): import subprocess; subprocess.run([sys.executable, os.path.abspath(__file__), "photographs"], check=True)
     B = json.load(open(f)); key = hashlib.md5((repr(sorted(TONE.items())) + inspect.getsource(cards)).encode()).hexdigest()[:8]
     for sheet, (_, _, cells) in SHEETS.items():
