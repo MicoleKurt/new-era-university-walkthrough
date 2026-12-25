@@ -5,6 +5,7 @@ fillets. The shell is meshed once and then cut along real panel lines, so doors,
 across them. Vehicle frame in metres: x to the left of the driver, y from the front bumper backwards, z up. Finished objects stand on
 their origin at mid length and face -y in Blender, which is south (+z) in the campus frame at yaw 0.
 """
+import heapq
 import math
 import os
 import random
@@ -16,6 +17,7 @@ from scipy.ndimage import gaussian_filter1d, map_coordinates, spline_filter
 from scipy.spatial import cKDTree
 
 TAU = 2 * math.pi
+LIGHT = [False]      # True while the light models for the web page are built
 
 
 # ------------------------------------------------------------------ curves and fields
@@ -239,6 +241,59 @@ def grid_faces(n, m, wrap_n=False, wrap_m=False):
     return np.vstack([np.stack([a, b, c], 1), np.stack([a, c, d], 1)])
 
 
+def keep_shape(P, tol):
+    """Points of a line that matter for its shape (Douglas-Peucker), always with both ends."""
+    P = np.asarray(P, float); keep = np.zeros(len(P), bool); keep[[0, -1]] = True; todo = [(0, len(P) - 1)]
+    while todo:
+        a, b = todo.pop()
+        if b - a < 2: continue
+        d = P[b] - P[a]; w = P[a + 1 : b] - P[a]; L = d @ d; q = w - np.outer(np.clip(w @ d / L, 0, 1) if L > 1e-12 else np.zeros(len(w)), d); e = (q * q).sum(1); i = int(e.argmax())
+        if e[i] > tol * tol: keep[a + 1 + i] = True; todo += [(a, a + 1 + i), (a + 1 + i, b)]
+    return keep
+
+
+def thin(V, T, tag, target):
+    """Collapses edges until `target` triangles are left. Open edges and lines where `tag` changes keep their course, and points only ever
+    move onto other points, so what remains still lies on the original surface."""
+    P = np.asarray(V, float); f = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); area = np.linalg.norm(f, axis=1); n = f / np.maximum(area, 1e-15)[:, None]; pl = np.column_stack([n, -(n * P[T[:, 0]]).sum(1)]); K = pl[:, :, None] * pl[:, None, :] * area[:, None, None]
+    Q = np.zeros((len(P), 4, 4)); [np.add.at(Q, T[:, i], K) for i in range(3)]; tri = {i: list(map(int, t)) for i, t in enumerate(T)}; at = [set() for _ in P]
+    for i, t in tri.items(): [at[v].add(i) for v in t]
+    E = {}
+    for i, t in tri.items():
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])): E.setdefault((min(a, b), max(a, b)), []).append(i)
+    line = [set() for _ in P]
+    for (a, b), ts in E.items():
+        if len(ts) == 2 and tag[ts[0]] == tag[ts[1]]: continue
+        line[a].add(b); line[b].add(a); e = P[b] - P[a]
+        for i in ts: m = np.cross(e, n[i]); l = np.linalg.norm(m); m = m / max(l, 1e-12); q = np.r_[m, -(m @ P[a])]; Q[a] += np.outer(q, q) * l * l * 3; Q[b] += np.outer(q, q) * l * l * 3
+    H = np.column_stack([P, np.ones(len(P))]); ver = [0] * len(P); fixed = [len(l) not in (0, 2) for l in line]; heap = []
+    def push(u, v):
+        for a, b in ((u, v), (v, u)):
+            if fixed[a] or (line[a] and b not in line[a]): continue
+            d = P[a] - P[b]; heapq.heappush(heap, (float(H[b] @ (Q[a] + Q[b]) @ H[b]) + 1e-7 * float(d @ d), a, b, ver[a], ver[b]))
+    [push(*e) for e in E]; left = len(tri)
+    while left > target and heap:
+        c, u, v, x, y = heapq.heappop(heap)
+        if ver[u] != x or ver[v] != y or not at[u]: continue
+        shared = at[u] & at[v]; nu, nv = {w for i in at[u] for w in tri[i]}, {w for i in at[v] for w in tri[i]}
+        if not shared or len((nu & nv) - {u, v}) != len(shared): continue
+        ok = True
+        for i in at[u] - shared:
+            t = tri[i]; a, b, d = (P[w] for w in t); a2, b2, d2 = (P[v if w == u else w] for w in t); o, k = np.cross(b - a, d - a), np.cross(b2 - a2, d2 - a2); lo, lk = math.sqrt(o @ o), math.sqrt(k @ k)
+            if lk < 1e-9 or (o @ k) < 0.35 * lo * lk or lk < 0.03 * max((b2 - a2) @ (b2 - a2), (d2 - a2) @ (d2 - a2), (d2 - b2) @ (d2 - b2)): ok = False; break
+        if not ok: continue
+        for i in shared: [at[w].discard(i) for w in tri[i]]; del tri[i]; left -= 1
+        for i in at[u]: tri[i] = [v if w == u else w for w in tri[i]]; at[v].add(i)
+        at[u] = set(); Q[v] += Q[u]
+        if line[u]:
+            line[v].discard(u)
+            for w in line[u] - {v}: line[w].discard(u); line[w].add(v); line[v].add(w)
+            line[u] = set()
+        ver[u] += 1; ver[v] += 1
+        for w in {w for i in at[v] for w in tri[i]} - {v}: push(v, w)
+    ids = sorted(tri); T2 = np.array([tri[i] for i in ids]); used, inv = np.unique(T2, return_inverse=True); return P[used], inv.reshape(-1, 3), np.asarray(tag)[ids]
+
+
 class Model:
     """Collects triangles by material. Points that need two normals are stored twice."""
 
@@ -279,7 +334,9 @@ class Model:
 
     def box(self, mat, lo, hi, r=0.0, M=None):
         """Box between two corners with rounded edges."""
-        lo, hi = np.array(lo, float), np.array(hi, float); c, h = (lo + hi) / 2, np.abs(hi - lo) / 2; r = min(r, h.min() * 0.999); V, T, N = [], [], []; M = np.eye(3) if M is None else M
+        lo, hi = np.array(lo, float), np.array(hi, float); c, h = (lo + hi) / 2, np.abs(hi - lo) / 2; r = 0 if LIGHT[0] else min(r, h.min() * 0.999)
+        if LIGHT[0] and h.max() < 0.03: return
+        V, T, N = [], [], []; M = np.eye(3) if M is None else M
         for a in range(3):
             b, d = (a + 1) % 3, (a + 2) % 3; gb, gd = ([-h[b], -h[b] + r, h[b] - r, h[b]], [-h[d], -h[d] + r, h[d] - r, h[d]]) if r else ([-h[b], h[b]], [-h[d], h[d]])
             for s in (-1, 1):
@@ -292,7 +349,11 @@ class Model:
 
     def tube(self, mat, path, r, seg=8, caps=True, squash=None, up=(0, 0, 1)):
         """Round bar along points; r may change along it. squash = (a, b) makes it oval."""
-        P = np.asarray(path, float); n = len(P); r = np.broadcast_to(np.asarray(r, float), n); d = unit(np.gradient(P, axis=0)); u = np.array(up, float); u = u if abs(d[0] @ u) < 0.95 else np.array([0, 1.0, 0]) if abs(d[0][1]) < 0.9 else np.array([1.0, 0, 0])
+        P = np.asarray(path, float); r = np.broadcast_to(np.asarray(r, float), len(P))
+        if LIGHT[0]:
+            if r.max() < 0.0045 or np.ptp(P, axis=0).max() < 0.03: return
+            k = keep_shape(np.column_stack([P, r]), max(0.007, r.max() * 0.35)); P, r = P[k], r[k]; seg = min(seg, 3 if r.max() < 0.012 else 4 if r.max() < 0.032 else 6 if r.max() < 0.09 else 8); caps = caps and r.max() > 0.028
+        n = len(P); d = unit(np.gradient(P, axis=0)); u = np.array(up, float); u = u if abs(d[0] @ u) < 0.95 else np.array([0, 1.0, 0]) if abs(d[0][1]) < 0.9 else np.array([1.0, 0, 0])
         A = []; s = unit(np.cross(d[0], u))
         for i in range(n): s = unit(s - (s @ d[i]) * d[i]); A.append(s)
         A = np.array(A); B = np.cross(d, A); t = np.arange(seg) * TAU / seg; ca, sa = np.cos(t), np.sin(t); k = squash or (1, 1)
@@ -305,7 +366,12 @@ class Model:
 
     def lathe(self, mat, prof, at=(0, 0, 0), axis=(0, 0, 1), seg=24, sharp=32, arc=None):
         """Profile of (radius, height) spun about an axis; corners sharper than `sharp` degrees stay crisp."""
-        a = unit(np.array(axis, float)); e = unit(np.cross(a, (0, 0, 1) if abs(a[2]) < 0.9 else (0, 1, 0))); f = np.cross(a, e); P = np.asarray(prof, float); d = unit(np.diff(P, axis=0)); full = arc is None
+        a = unit(np.array(axis, float)); e = unit(np.cross(a, (0, 0, 1) if abs(a[2]) < 0.9 else (0, 1, 0))); f = np.cross(a, e); P = np.asarray(prof, float)
+        if LIGHT[0]:
+            m = P[:, 0].max()
+            if m < 0.018: return
+            P = P[keep_shape(P, 0.004 + m * 0.03)]; seg = min(seg, 5 if m < 0.04 else 7 if m < 0.09 else 10 if m < 0.2 else 14)
+        d = unit(np.diff(P, axis=0)); full = arc is None
         rows = [(P[0], d[0])]
         for i in range(1, len(P) - 1):
             if d[i - 1] @ d[i] > math.cos(math.radians(sharp)): rows.append((P[i], unit(d[i - 1] + d[i])))
@@ -324,7 +390,9 @@ class Model:
 
     def loft(self, mat, rings, caps=True, closed=True):
         """Skin over rings of points with equal counts."""
-        R = np.asarray(rings, float); n, m = R.shape[:2]; V = R.reshape(-1, 3); T = grid_faces(n, m, wrap_m=closed); N = smooth_normals(V, T); c = V.mean(0)
+        R = np.asarray(rings, float)
+        if LIGHT[0]: R = R[keep_shape(R.reshape(len(R), -1), 0.03)]; R = R[:, :: 2 if R.shape[1] > 7 else 1] if closed else R[:, keep_shape(R.transpose(1, 0, 2).reshape(R.shape[1], -1), 0.02)]
+        n, m = R.shape[:2]; V = R.reshape(-1, 3); T = grid_faces(n, m, wrap_m=closed); N = smooth_normals(V, T); c = V.mean(0)
         self.add(mat, V, T, N)
         if caps:
             for i, s in ((0, 1), (n - 1, -1)): f = np.array([(0, j, j + 1) for j in range(1, m - 1)]); self.add(mat, R[i], f[:, ::s])
@@ -337,7 +405,8 @@ class Model:
 
     def blob(self, mat, F, lo, hi, h, cut=None):
         """Closed smooth solid from a field."""
-        V, T = net(F, lo, hi, h); V = relax(F, settle(F, V), T, 3)
+        V, T = net(F, lo, hi, h * (1.5 if LIGHT[0] else 1)); V = relax(F, settle(F, V), T, 3)
+        if LIGHT[0]: V, T, _ = thin(V, T, np.zeros(len(T), int), max(24, len(T) // 6))
         if cut is not None: V, T = clip(V, T, cut(V))
         self.add(mat, V, T, unit(grad(F, V)))
 
@@ -359,10 +428,11 @@ class Shell(Model):
     """A smooth body that is cut up into panels."""
 
     def __init__(self, F, lo, hi, h):
-        super().__init__(); self.F = F; V, T = net(F, lo, hi, h); self.V = relax(F, settle(F, V), T); self.T = T
+        super().__init__(); self.F = F; V, T = net(F, lo, hi, h * (1.3 if LIGHT[0] else 1)); self.V = relax(F, settle(F, V), T); self.T = T
 
     def cut(self, R, gap=0.004, fine=0.0):
         """Takes out the region R < 0 and leaves half the gap on both sides. `fine` refines the mesh along the cut first, for small shapes."""
+        if LIGHT[0]: gap = fine = 0
         if fine: self.V, self.T = refine(self.V, self.T, R, fine); self.V = settle(self.F, self.V, 1)
         r = R(self.V); a = clip(self.V, self.T, r + gap / 2); self.V, self.T = clip(self.V, self.T, gap / 2 - r)
         return a
@@ -374,7 +444,8 @@ class Shell(Model):
     def panel(self, mat, part, inset=0.0, lip=0.012, lipmat=None, lipdir=None, keep=None):
         """Adds a piece of the body: sunk by `inset`, with its edges folded inwards by `lip`."""
         V, T = part
-        if not len(T): return
+        if not len(T) or (LIGHT[0] and mat == "lens_clear"): return
+        if LIGHT[0]: V, T, _ = thin(V, T, np.zeros(len(T), int), max(6, len(T) // 7)); lip = 0
         N = unit(grad(self.F, V)); V = V - N * inset; self.add(mat, V, T, N)
         if lip:
             E = rims(T); E = E if keep is None else E[keep(V[E].mean(1))]
@@ -395,11 +466,14 @@ class Shell(Model):
 
     def bucket(self, part, depth, wall="gloss", back="reflector", d=None):
         """Housing behind a lamp or grille opening."""
-        V, T = part; N = unit(grad(self.F, V)); d = -N if d is None else np.tile(unit(np.array(d, float)), (len(V), 1)); B = V + d * depth; self.add(back, B, T, N)
+        V, T = part
+        if LIGHT[0]: return self.panel(back, part)
+        N = unit(grad(self.F, V)); d = -N if d is None else np.tile(unit(np.array(d, float)), (len(V), 1)); B = V + d * depth; self.add(back, B, T, N)
         E = rims(T); A = np.vstack([V[E[:, 0]], V[E[:, 1]], B[E[:, 1]], B[E[:, 0]]]); n = len(E); i = np.arange(n); self.add(wall, A, np.vstack([np.stack([i + n, i, i + 3 * n], 1), np.stack([i + n, i + 3 * n, i + 2 * n], 1)]))
 
     def slats(self, part, zs, h, inset, depth, mat):
         """Horizontal bars across an opening, following the body."""
+        if LIGHT[0]: return
         for z in zs:
             V, T = band(*part, lambda V: V[:, 2], z - h / 2, z + h / 2)
             if len(T): self.panel(mat, (V, T), inset, depth)
@@ -749,7 +823,7 @@ def bike_wheel(M, y, z, R, w, rim, mat="alloy", style="five", disc=None, hub=0.0
     if drum: M.lathe("cast", [(0.018, 0.050), (0.058, 0.044), (0.064, 0.036), (0.064, -0.030), (0.03, -0.036)], at, ax, 28)
     c = np.array(at, float)
     if style == "wire":
-        n = 36
+        n = 0 if LIGHT[0] else 36
         for i in range(n):
             a = TAU * i / n; b = a + (0.42 if i % 4 < 2 else -0.42); x = 0.030 if i % 2 else -0.030; M.tube("chrome", [c + (x, hub * math.sin(b), hub * math.cos(b)), c + (0, (rim - 0.012) * math.sin(a), (rim - 0.012) * math.cos(a))], 0.0014, 4, caps=False)
     else:
@@ -762,15 +836,17 @@ def bike_wheel(M, y, z, R, w, rim, mat="alloy", style="five", disc=None, hub=0.0
 
 def mudguard(M, mat, y, z, R, w, a0, a1, drop=0.03, taper=(0.55, 0.8)):
     """Curved guard around a wheel between two angles, 0 is straight up and positive runs backwards."""
-    t = np.linspace(math.radians(a0), math.radians(a1), 22); e = np.linspace(-1, 1, 11); k = 1 - (1 - np.array(taper)[(t > t.mean()).astype(int)]) * np.clip(np.abs(t - t.mean()) / (t[-1] - t[0]) * 2.0 - 0.45, 0, 1) ** 1.5; rows = []
+    t = np.linspace(math.radians(a0), math.radians(a1), 6 if LIGHT[0] else 22); e = np.linspace(-1, 1, 5 if LIGHT[0] else 11); k = 1 - (1 - np.array(taper)[(t > t.mean()).astype(int)]) * np.clip(np.abs(t - t.mean()) / (t[-1] - t[0]) * 2.0 - 0.45, 0, 1) ** 1.5; rows = []
     for a, q in zip(t, k): r = R + 0.004 - drop * np.abs(e) ** 2.6; rows.append(np.stack([e * w * q, y + r * np.sin(a), z + r * np.cos(a)], 1))
     V = np.array(rows).reshape(-1, 3); T = grid_faces(len(t), len(e)); N = smooth_normals(V, T); N = N if (N * (V - (0, y, z))).sum() > 0 else -N; T = T if (np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]) * N[T[:, 0]]).sum() > 0 else T[:, ::-1]
-    M.add(mat, V, T, N); M.add("trim", V - N * 0.003, T[:, ::-1], -N)
+    M.add(mat, V, T, N); LIGHT[0] or M.add("trim", V - N * 0.003, T[:, ::-1], -N)
 
 
 def shock(M, a, b, coil="gold", r=0.024):
     """Spring and damper between two eyes."""
-    a, b = np.array(a, float), np.array(b, float); d = unit(b - a); L = np.linalg.norm(b - a); s = unit(np.cross(d, (1, 0, 0))); u = np.cross(d, s); M.tube("chrome", [a, b], 0.008, 8); M.tube("black_steel", [a + d * L * 0.0, a + d * L * 0.30], 0.015, 10)
+    a, b = np.array(a, float), np.array(b, float); d = unit(b - a); L = np.linalg.norm(b - a)
+    if LIGHT[0]: return M.tube(coil, [a + d * L * 0.12, b], r * 0.95, 5)
+    s = unit(np.cross(d, (1, 0, 0))); u = np.cross(d, s); M.tube("chrome", [a, b], 0.008, 8); M.tube("black_steel", [a + d * L * 0.0, a + d * L * 0.30], 0.015, 10)
     t = np.linspace(0, 1, 90); q = t * TAU * 8; M.tube(coil, a + d * (L * (0.14 + 0.72 * t))[:, None] + (s * np.cos(q)[:, None] + u * np.sin(q)[:, None]) * r, 0.0045, 5); [M.lathe("black_steel", [(0, -0.008), (r * 1.15, -0.008), (r * 1.15, 0.008), (0, 0.008)], a + d * L * f, d, 14) for f in (0.12, 0.88)]
 
 

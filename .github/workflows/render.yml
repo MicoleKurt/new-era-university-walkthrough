@@ -4,7 +4,7 @@ name: Render
 
 on:
   push:
-    branches: [main]
+    branches: [main, farm-viewe]
     paths: [blender/render.json]
   workflow_dispatch:
 
@@ -101,8 +101,8 @@ jobs:
           retention-days: 3
 
   collect:
-    needs: [render, web]
-    if: ${{ !cancelled() }}
+    needs: [plan, render, web]
+    if: ${{ !cancelled() && (needs.plan.outputs.jobs != '[]' || needs.plan.outputs.web == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
