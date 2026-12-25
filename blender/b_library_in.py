@@ -287,7 +287,7 @@ def furniture(K):
 # heights here count from the pavement of b_library.py; add P.LOW and the building's own lift
 STOPS = dict(library_in=dict(at=(103.0, 53.15, F0), camera=(99.38, 52.87, F0 + 1.635), target=(112.0, 53.0, F0 + 1.0)), gallery=dict(at=(119.0, 46.6, UP), camera=(120.4, 46.9, UP + 1.6), target=(108.0, 53.6, UP - 0.6)))      # (x, z, height)
 SEATS = [(x, z, math.radians(-d), F0) for x, z, d in _AROUND]
-INSIDE = [(106.9, 49.6, 2.4, F0), (111.2, 49.4, math.pi, F0), (113.6, 56.9, 0.0, F0), (113.0, 53.4, -math.pi / 2, F0), (119.3, 46.4, 0.6, UP), (96.0, 61.0, math.pi, UP)]
+INSIDE = [(106.9, 49.6, 2.4, F0), (111.2, 49.4, math.pi, F0), (113.6, 56.9, 0.0, F0), (113.0, 53.4, -math.pi / 2, F0), (96.0, 61.0, math.pi, UP)]
 ROOM = dict(min=(XA, F0, ZA), max=(XB, TOP, ZB))
 
 
