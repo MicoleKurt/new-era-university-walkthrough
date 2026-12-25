@@ -492,11 +492,11 @@ class Shell(Model):
 
 
 # ------------------------------------------------------------------ surfaces for photographic renders
-PAINT = dict(white=("#e4e4e0", 0.0), silver=("#a9adb0", 0.75), grey=("#53585c", 0.7), black=("#0b0c0e", 0.1), red=("#8e1118", 0.25), blue=("#10203c", 0.35), brown=("#3f342c", 0.5), orange=("#c8641a", 0.4), yellow=("#d9a514", 0.0), lightblue=("#a9cfd8", 0.0), green=("#1f5b3a", 0.1), steel=("#b4b8ba", 0.95),
+PAINT = dict(white=("#e4e4e0", 0.0), silver=("#a9adb0", 0.75), grey=("#53585c", 0.7), black=("#0b0c0e", 0.1), red=("#7e1016", 0.25), blue=("#10203c", 0.35), brown=("#3f342c", 0.5), orange=("#c8641a", 0.4), yellow=("#d9a514", 0.0), lightblue=("#a9cfd8", 0.0), green=("#1f5b3a", 0.1), steel=("#b4b8ba", 0.95),
              darkred=("#4d0d12", 0.35), darkblue=("#16243a", 0.55), bronze=("#6b5a48", 0.7), beige=("#a89c88", 0.6), any=("#ffffff", 0.0))
 PLAIN = {      # colour, roughness, metal
     "gloss": ("#08090a", 0.06, 0), "trim": ("#1c1d1f", 0.55, 0), "rubber": ("#121213", 0.75, 0), "under": ("#0d0d0d", 0.9, 0), "chrome": ("#d5d8da", 0.09, 1), "alloy": ("#a6a9ac", 0.28, 0.85), "alloy_dark": ("#3a3c3f", 0.32, 0.7),
-    "disc": ("#77787a", 0.35, 1), "cast": ("#6e6f70", 0.6, 0.6), "reflector": ("#dfe2e4", 0.12, 1), "facet": ("#e3e5e6", 0.30, 0.55), "cabin": ("#1d1c1c", 0.8, 0), "seat": ("#2a2827", 0.9, 0), "dash": ("#161616", 0.7, 0), "liner": ("#6d6860", 0.95, 0), "white_metal": ("#d8d9d6", 0.4, 0), "hubcap": ("#8f9396", 0.35, 0.35),
+    "disc": ("#77787a", 0.35, 1), "cast": ("#6e6f70", 0.6, 0.6), "reflector": ("#dfe2e4", 0.12, 1), "facet": ("#e3e5e6", 0.30, 0.55), "cabin": ("#1d1c1c", 0.8, 0), "seat": ("#57514a", 0.9, 0), "foil": ("#c9ccd0", 0.28, 0.9), "toy": ("#b98a5a", 0.9, 0), "sticker_a": ("#d9b43a", 0.5, 0), "sticker_b": ("#e6e6e2", 0.5, 0), "bag": ("#7d2f3a", 0.6, 0), "dash": ("#161616", 0.7, 0), "liner": ("#6d6860", 0.95, 0), "white_metal": ("#d8d9d6", 0.4, 0), "hubcap": ("#8f9396", 0.35, 0.35),
     "exhaust": ("#8b8c8d", 0.3, 0.95), "black_steel": ("#17181a", 0.45, 0.2), "gold": ("#a9812c", 0.35, 0.8), "red_plastic": ("#8d1016", 0.35, 0), "orange_rim": ("#b9601b", 0.35, 0.3), "blue_plastic": ("#1a3c80", 0.35, 0), "white_plastic": ("#dcdcd8", 0.35, 0), "grey_plastic": ("#4b4d50", 0.45, 0),
     "tarp": ("#2b2c2e", 0.7, 0), "alu_box": ("#c9cccd", 0.38, 0.7), "steelplate": ("#c2c5c6", 0.22, 0.95), "paint2": ("#5b8fb0", 0.35, 0), "wood": ("#5b4530", 0.7, 0), "cable": ("#101011", 0.6, 0), "amber_plastic": ("#d9730f", 0.25, 0), "liner_black": ("#191a1b", 0.8, 0),
 }
@@ -518,22 +518,32 @@ def surface(name):
 
     def grime(low, top, reach=0.62):
         """Road film on the lower body and dust on what faces up, a little different on every copy."""
-        cloud = n.ramp(n.noise(obj, 2.6, 6.0, 0.62), 0.32, 0.75); fine = n.ramp(n.noise(obj, 34.0, 3.0), 0.3, 0.75, 0.55, 1.0); amount = n.ramp(rnd, 0.0, 1.0, 0.45, 1.15, False)
+        cloud = n.ramp(n.noise(obj, 2.6, 6.0, 0.62), 0.32, 0.75); fine = n.ramp(n.noise(obj, 34.0, 3.0), 0.3, 0.75, 0.55, 1.0); amount = n.ramp(n.math("POWER", rnd, 1.5), 0.0, 1.0, 0.35, 1.7, False)      # most are fairly clean, a few have not been washed for weeks
         a = n.math("MULTIPLY", n.ramp(P.outputs[2], reach, 0.16), n.math("MULTIPLY", n.math("MULTIPLY_ADD", cloud, 0.7, 0.3), low))
         t = n.math("MULTIPLY", n.ramp(Nz.outputs[2], 0.35, 0.95), n.math("MULTIPLY", n.math("MULTIPLY_ADD", cloud, 0.6, 0.4), top))
-        return n.math("MULTIPLY", n.math("MULTIPLY", n.math("ADD", a, t), fine), amount, clamp=True)
+        # water ran down the sides and took the dust along in stripes
+        run = n.ramp(n.noise(n.scale(obj, (26.0, 26.0, 1.6)), 1.0, 3.0), 0.48, 0.70); s = n.math("MULTIPLY", n.math("MULTIPLY", run, n.ramp(P.outputs[2], 1.25, 0.45)), low * 0.30)
+        return n.math("MULTIPLY", n.math("MULTIPLY", n.math("ADD", n.math("ADD", a, t), s), fine), amount, clamp=True)
+
+    def peel(sock, strength=1.0):
+        """Sprayed paint is never quite flat: fine grain of 3 to 4 mm on the slow waves of the pressed sheet, which make reflections swim."""
+        h = n.math("ADD", n.math("MULTIPLY", n.noise(obj, 210.0, 2.0), 0.00005), n.math("MULTIPLY", n.noise(obj, 5.0, 1.0), 0.0011)); n.put(sock, n("Bump", i_Strength=strength, i_Distance=1.0, i_Height=h))
 
     if name.startswith("paint_"):
-        hexa, metal = PAINT[name[6:]]; base = lin(hexa); g = grime(0.24, 0.04)
+        hexa, metal = PAINT[name[6:]]; base = lin(hexa); g = grime(0.40, 0.09); peel(b.inputs["Coat Normal"]); drops = nt.nodes.new("ShaderNodeTexVoronoi"); drops.inputs["Scale"].default_value = 70; n.put(drops.inputs["Vector"], obj); spots = n.math("MULTIPLY", n.math("MULTIPLY", n.ramp(drops.outputs["Distance"], 0.30, 0.36), n.ramp(drops.outputs["Distance"], 0.44, 0.38)), n.math("MULTIPLY", n.ramp(Nz.outputs[2], 0.5, 0.9), n.ramp(n.noise(obj, 3.0), 0.5, 0.7, 0.0, 0.10)))      # rims of dried rain drops on what faces up
         if metal > 0.3:      # flakes: tiny facets that make a metallic coat sparkle and darken towards the edge
             v = nt.nodes.new("ShaderNodeTexVoronoi"); v.inputs["Scale"].default_value = 900; n.put(v.inputs["Vector"], obj); fl = nt.nodes.new("ShaderNodeSeparateColor"); n.put(fl.inputs[0], v.outputs["Color"])
             base = n.mix(n.math("MULTIPLY", fl.outputs[0], 0.22), base, tuple(min(1, c * 1.7 + 0.02) for c in base[:3]) + (1,))
         n.put(b.inputs["Base Color"], n.mix(g, base, dust)); n.put(b.inputs["Metallic"], n.math("MULTIPLY", n.math("SUBTRACT", 1.0, g), metal)); n.put(b.inputs["Roughness"], n.ramp(g, 0.0, 0.5, 0.42 if metal > 0.3 else 0.5, 0.9, False))
-        n.put(b.inputs["Coat Weight"], n.ramp(g, 0.0, 0.42, 1.0, 0.12, False)); n.put(b.inputs["Coat Roughness"], n.ramp(g, 0.0, 0.3, 0.02, 0.25, False)); b.inputs["Coat IOR"].default_value = 1.5
+        n.put(b.inputs["Coat Weight"], n.ramp(g, 0.0, 0.42, 1.0, 0.12, False)); n.put(b.inputs["Coat Roughness"], n.math("ADD", n.ramp(g, 0.0, 0.3, 0.025, 0.30, False), spots)); b.inputs["Coat IOR"].default_value = 1.5
     elif name in LAMPS:
         # one thin sheet: tinted see-through plus a mirror image that grows towards grazing angles
-        tint, _ = LAMPS[name]; tr = nt.nodes.new("ShaderNodeBsdfTransparent"); tr.inputs[0].default_value = lin(tint); gl = nt.nodes.new("ShaderNodeBsdfAnisotropic"); fr = nt.nodes.new("ShaderNodeFresnel"); fr.inputs["IOR"].default_value = 1.62
-        g = grime(0.10, 0.10) if name.startswith("glass") else 0.0; n.put(gl.inputs["Roughness"], 0.015); mx = nt.nodes.new("ShaderNodeMixShader"); n.put(mx.inputs[0], fr.outputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(gl.outputs[0], mx.inputs[2]); last = mx
+        tint, _ = LAMPS[name]; tr = nt.nodes.new("ShaderNodeBsdfTransparent"); tr.inputs[0].default_value = lin(tint)
+        if name == "glass_side": n.put(tr.inputs[0], n.mix(n.ramp(n.math("FRACT", n.math("MULTIPLY", rnd, 17.3)), 0.25, 0.75), lin("#8b9691"), lin("#39413f")))      # clear glass on some cars, dark film on others
+        gl = nt.nodes.new("ShaderNodeBsdfAnisotropic"); fr = nt.nodes.new("ShaderNodeFresnel"); fr.inputs["IOR"].default_value = 1.62
+        g = grime(0.10, 0.12) if name.startswith("glass") else 0.0; n.put(gl.inputs["Roughness"], 0.015)
+        if name.startswith("glass"): way = nt.nodes.new("ShaderNodeSeparateXYZ"); n.put(way.inputs[0], nt.nodes.new("ShaderNodeTexCoord").outputs["Normal"]); back = n.math("MULTIPLY", n.ramp(way.outputs[1], 0.35, 0.8), n.ramp(n.noise(obj, 7.0, 5.0), 0.25, 0.8, 0.05, 0.26)); g = n.math("ADD", g, n.math("MULTIPLY", back, n.ramp(rnd, 0.1, 0.9)), clamp=True); n.put(gl.inputs["Roughness"], n.ramp(g, 0.0, 0.3, 0.012, 0.18, False)); peel(gl.inputs["Normal"], 0.35)
+        mx = nt.nodes.new("ShaderNodeMixShader"); n.put(mx.inputs[0], fr.outputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(gl.outputs[0], mx.inputs[2]); last = mx
         if name in ("lens_red", "lens_amber", "globe"):
             df = nt.nodes.new("ShaderNodeBsdfDiffuse"); df.inputs[0].default_value = tuple(c * 0.55 for c in lin(tint)[:3]) + (1,); m2 = nt.nodes.new("ShaderNodeMixShader"); m2.inputs[0].default_value = 0.62 if name == "globe" else 0.30; nt.links.new(tr.outputs[0], m2.inputs[1]); nt.links.new(df.outputs[0], m2.inputs[2]); nt.links.new(m2.outputs[0], mx.inputs[1])
         if name.startswith("glass"):
@@ -1576,9 +1586,9 @@ def slim(M, target):
 
 
 # variants of the two-wheelers: paint and equipment
-SCOOTERS = [dict(paint="white", rim="orange_rim", stripe="red_plastic", box=True, helmet="bar", steer=20), dict(paint="black", rim="black_steel", accent="gloss", steer=28), dict(paint="blue", rim="black_steel", stripe="white_plastic", steer=16, spokes="six"), dict(paint="red", rim="black_steel", stripe="gloss", steer=30),
-            dict(paint="grey", rim="gold", accent="gloss", box=True, steer=24), dict(paint="black", rim="alloy", stripe="red_plastic", helmet="seat", helmet_mat="gloss", steer=26, spokes="ten"), dict(paint="silver", rim="black_steel", stripe="blue_plastic", steer=18)]
-UNDERBONES = [dict(paint="red", stripe="white_plastic", coil="gold", steer=26), dict(paint="black", stripe="red_plastic", rim="black_steel", spokes="ten", dark=True, coil="red_plastic", steer=22), dict(paint="blue", stripe="white_plastic", rim="alloy", spokes="five", steer=28, box=True), dict(paint="black", rim="gold", spokes="wire", dark=True, helmet="seat", helmet_mat="red_plastic", steer=18, disc=True)]
+SCOOTERS = [dict(paint="white", rim="orange_rim", stripe="grey_plastic", box=True, helmet="bar", steer=24, lean=8), dict(paint="black", rim="black_steel", accent="gloss", steer=33, lean=10), dict(paint="blue", rim="black_steel", stripe="white_plastic", steer=12, spokes="six", lean=7), dict(paint="darkred", rim="black_steel", stripe="gloss", steer=36, lean=9),
+            dict(paint="grey", rim="gold", accent="gloss", box=True, steer=20, lean=11), dict(paint="beige", rim="alloy", stripe="grey_plastic", helmet="seat", helmet_mat="gloss", steer=28, spokes="ten", lean=8), dict(paint="silver", rim="black_steel", stripe="blue_plastic", steer=-14, lean=10)]
+UNDERBONES = [dict(paint="darkblue", stripe="white_plastic", coil="gold", steer=30, lean=9), dict(paint="black", stripe="red_plastic", rim="black_steel", spokes="ten", dark=True, coil="red_plastic", steer=18, lean=11), dict(paint="green", stripe="white_plastic", rim="alloy", spokes="five", steer=34, box=True, lean=8), dict(paint="grey", rim="gold", spokes="wire", dark=True, helmet="seat", helmet_mat="red_plastic", steer=22, disc=True, lean=10)]
 HEAVY = dict(truck=truck, bus=bus, jeepney=jeepney)
 BIKES = dict(tricycle=(lambda v: tricycle(), [dict(paint="blue"), dict(paint="red")], 2.30, 1.20), scooter=(scooter, SCOOTERS, 1.86, 0.95), underbone=(underbone, UNDERBONES, 1.90, 0.95), bicycle=(bicycle, [dict(paint="blue"), dict(paint="red")], 1.72, 0.86))
 _built = {}
@@ -1593,8 +1603,33 @@ def build(kind, variant=0):
     return _built[key]
 
 
+def things(car, i):
+    """What owners leave in and on a car: the campus pass on the windscreen of all, a folding sun shade behind it (1), or stickers on the rear window and a toy on the dashboard (2)."""
+    M, c = Model(), car.c; W = np.array([q[:2] for q in c["windshield"] if q[0] > 0]); z0, z1 = W[:, 1].min() + 0.05, W[:, 1].max() - 0.05; edge = lambda z: float(np.interp(z, *zip(*sorted((float(b), float(a)) for a, b in W))))
+
+    def label(mat, x, z, w, h, front=True, out=-0.004):
+        q = []
+        for u, v in ((-w, -h), (w, -h), (w, h), (-w, h)): p, n = car.on((x + u / 2, -0.6 if front else c["L"] + 0.6, z + v / 2), (0, 1 if front else -1, 0)); q.append(p + n * out)
+        M.flat(mat, [q])
+
+    label("sticker_a", -edge(z0 + 0.06) + 0.16, z0 + 0.07, 0.075, 0.055); label("sticker_b", -edge(z0 + 0.06) + 0.16, z0 + 0.075, 0.05, 0.018, out=-0.002)
+    if i == 1:
+        rows = []
+        for t in np.linspace(0, 1, 9):
+            z = z0 + 0.02 + (z1 - z0 - 0.06) * t; e = edge(z) - 0.11; row = []
+            for k, u in enumerate(np.linspace(-1, 1, 25)): p, n = car.on((u * e, -0.6, z), (0, 1, 0)); row.append(p - n * (0.045 + 0.022 * (k % 2)))
+            rows.append(row)
+        M.loft("foil", rows, caps=False, closed=False)
+    if i == 2:
+        dash = np.array((-0.28, c["dash"] + 0.10, c.get("belt", c["H"] * 0.66) + 0.045)); M.lathe("toy", [(0, 0.0), (0.045, 0.01), (0.05, 0.05), (0.03, 0.08), (0.042, 0.11), (0.0, 0.15)], dash, (0, 0, 1), 12)
+        if "rear_glass" in c:
+            R = np.array([q[:2] for q in c["rear_glass"] if q[0] > 0]); zb = R[:, 1].min() + 0.10; x = float(R[:, 0].max()) - 0.20
+            for m, a, b, w, h in (("sticker_b", x, zb, 0.11, 0.07), ("red_plastic", x - 0.16, zb - 0.01, 0.07, 0.07), ("sticker_a", -x, zb, 0.09, 0.05)): label(m, a, b, w, h, False, 0.003)
+    return M
+
+
 def model(kind, paint="white", variant=0):
-    """Blender objects of one vehicle, standing on its origin. Copies in other colours share all meshes except the painted one."""
+    """Blender objects of one vehicle, standing on its origin. Copies in other colours share all meshes except the painted one. `variant` of a car: what lies in it, see things()."""
     body, *wheels = build(kind, variant); M = body[1]; mid = BIKES[kind][3] if kind in BIKES else M.length / 2; v = str(variant) if kind in BIKES else ""
     if kind in BIKES: paint = BIKES[kind][1][variant % len(BIKES[kind][1])]["paint"]
     mats = lambda n: surface("paint_" + paint if n == "paint" else n); out = []
@@ -1605,6 +1640,10 @@ def model(kind, paint="white", variant=0):
             if not S.parts: continue
             me = S.mesh(name, mats, (0, mid, 0))
         out.append(bpy.data.objects.new(name, me))
+    if kind in CARS:
+        name = f"{kind}_things{variant}"; me = bpy.data.meshes.get(name)
+        if me is None and (T := things(M, variant)).parts: me = T.mesh(name, mats, (0, mid, 0))
+        if me: out.append(bpy.data.objects.new(name, me))
     for name, w, s, a, track, r in wheels:
         me = bpy.data.meshes.get(kind + "_wheel") or w.mesh(kind + "_wheel", mats); o = bpy.data.objects.new(f"{kind}_{name}", me); o.location = (s * track, a - M.length / 2, r); o.rotation_euler = (0.7 * a + s, 0, 0 if s > 0 else math.pi); out.append(o)
     return out
