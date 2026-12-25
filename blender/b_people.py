@@ -121,7 +121,7 @@ STILLS = {
     "student_m_walk": [[M1], [M2], [M3], [M5], [M4]],
     "student_phone": [[("f4", "Idle", .30)], [("m5", "Idle", .60)]],
     "student_umbrella": [[F5], [("f5", "Idle", .50)]],
-    "student_sit": [[("m4", "Sit", .20)], [("f1", "Sit", .60)], [("m3", "Sit", .75)]],
+    "student_sit": [[("m4", "Sit", .20)]],
     "pair_talking": [
         [("f1", "Talk", .06, -.44, 0, 68), ("f3", "Idle", .40, .44, -.04, -74)], [("m1", "Talk", .10, -.46, 0, 72), ("m4", "Idle", .80, .46, .05, -66)],
         [("f2", "Talk", .12, .42, 0, -70), ("m3", "Idle", .60, -.48, -.02, 78)], [("m1", "Idle", .20, -.52, .0, 60), ("f1", "Idle", .15, .36, -.10, -62), ("m2", "Idle", .45, .02, .62, 4)],
@@ -142,7 +142,7 @@ S_, N_, E_, W_ = 0.0, math.pi, math.pi / 2, -math.pi / 2      # directions to fa
 PLACES = [
     # entrance of the Main Building: road, steps, terrace, lobby. The fourth number is the height of a step above the road
     ("group_walk", -2.2, 14.6, N_ + .15), ("group_walk", 3.6, 16.4, N_ - .25), ("pair_talking", 7.9, 14.0, -.5), ("pair_talking", -8.6, 13.7, .6), ("student_m_walk", .9, 13.2, N_), ("student_f_walk", -4.6, 16.2, N_ + .4), ("student_umbrella", 11.6, 14.3, W_ + .2), ("student_phone", -6.9, 12.5, .4),
-    ("student_f_walk", 1.9, 11.09, N_, .83), ("student_m_walk", -2.7, 9.05, S_, 1.70), ("student_sit", 5.35, 8.78, .1, 1.48), ("student_sit", 4.45, 8.78, -.15, 1.48), ("student_phone", -5.3, 10.35, .5, 1.05),
+    ("student_f_walk", 1.9, 11.09, N_, .83), ("student_m_walk", -2.7, 9.05, S_, 1.70), ("student_sit", 5.35, 8.78, .1, 1.48), ("student_phone", -5.3, 10.35, .5, 1.05),
     ("pair_talking", -3.7, 5.6, .3, 1.92), ("pair_talking", 3.9, 5.0, -.6, 1.92), ("student_f_stand", -5.1, 7.7, .4, 1.92), ("student_m_stand", 5.3, 7.2, -.5, 1.92), ("group_walk", .4, 4.3, N_, 1.92), ("student_m_walk", -1.3, -1.6, S_, 2.40), ("student_f_walk", 1.5, -3.4, N_, 2.40),
     # upper road and its two kerbed walks
     ("student_f_walk", -14.5, 12.2, W_), ("student_m_walk", 19.0, 12.1, E_), ("student_m_walk", 27.5, 12.2, W_), ("student_umbrella", 41.0, 12.2, E_), ("group_walk", 24.0, 20.0, W_), ("student_f_walk", 52.0, 12.2, W_), ("student_m_walk", 60.0, 20.7, E_),
@@ -161,5 +161,5 @@ PLACES = [
 
 
 def build(K, D):
-    """About 110 people in 77 places: densest at the entrance, on the covered walk and at the canteen, as in the photographs."""
+    """About 110 people in 76 places: densest at the entrance, on the covered walk and at the canteen, as in the photographs."""
     for kind, x, z, yaw, *y in PLACES: D.put(kind, x, z, yaw, 1.0, *y)

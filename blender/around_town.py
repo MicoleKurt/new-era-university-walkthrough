@@ -151,10 +151,11 @@ class Town:
             if lod == 2: self.wall(ks[0], a, b, foot if cover <= 0 else cover, H, ta, tb, 0.0); continue
             plain = lod == 1 and dist > 150                       # one piece of wall over all floors
             if plain: self.wall(ks[0], a, b, foot if cover <= 0 else cover, H, ta, tb, 0.0)
+            signs = []                                            # a sign may reach up to the next floor
             for j in range(s):
                 v0, v1 = H * j / s, H * (j + 1) / s
                 if v1 <= cover + 0.05: continue
-                lo = -0.1 if j == 0 and cover <= 0 else max(v0, cover); holes = []
+                lo = -0.1 if j == 0 and cover <= 0 else max(v0, cover); holes = [*signs]
                 def wall(): plain or self.wall(ks[j], a, b, foot if j == 0 and cover <= 0 else lo, v1, ta if j == s - 1 else None, tb if j == s - 1 else None, 0.0 if j == 0 else (lo - v0) / (v1 - v0) * 0.9, holes if lod == 0 else ())
                 if l < 1.7 or lo > v0 + 0.6 or (lod and back > 0.1): wall(); continue
                 step = 3.4 if big else r.uniform(2.2, 3.1) if lod == 0 else r.uniform(2.9, 4.2) if dist < 160 else r.uniform(3.8, 5.4); c_ = max(1, int(l / step)); fh = v1 - v0
@@ -162,7 +163,7 @@ class Town:
                     u = l * (t + 0.5) / c_ + (0 if big else r.uniform(-0.25, 0.25))
                     if j == 0 and i == door and t == c_ // 2:
                         w = min(l - 0.4, 2.7); g_ = ground; out = 0.05 if lod else 0.0          # flush where the wall is left open
-                        if shop is not None and l > 2.6: m_ = min(max(u, min(l, 3.6) / 2), l - min(l, 3.6) / 2); u = min(max(u, w / 2 + 0.1), l - w / 2 - 0.1); sign = min(g_ + 3.25, min(ta, tb) - 0.06 if s == 1 else 99.0); tall = min(0.8, sign - g_ - 2.05); holes += [(u - w / 2, u + w / 2, g_ + 0.02, min(g_ + 2.32, sign - tall - 0.06)), (m_ - min(l, 3.6) / 2, m_ + min(l, 3.6) / 2, sign - tall, sign)]; n_ = self.shops.get(shop, 0); self.shops[shop] = n_ + 1; self.opening(40 + FRONT[shop][n_ % len(FRONT[shop])], a, b, u, min(l - 0.4, 2.7), ground + 0.02, min(ground + 2.32, sign - tall - 0.06), out); self.opening(48 + shop, a, b, min(max(u, min(l, 3.6) / 2), l - min(l, 3.6) / 2), min(l, 3.6), sign - tall, sign, 0.12); self.edges(a, b, min(max(u, min(l, 3.6) / 2), l - min(l, 3.6) / 2), min(l, 3.6), sign - tall, sign, 0.12)
+                        if shop is not None and l > 2.6: m_ = min(max(u, min(l, 3.6) / 2), l - min(l, 3.6) / 2); u = min(max(u, w / 2 + 0.1), l - w / 2 - 0.1); sign = min(g_ + 3.25, min(ta, tb) - 0.06 if s == 1 else 99.0); tall = min(0.8, sign - g_ - 2.05); holes += [(u - w / 2, u + w / 2, g_ + 0.02, min(g_ + 2.32, sign - tall - 0.06)), (m_ - min(l, 3.6) / 2, m_ + min(l, 3.6) / 2, sign - tall, sign)]; signs = holes[-1:]; n_ = self.shops.get(shop, 0); self.shops[shop] = n_ + 1; self.opening(40 + FRONT[shop][n_ % len(FRONT[shop])], a, b, u, min(l - 0.4, 2.7), ground + 0.02, min(ground + 2.32, sign - tall - 0.06), out); self.opening(48 + shop, a, b, min(max(u, min(l, 3.6) / 2), l - min(l, 3.6) / 2), min(l, 3.6), sign - tall, sign, 0.12); self.edges(a, b, min(max(u, min(l, 3.6) / 2), l - min(l, 3.6) / 2), min(l, 3.6), sign - tall, sign, 0.12)
                         elif r.random() < 0.12 and l > 3: u = min(max(u, 1.3), l - 1.3); holes += [(u - 1.2, u + 1.2, g_, g_ + 2.3)]; self.opening(int(r.choice([40, 43, 46])), a, b, u, 2.4, ground, ground + 2.3, out)
                         else: holes += [(u - 0.475, u + 0.475, g_, g_ + 2.05)]; self.opening(32 + int(r.integers(8)), a, b, u, 0.95, ground, ground + 2.05, out)
                         continue
@@ -326,12 +327,29 @@ def lanes(K, poly, tree, d, walkable):
     # paved ground round the dormitories in the east, trodden earth behind the shops on the avenue, forecourts in the west
     paved = unary_union([box(101.5, 101, 177, 183.4), box(56, 141, 101.5, 183.4), box(98.4, 68, 178, 96)]).difference(ext).difference(road); earth = Polygon([(-114, 186.4), (-106, 165), (-90, 140), (-60, 141), (-34, 143), (-14, 142), (-12.4, 186.4)]).difference(ext)
     town = unary_union([p.buffer(6.5, 1, join_style=2) for p in poly if p.distance(walkable) < 330]).buffer(3, 1).buffer(-3, 1).simplify(2.0).difference(unary_union([quarter, ext, road, paved, earth])).difference(box(-347, -242, 172, 217))
+    # Nothing lies under the houses. Near the campus the slope step cuts the surface finely; farther out it is a mesh of its own, as coarse as the slope allows.
+    solid = unary_union([p.buffer(-0.2, join_style=2) for p in poly if p.distance(walkable) < 345]); near = walkable.buffer(60, 4).simplify(1.0); shapely.prepare(near); far = "around_yards"
+
+    def piece(mat, q, x, z, size):
+        """One square of the far mesh, divided until it is flat to within 5 cm."""
+        q = q.intersection(box(x, z, x + size, z + size))
+        if q.is_empty or q.area < 0.4: return
+        if size > 7:
+            X, Z = np.meshgrid(np.linspace(x, x + size, max(3, int(size / 4) + 1)), np.linspace(z, z + size, max(3, int(size / 4) + 1))); h = terrain.ground(X.ravel(), Z.ravel()); A = np.c_[X.ravel() - x, Z.ravel() - z, np.ones(X.size)]; k, *_ = np.linalg.lstsq(A, h, rcond=None)
+            if np.abs(A @ k - h).max() > 0.05: [piece(mat, q, x + i * size / 2, z + j * size / 2, size / 2) for i in (0, 1) for j in (0, 1)]; return
+        K.group = far; K.flat(mat, q.simplify(0.2), lambda x, z: P.ground(x, z) + 0.16)
+
     for g, mat, step in ((town, "ar_yard", 48.0), (yard, "ar_yard", 24.0), (paved, "ar_yard", 24.0), (earth, "ar_earth", 24.0), (road, "ar_lane", 24.0)):
-        x0, z0, x1, z1 = g.bounds
+        g = g.difference(solid); x0, z0, x1, z1 = g.bounds
         for i in range(int((x1 - x0) // step) + 1):
             for j in range(int((z1 - z0) // step) + 1):
                 q = g.intersection(box(x0 + i * step, z0 + j * step, x0 + (i + 1) * step, z0 + (j + 1) * step))
-                if not q.is_empty: K.flat(mat, q.simplify(0.4), y)
+                if q.is_empty: continue
+                a, b = q.intersection(near), q.difference(near)
+                if a.area > 0.4: K.group = "ground_around"; K.flat(mat, a.simplify(0.25), y)
+                if b.area > 0.4: piece(mat, b, x0 + i * step, z0 + j * step, step)
+    for (g, _), (V, *_) in K.parts.items():                                   # the far mesh follows the ground, not the level areas of buildings
+        if g == far: v = np.array(V); v[:, 1] += terrain.ground(v[:, 0], v[:, 2]) - terrain.building(v[:, 0], v[:, 2]); V[:] = [tuple(p) for p in v.tolist()]
 
 
 LEAVES = ("ar_canopy", "ar_canopy_b", "ar_canopy_c")

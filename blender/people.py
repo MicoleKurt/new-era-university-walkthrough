@@ -106,11 +106,11 @@ SEAT = .44                                                  # height of the benc
 
 
 def sitting(p, T, seed, hold=None):
-    """On a bench without a back: feet on the ground, forearms on the thighs, breath and small looks."""
-    r = p.rig; n = np.random.default_rng(seed + 60).uniform(-1, 1, 12); hold = hold or {}; hip, knee, ank = (r.bn[f"{x}.L"][0] for x in ("upperleg01", "lowerleg01", "foot")); thigh = np.linalg.norm(knee - hip); z = SEAT + (.082 if p.sex == "f" else .088)
+    """On a bench without a back: feet on the ground, forearms on the thighs, breath and small looks. For men only: pleats that are pressed between thighs and seat do not come to rest."""
+    r = p.rig; n = np.random.default_rng(seed + 60).uniform(-1, 1, 12); hold = hold or {}; hip, knee, ank = (r.bn[f"{x}.L"][0] for x in ("upperleg01", "lowerleg01", "foot")); thigh = np.linalg.norm(knee - hip); z = SEAT + .092
     def f(ph):
         br = Sn(ph * 2); look = 5 * n[0] + 5 * Sn(ph + n[1]); P = Poser(r, (0, 0, z - hip[2])); P.trunk(hips=(-10, 0, 2 * n[2]), bend=(17 - .5 * br, 2 * n[3], 0), chest=(6 - .8 * br, 0, 2 * n[4]), neck=(2, 0, look * .5), head=(2 * n[5], 2 * n[6], look * .6))
-        for sd, sg in (("L", 1), ("R", -1)): P.leg(sd, (sg * (.10 if p.sex == "f" else .135), hip[1] - thigh * .97 + (.05 * sg * n[7]), ank[2] + p.shoe), yaw=8, knee_out=2 if p.sex == "f" else 7)
+        for sd, sg in (("L", 1), ("R", -1)): P.leg(sd, (sg * .135, hip[1] - thigh * .97 + (.05 * sg * n[7]), ank[2] + p.shoe), yaw=8, knee_out=7)
         for sd, sg in (("L", 1), ("R", -1)):
             P.shoulder(sd, up=-3 + .5 * br, fwd=5)
             if sd in hold: hold[sd](P, ph)
@@ -119,9 +119,12 @@ def sitting(p, T, seed, hold=None):
     return f
 
 
-def bench(D, z0, z1):
-    """Seat between the heights z0 and z1 during one step; it ends short of the hollow of the knees."""
-    r = D.p.rig; y0 = r.bn["upperleg01.L"][0][1] - np.linalg.norm(r.bn["lowerleg01.L"][0] - r.bn["upperleg01.L"][0]) * .62; x, y = np.meshgrid(np.linspace(-.40, .40, 17), np.linspace(y0, y0 + .60, 13)); i = np.arange(x.size).reshape(x.shape); a, b, c, d = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel(); at = lambda z: np.stack([x.ravel(), y.ravel(), np.full(x.size, z)], 1); D.slab = (at(z0), at(z1), np.r_[np.stack([a, b, c], 1), np.stack([a, c, d], 1)])
+def bench(D, P, k0, k1):
+    """The seat during one step from k0 to k1 of sitting down: it comes along behind the thighs, so that the cloth lies flat between both as it does when people sit."""
+    r = D.p.rig; m, n = 17, 15
+    def at(k):
+        G = r.fk(B.blend(P.L, k) if k < 1 else P.L, P.root * k); H, N = (sum(r.at(G, f"{b}.{sd}") for sd in "LR") / 2 for b in ("upperleg01", "lowerleg01")); l = np.linalg.norm(N - H); u = (N - H) / l; x, q = np.meshgrid(np.linspace(-.40, .40, m), np.linspace(-.05 - .17 * k, .78 * l, n)); return H + u * q.reshape(-1, 1) + V(0, -u[2], u[1]) * (.190 - .088 * float(ss(.1, 1, k))) + V(1, 0, 0) * x.reshape(-1, 1)
+    i = np.arange(n * m).reshape(n, m); a, b, c, d = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel(); D.slab = (at(k0), at(k1), np.r_[np.stack([a, c, b], 1), np.stack([a, d, c], 1)])
 
 
 def blink(t, at, dur=.20):
@@ -167,10 +170,11 @@ def dress(kind, log=print):
 def record(D, clip):
     """Runs a clip through the cloth and returns its moments, closed into a loop, and its length in seconds."""
     T, pose, rate, face, bounce = script(D.kind, clip, D.p); D.face = {k: D.p.target(f"expression/units/asian/{k}") for k in face}; n = int(round(T * rate)); sub = 3 if clip == "Walk" else max(1, int(round(48 / rate))); fps = rate * sub; t0 = time.time(); D.rewind(); fr = D.C.frame; D.C.frame = partial(fr, fps=fps); first = pose(0.0); lead = 2 if clip == "Walk" else 0; pre = n if clip == "Walk" else int(n * .30)
-    for i in range(48): k = (i + 1) / 48; D.step(pose((-pre - 1) / n % 1 if clip != "Walk" else 0.0), k * k * (3 - 2 * k))
-    if clip == "Sit":                                       # the seat comes up from below and folds the back of the skirt under the thighs
-        for i in range(60): z = lambda j: .06 + (SEAT - .06) * float(ss(0, 50, j)); bench(D, z(i), z(i + 1)); D.step(pose((-pre - 1) / n % 1), damp=.992)
-        bench(D, SEAT, SEAT)
+    go = lambda i: (lambda k: k * k * (3 - 2 * k))(i / 48); start = pose((-pre - 1) / n % 1 if clip != "Walk" else 0.0)
+    for i in range(48):
+        if clip == "Sit": bench(D, start, go(i), go(i + 1))
+        D.step(start, go(i + 1))
+    if clip == "Sit": bench(D, start, 1, 1)
     for i in range(20 if clip != "Walk" else 0): D.step(pose((-pre - 1) / n % 1), damp=.992)
     X, Gs = {}, {}
     for i in range(-pre - lead * n if clip == "Walk" else -pre, n):
