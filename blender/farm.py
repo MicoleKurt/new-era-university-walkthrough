@@ -6,7 +6,7 @@
     python blender/farm.py web DIR              # builds the files of the web page with the light traced by other jobs
     python blender/farm.py collect DIR          # sorts finished parts, joins the film
 
-render.json: {"views": ["--mods|all|--cam|name x y z tx ty tz fov|--slopes"], "stills": ["main", ...] or "all", "stills_spp": 64, "stills_quick": false, "film": ["gate", ...] or "all", "film_spp": 28, "chunk": 36,
+render.json: {"views": ["--mods|all|--cam|name x y z tx ty tz fov|--slopes"], "stills": ["main", ...] or "all", "stills_spp": 64, "stills_quick": false, "film": ["gate", ...] or "all", "film_spp": 20, "chunk": 36,
               "web": true, "light_quality": 1.0, "light_scale": 1.0}
 """
 import glob
@@ -24,6 +24,7 @@ sys.path.insert(0, HERE)
 
 def plan():
     want = json.load(open(os.path.join(HERE, "render.json"))); jobs = [dict(name=f"view-{i}", run=["shot.py", *(v if isinstance(v, list) else v.split("|")), "--out", os.path.join(OUT, want.get("folders", {}).get(str(i), ""))]) for i, v in enumerate(want.get("views", []))]
+    jobs += [dict(name=j["name"], run=[*j["run"], "--out", OUT]) for j in want.get("extra", [])]
     pick = lambda key, names: names if want.get(key) == "all" else [n for n in names if n in (want.get(key) or [])]
     index = json.load(open(os.path.join(HERE, "farm_index.json")))      # names are kept here, so that planning needs no Blender
     if want.get("web"): jobs += [dict(name=f"light-{g}", run=["campus.py", "--trace", g, "--raw", os.path.join(OUT, "light"), *fineness(want)]) for g in index["light"]]
@@ -31,7 +32,7 @@ def plan():
     for s in (",".join(names[i : i + size]) for i in range(0, len(names), size)): jobs.append(dict(name="still-" + s.replace(",", "-"), run=["stills.py", "--stops", s, "--spp", str(want.get("stills_spp", 64)), "--out", OUT, *(["--quick", "--front"] if want.get("stills_quick") else [])]))
     step = want.get("chunk", 36)
     for s in pick("film", list(index["film"])):
-        for a in range(0, index["film"][s], step): jobs.append(dict(name=f"film-{s}-{a:04d}", run=["film.py", "--shot", s, "--frames", f"{a}:{min(a + step, index['film'][s])}", "--spp", str(want.get("film_spp", 28)), "--out", OUT]))
+        for a in range(0, index["film"][s], step): jobs.append(dict(name=f"film-{s}-{a:04d}", run=["film.py", "--shot", s, "--frames", f"{a}:{min(a + step, index['film'][s])}", "--spp", str(want.get("film_spp", 20)), "--out", OUT]))
     return jobs
 
 
@@ -51,7 +52,7 @@ def index():
     """Writes the names of everything that can be rendered."""
     import bpy  # must come first, it provides the modules that bake.py needs
     import bake, campus, film, places
-    data = dict(stills=[s["id"] for s in places.stops()], film={n: s["seconds"] * film.FPS for n, s in film.shots().items()}, light=[*campus.MAPS, "ground", *bake.CHUNKS])
+    data = dict(stills=[s["id"] for s in places.stops()], film={n: int(s["seconds"] * film.FPS) for n, s in film.shots().items()}, light=[*campus.MAPS, "ground", *bake.CHUNKS])
     json.dump(data, open(os.path.join(HERE, "farm_index.json"), "w"), indent=1)
 
 
@@ -67,7 +68,7 @@ def collect(parts):
         for f in glob.glob(os.path.join(os.path.dirname(mark), "**", "*.*"), recursive=True):
             sub = os.path.relpath(f, os.path.dirname(mark))
             if os.path.isfile(f) and f != mark and sub.split(os.sep)[0] not in ("web", "light"): os.makedirs(os.path.dirname(os.path.join(OUT, sub)), exist_ok=True); shutil.copy(f, os.path.join(OUT, sub))
-    for d in glob.glob(os.path.join(parts, "**", "web"), recursive=True): shutil.copytree(d, os.path.join(OUT, "web"), dirs_exist_ok=True)
+    for d in (d for d in glob.glob(os.path.join(parts, "**", "web"), recursive=True) if os.path.isdir(os.path.join(d, "models"))): shutil.copytree(d, os.path.join(OUT, "web"), dirs_exist_ok=True)
     frames = sorted(glob.glob(os.path.join(OUT, "*_[0-9][0-9][0-9][0-9].jpg"))); order = list(json.load(open(os.path.join(HERE, "farm_index.json")))["film"])
     if frames:
         rows = [f for s in order for f in frames if os.path.basename(f).rsplit("_", 1)[0] == s]; lst = os.path.join(OUT, "frames.txt")

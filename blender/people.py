@@ -30,27 +30,43 @@ VERSION = hashlib.sha1(b"".join(open(os.path.join(HERE, f), "rb").read() for f i
 # Faces are mixtures of MakeHuman's morphs chosen by eye for this cast; they follow no real person.
 # race: shares of asian, caucasian and african features. face: further morphs. tone: colour of the cheek in neutral light.
 CAST = {
-    "f1": dict(sex="f", height=1.58, race=(.56, .26, .18), age=23, weight=.46, muscle=.40, tone="#c08a66", hair="long", brow=1, makeup=.45, speed=1.18, seed=1, melanin=.95, note="long straight hair, ID card",
-               face={"head/head-oval": .45, "cheek/?-cheek-volume-inflate": .20, "chin/chin-width-min": .30, "chin/chin-height-min": .15, "eyes/?-eye-size-big": .42, "eyes/?-eye-height2-max": .25, "eyes/?-eye-corner2-up": .15, "eyebrows/eyebrows-trans-vert-more": .20, "nose/nose-scale-horiz-decr": .30, "nose/nose-scale-vert-decr": .15, "nose/nose-point-up": .20, "nose/nose-hump-lesshump": .3, "mouth/mouth-lowerlip-volume-inflate": .35, "mouth/mouth-upperlip-volume-inflate": .30, "mouth/mouth-scale-horiz-decr": .10, "mouth/mouth-angles-up": .35, "head/head-age-less": .35, "forehead/forehead-scale-vert-less": .15}),
-    "m1": dict(sex="m", height=1.71, race=(.54, .26, .20), age=23, weight=.40, muscle=.46, tone="#ad7751", hair="crop", brow=4, speed=1.30, seed=2, melanin=.97, note="skin fade, ID card, watch",
+    "f1": dict(sex="f", height=1.58, race=(.56, .26, .18), age=25, weight=.46, muscle=.40, tone="#c08a66", hair="long", brow=1, makeup=.45, speed=1.18, seed=1, melanin=.95, note="long straight hair", card=False,
+               face={"head/head-oval": .55, "head/head-scale-vert-more": .12, "cheek/?-cheek-bones-out": .15, "chin/chin-width-min": .30, "chin/chin-prominent-more": .10, "eyes/?-eye-size-big": .22, "eyes/?-eye-height2-max": .15, "eyes/?-eye-corner2-up": .15, "eyebrows/eyebrows-trans-vert-more": .20, "nose/nose-scale-horiz-decr": .30, "nose/nose-scale-vert-decr": .15, "nose/nose-point-up": .20, "nose/nose-hump-lesshump": .3, "mouth/mouth-lowerlip-volume-inflate": .35, "mouth/mouth-upperlip-volume-inflate": .30, "mouth/mouth-scale-horiz-decr": .10, "mouth/mouth-angles-up": .30, "head/head-age-less": .10, "forehead/forehead-scale-vert-less": .20}),
+    "m1": dict(sex="m", height=1.71, race=(.54, .26, .20), age=25, weight=.40, muscle=.46, tone="#ad7751", hair="crop", brow=4, speed=1.30, seed=2, melanin=.97, note="skin fade, ID card, watch",
                face={"chin/chin-jaw-drop-less": .20, "chin/chin-width-max": .10, "chin/chin-prominent-more": .25, "cheek/?-cheek-bones-out": .25, "cheek/?-cheek-volume-deflate": .20, "eyes/?-eye-size-big": .22, "eyebrows/eyebrows-trans-vert-less": .15, "nose/nose-hump-lesshump": .2, "nose/nose-width1-min": .2, "nose/nose-scale-horiz-decr": .22, "nose/nose-scale-vert-decr": .10, "mouth/mouth-angles-up": .30, "mouth/mouth-scale-vert-incr": .10, "head/head-age-less": .25, "head/head-rectangular": .15, "neck/neck-scale-horiz-more": .10}),
+    "f2": dict(sex="f", height=1.55, race=(.46, .20, .34), age=25, weight=.58, muscle=.40, tone="#9b6646", hair="shoulder", brow=3, makeup=.25, speed=1.14, seed=3, melanin=.96, card=False, carry=("backpack",), bag="bag_b", strap=True, note="shoulder-length hair, blue backpack",
+               face={"head/head-round": .45, "head/head-scale-vert-more": .10, "cheek/?-cheek-volume-inflate": .15, "chin/chin-width-min": .10, "eyes/?-eye-size-big": .20, "eyebrows/eyebrows-angle-down": .15, "nose/nose-width2-max": .20, "nose/nose-scale-vert-decr": .10, "mouth/mouth-scale-horiz-incr": .20, "mouth/mouth-lowerlip-volume-inflate": .30, "mouth/mouth-upperlip-volume-inflate": .30, "mouth/mouth-angles-up": .40, "forehead/forehead-scale-vert-less": .25}),
+    "f3": dict(sex="f", height=1.63, race=(.60, .30, .10), age=26, weight=.40, muscle=.45, tone="#b57c58", hair="pony", brow=2, makeup=.35, speed=1.22, seed=5, melanin=.93, redness=.45, carry=("books",), note="ponytail, books on her arm, ID card",
+               face={"head/head-diamond": .35, "head/head-scale-vert-more": .20, "cheek/?-cheek-bones-out": .35, "chin/chin-width-min": .35, "chin/chin-prominent-more": .20, "eyes/?-eye-size-big": .15, "eyes/?-eye-corner2-up": .30, "eyebrows/eyebrows-angle-up": .20, "nose/nose-scale-horiz-decr": .35, "nose/nose-scale-vert-incr": .10, "mouth/mouth-lowerlip-volume-inflate": .20, "mouth/mouth-angles-up": .25}),
+    "f4": dict(sex="f", height=1.52, race=(.72, .18, .10), age=25, weight=.50, muscle=.38, tone="#c9966f", hair="bob", brow=7, makeup=.50, speed=1.12, seed=6, melanin=.90, redness=.5, card=False, carry=("phone",), watch=True, note="short bob, reads her phone",
+               face={"head/head-oval": .20, "head/head-round": .25, "head/head-scale-vert-more": .10, "cheek/?-cheek-volume-inflate": .08, "chin/chin-width-min": .20, "eyes/?-eye-size-big": .22, "eyes/?-eye-epicanthus-in": .20, "eyebrows/eyebrows-trans-vert-more": .25, "nose/nose-scale-vert-decr": .20, "nose/nose-point-up": .20, "nose/nose-scale-horiz-decr": .15, "mouth/mouth-scale-horiz-decr": .15, "mouth/mouth-lowerlip-volume-inflate": .35, "mouth/mouth-angles-up": .35}),
+    "f5": dict(sex="f", height=1.60, race=(.50, .22, .28), age=27, weight=.48, muscle=.42, tone="#ad7450", hair="bangs", brow=5, makeup=.30, speed=1.16, seed=8, melanin=.96, carry=("umbrella",), umbrella="umbrella_a", note="long hair with a fringe, umbrella, ID card",
+               face={"head/head-oval": .35, "head/head-rectangular": .15, "cheek/?-cheek-bones-out": .15, "chin/chin-height-max": .15, "eyes/?-eye-size-big": .10, "eyes/?-eye-height2-max": .10, "nose/nose-width1-max": .15, "nose/nose-hump-lesshump": .2, "mouth/mouth-upperlip-volume-inflate": .35, "mouth/mouth-lowerlip-volume-inflate": .25, "mouth/mouth-scale-horiz-incr": .10, "mouth/mouth-angles-up": .45}),
+    "m2": dict(sex="m", height=1.67, race=(.42, .20, .38), age=26, weight=.50, muscle=.55, tone="#8d5b3d", hair="side", brow=6, speed=1.26, seed=4, melanin=.98, card=False, carry=("backpack",), bag="bag_a", note="side parting, backpack",
+               face={"head/head-square": .30, "chin/chin-width-max": .25, "chin/chin-prominent-more": .20, "cheek/?-cheek-volume-deflate": .10, "eyes/?-eye-size-big": .15, "eyebrows/eyebrows-trans-vert-less": .25, "nose/nose-width2-max": .25, "nose/nose-scale-vert-decr": .10, "mouth/mouth-scale-horiz-incr": .20, "mouth/mouth-lowerlip-volume-inflate": .25, "mouth/mouth-angles-up": .35}),
+    "m3": dict(sex="m", height=1.74, race=(.66, .26, .08), age=24, weight=.34, muscle=.42, tone="#bd8a63", hair="curtain", brow=1, speed=1.34, seed=7, melanin=.92, redness=.45, carry=("bottle",), note="parted fringe, water bottle, ID card",
+               face={"head/head-oval": .40, "chin/chin-width-min": .15, "chin/chin-prominent-more": .15, "cheek/?-cheek-bones-out": .20, "cheek/?-cheek-volume-deflate": .25, "eyes/?-eye-corner2-up": .20, "nose/nose-scale-horiz-decr": .25, "nose/nose-scale-vert-incr": .10, "mouth/mouth-lowerlip-volume-inflate": .15, "mouth/mouth-angles-up": .30, "head/head-age-less": .10}),
+    "m4": dict(sex="m", height=1.64, race=(.50, .18, .32), age=27, weight=.64, muscle=.52, tone="#9a6846", hair="short", brow=9, speed=1.20, seed=10, melanin=.98, watch=False, glasses=True, build={}, note="cropped hair, glasses, ID card",
+               face={"head/head-round": .40, "head/head-fat": .15, "chin/chin-width-max": .15, "cheek/?-cheek-volume-inflate": .15, "eyes/?-eye-size-big": .10, "eyebrows/eyebrows-angle-down": .10, "nose/nose-width2-max": .20, "nose/nose-volume-potato": .15, "mouth/mouth-lowerlip-volume-inflate": .20, "mouth/mouth-angles-up": .45}),
+    "m5": dict(sex="m", height=1.77, race=(.48, .38, .14), age=25, weight=.42, muscle=.58, tone="#b27d57", hair="quiff", brow=12, speed=1.32, seed=9, melanin=.95, card=False, carry=("backpack", "phone"), bag="bag_black", note="hair brushed up, black backpack, phone",
+               face={"head/head-rectangular": .30, "chin/chin-width-max": .15, "chin/chin-prominent-more": .35, "chin/chin-height-max": .10, "cheek/?-cheek-bones-out": .30, "cheek/?-cheek-volume-deflate": .20, "eyebrows/eyebrows-trans-vert-less": .25, "nose/nose-scale-vert-incr": .15, "nose/nose-scale-horiz-decr": .20, "mouth/mouth-scale-horiz-incr": .10, "mouth/mouth-angles-up": .25}),
 }
 SLIM = {"torso/torso-scale-horiz-decr": .22, "measure/measure-shoulder-decrease": .25}
 
 
 def person(kind):
-    c = CAST[kind]; d = dict(SLIM if c["sex"] == "m" else {}); d.update(c["face"]); d.update({f"expression/units/asian/{k}": w for k, w in c.get("smile", {"mouth-corner-puller": .16}).items()})
+    c = CAST[kind]; d = dict(c.get("build", SLIM) if c["sex"] == "m" else {}); d.update(c["face"]); d.update({f"expression/units/asian/{k}": w for k, w in c.get("smile", {"mouth-corner-puller": .16}).items()})
     return Person(c["sex"], c["height"], dict(zip(("asian", "caucasian", "african"), c["race"])), detail=d, age=c["age"], weight=c["weight"], muscle=c["muscle"], prop=c.get("prop", .45), cup=0.0)
 
 
 # ---- hair that hangs
 def long_hair(p, style, rng):
-    s = L.Scalp(p); G, on, _ = L.guides_f(s, style, rng); n, k = G.shape[:2]; tail = L.STYLES[style].get("tie")
+    s = L.Scalp(p); M, T_ = p.dummy(); b = M @ p.v; low = b[:, 2] < s.E[2] - .10; G, on, _ = L.guides_f(s, style, rng, body=(b[low], K.vnormals(b, T_)[low])); n, k = G.shape[:2]; tail = L.STYLES[style].get("tie")
     if tail:                                                # a tied tail hangs from the ribbon, its root ring is held by the head
         T = s.E + V(0, tail[0] + .012, tail[1]); m = 40; a = rng.random(m) * 2 * np.pi; r = .011 * np.sqrt(rng.random(m)); u = np.linspace(0, 1, 18); ln = L.STYLES[style]["length"]; H = np.zeros((m, 18, 3)); fan = 1 + 1.5 * np.sin(np.pi * np.minimum(u * 1.3, 1)); H[:, :, 0] = T[0] + (r * np.cos(a))[:, None] * fan; H[:, :, 2] = T[2] + (r * np.sin(a))[:, None] * (1 - u) + .018 * np.sin(np.pi * np.minimum(u * 3, 1)) - ln * np.maximum(u - .08, 0); H[:, :, 1] = T[1] + .040 * np.sin(np.pi / 2 * np.minimum(u * 5, 1)) + (r * np.sin(a))[:, None] * fan * .6; hang, first = H, np.full(m, 2)
     else: hang, first = G, on
     def add(D):
-        c = D.C; h, q = hang.shape[:2]; o = c.points("hair", hang.reshape(-1, 3), np.stack([np.repeat(np.arange(h) * 9., q), np.tile(np.arange(q) * 9., h)], 1), 0, 9.0, 1.6e-5, .0045); i = o + (np.arange(h)[:, None] * q + np.arange(q - 1)[None]).ravel(); l = np.linalg.norm(hang[:, 1:] - hang[:, :-1], axis=2).ravel(); c.E += [(int(a), int(a) + 1) for a in i]; c.L += l.tolist(); c.Ea += [1e-9] * len(i)
+        c = D.C; h, q = hang.shape[:2]; o = c.points("hair", hang.reshape(-1, 3), np.stack([np.repeat(np.arange(h) * 9., q), np.tile(np.arange(q) * 9., h)], 1), 0, 9.0, 4e-6, .0045); i = o + (np.arange(h)[:, None] * q + np.arange(q - 1)[None]).ravel(); l = np.linalg.norm(hang[:, 1:] - hang[:, :-1], axis=2).ravel(); c.E += [(int(a), int(a) + 1) for a in i]; c.L += l.tolist(); c.Ea += [1e-9] * len(i)
         for a in range(h):
             for b in range(max(0, first[a] - 2), q - 2): c.link(o + a * q + b, o + a * q + b + 2, np.linalg.norm(hang[a, b + 2] - hang[a, b]), 1.2e-3)
         for b in range(4, q, 2):                            # neighbours drift apart only slowly, so the hair moves in sheets
@@ -114,7 +130,7 @@ class Moment:
 def dress(kind, log=print):
     """Person with uniform, shoes and hanging hair, sewn in the rest pose."""
     c = CAST[kind]; p = person(kind); F = c["sex"] == "f"; rng = np.random.default_rng(c["seed"]); t = time.time()
-    if F: fl = L.flats_f(p); p.shoe = .0095; shoes = fl[:6]; hide = fl[6]; G = [("skirt", partial(K.skirt, pleats=c.get("pleats", 8), kind=c.get("pleat", "box")), 0, {}), ("blouse", partial(K.shirt, collar="flat", long=.44 + .02 * (c["height"] - 1.5) * 10, sleeve=.265, collar_h=.064, neck_d=.072, slit=.02, ease=.15, flare=.010, sleeve_w=.72), 1, {})]
+    if F: fl = L.flats_f(p); p.shoe = .0095; shoes = fl[:6]; hide = fl[6]; G = [("skirt", partial(K.skirt, pleats=c.get("pleats", 8), kind=c.get("pleat", "box")), 0, {}), ("blouse", partial(K.shirt, collar="flat", long=.44 + .02 * (c["height"] - 1.5) * 10, sleeve=.265, collar_h=.064, neck_d=.072, slit=.02, ease=.15, flare=.010, sleeve_w=.66), 1, {})]
     else: shoes = L.shoes_m(p); p.shoe = max(.012, -shoes[0][:, 2].min()); hide = None; G = [("trousers", K.trousers, 0, {}), ("shirt", partial(K.shirt, long=.415 * c["height"] - .005), 1, {})]
     v, q, uv, uq, wi, ww = shoes; tq = np.r_[q[:, [0, 1, 2]], q[:, [0, 2, 3]]]; tq = tq[(tq[:, 0] != tq[:, 1]) & (tq[:, 1] != tq[:, 2]) & (tq[:, 0] != tq[:, 2])]; hair = None
     if F: sc, Gd, hang, hair = long_hair(p, c["hair"], rng)
@@ -185,6 +201,7 @@ def build(D, moments, seconds=None, name="p", fine=1.0):
         if x in carry: L.held(D, T, x)
     if "books" in carry: L.books(D, T, top)
     if "umbrella" in carry: L.umbrella(D, T, c.get("umbrella", "umbrella_a"))
+    if c.get("glasses"): L.glasses(D, T)
     P = p.rig; head = P.ix["head"]; st = lambda m, x: P.at(m.G, "head", x); Es = [p.v[p.B.joints[f"eye.{x}____head"]].mean(0) for x in "LR"]; R = np.linalg.norm(p.v[np.unique(p.B.q[p.B.group("helper-l-eye")])] - Es[0], axis=1).mean() * .985
     for nm, cor in (("eye", False), ("cornea", True)):
         ev, ef, euv = L.eyeball(R, cor)

@@ -195,7 +195,7 @@ def main():
         if name != "campus": data["later"].append(dict(model=f"models/{name}.glb", maps=sorted({o["group"] for o in part if o["group"] in known})))
     export(surfaces(), "surfaces")
     for o in seen + solid: bpy.data.objects.remove(o)
-    made, data["instances"] = props(D); export(made, "props")
+    made, data["instances"] = props(D); export(made, "props", 2048)
     if os.path.exists(path): keep_renders(json.load(open(path)), data)
     json.dump(data, open(path, "w"), separators=(",", ":")); print("instances", {k: len(v) for k, v in data["instances"].items()})
 

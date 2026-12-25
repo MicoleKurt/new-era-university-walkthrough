@@ -97,11 +97,11 @@ def room(name, w, h, seed, blind=0.0, tone=1.0, tint=(255, 250, 240)):
 
 # ------------------------------------------------------------------ surfaces
 for _n, _f, _c, _o in (
-    ("psb_blue", "smooth", "#2150a8", dict(dirt=0.35, streak=0.35)), ("psb_white", "smooth", "#e2e4e4", dict(dirt=0.45, streak=0.6)), ("psb_wall", "smooth", "#dcdfe1", dict(dirt=0.4, streak=0.5)),
-    ("psb_roof", "seam", "#5a6883", dict(pitch=0.30, dirt=0.35)), ("psb_shed", "seam", "#4d5363", dict(pitch=0.25, dirt=0.8)), ("psb_eave", "smooth", "#908d88", dict(dirt=0.7, streak=0.7)),
+    ("psb_blue", "smooth", "#173894", dict(dirt=0.3, streak=0.25)), ("psb_white", "smooth", "#e2e4e4", dict(dirt=0.45, streak=0.6)), ("psb_wall", "smooth", "#dcdfe1", dict(dirt=0.4, streak=0.5)),
+    ("psb_roof", "seam", "#5a6883", dict(pitch=0.30, dirt=0.35)), ("psb_shed", "seam", "#4d5363", dict(pitch=0.25, dirt=0.8)), ("psb_eave", "smooth", "#78726f", dict(dirt=0.7, streak=0.7)),
     ("psb_acp", "metal", "#a6a8ad", dict(dirt=0.4, streak=0.4)), ("psb_joint", "metal", "#55575b", dict(dirt=0.2)), ("psb_soffit", "smooth", "#c9cbcc", dict(dirt=0.3, streak=0.0)),
-    ("psb_frame", "metal", "#d5d9dc", dict(dirt=0.25)), ("psb_glass", "glass", "#0c151c", {}), ("psb_glass2", "glass", "#14222d", {}), ("psb_glass3", "glass", "#1c323e", {}), 
-    ("psb_unit", "metal", "#bdb6ab", dict(dirt=0.6)), ("psb_dark", "metal", "#2b2d2f", dict(dirt=0.3)), ("psb_tank", "steel", "#d3d6d8", dict(rough=(0.16, 0.34), dirt=0.3)), ("psb_rail", "steel", "#a9adaf", dict(dirt=0.3)),
+    ("psb_frame", "metal", "#d5d9dc", dict(dirt=0.25)), ("psb_glass", "glass", "#0c151c", {}), ("psb_glass2", "glass", "#0f1b28", {}), ("psb_glass3", "glass", "#142536", {}), 
+    ("psb_unit", "metal", "#b3a99c", dict(dirt=0.6)), ("psb_dark", "metal", "#2b2d2f", dict(dirt=0.3)), ("psb_tank", "steel", "#d3d6d8", dict(rough=(0.16, 0.34), dirt=0.3)), ("psb_rail", "steel", "#a9adaf", dict(dirt=0.3)),
     ("psb_deck", "slab", "#a7a49b", dict(dirt=0.8)), ("psb_floor", "tile", "#a8a29b", dict(dirt=0.4)), ("psb_step", "slab", "#c4b9a6", dict(dirt=0.5)), ("psb_pipe", "plastic", "#8fb0d6", dict(dirt=0.4)),
     ("psb_pot", "castcrete", "#8a4a38", dict(dirt=0.7)), ("psb_soil", "soil", "#6c5a45", {}), ("psb_door", "metal", "#d9dad4", dict(dirt=0.5)), ("psb_mat", "fabric", "#1d2220", {}),
 ): look.define(_n, _f, _c, **_o)
@@ -116,8 +116,8 @@ def _hazard():
 def _vblind():
     """Drawn vertical blinds behind glass."""
     r = random.Random(4); im = Image.new("RGB", (256, 256)); d = ImageDraw.Draw(im); n = 9
-    for i in range(n): g = r.uniform(0.86, 1.08); d.rectangle([256 * i / n, 0, 256 * (i + 1) / n, 256], fill=tuple(int(c * g) for c in (96, 110, 124))); d.line([256 * i / n, 0, 256 * i / n, 256], fill=(48, 58, 68), width=4)
-    d.rectangle([0, 0, 256, 16], fill=(52, 60, 68)); return picture("psb_vblind", im.filter(ImageFilter.GaussianBlur(1.2)))
+    for i in range(n): g = r.uniform(0.86, 1.08); d.rectangle([256 * i / n, 0, 256 * (i + 1) / n, 256], fill=tuple(int(c * g) for c in (64, 82, 108))); d.line([256 * i / n, 0, 256 * i / n, 256], fill=(34, 44, 58), width=3)
+    d.rectangle([0, 0, 256, 16], fill=(40, 48, 60)); return picture("psb_vblind", im.filter(ImageFilter.GaussianBlur(1.2)))
 
 
 def surfaces():

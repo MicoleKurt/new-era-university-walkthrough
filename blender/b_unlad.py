@@ -36,7 +36,9 @@ for n, f, c, o in (
     ("gen_red", "metal", "#b8242a", dict(dirt=0.5)), ("cooler_blue", "plastic", "#234a9c", {}), ("drum_green", "plastic", "#0f7a56", {}), ("cooler_dark", "plastic", "#14306b", {}),
     ("tarp_green", "fabric", "#2c8a5a", {}), ("coal", "concrete", "#1c1a19", {}), ("tray_foil", "metal", "#c9cbcc", dict(rough=(0.2, 0.4))), ("grill_black", "metal", "#22201f", dict(rust=0.2)),
     ("pot_clay", "stucco", "#9a5a44", {}), ("bulb", "light", "#ffe3b0", dict(power=1.2)),
-    ("sheet_blue", "corrugated", "#6fb2d8", dict(dirt=0.5)), ("grille_blue", "metal", "#2c6fb0", {}),
+    ("sheet_blue", "corrugated", "#6fb2d8", dict(dirt=0.5)), ("nb_wall", "stucco", "#dccfb4", dict(dirt=0.45, streak=0.5)), ("nb_band", "stucco", "#b85a4d", dict(dirt=0.6, streak=0.6)),
+    ("nb_roof", "corrugated", "#8f4a42", dict(dirt=0.6)), ("nb_frame", "metal", "#4b4f58", {}), ("nb_slat", "metal", "#787d86", dict(dirt=0.4)), ("teal_post", "metal", "#4bb0a2", {}),
+    ("shed_wall", "stucco", "#d3b3a6", dict(dirt=0.6)), ("grille_blue", "metal", "#2c6fb0", {}),
 ): look.define(n, f, c, **o)
 
 
@@ -105,13 +107,13 @@ def lightbox(kind):
 
 def rent():
     """The posters on the empty stalls. Telephone number and name of the real ones are only smudges here."""
-    im = Image.new("RGB", (740, 640), "#eceae8"); d = ImageDraw.Draw(im); d.rectangle([34, 40, 706, 600], outline="#8d8a88", width=4); d.text((370, 104), "COMMERCIAL SPACE", font=_f(58), fill="#c8747a", anchor="mm")
+    im = Image.new("RGB", (740, 640), "#eceae8"); d = ImageDraw.Draw(im); d.rectangle([34, 40, 706, 600], outline="#8d8a88", width=4); d.text((370, 104), "COMMERCIAL SPACE", font=_f(52), fill="#c8747a", anchor="mm")
     d.rectangle([40, 158, 700, 318], fill="#2f7050"); t = Image.new("L", (900, 150), 0); ImageDraw.Draw(t).text((450, 75), "FOR RENT", font=_f(150), fill=255, anchor="mm")
     t = t.crop(t.getbbox()).resize((596, 112), Image.LANCZOS); im.paste("#f2f1ee", (72, 182), t); d.text((370, 352), "FOR INQUIRIES TEXT OR CALL", font=_f(35), fill="#cc7f84", anchor="mm")
     m = Image.new("L", im.size, 0); e = ImageDraw.Draw(m); rng = np.random.default_rng(6)
-    for i in range(11): x = 82 + i * 54; e.line([(x + rng.uniform(-6, 6), 402 + rng.uniform(0, 14)), (x + rng.uniform(8, 30), 452 + rng.uniform(-10, 8))], fill=230, width=15)
-    for i in range(14): x = 190 + i * 26; e.line([(x, 516 + rng.uniform(0, 8)), (x + 12, 540 + rng.uniform(-6, 6))], fill=120, width=6)
-    im.paste("#55555c", (0, 0), m.filter(ImageFilter.GaussianBlur(5))); return im
+    for i in range(44): x = 84 + i * 13.2; e.line([(x, 404 + rng.integers(0, 3) * 26), (x + rng.uniform(-6, 14), 462 - rng.integers(0, 3) * 13)], fill=int(rng.integers(120, 256)), width=9)     # grey bars, no digits
+    for i in range(16): x = 172 + i * 26; e.line([(x, 536), (x + rng.integers(6, 14), 514), (x + 16, 536)], fill=150, width=6)
+    im.paste("#55555c", (0, 0), m.filter(ImageFilter.GaussianBlur(7.5))); return im
 
 
 def slab(ch, n=0):
@@ -226,28 +228,97 @@ def bbq_front():
     return im
 
 
-def mural(kind, S=(1024, 512)):
-    """Wall paintings in the manner of the ones on the yard: bold patterns, and people at work without features."""
-    rng = np.random.default_rng(5 if kind == "pattern" else 9); W, H = S; im = Image.new("RGB", S, "#7fb7cc"); d = ImageDraw.Draw(im); pal = ["#e6b93a", "#8a4f9e", "#3a8f6a", "#e07a3a", "#d8504e", "#3f7fbf", "#f0e6d0", "#1f8f8a"]
-    if kind == "pattern":
-        x = 0
-        while x < W:
-            w = int(rng.integers(90, 200)); d.polygon([(x, H), (x + w * .2, 0), (x + w * 1.3, 0), (x + w * 1.1, H)], fill=pal[rng.integers(8)], outline="#1c1c1c", width=9)
-            for _ in range(5):
-                cx, cy, r = x + rng.uniform(.2, 1.1) * w, rng.uniform(0, H), rng.uniform(16, 52); k = rng.integers(3)
-                if k == 0: d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=pal[rng.integers(8)], outline="#1c1c1c", width=7); d.ellipse([cx - r * .4, cy - r * .4, cx + r * .4, cy + r * .4], fill="#1c1c1c")
-                elif k == 1: [d.line([(cx - r, cy + j * 11), (cx + r, cy + j * 11 - 18)], fill="#1c1c1c", width=5) for j in range(5)]
-                else: d.polygon([(cx - r, cy + r), (cx, cy - r), (cx + r, cy + r)], fill=pal[rng.integers(8)], outline="#1c1c1c", width=7)
-            x += w
-    else:
-        for y in range(H): d.line([(0, y), (W, y)], fill=tuple(int(v) for v in np.array([126, 178, 206]) * (1 - y / H * .45) + np.array([214, 190, 150]) * (y / H * .45)))
-        for i in range(9 if kind == "work" else 4):
-            x, y, s = (W * (i + .6) / 9.2, H * rng.uniform(.38, .62), rng.uniform(56, 78)) if kind == "work" else (W * (i + .6) / 4.2, H * .42, 92)
-            c = ["#2f7d59", "#3f78c0", "#d9c9a8", "#c7663a", "#e6e2d6", "#7c4f86"][rng.integers(6)]; skin = ["#8f5f42", "#a8744f", "#7a4f38"][rng.integers(3)]
-            d.rounded_rectangle([x - s * .75, y + s * .5, x + s * .75, H + 20], s * .4, fill=c); d.line([(x + s * .6, y + s), (x + s * 1.3, y + s * 1.7)], fill=skin, width=int(s * .28))
-            d.ellipse([x - s * .42, y - s * .55, x + s * .42, y + s * .48], fill=skin); d.pieslice([x - s * .48, y - s * .68, x + s * .48, y + s * .35], 175, 365, fill="#221a18")
-        for i in range(14): x, y = rng.uniform(0, W), rng.uniform(H * .78, H); d.ellipse([x - 30, y - 18, x + 30, y + 18], fill=pal[rng.integers(8)])
-    return im
+def curve(pts, n=8, closed=True):
+    """Soft outline through points (Catmull-Rom), for painted figures."""
+    p = np.array(pts, float); m = len(p); g = (lambda i: p[i % m]) if closed else (lambda i: p[min(max(i, 0), m - 1)]); out = []
+    for i in range(m if closed else m - 1):
+        a, b, c, d = g(i - 1), g(i), g(i + 1), g(i + 2)
+        for t in np.linspace(0, 1, n, False): out.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)))
+    return out
+
+
+def painted(im, seed, size=3):
+    """Paint on a wall: flattened strokes, uneven cover, some dirt from below."""
+    rng = np.random.default_rng(seed); a = np.asarray(im.filter(ImageFilter.MedianFilter(size)), np.float32); H, W = a.shape[:2]; n = cloud((H, W), ((8, 16), (60, 40), (200, 90)), rng)
+    a = a * (0.90 + 0.18 * n)[..., None]; low = np.clip((np.linspace(0, 1, H) - 0.86) / 0.14, 0, 1)[:, None] * (0.4 + 0.6 * cloud((H, W), ((3, 30), (9, 90)), rng))
+    a = a * (1 - 0.35 * low[..., None]) + np.array([120, 108, 92]) * 0.35 * low[..., None]
+    return Image.fromarray(np.clip(a + rng.normal(0, 2.5, (H, W, 1)), 0, 255).astype(np.uint8))
+
+
+def strokes(d, rng, box_, cols, n, size, lean=(-1.2, 1.2)):
+    x0, y0, x1, y1 = box_
+    for _ in range(n):
+        x, y, l, t = rng.uniform(x0, x1), rng.uniform(y0, y1), rng.uniform(0.4, 1.0) * size, rng.uniform(*lean)
+        d.line(curve([(x, y), (x + l * math.cos(t) * .5 + rng.uniform(-9, 9), y + l * math.sin(t) * .5), (x + l * math.cos(t), y + l * math.sin(t))], 5, False), fill=cols[rng.integers(len(cols))], width=int(rng.uniform(.10, .22) * size))
+
+
+def mural(kind):
+    """The wall paintings of the yard, redrawn in simple form: doodle pattern, barber, woman at work, market people. The figures have no features on the wall either."""
+    rng = np.random.default_rng(dict(pattern=5, pattern2=11, barber=3, woman=4, work=9)[kind])
+    if kind.startswith("pattern"):
+        W, H, z = 1100, 512, 0.733; Y, X = np.mgrid[0:H, 0:W].astype(np.float32) / z; n = [cloud((H, W), ((4, 7),), rng) - 0.5 for _ in range(2)]; wx, wy = X + 300 * n[0], Y + 260 * n[1]; ink = (36, 31, 46); a = np.zeros((H, W, 3), np.uint8)
+        s = np.array([(1500 * (i + rng.uniform(.15, .85)) / 8, 700 * (j + rng.uniform(.15, .85)) / 4) for i in range(8) for j in range(4)])
+        D = np.stack([(wx - x) ** 2 + ((wy - y) * 1.15) ** 2 for x, y in s]); c = D.argmin(0); D = np.sort(np.partition(D, 1, 0)[:2], 0); edge = np.sqrt(D[1]) - np.sqrt(D[0]) < 15
+        pal = [(228, 198, 86), (163, 128, 194), (224, 142, 152), (46, 142, 102), (62, 122, 204), (220, 212, 224), (232, 226, 206), (214, 96, 84), (150, 160, 78)]
+        for i, (x, y) in enumerate(s):
+            m = c == i
+            if not m.any(): continue
+            ys, xs = np.nonzero(m.any(1))[0], np.nonzero(m.any(0))[0]; w = np.s_[ys[0] : ys[-1] + 1, xs[0] : xs[-1] + 1]; m = m[w]; k, q, g = int(rng.integers(6)), rng.uniform(0, 6.28), rng.uniform(44, 66)
+            u, v = (X[w] - x) * math.cos(q) + (Y[w] - y) * math.sin(q), (Y[w] - y) * math.cos(q) - (X[w] - x) * math.sin(q); f = a[w]; f[m] = pal[rng.integers(len(pal))]
+            if k == 0: t = np.hypot((u + (np.floor(v / g) % 2) * g / 2) % g - g / 2, v % g - g / 2) < g * 0.23                 # dots
+            elif k == 1: t = np.abs(np.sin(v / 13 + 1.6 * np.sin(u / 41))) > 0.93                                            # waves
+            elif k == 2: t = np.abs(np.sin(u / 17)) > 0.94                                                                   # stripes
+            elif k == 3: t = (np.abs(v % 34 - 17) > 14.5) | (np.abs((u + (np.floor(v / 34) % 2) * 30) % 60 - 30) > 27)      # bricks
+            elif k == 4: t = np.abs(np.hypot(u, v) % 40 - 20) > 17                                                           # rings
+            else: t = np.abs(np.hypot(u % 70 - 35, v % 48) % 24 - 12) > 10                                                   # scales
+            f[m & t] = ink
+        a[edge] = ink; return painted(Image.fromarray(a), 1)
+    skin, hair = "#e6c4a4", "#2a2730"
+    if kind == "barber":
+        W, H = 800, 728; T = lambda *p: [((x - 735) * 1.455 + 29, (y - 180) * 1.368) for x, y in p]; im = Image.new("RGB", (W, H), "#86bcd2"); d = ImageDraw.Draw(im)
+        strokes(d, rng, (-60, -40, W, H), ["#93c4d7", "#7db4cb", "#a3ccda", "#8abfd3"], 150, 120); strokes(d, rng, (600, -20, W + 40, H), ["#a9bfc8", "#a3b8c2", "#b4c3c6"], 60, 110)
+        strokes(d, rng, (0, 0, 640, H * .9), ["#c4dfe6"], 18, 70); im.paste(im.filter(ImageFilter.GaussianBlur(2.5)))
+        d.polygon(curve(T((948, 700), (962, 520), (948, 400), (958, 330), (992, 298), (1030, 322), (1046, 392), (1022, 420), (1030, 480), (1046, 590), (1050, 700))), fill="#23232d")
+        d.polygon(curve(T((950, 372), (956, 322), (990, 296), (1026, 316), (1044, 384), (1014, 404), (1000, 384), (972, 392))), fill="#157f55")
+        d.polygon(curve(T((948, 214), (972, 208), (986, 236), (984, 274), (966, 304), (948, 300), (936, 262))), fill=skin); d.polygon(curve(T((938, 222), (956, 204), (982, 212), (994, 240), (988, 268), (980, 244), (962, 232))), fill=hair)
+        d.polygon(curve(T((768, 610), (800, 530), (850, 448), (896, 404), (930, 420), (962, 476), (984, 560), (992, 720), (752, 720))), fill="#2f63bd")
+        [d.line(curve(T(*q), 8, False), fill=c, width=int(w * .73)) for q, c, w in ((((880, 430), (850, 520), (806, 610), (790, 690)), "#6f9be0", 15),
+                (((912, 440), (900, 540), (870, 640), (866, 700)), "#5a89d6", 12), (((936, 450), (948, 540), (950, 690)), "#1f4c9c", 14), (((830, 500), (880, 560), (930, 540)), "#7fa8e6", 9))]
+        d.polygon(curve(T((862, 318), (880, 300), (900, 330), (908, 392), (892, 412), (872, 402), (858, 372))), fill=skin); d.polygon(curve(T((866, 322), (884, 290), (914, 288), (934, 316), (930, 356), (914, 388), (900, 382), (892, 342))), fill=hair)
+        d.line(curve(T((1024, 392), (1016, 446), (990, 452), (950, 412), (922, 374)), 8, False), fill=skin, width=39, joint="curve"); d.ellipse([*T((906, 352))[0], *T((938, 390))[0]], fill=skin); return painted(im, 2)
+    if kind == "woman":
+        W, H = 420, 750; T = lambda *p: [((x - 1272) * 2.06 + 15, (y - 180) * 1.425) for x, y in p]; im = Image.new("RGB", (W, H), "#e9bd6a"); d = ImageDraw.Draw(im)
+        strokes(d, rng, (-40, -40, W, H), ["#ecc47a", "#e5b45e", "#edcb88", "#e8b965"], 90, 120); im.paste(im.filter(ImageFilter.GaussianBlur(2.5)))
+        d.polygon(curve(T((1336, 660), (1332, 520), (1352, 478), (1384, 462), (1420, 470), (1456, 452), (1474, 520), (1474, 700))), fill="#1f6f4b")
+        d.polygon(curve(T((1368, 440), (1410, 440), (1408, 490), (1388, 520), (1368, 488))), fill=skin); d.polygon(T((1358, 470), (1386, 520), (1372, 530), (1346, 486)), fill="#175a3c")
+        d.polygon(T((1412, 466), (1388, 520), (1400, 530), (1428, 480)), fill="#175a3c")
+        d.ellipse([*T((1366, 252))[0], *T((1412, 304))[0]], fill=hair); d.polygon(curve(T((1340, 366), (1346, 304), (1388, 282), (1430, 306), (1436, 368), (1424, 400), (1350, 400))), fill=hair)
+        d.polygon(curve(T((1350, 378), (1388, 352), (1424, 378), (1422, 428), (1396, 464), (1374, 462), (1352, 424))), fill=skin)
+        d.line(curve(T((1342, 350), (1388, 322), (1434, 350)), 8, False), fill="#3f6fb8", width=25)
+        d.polygon(curve(T((1276, 530), (1330, 518), (1382, 526), (1384, 600), (1366, 640), (1290, 630))), fill="#e0c872")
+        d.line(curve(T((1300, 560), (1350, 556), (1372, 600)), 6, False), fill="#c9ab52", width=8); d.line(curve(T((1300, 640), (1330, 662), (1372, 650)), 6, False), fill=skin, width=30)
+        d.rectangle([*T((1420, 536))[0], *T((1448, 598))[0]], fill="#cfd6cf"); d.polygon(T((1300, 700), (1380, 690), (1380, 900), (1300, 900)), fill="#a8343a")
+        d.polygon(T((1384, 690), (1474, 700), (1474, 900), (1384, 900)), fill="#d99f3a"); return painted(im, 3)
+    # market people on the corner of the shop front
+    W, H = 1000, 1060; im = Image.new("RGB", (W, H), "#5f6f9c"); d = ImageDraw.Draw(im); strokes(d, rng, (-40, -40, W, H), ["#6d7ca8", "#54628c", "#7a6f8c", "#8a7a70", "#6a5f7c"], 170, 170)
+    for q, c in (((60, 60, 420, 300), "#4a5f9a"), ((470, 40, 940, 190), "#d5cfc6"), ((500, 210, 930, 330), "#7f8fb4")): d.rectangle(q, fill=c, outline="#33384c", width=9)
+    strokes(d, rng, (90, 90, 360, 260), ["#8fa0cc", "#c9d0e0"], 26, 60, (-.2, .2)); strokes(d, rng, (500, 60, 880, 170), ["#7d87a8", "#b04a48"], 18, 80, (-.15, .15))
+    def person(x, y, s, shirt, hat=None, arm=1, sk="#a8764e"):
+        """Bust with one arm forward; x, y = chin, s = height of the head."""
+        d.polygon(curve([(x - s * .95, y + s * 2.6), (x - s * .92, y + s * .75), (x - s * .45, y + s * .22), (x + s * .45, y + s * .22), (x + s * .92, y + s * .75), (x + s * .95, y + s * 2.6)]), fill=shirt)
+        d.line(curve([(x, y + s * .3), (x + arm * s * .25, y + s * 1.2), (x + arm * s * .2, y + s * 2.2)], 6, False), fill=tuple(int(v * .72) for v in Image.new("RGB", (1, 1), shirt).getpixel((0, 0))), width=int(s * .12))
+        d.polygon(curve([(x - s * .36, y - s * .62), (x, y - s * .95), (x + s * .36, y - s * .62), (x + s * .30, y - s * .12), (x, y + s * .08), (x - s * .30, y - s * .12)]), fill=sk)
+        d.line(curve([(x + arm * s * .75, y + s * .7), (x + arm * s * 1.0, y + s * 1.5), (x + arm * s * .3, y + s * 1.75)], 6, False), fill=sk, width=int(s * .30), joint="curve")
+        if hat: d.polygon(curve([(x - s * .85, y - s * .55), (x - s * .3, y - s * 1.15), (x + s * .3, y - s * 1.15), (x + s * .85, y - s * .55)]), fill=hat)
+        else: d.polygon(curve([(x - s * .42, y - s * .45), (x - s * .34, y - s * .98), (x + s * .1, y - s * 1.12), (x + s * .42, y - s * .85), (x + s * .40, y - s * .45), (x + s * .1, y - s * .68)]), fill=hair)
+    for q in ((430, 430, 96, "#6b4a86", None, 1), (270, 420, 92, "#e2ddd4", "#ece7da", -1), (610, 440, 100, "#d9e2e2", None, -1), (850, 520, 104, "#2d8a8c", None, -1),
+            (130, 540, 118, "#c9b58c", "#5b4a3c", 1), (480, 640, 96, "#a5673c", None, 1), (690, 700, 92, "#c98a3a", "#d9c28c", 1), (170, 800, 120, "#bfb39a", None, 1),
+            (420, 860, 104, "#35708f", None, -1), (640, 900, 100, "#a33f42", "#e7d9b8", 1), (880, 880, 112, "#d8a24a", None, -1)):
+        person(*q)
+    for x, y, r, c in ((300, 1000, 120, "#c79a55"), (560, 1020, 110, "#8a5f38"), (780, 1010, 120, "#b9884a")):
+        d.pieslice([x - r, y - r * .7, x + r, y + r * .7], 0, 180, fill=c, outline="#4a3524", width=6)
+        for _ in range(16): u, v = x + rng.uniform(-.8, .8) * r, y - rng.uniform(0, .35) * r; d.ellipse([u - 20, v - 17, u + 20, v + 17], fill=["#d8a03a", "#b5402f", "#7f9a3f", "#e0c060"][rng.integers(4)])
+    return painted(im.resize((760, 806), Image.LANCZOS), 4, 5)
 
 
 _MADE = []
@@ -257,7 +328,7 @@ def pictures():
     if _MADE: return
     _MADE.append(1)
     for n, im in (("unlad_logo", tree_logo()), ("box_haircuts", lightbox("haircuts")), ("box_goodwill", lightbox("goodwill")), ("box_officially", lightbox("officially")),
-            ("box_embrace", lightbox("embrace")), ("stall_rent", rent()), ("bbq_banner", bbq()), ("bbq_front", bbq_front()), ("mural_pattern", mural("pattern")), ("mural_work", mural("work")), ("mural_shop", mural("shop"))):
+            ("box_embrace", lightbox("embrace")), ("stall_rent", rent()), ("bbq_banner", bbq()), ("bbq_front", bbq_front()), *((f"mural_{k}", mural(k)) for k in ("pattern", "pattern2", "barber", "woman", "work"))):
         look.define(n, "image", image=picture(n, im), roughness=0.55)
 
 
@@ -466,6 +537,8 @@ def tents(K, D, y):
     for a, b in ((120.3, 124.0), (124.0, 127.7), (127.7, 131.3), (131.3, 135.0), (135.0, 138.6), (138.6, 142.3)): tent(K, -98.75, -95.25, a, b, y, 2.45, 1.0)
     tent(K, -102.75, -98.95, 120.2, 123.8, y, 2.45, 1.0); tent(K, -103.55, -98.95, 123.9, 138.3, y, 2.55, 0.75, long="z"); tent(K, -102.75, -98.95, 138.5, 142.3, y, 2.45, 1.0)
     tent(K, -103.45, -95.1, 144.3, 148.7, y, 2.7, 0.55, long="x", mat="tent_peach"); K.poly("tent_top", [(-102.8, y + 2.9, 117.95), (-99.7, y + 2.9, 117.95), (-99.7, y + 2.75, 119.3), (-102.8, y + 2.75, 119.3)], (0, 1, 0))
+    for x, z, a, b, h, k in ((-98.5, 152.15, 2.2, 2.43, 2.45, 1.2), (-99.95, 156.05, 1.48, 1.40, 2.3, 0.8)):
+        with K.transform(turned(x, z, 26)): tent(K, -a, a, -b, b, y, h, k)
     # front yard; the barbecue tent stands a little turned in g1.jpg, with a steep roof
     tent(K, -132.6, -115.2, 168.95, 174.1, y, 2.6, 1.9, long="x"); tent(K, -122.1, -117.35, 176.2, 181.1, y, 2.3, 1.9, skirt="n", drop=0.24)
     with K.transform(turned(*BBQ)):
@@ -490,8 +563,8 @@ def stall(K, x, z, deg, y, rng, w=1.5, poster=False, rack=True):
                 K.box("pallet_b", s * b - 0.025, s * b + 0.025, y, y + 2.2, zb - 0.045, zb + 0.045, "yY"); beam(K, "pallet_b", (s * b, y + 0.42, zb), (s * b, y + 0.02, zb + 0.32), 0.04, 0.07)
                 beam(K, "pallet_b", (s * b, y + 0.42, zb), (s * b, y + 0.02, zb - 0.32), 0.04, 0.07)
             K.box("pallet_b", -b - 0.03, b + 0.03, y + 2.2, y + 2.25, zb - 0.05, zb + 0.05)
-            for i in range(7): K.box(mat(), -b, b, y + 0.95 + i * 0.145, y + 1.037 + i * 0.145, zb + 0.045, zb + 0.062, "xXz")
-            for i in range(7): K.poly("pallet_c", [(-b, y + 0.95 + i * 0.145, zb + 0.044), (b, y + 0.95 + i * 0.145, zb + 0.044), (b, y + 1.037 + i * 0.145, zb + 0.044), (-b, y + 1.037 + i * 0.145, zb + 0.044)], (0, 0, -1))
+            for i in range(7): K.box("pallet_b", -b, b, y + 0.95 + i * 0.145, y + 1.037 + i * 0.145, zb + 0.045, zb + 0.062, "xXz")
+            for i in range(7): K.poly("pallet_b", [(-b, y + 0.95 + i * 0.145, zb + 0.044), (b, y + 0.95 + i * 0.145, zb + 0.044), (b, y + 1.037 + i * 0.145, zb + 0.044), (-b, y + 1.037 + i * 0.145, zb + 0.044)], (0, 0, -1))
             if poster: K.poly("stall_rent", [(-0.41, y + 1.13, zb + 0.075), (0.41, y + 1.13, zb + 0.075), (0.41, y + 1.84, zb + 0.075), (-0.41, y + 1.84, zb + 0.075)], (0, 0, 1), UV)
             col(K, -b, b, y, y + 2, zb - 0.08, zb + 0.08)
 
@@ -542,8 +615,8 @@ def cloth(K, F, image, u0, u1, v0, v1, d, part=1.0):
     n = max(3, round((u1 - u0) / 0.2)); at = lambda i, low, o=0.0: F.p(u0 + (u1 - u0) * i / n, v0 + 0.008 * math.sin(i * 1.7) if low else v1, d + o + (0.018 if low else 0.004) * math.sin(i * 2.1 + low))
     for i in range(n):
         a, b = i / n * part, (i + 1) / n * part
-        K.poly(image, [at(i, 1), at(i + 1, 1), at(i + 1, 0), at(i, 0)], (F.n[0], 0, F.n[1]), [(a, 0), (b, 0), (b, 1), (a, 1)])
-        K.poly("unlad_white", [at(i, 1, -0.006), at(i + 1, 1, -0.006), at(i + 1, 0, -0.006), at(i, 0, -0.006)], (-F.n[0], 0, -F.n[1]))
+        for q, t in (((at(i, 1), at(i + 1, 1), at(i + 1, 0)), ((a, 0), (b, 0), (b, 1))), ((at(i, 1), at(i + 1, 0), at(i, 0)), ((a, 0), (b, 1), (a, 1)))):
+            K.poly(image, q, (F.n[0], 0, F.n[1]), t); K.poly("unlad_white", [(p[0] - F.n[0] * 0.006, p[1], p[2] - F.n[1] * 0.006) for p in q], (-F.n[0], 0, -F.n[1]))
 
 
 def yard(K, D, y):
@@ -611,22 +684,65 @@ def grill(K, x, z, y, L=1.5):
         for w in (-0.2, 0.2): K.box("grill_black", x + u - 0.02, x + u + 0.02, y, y + 0.80, z + w - 0.02, z + w + 0.02, "yY")
 
 
+def along(a, b):
+    """For K.transform(): x runs from a to b, z points out of the wall to the left of that direction, seen from above with north up."""
+    return turned(a[0], a[1], math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])))
+
+
+def neighbour(K, y):
+    """The cream house whose wall closes the yard on the east. Height, red band, windows and paintings from g1.jpg, outline from the satellite view; its street side is an estimate."""
+    P1, P2, P3, P4 = (-113.9, 185.5), (-109.8, 179.0), (-109.2, 178.9), (-106.6, 171.2)
+    for q in ([P1, P2, (-104.2, 179.0), (-104.2, 185.5)], [P3, P4, (-101.5, 171.2), (-101.5, 178.9)]):
+        g = Polygon(q); K.group = "unlad"; K.prism("nb_wall", g, y, y + 3.86); K.prism("nb_band", g.buffer(0.03, join_style=2).difference(g.buffer(-0.16, join_style=2)), y + 3.84, y + 4.30, bottom=True)
+        K.flat("nb_roof", g.buffer(-0.16, join_style=2), y + 4.08); block(K, q + q[:1], y, y + 4.0, 0.2)
+    def louvre(u0, u1, v0, v1):
+        K.box("nb_frame", u0 - 0.03, u1 + 0.03, y + v0 - 0.03, y + v1 + 0.03, 0.0, 0.03, "z"); K.box("nb_wall", u0 - 0.12, u1 + 0.12, y + v1 + 0.08, y + v1 + 0.14, 0.0, 0.15, "z"); n = round((v1 - v0) / 0.105)
+        for i in range(n): v = y + v0 + (v1 - v0) * i / n; K.poly("nb_slat", [(u0, v, 0.062), (u1, v, 0.062), (u1, v + 0.095, 0.034), (u0, v + 0.095, 0.034)], (0, 0.3, 1))
+    K.group = "unlad_d"
+    with K.transform(along(P4, P3)):
+        for u in (1.05, 2.12, 3.12, 4.19, 5.29, 6.38, 7.42): louvre(u, u + 0.55, 2.45, 3.27)
+        paint(K, "mural_pattern", 0.0, 1.69, y, 0.567, 1.0); paint(K, "mural_barber", 2.18, 4.06, y); paint(K, "mural_woman", 4.16, 5.16, y)
+        K.tube("nb_wall", (1.95, y + 1.9, 0.03), (1.95, y + 3.84, 0.03), 0.03, 6); K.box("grill_black", 3.12, 3.32, y + 1.90, y + 2.05, 0.10, 0.17); K.box("grill_black", 3.21, 3.23, y + 1.96, y + 1.98, 0.0, 0.12, "z")
+    with K.transform(along(P2, P1)):
+        louvre(1.95, 2.45, 2.45, 3.27); louvre(4.56, 5.32, 2.45, 3.27)
+        # long blue lean-to: its front end is in g1.jpg, its length is on the satellite view
+        a, b = 0.05, 7.05; K.box("sheet_blue", a, b, y, y + 1.0, 0.0, 2.35, "yYz"); K.box("nb_wall", a, b, y + 1.0, y + 2.3, 0.0, 2.27, "yYzZ")
+        K.poly("unlad_glass", [(a, y + 1.0, 2.22), (b, y + 1.0, 2.22), (b, y + 2.2, 2.22), (a, y + 2.2, 2.22)], (0, 0, 1))
+        bars(K, "grille_blue", (a, 2.32), (b, 2.32), y + 1.0, y + 2.15, 0.13, 0.008, (y + 1.02, y + 1.58, y + 2.12))
+        for u in (a, a + (b - a) / 3, a + (b - a) * 2 / 3, b): K.box("sheet_blue", u - 0.05, u + 0.05, y + 1.0, y + 2.2, 2.25, 2.36)
+        slope(K, "sheet_blue", [(a - 0.2, y + 2.12, 2.95), (b + 0.2, y + 2.12, 2.95), (b + 0.2, y + 2.60, 0.0), (a - 0.2, y + 2.60, 0.0)])
+        K.poly("unlad_back", [(a - 0.2, y + 2.09, 2.95), (b + 0.2, y + 2.09, 2.95), (b + 0.2, y + 2.57, 0.0), (a - 0.2, y + 2.57, 0.0)], (0, -1, 0)); col(K, a, b, y, y + 2.3, 0.0, 2.4)
+    F = Face(K, (P1[0], y, P1[1]), "Z")                    # avenue side
+    for u in (0.9, 4.2): bx(F, "unlad_box", u, u + 2.7, 2.55, 2.85, 0, 0.16, "b"); F.quad("unlad_shutter", u, u + 2.7, 0, 2.55, 0.02); [bx(F, "nb_frame", v - 0.04, v + 0.04, 0, 2.55, 0, 0.05, "b") for v in (u, u + 2.7)]
+    bx(F, "nb_frame", 7.75, 8.70, 0, 2.15, 0, 0.04, "b"); bx(F, "nb_slat", 7.82, 8.63, 0.04, 2.08, 0.03, 0.055, "b")
+
+
+def paint(K, img, u0, u1, y, p0=0.0, p1=1.0, z=0.012):
+    """Wall painting from u0 to u1 up to eye height; p0..p1 is the part of the picture that is shown."""
+    K.poly(img, [(u0, y + 0.02, z), (u1, y + 0.02, z), (u1, y + 1.80, z), (u0, y + 1.80, z)], (0, 0, 1), [(p0, 0), (p1, 0), (p1, 1), (p0, 1)])
+
+
 def boundary(K, D, y):
-    """Wall along the plot line with its paintings, the blue store room and the red generator in front of it."""
-    line = [(-114.5, 184.9), (-111.9, 180.0), (-105.95, 170.0), (-100.0, 160.0), (-95.0, 150.4)]; K.group = "unlad"; wall(K, "unlad_wall", line, y, y + 2.45, 0.16)
+    """East side of the yard: the neighbour's house, the low wall along the lane to the court, kiosk, shed, tank and generator."""
+    neighbour(K, y); line = [(-106.55, 171.1), (-105.95, 170.0), (-100.0, 160.0), (-95.0, 150.4)]; K.group = "unlad"; wall(K, "nb_wall", line, y, y + 2.45, 0.16)
     wall(K, "unlad_kerb", line, y + 2.45, y + 2.53, 0.24); block(K, line, y, y + 2.5, 0.3); K.group = "unlad_d"
-    def paint(a, b, img):
-        L = math.dist(a, b); dx, dz = (b[0] - a[0]) / L, (b[1] - a[1]) / L; nx, nz = -abs(dz), -abs(dx); o = 0.088
-        K.poly(img, [(b[0] + nx * o, y + 0.12, b[1] + nz * o), (a[0] + nx * o, y + 0.12, a[1] + nz * o), (a[0] + nx * o, y + 2.38, a[1] + nz * o), (b[0] + nx * o, y + 2.38, b[1] + nz * o)][::-1], (nx, 0, nz), [UV[i] for i in (0, 1, 2, 3)][::-1])
-    at = lambda i, t: (line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t)
-    paint(at(1, 0.13), at(1, 0.54), "mural_shop"); paint(at(1, 0.56), at(1, 0.98), "mural_pattern"); paint(at(2, 0.03), at(2, 0.50), "mural_pattern")
-    with K.transform(turned(-113.3, 180.8, 120)):                  # long blue lean-to: its front end is in g1.jpg, its length is on the satellite view
-        w = 2.95; K.box("sheet_blue", -w, w, y, y + 1.0, -0.80, 0.80, "yYz"); K.box("unlad_wall", -w, w, y + 1.0, y + 2.1, -0.80, 0.72, "yYzZ")
-        K.poly("unlad_glass", [(-w, y + 1.0, 0.68), (w, y + 1.0, 0.68), (w, y + 2.1, 0.68), (-w, y + 2.1, 0.68)], (0, 0, 1)); bars(K, "grille_blue", (-w, 0.77), (w, 0.77), y + 1.0, y + 2.1, 0.13, 0.008, (y + 1.02, y + 1.55, y + 2.08))
-        for u in (-w, -w / 3, w / 3, w): K.box("sheet_blue", u - 0.05, u + 0.05, y + 1.0, y + 2.12, 0.70, 0.80)
-        slope(K, "sheet_blue", [(-w - 0.2, y + 2.10, 1.20), (w + 0.2, y + 2.10, 1.20), (w + 0.2, y + 2.42, -0.86), (-w - 0.2, y + 2.42, -0.86)])
-        K.poly("unlad_back", [(-w - 0.2, y + 2.07, 1.20), (w + 0.2, y + 2.07, 1.20), (w + 0.2, y + 2.39, -0.86), (-w - 0.2, y + 2.39, -0.86)], (0, -1, 0)); col(K, -w - 0.05, w + 0.05, y, y + 2.3, -0.85, 0.85)
-    with K.transform(turned(-110.15, 175.6, 120)):
+    with K.transform(along(line[1], line[0])): paint(K, "mural_pattern", 0.0, 1.25, y, 0.247, 0.567, 0.092)
+    with K.transform(along(line[2], line[1])): L = math.dist(line[1], line[2]); paint(K, "mural_pattern", L - 0.96, L, y, 0.0, 0.247, 0.092); paint(K, "mural_pattern2", L - 5.4, L - 1.5, y, z=0.092)
+    # open kiosk with a white roof and turquoise posts, seen between the stalls in g1.jpg
+    with K.transform(turned(-106.95, 168.5, 30)):
+        slope(K, "unlad_white", [(-1.6, y + 2.42, 2.05), (1.6, y + 2.42, 2.05), (1.6, y + 2.58, -2.05), (-1.6, y + 2.58, -2.05)])
+        K.poly("unlad_white", [(-1.6, y + 2.36, 2.05), (1.6, y + 2.36, 2.05), (1.6, y + 2.52, -2.05), (-1.6, y + 2.52, -2.05)], (0, -1, 0))
+        K.box("unlad_white", -1.6, 1.6, y + 2.30, y + 2.42, 2.03, 2.07); [K.box("unlad_white", x - 0.02, x + 0.02, y + 2.30, y + 2.55, -2.05, 2.05) for x in (-1.6, 1.6)]
+        for x in (-1.45, 0.0, 1.45):
+            for z in (-1.9, 1.9): K.box("teal_post", x - 0.03, x + 0.03, y, y + 2.40, z - 0.03, z + 0.03, "yY")
+        for a, b in ((-1.45, -0.03), (0.03, 1.45)): K.box("stall_top", a, b, y + 0.95, y + 1.0, 1.55, 2.0); K.box("unlad_white", a, b, y + 0.08, y + 0.95, 1.86, 1.90); K.box("unlad_white", a + 0.1, b - 0.1, y + 1.45, y + 2.15, -1.92, -1.88)
+        col(K, -1.5, 1.5, y, y + 1.0, 1.5, 2.0); col(K, -1.5, 1.5, y, y + 2.2, -1.95, -1.85)
+    with K.transform(turned(-104.4, 165.0, 28)):
+        K.box("shed_wall", -1.05, 1.05, y, y + 2.2, -1.45, 1.45, "yY"); slope(K, "nb_roof", [(-1.25, y + 2.20, 1.6), (1.25, y + 2.20, 1.6), (1.25, y + 2.48, -1.6), (-1.25, y + 2.48, -1.6)])
+        K.poly("nb_roof", [(-1.25, y + 2.18, 1.6), (1.25, y + 2.18, 1.6), (1.25, y + 2.46, -1.6), (-1.25, y + 2.46, -1.6)], (0, -1, 0)); K.box("nb_slat", -0.45, 0.40, y, y + 1.95, 1.45, 1.48, "z"); col(K, -1.1, 1.1, y, y + 2.2, -1.5, 1.5)
+    K.cyl("unlad_white", (-103.5, 162.3), 0.60, y + 0.02, y + 1.35, 20, 0.60, False); K.cyl("unlad_white", (-103.5, 162.3), 0.60, y + 1.35, y + 1.50, 20, 0.28)
+    K.cyl("nb_frame", (-103.5, 162.3), 0.24, y + 1.50, y + 1.54, 14); col(K, -104.1, -102.9, y, y + 1.4, 161.7, 162.9)
+    with K.transform(turned(-110.15, 175.6, 108)):
         K.box("gen_red", -1.1, 1.1, y + 0.45, y + 1.28, -0.45, 0.45); K.box("grill_black", 0.35, 0.95, y + 0.62, y + 1.12, 0.45, 0.455, "z")
         K.box("grill_black", -0.7, -0.1, y + 0.85, y + 1.15, 0.45, 0.455, "z"); K.tube("iron_black", (-1.1, y + 0.42, 0), (-1.9, y + 0.35, 0), 0.03, 5); col(K, -1.2, 1.2, y, y + 1.4, -0.6, 0.6)
         for s in (-1, 1): ring_wheel(K, 0.0, y + 0.31, s * 0.56, 0.31)

@@ -31,7 +31,7 @@ for n, f, c, o in (
     ("hall_bars", "metal", "#cfccc2", dict(dirt=0.6)), ("gate_roof", "seam", "#e4e3dd", dict(dirt=0.7)), ("gate_roof_grey", "corrugated", "#8f9498", dict(dirt=0.7)), ("gate_white", "smooth", "#e8e6df", dict(dirt=0.45)),
     ("gate_awning", "plastic", "#ece6d2", dict(dirt=0.5)), ("cabin", "corrugated", "#dfe0dc", dict(dirt=0.6, streak=0.8)), ("isle_brick", "tilebrick", "#775650", dict(dirt=0.8)),
     ("isle_cap", "concrete", "#7d7a74", dict(dirt=1.0)), ("isle_turf", "lawn", "#567d36", dict(m=1.1)),
-    ("seat_steel", "steel", "#aeb3b6", {}), ("tube_light", "light", "#f4f7ff", dict(power=3.0)), ("gate_glass", "glass", "#141a1c", {}), ("gate_wood", "wood", "#7a5638", {}),
+    ("seat_steel", "steel", "#aeb3b6", {}), ("tube_light", "light", "#f4f7ff", dict(power=9.0)), ("gate_glass", "glass", "#141a1c", {}), ("gate_wood", "wood", "#7a5638", {}),
     ("walk_roof", "seam", "#dad9d2", dict(pitch=0.46, dirt=1.0)), ("walk_rust", "seam", "#cfc6ba", dict(pitch=0.46, dirt=1.0, rust=0.5)), ("walk_under", "corrugated", "#9a9e9d", dict(dirt=0.7)),
     ("walk_steel", "metal", "#c9c5b4", dict(dirt=0.8, rust=0.10)),
     ("walk_post", "metal", "#d9d6c9", dict(dirt=0.8, streak=0.6)), ("walk_base", "smooth", "#8d5347", dict(dirt=0.8)), ("walk_gutter", "concrete", "#5d5a53", dict(dirt=1.0)),
@@ -149,11 +149,13 @@ def no_sticker():
 
 
 def screen():
-    """Switched-off LED wall: cabinets with slightly different blacks and fine lamp rows."""
-    rng = np.random.default_rng(7); W, H, nx, ny = 1200, 800, 12, 8; a = np.full((H, W, 3), 90.0)
+    """Switched-off LED wall. In both photographs it is an even dark grey, about half as bright as its frame: cabinets with slightly different tones, thin joints, fine lamp rows."""
+    rng = np.random.default_rng(7); W, H, nx, ny = 1200, 800, 12, 8; a = np.full((H, W, 3), 66.0)
     for j in range(ny):
-        for i in range(nx): a[j * H // ny:(j + 1) * H // ny, i * W // nx:(i + 1) * W // nx] += rng.normal(0, 1.6)
-    a[:: H // ny] -= 12; a[:, :: W // nx] -= 12; a[1::4] -= 7; a += np.array([0, 1.5, 6]); a += rng.normal(0, 1.2, (H, W, 1)); return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+        for i in range(nx): a[j * H // ny:(j + 1) * H // ny, i * W // nx:(i + 1) * W // nx] += rng.normal(0, 2.0)
+    a[1::4] -= 6
+    for k in (0, 1): a[k :: H // ny] -= 13; a[:, k :: W // nx] -= 13
+    a += np.array([0, 1.5, 6]); a += rng.normal(0, 1.2, (H, W, 1)); return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
 def cladding(w, h, nx, ny, seed, runs=1.0, px=400):
@@ -168,7 +170,8 @@ def cladding(w, h, nx, ny, seed, runs=1.0, px=400):
             q *= 1 - k * np.linspace(1, 0, L)[: q.shape[0], None, None]
     a = (np.roll(a, 1, 1) + 2 * a + np.roll(a, -1, 1)) / 4
     if h > 4 and w > 0.5:                                   # pale patch and run high on the side, as in fbgroup_sites.jpg
-        yy, xx = np.mgrid[0:H, 0:W]; yy, xx = yy / H, xx / W; patch = np.exp(-(((xx - 0.42) / 0.11) ** 4 + ((yy - 0.32) / 0.03) ** 4)); run = (abs(xx - 0.45) < 0.07) & (yy > 0.33) & (yy < 0.58)
+        yy, xx = np.mgrid[0:H, 0:W]; yy, xx = yy / H, xx / W; patch = np.exp(-(((xx - 0.42 - 0.03 * np.sin(yy * 90)) / 0.10) ** 2 + ((yy - 0.32) / 0.028) ** 2))
+        run = np.exp(-(((xx - 0.45) / 0.07) ** 2)) * np.clip((yy - 0.31) * 30, 0, 1) * np.clip((0.62 - yy) * 5, 0, 1)
         a *= 1 + 0.17 * patch[..., None] + 0.05 * run[..., None]
     for x in X[1:-1]: a[:, x - 1 : x + 1] *= 0.62; a[:, x + 1 : x + 3] *= 1.05
     for y in Y[1:-1]: a[y - 1 : y + 1] *= 0.62; a[y + 1 : y + 3] *= 1.05
@@ -198,7 +201,7 @@ _MADE = []
 def pictures():
     if _MADE: return
     _MADE.append(1)
-    for n, im, o in (("gate_seal", seal(), {}), ("gate_directory", directory(), {}), ("gate_sticker", no_sticker(), {}), ("led_screen", screen(), dict(roughness=0.55)),
+    for n, im, o in (("gate_seal", seal(), {}), ("gate_directory", directory(), {}), ("gate_sticker", no_sticker(), {}), ("led_screen", screen(), dict(roughness=0.42)),
             ("led_side", cladding(0.85, 4.42, 2, 4, 3), dict(roughness=0.4)), ("led_edge", cladding(6.5, 0.27, 12, 1, 5, 2.2), dict(roughness=0.4)),
             ("led_jamb", cladding(0.27, 3.88, 1, 5, 8), dict(roughness=0.4)), ("walk_fascia", fascia(), dict(roughness=0.45))):
         look.define(n, "image", image=picture(n, im), **o)
