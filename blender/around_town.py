@@ -4,7 +4,7 @@ Footprints, heights and roads are real (around.json, see its attribution); colou
 with the mix seen on aerial photographs. Detail falls with the distance from where visitors walk: NEAR, MID, then plain blocks.
 Groups are 120 m squares, around_<i>_<j> and around_<i>_<j>_d, and 360 m squares around_f<i>_<j> beyond MID. Walls that face away from the
 campus are left out where nobody can see them. Every house stands level at the height of the ground at its middle: the lift
-that terrain.py adds to each corner afterwards is taken off in settle(), and walls reach below the lowest corner.
+that terrain.py adds to each corner afterwards is taken off in settle(), and walls end just below the ground at both of their ends.
 """
 import json
 import math
@@ -45,7 +45,7 @@ class Town:
     def __init__(self, K, seed=1975):
         self.K, self.rng = K, np.random.default_rng(seed); sheets = art.sheets()
         for n, p, r in (("ar_roofs", "roofs", 0.55), ("ar_walls", "walls", 0.85), ("ar_openings", "openings", 0.5)): look.define(n, "image", "#ffffff", image=sheets[p], roughness=r)
-        self.y0 = LOW; self.c = (0.0, 0.0); self.far = False; self.foot = -0.9; self.mid = {}; self.shops = {}
+        self.y0 = LOW; self.c = (0.0, 0.0); self.far = False; self.low = None; self.mid = {}; self.shops = {}
 
     # ---- faces
     def at(self, x, z):
@@ -94,11 +94,12 @@ class Town:
             self.face("ar_roofs", [(x, top(x, z), z) for x, z in q], [((i + m + (x - o[0]) / e * (1 - 2 * m)) / 4, 1 - (j + m + (z - o[1]) / e * (1 - 2 * m)) / 4) for x, z in q])
 
     def wall(self, k, a, b, v0, v1, w0=None, w1=None, stretch=0.0):
-        """One storey of wall from b to a (left to right seen from outside); w0, w1 are the heights of the top at a and b."""
+        """One storey of wall from b to a (left to right seen from outside); w0, w1 are the heights of the top at a and b, v0 may be a pair for the foot."""
+        fa, fb = v0 if isinstance(v0, tuple) else (v0, v0)
         L = math.hypot(b[0] - a[0], b[1] - a[1]); n = 1 if self.far else max(1, math.ceil(L / (6.4 if self.lod == 0 else 9.0) - 0.05)); f = min(1, L / n / 6.4); w0, w1 = v1 if w0 is None else w0, v1 if w1 is None else w1; r = self.rng
         for i in range(n):
             s, t = i / n, (i + 1) / n; p, q = (b[0] + (a[0] - b[0]) * s, b[1] + (a[1] - b[1]) * s), (b[0] + (a[0] - b[0]) * t, b[1] + (a[1] - b[1]) * t); o = r.uniform(0, 1 - f)
-            self.face("ar_walls", [(p[0], v0, p[1]), (q[0], v0, q[1]), (q[0], w1 + (w0 - w1) * t, q[1]), (p[0], w1 + (w0 - w1) * s, p[1])], art.uv("walls", k, o, o + f, stretch, 1))
+            self.face("ar_walls", [(p[0], fb + (fa - fb) * s, p[1]), (q[0], fb + (fa - fb) * t, q[1]), (q[0], w1 + (w0 - w1) * t, q[1]), (p[0], w1 + (w0 - w1) * s, p[1])], art.uv("walls", k, o, o + f, stretch, 1))
 
     def opening(self, k, a, b, u, w, v0, v1, out=0.04, detail=False, tilt=0.0):
         """Picture k on the wall from b to a: centre u metres from b, width w, between heights v0 and v1."""
@@ -126,21 +127,21 @@ class Town:
             if l < 0.35 or cover >= H - 0.35: continue
             back = (b[1] - a[1]) / l * away[0] - (b[0] - a[0]) / l * away[1]                     # 1: the wall looks straight away from the campus
             if back > 0.3 and dist > BEHIND: continue
-            ta, tb = top(*a), top(*b)
-            if lod == 2 and big: u, v = max(1, round(l / 3.2)) / 8, max(1, round(H / 3.1)) / 8; self.face(face_, [(b[0], self.foot, b[1]), (a[0], self.foot, a[1]), (a[0], ta, a[1]), (b[0], tb, b[1])], [(0, 0), (u, 0), (u, v), (0, v)]); continue
-            if lod == 2: self.wall(ks[0], a, b, max(self.foot, cover), H, ta, tb, 0.0); continue
+            ta, tb = top(*a), top(*b); foot = float(self.low[i]) - 0.12, float(self.low[(i + 1) % n]) - 0.12; ground = (foot[0] + foot[1]) / 2 + 0.12
+            if lod == 2 and big: u, v = max(1, round(l / 3.2)) / 8, max(1, round(H / 3.1)) / 8; self.face(face_, [(b[0], foot[1], b[1]), (a[0], foot[0], a[1]), (a[0], ta, a[1]), (b[0], tb, b[1])], [(0, 0), (u, 0), (u, v), (0, v)]); continue
+            if lod == 2: self.wall(ks[0], a, b, foot if cover <= 0 else cover, H, ta, tb, 0.0); continue
             for j in range(s):
                 v0, v1 = H * j / s, H * (j + 1) / s
                 if v1 <= cover + 0.05: continue
-                lo = self.foot if j == 0 and cover <= 0 else max(v0, cover); self.wall(ks[j], a, b, lo, v1, ta if j == s - 1 else None, tb if j == s - 1 else None, 0.0 if j == 0 else (lo - v0) / (v1 - v0) * 0.9)
+                lo = -0.1 if j == 0 and cover <= 0 else max(v0, cover); self.wall(ks[j], a, b, foot if j == 0 and cover <= 0 else lo, v1, ta if j == s - 1 else None, tb if j == s - 1 else None, 0.0 if j == 0 else (lo - v0) / (v1 - v0) * 0.9)
                 if l < 1.7 or lo > v0 + 0.6 or (lod and back > 0.1): continue
                 step = 3.4 if big else r.uniform(2.2, 3.1) if lod == 0 else r.uniform(2.9, 4.2); c_ = max(1, int(l / step)); fh = v1 - v0
                 for t in range(c_):
                     u = l * (t + 0.5) / c_ + (0 if big else r.uniform(-0.25, 0.25))
                     if j == 0 and i == door and t == c_ // 2:
-                        if shop is not None and l > 2.6: n_ = self.shops.get(shop, 0); self.shops[shop] = n_ + 1; self.opening(40 + FRONT[shop][n_ % len(FRONT[shop])], a, b, u, min(l - 0.4, 2.7), 0.02, 2.32, 0.05); self.opening(48 + shop, a, b, u, min(l, 3.6), 2.45, 3.25, 0.12)
-                        elif r.random() < 0.12 and l > 3: self.opening(int(r.choice([40, 43, 46])), a, b, u, 2.4, 0.0, 2.3, 0.05)
-                        else: self.opening(32 + int(r.integers(8)), a, b, u, 0.95, 0.0, 2.05, 0.05)
+                        if shop is not None and l > 2.6: n_ = self.shops.get(shop, 0); self.shops[shop] = n_ + 1; self.opening(40 + FRONT[shop][n_ % len(FRONT[shop])], a, b, u, min(l - 0.4, 2.7), ground + 0.02, ground + 2.32, 0.05); self.opening(48 + shop, a, b, u, min(l, 3.6), ground + 2.45, ground + 3.25, 0.12)
+                        elif r.random() < 0.12 and l > 3: self.opening(int(r.choice([40, 43, 46])), a, b, u, 2.4, ground, ground + 2.3, 0.05)
+                        else: self.opening(32 + int(r.integers(8)), a, b, u, 0.95, ground, ground + 2.05, 0.05)
                         continue
                     if not big and r.random() < (0.30 if ks[j] in LIGHT else 0.20): continue
                     w = 1.7 if big else r.uniform(0.8, 1.5); hh = min(fh * 0.55, 1.35 if big else r.uniform(0.8, 1.25)); y = v0 + fh * (0.36 if big else r.uniform(0.30, 0.38)); kk = int(r.integers(32)) if not big else 8 + int(r.choice([1, 4, 7])); self.opening(kk, a, b, u, w, y, y + hh, 0.04)
@@ -194,8 +195,9 @@ FRONT = {0: (1, 5), 1: (2,), 2: (3,), 3: (0,), 4: (7, 4), 5: (6,), 6: (4,), 7: (
 PINK, RED = dict(roof=6, kind="hip", front="ar_far_mint"), dict(roof=5, kind="hip", front="ar_far_white")          # apartment rows in the west, seen from the recreation centre
 KNOWN += [(c, PINK) for c in ((-444, -63), (-437, -84), (-431, -105), (-417, -157), (-403, -178), (-390, -197), (-383, -222), (-425, -233), (-462, -267), (-370, -242), (-356, -261))] + [(c, RED) for c in ((-460, -18), (-623, -71), (-514, -103), (-557, -187))]
 # shops and houses along the north side of the avenue: x0, z0, x1, z1, height, roof, kind, wall, sign (or None)
-SHOPS = [(-113.4, 178.0, -108.6, 185.6, 3.9, 5, "gable", 16, 0), (-108.5, 178.0, -103.6, 185.6, 3.9, 5, "gable", 12, 4), (-106.0, 171.2, -100.0, 177.8, 3.6, 5, "shed", 24, None), (-103.4, 180.2, -99.8, 185.4, 3.2, 6, "shed", 21, 2), (-99.6, 179.0, -93.8, 185.4, 3.4, 4, "shed", 19, 3), (-99.4, 172.0, -94.0, 178.6, 3.2, 1, "shed", 0, None), (-93.6, 178.8, -90.6, 185.3, 5.8, 9, "shed", 20, 7), (-90.4, 172.8, -86.8, 185.2, 5.6, 8, "shed", 4, 6),
-         (-84.4, 174.4, -75.4, 185.4, 5.4, 6, "gable", 14, 1), (-84.2, 167.4, -76.4, 172.4, 3.8, 6, "shed", 3, None), (-84.0, 161.0, -77.0, 167.0, 3.4, 2, "shed", 1, None), (-90.8, 166.6, -87.4, 171.6, 3.0, 2, "shed", 8, None), (-87.2, 167.6, -84.6, 172.0, 3.0, 12, "shed", 0, None), (-95.6, 164.0, -92.0, 169.4, 3.2, 8, "shed", 17, None), (-101.6, 150.0, -95.4, 156.6, 4.2, 12, "gable", 29, None), (-98.6, 156.6, -94.0, 161.8, 3.4, 6, "shed", 15, None), (-105.4, 160.6, -102.6, 166.4, 3.0, 6, "shed", 16, None),
+# (the houses west of x -101 beside the UNLAD yard are part of b_unlad)
+SHOPS = [(-103.4, 180.2, -99.8, 185.4, 3.2, 6, "shed", 21, 2), (-99.6, 179.0, -93.8, 185.4, 3.4, 4, "shed", 19, 3), (-99.4, 172.0, -94.0, 178.6, 3.2, 1, "shed", 0, None), (-93.6, 178.8, -90.6, 185.3, 5.8, 9, "shed", 20, 7), (-90.4, 172.8, -86.8, 185.2, 5.6, 8, "shed", 4, 6),
+         (-84.4, 174.4, -75.4, 185.4, 5.4, 6, "gable", 14, 1), (-84.2, 167.4, -76.4, 172.4, 3.8, 6, "shed", 3, None), (-84.0, 161.0, -77.0, 167.0, 3.4, 2, "shed", 1, None), (-90.8, 166.6, -87.4, 171.6, 3.0, 2, "shed", 8, None), (-87.2, 167.6, -84.6, 172.0, 3.0, 12, "shed", 0, None), (-95.6, 164.0, -92.0, 169.4, 3.2, 8, "shed", 17, None), (-101.6, 150.0, -95.4, 156.6, 4.2, 12, "gable", 29, None), (-98.6, 156.6, -94.0, 161.8, 3.4, 6, "shed", 15, None),
          (-62.8, 150.4, -57.8, 171.4, 6.4, 12, "shed", 13, None), (-69.8, 161.0, -63.2, 164.2, 3.2, 7, "shed", 0, None), (-69.8, 164.6, -63.2, 169.8, 3.2, 15, "shed", 2, None), (-55.4, 157.6, -46.8, 169.2, 6.2, 6, "gable", 14, None), (-54.8, 169.8, -46.4, 176.0, 3.4, 3, "shed", 1, None), (-52.4, 176.2, -46.6, 182.6, 3.3, 12, "shed", 23, 5), (-44.6, 176.0, -36.4, 182.4, 3.4, 8, "shed", 17, 0), (-43.4, 169.8, -37.8, 175.6, 5.6, 13, "deck", 14, None), (-43.6, 157.2, -37.4, 169.0, 5.8, 1, "shed", 3, None), (-43.6, 145.0, -38.4, 156.4, 5.6, 2, "gable", 0, None),
          (-35.6, 162.6, -30.2, 171.6, 5.4, 8, "shed", 5, None), (-29.6, 163.0, -24.8, 173.0, 2.8, 15, "shed", 7, None), (-27.4, 151.6, -18.2, 155.2, 3.0, 1, "shed", 1, None), (-22.2, 155.6, -15.8, 165.8, 5.6, 8, "shed", 17, None), (-33.6, 174.4, -27.0, 181.6, 2.7, 4, "shed", 11, 4),
          # houses behind the east car park and in the gardens west of the driveway
@@ -219,7 +221,7 @@ def houses(T, walkable):
     for c, s in KNOWN:
         i = int(np.argmin(np.hypot(*(cent[:first] - c).T)))
         if np.hypot(*(cent[i] - c)) < 6: known[i] = s
-    corner = [np.array(p.exterior.coords)[:-1, :2] for p in poly]; low = terrain.ground(*np.concatenate(corner).T); at = np.cumsum([0] + [len(c) for c in corner])[:-1]; foot_ = np.minimum(-0.7, np.minimum.reduceat(low, at) - terrain.ground(*cent.T) - 0.55)
+    corner = [np.array(p.exterior.coords)[:-1, :2] for p in poly]; low = terrain.ground(*np.concatenate(corner).T); at = np.cumsum([0] + [len(c) for c in corner]); middle = terrain.ground(*cent.T)
     # a wall that touches a neighbour is left out up to the neighbour's height
     mid, own = [], []
     for i, p in enumerate(poly):
@@ -232,7 +234,9 @@ def houses(T, walkable):
     for i, p in enumerate(poly):
         n = len(p.exterior.coords) - 1; s = dict(known.get(i, {})); lod = 0 if dist[i] < NEAR else 1 if dist[i] < MID else 2; count[lod] += 1
         if i >= first: q = SHOPS[i - first]; s = dict(roof=q[5], kind=q[6], walls=[q[7]], shop=q[8]); lod = 0
-        T.foot = float(foot_[i]); T.house(p, float(high[i]), lod, [cover.get((i, k), 0.0) for k in range(n)], out[i], float(dist[i]), lanes, **s)
+        T.low = low[at[i] : at[i + 1]] - middle[i]; T.house(p, float(high[i]), lod, [cover.get((i, k), 0.0) for k in range(n)], out[i], float(dist[i]), lanes, **s)
+    for x0, z0, x1, z1, h, *_ in SHOPS:                                     # people walk past these on the sidewalk
+        if z1 > 181: parts.col(T.K, x0, x1, LOW - 0.5, LOW + h, z0, z1)
     print("  around houses", dict(zip(("near", "mid", "far"), count))); return poly, tree, lanes, d
 
 
@@ -277,7 +281,7 @@ def pale_wall(K):
         L = math.hypot(bx - ax, bz - az); n = round(L / 8.5); u = ((bx - ax) / L, (bz - az) / L); m = (-u[1], u[0]) if u[1] * (80 + ax) - u[0] * az > 0 else (u[1], -u[0])
         for i in range(n):
             a, b = L * i / n, L * (i + 1) / n; p, r = ((ax + u[0] * t, az + u[1] * t) for t in (a, b)); g = [relief.relief(*p), relief.relief(*r)]; top = LOW + max(g) + 8.6; c = (p[0] + m[0] * 0.45, p[1] + m[1] * 0.45)
-            def side(s, t, n_, d=0.0): K.poly("ar_wall_pale", [(s[0], LOW - 1.5, s[1]), (t[0], LOW - 1.5, t[1]), (t[0], top - d - relief.relief(*t), t[1]), (s[0], top - d - relief.relief(*s), s[1])], (n_[0], 0, n_[1]))
+            def side(s, t, n_, d=0.0): K.poly("ar_wall_pale", [(s[0], LOW - 0.12, s[1]), (t[0], LOW - 0.12, t[1]), (t[0], top - d - relief.relief(*t), t[1]), (s[0], top - d - relief.relief(*s), s[1])], (n_[0], 0, n_[1]))
             e = [(q_[0] + u[0] * 0.3 * k, q_[1] + u[1] * 0.3 * k) for q_ in (p, c) for k in (-1, 1)]; side(p, r, m); side(e[2], e[3], m, 0.4); side(e[0], e[2], (-u[0], -u[1]), 0.4); side(e[1], e[3], u, 0.4)
 
 
@@ -318,12 +322,13 @@ def trees(T, K, D, poly, tree, walkable, d):
         if np.linalg.norm(np.cross(p[1] - p[0], p[2] - p[0])) < 1e-4: return
         K.group = group; V, F, U, S = K._p(mat); a = len(V); V.extend(pts); F.append(tuple(range(a, a + len(pts)))); U.extend((p[0] / 8, (p[2] + p[1]) / 8) for p in pts); S.append(smooth)
 
-    def crown(x, z, R_, H, seed):
-        """Rounded body of forty faces, pushed in and out."""
-        q = np.random.default_rng(seed); n = 7; g = square(x, z, True); m = LEAVES[seed % 3]; P_ = [[(x + R_ * a * q.uniform(0.85, 1.12) * math.cos(2 * math.pi * (i + 0.5 * (j % 2)) / n), LOW + H * b * q.uniform(0.95, 1.05), z + R_ * a * q.uniform(0.85, 1.12) * math.sin(2 * math.pi * (i + 0.5 * (j % 2)) / n)) for i in range(n)] for j, (a, b) in enumerate(((0.55, 0.22), (1.0, 0.52), (0.78, 0.84)))]; top = (x, LOW + H, z)
-        for lo, hi in zip(P_, P_[1:]):
-            for i in range(n): j = (i + 1) % n; add(m, g, [lo[j], lo[i], hi[i], hi[j]])
-        for i in range(n): add(m, g, [P_[-1][(i + 1) % n], P_[-1][i], top])
+    def clump(x, z, R_, H, seed):
+        """One to three squashed domes of uneven height, eight or nine sides each."""
+        q = np.random.default_rng(seed); g = square(x, z, True); m = LEAVES[seed % 3]
+        for k in range(int(q.integers(1, 4))):
+            n = int(q.integers(8, 10)); e, t = q.uniform(0, 2 * math.pi), q.uniform(0.7, 1.1) * R_ * min(k, 1); u, v, w, h = x + t * math.cos(e), z + t * math.sin(e), R_ * q.uniform(0.6, 1.0), H * q.uniform(0.65, 1.05); turn = q.uniform(0, 6)
+            P_ = [[(u + w * a * q.uniform(0.86, 1.12) * math.cos(turn + 2 * math.pi * (i + 0.5 * j) / n), LOW + h * b * q.uniform(0.9, 1.1), v + w * a * q.uniform(0.86, 1.12) * math.sin(turn + 2 * math.pi * (i + 0.5 * j) / n)) for i in range(n)] for j, (a, b) in enumerate(((1.0, 0.16), (0.72, 0.76)))]; top = (u + w * q.uniform(-0.15, 0.15), LOW + h, v + w * q.uniform(-0.15, 0.15))
+            for i in range(n): j = (i + 1) % n; add(m, g, [P_[0][j], P_[0][i], P_[1][i]]); add(m, g, [P_[0][j], P_[1][i], P_[1][j]]); add(m, g, [P_[1][j], P_[1][i], top])
 
     for step, a0, a1 in ((11.0, 0, 250), (25.0, 250, 760)):
         xs, zs = np.arange(-1080, 900, step), np.arange(-960, 960, step); X, Z = np.meshgrid(xs, zs); X = X + r.uniform(-0.27, 0.27, X.shape) * step; Z = Z + r.uniform(-0.27, 0.27, Z.shape) * step; pts = shapely.points(X, Z); away = shapely.distance(walkable, pts); ok = (away >= a0) & (away < a1) & ~shapely.contains_xy(keep, X, Z) & ~shapely.contains_xy(clear, X, Z)
@@ -340,10 +345,10 @@ def trees(T, K, D, poly, tree, walkable, d):
             for k, there in enumerate((side[i, j], flat[i + 1, j], side[i, j + 1], flat[i, j])):
                 if not there: [add("ar_canopy_dark", g, [q, p, (p[0], LOW - 1, p[2]), (q[0], LOW - 1, q[2])], False) for p, q in ((c[k], e[k]), (e[k], c[(k + 1) % 4]))]
         for i, j in zip(*np.nonzero(free & ~wood)):
-            if r.random() > (0.62 if green[i, j] and away[i, j] < 95 else 0.24 if step < 12 else 0.5): continue
+            if r.random() > (0.62 if green[i, j] and away[i, j] < 95 else 0.24 if step < 12 else 0.34): continue
             x, z = float(X[i, j]), float(Z[i, j])
             if step < 12: k = str(r.choice(KINDS, p=[0.22, 0.2, 0.12, 0.13, 0.12, 0.06, 0.05, 0.04, 0.06])); D.put(k, x, z, float(r.uniform(0, 6.28)), float(r.uniform(0.75, 1.1)), y=P.ground(x, z)); count += 1
-            else: crown(x, z, r.uniform(3.6, 6.5), r.uniform(6, 10), int(i * 7919 + j))
+            else: clump(x, z, r.uniform(3.8, 6.8), r.uniform(4.5, 9.0), int(i * 7919 + j))
     print("  around trees as copies", count)
 
 
@@ -421,7 +426,7 @@ def _masts(K, lattice):
     for x, z, b, h, c in ((-255, -478, -5, 48, ("ar_mast_red", "ar_mast_white")), (205, -330, 6, 42, ("ar_steel",)), (-418, 120, -2, 38, ("ar_steel",)), (60, 330, 7, 40, ("ar_mast_red", "ar_mast_white"))): mast(x, z, b, h, 3.0, 1.0, 7, c, 0.08, "mast_phone")
 
 
-for _n, _f, _c, _o in (("ar_yard", "slab", "#8f8a80", dict(dirt=1.0, m=4.0)), ("ar_earth", "soil", "#85796a", {}), ("ar_lane", "roadconc", "#948f86", dict(joint=4.5, joint2=3.5, dirt=0.9)), ("ar_canopy", "lawn", "#3b4c27", dict(m=9.0, relief=300.0)), ("ar_canopy_b", "lawn", "#47592c", dict(m=9.0, relief=300.0)), ("ar_canopy_c", "lawn", "#2f4021", dict(m=9.0, relief=300.0)), ("ar_canopy_dark", "plain", "#1d2614", {}), ("ar_wall_pale", "castcrete", "#c3c4c2", dict(dirt=0.7, streak=0.8)), ("ar_far_cream", "smooth", "#ddd5bf", {}), ("ar_navy_paint", "metal", "#27417f", {}), ("ar_red_paint", "metal", "#b03a33", {}), ("ar_far_wall", "smooth", "#e7e5df", {}), ("ar_far_roof", "bitumen", "#8b8a86", {}), ("ar_mast_red", "metal", "#a8402f", {}), ("ar_mast_white", "metal", "#dcd9d2", {})): look.define(_n, _f, _c, **_o)
+for _n, _f, _c, _o in (("ar_yard", "slab", "#8f8a80", dict(dirt=1.0, m=4.0)), ("ar_earth", "soil", "#85796a", {}), ("ar_lane", "roadconc", "#948f86", dict(joint=4.5, joint2=3.5, dirt=0.9)), ("ar_canopy", "lawn", "#363f21", dict(m=9.0, relief=300.0)), ("ar_canopy_b", "lawn", "#414a27", dict(m=9.0, relief=300.0)), ("ar_canopy_c", "lawn", "#2c351c", dict(m=9.0, relief=300.0)), ("ar_canopy_dark", "plain", "#1d2614", {}), ("ar_wall_pale", "castcrete", "#c3c4c2", dict(dirt=0.7, streak=0.8)), ("ar_far_cream", "smooth", "#ddd5bf", {}), ("ar_navy_paint", "metal", "#27417f", {}), ("ar_red_paint", "metal", "#b03a33", {}), ("ar_far_wall", "smooth", "#e7e5df", {}), ("ar_far_roof", "bitumen", "#8b8a86", {}), ("ar_mast_red", "metal", "#a8402f", {}), ("ar_mast_white", "metal", "#dcd9d2", {})): look.define(_n, _f, _c, **_o)
 
 
 def build(K, D):

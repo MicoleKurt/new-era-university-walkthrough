@@ -99,7 +99,7 @@ def bay(K, F, u0, u1, ground, hide=(0.0, 0.0), floors=(True, True), v=(SILL, HEA
     show again in the panes. `hide` trims the ends that lie behind a leaning mass, `floors` tells which storeys have a window."""
     d = -RECESS; a, b = u0 + hide[0], u1 - hide[1]; v0, v1 = UPPER; n = max(2, round((b - a) / 1.12)); us = [a + (b - a) * i / n for i in range(n + 1)]
     if floors[1]:
-        F.quad("lib_beige", a, b, LEDGE[1] - 0.02, v0, d); F.quad("lib_beige", a, b, v1, SOFFIT, d); bar(K, F, "lib_dark", a, b, v1 - 0.01, v1 + 0.07, d, d + 0.05, "fd")
+        F.quad("lib_beige", a, b, LEDGE[1] - 0.02, v0, d); F.quad("lib_beige", u0, u1, v1, SOFFIT, d); bar(K, F, "lib_dark", a, b, v1 - 0.01, v1 + 0.07, d, d + 0.05, "fd")
         panes(K, F, us, [v0, (v0 + v1) / 2, v1], d + 0.03, "lib_mirror", "lib_frame", 0.03, 0.02, 0.05, 0.004)
     else: F.quad("lib_panel", a, b, LEDGE[1] - 0.02, SOFFIT, d)
     if floors[0] is None: F.quad("lib_beige", a, b, HEAD, LEDGE[0] + 0.02, d); return               # the entrance fills the rest

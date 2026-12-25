@@ -229,8 +229,8 @@ def hunters_floor(k=142):
 def banner(name, w, h, kind):
     """Champions banner without people: soft light on the team colour and the one word that can be read on the real ones."""
     y, x = np.mgrid[0:h, 0:w].astype(np.float32); u, v = x / w - 0.5, y / h
-    lo, hi, floor = {"green": ((10, 58, 38), (214, 232, 220), (24, 30, 44)), "blue": ((22, 38, 140), (206, 224, 240), (52, 158, 138)), "dark": ((24, 32, 118), (150, 184, 226), (70, 96, 160))}[kind]
-    glow = np.clip(1.15 - 2.3 * np.abs(u) - 0.55 * np.abs(v - 0.42) + 0.012 * clouds(w, h, h / 2, h / 5), 0, 1)[..., None]; a = np.array(lo, np.float32) * (1 - glow) + np.array(hi, np.float32) * glow
+    lo, hi, floor = {"green": ((26, 96, 62), (226, 238, 230), (30, 36, 52)), "blue": ((22, 38, 140), (206, 224, 240), (52, 158, 138)), "dark": ((24, 32, 118), (150, 184, 226), (70, 96, 160))}[kind]
+    glow = np.clip((1.55 if kind == "green" else 1.15) - 2.3 * np.abs(u) - 0.55 * np.abs(v - 0.42) + 0.012 * clouds(w, h, h / 2, h / 5), 0, 1)[..., None]; a = np.array(lo, np.float32) * (1 - glow) + np.array(hi, np.float32) * glow
     k = np.clip((v - (0.74 if kind == "green" else 0.90) + 0.16 * (1 - 4 * u * u) - 0.10) * 14, 0, 1)[..., None] * (0.85 if kind != "green" else 1.0); a = a * (1 - k) + np.array(floor, np.float32) * k
     im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
     if kind != "green":                                                                    # the cloth it is mounted on shows at the top and the sides
@@ -1005,7 +1005,8 @@ def sheds(K):
         for q in ([(x0, ys - 0.06, z1), (x1, ys - 0.06, z1), (x1, yr - 0.06, zr - 0.1), (x0, yr - 0.06, zr - 0.1)], [(x1, yn - 0.06, z0), (x0, yn - 0.06, z0), (x0, yh - 0.06, zr + 0.25), (x1, yh - 0.06, zr + 0.25)]): K.poly("cc_lining", q, (0, -1, 0))
         K.box("shed_red", x0, x1, yh - 0.22, yh + 0.01, zr + 0.20, zr + 0.27); K.box("shed_red", x0, x1, ys - 0.20, ys + 0.01, z1 - 0.03, z1 + 0.06); K.box("shed_red", x0, x1, yn - 0.20, yn + 0.01, z0 - 0.06, z0 + 0.03)
         for x, s in ((x0, -1), (x1, 1)):
-            for (a, za), (d, zd) in (((ys, z1), (yr, zr - 0.1)), ((yn, z0), (yh, zr + 0.25))): K.poly("shed_red", [(x, a - 0.2, za), (x, d - 0.2, zd), (x, d + 0.01, zd), (x, a + 0.01, za)], (s, 0, 0)); K.poly("shed_red", [(x - s * 0.03, a - 0.2, za), (x - s * 0.03, d - 0.2, zd), (x - s * 0.03, d - 0.05, zd), (x - s * 0.03, a - 0.05, za)], (-s, 0, 0))
+            for (a, za), (d, zd) in (((ys, z1), (yr, zr - 0.1)), ((yn, z0), (yh, zr + 0.25))): K.poly("shed_red", [(x, a - 0.2, za), (x, d - 0.2, zd), (x, d + 0.01, zd), (x, a + 0.01, za)], (s, 0, 0)); K.poly("shed_red", [(x - s * 0.03, a - 0.2, za), (x - s * 0.03, d - 0.2, zd), (x - s * 0.03, d - 0.05, zd), (x - s * 0.03, a - 0.05, za)], (-s, 0, 0)); K.poly("shed_red", [(x, a - 0.2, za), (x, d - 0.2, zd), (x - s * 0.03, d - 0.2, zd), (x - s * 0.03, a - 0.2, za)], (0, -1, 0))
+        K.poly("shed_cream", [(x0, yr - 0.06, zr - 0.1), (x1, yr - 0.06, zr - 0.1), (x1, yr, zr - 0.1), (x0, yr, zr - 0.1)], (0, 0, -1)); [K.poly("shed_red", [(x, yr - 0.2, zr - 0.1), (x + d, yr - 0.2, zr - 0.1), (x + d, yr + 0.01, zr - 0.1), (x, yr + 0.01, zr - 0.1)], (0, 0, -1)) for x, d in ((x0, 0.03), (x1, -0.03))]; top = lambda z: yn + (yh - yn) * (z - z0) / (zr + 0.25 - z0) - 0.065
         K.box("shed_floor", x0 + 0.4, x1 - 0.4, -0.4, 0.10, z0 + 0.6, z1 - 0.7, "y"); xs = [x0 + 0.8 + (x1 - x0 - 1.6) * i / 7 for i in range(8)]
         for x in xs:
             for z, h in ((z1 - 1.0, ys + 0.02), (zr, yh - 0.25), (z0 + 0.8, yn + 0.02)): K.box("shed_red", x - 0.06, x + 0.06, 0.10, h, z - 0.06, z + 0.06, "yY"); col(K, x - 0.08, x + 0.08, 0, 3, z - 0.08, z + 0.08)
@@ -1014,7 +1015,7 @@ def sheds(K):
             K.group = "recreation"
         # closed room at the east end, as in the view from the air; board partition under the south eave near the entrance
         e0 = x1 - 6.2; F = Wall(K, (x1 - 0.5, 0, 0), "X"); opened(K, F, "shed_wall", -(zr - 0.2), -(z0 + 0.7), 0, 3.80, [(-(z0 + 6.6), -(z0 + 5.4), 0.95, 2.1), (-(z0 + 3.6), -(z0 + 2.7), 0, 2.1)], 0.12); F.quad("rec_dark", -(z0 + 6.6), -(z0 + 5.4), 0.95, 2.1, -0.10); F.quad("door", -(z0 + 3.6), -(z0 + 2.7), 0, 2.1, -0.08)
-        F = Wall(K, (e0, 0, 0), "x"); F.quad("shed_wall", z0 + 0.7, zr - 0.2, 0, 3.80); F = Wall(K, (0, 0, zr - 0.2), "Z"); F.quad("shed_wall", e0, x1 - 0.5, 0, 4.3); F = Wall(K, (0, 0, z0 + 0.7), "z"); F.quad("shed_wall", -(x1 - 0.5), -e0, 0, 3.8); col(K, e0, x1 - 0.5, 0, 3.7, z0 + 0.7, zr - 0.2)
+        p, q = z0 + 0.7, zr - 0.2; F.poly("shed_wall", [(-q, 3.80), (-p, 3.80), (-p, top(p)), (-q, top(q))]); F = Wall(K, (e0, 0, 0), "x"); F.poly("shed_wall", [(p, 0), (q, 0), (q, top(q)), (p, top(p))]); F = Wall(K, (0, 0, q), "Z"); F.quad("shed_wall", e0, x1 - 0.5, 0, top(q)); F = Wall(K, (0, 0, p), "z"); F.quad("shed_wall", -(x1 - 0.5), -e0, 0, top(p)); col(K, e0, x1 - 0.5, 0, 3.7, z0 + 0.7, zr - 0.2)
         F = Wall(K, (0, 0, z1 - 1.35), "Z"); a0, a1 = x0 + 0.95, x0 + 13.0; F.box("shed_board", a0, a1, 0.10, 2.72, -0.05, 0.05, "u"); col(K, a0, a1, 0, 2.7, z1 - 1.42, z1 - 1.28); K.group = "recreation_d"; n = 9
         for i in range(n + 1): t = a0 + (a1 - a0) * i / n; F.box("shed_batten", t - 0.03, t + 0.03, 0.10, 2.72, 0.05, 0.075, "bu")
         for i in range(n):

@@ -62,7 +62,7 @@ def stops():
         stop("lokal", "Lokal ng New Era University", "Iglesia ni Cristo", "The house of worship of the New Era University congregation. Slender spires rise over the gable and the side piers of its front.",
              at(-185.2, 0, 79.5), 9, at(-189.0, 1.65, 83.5), at(-184.5, 5.4, 66.0), "https://directory.iglesianicristo.net/locales/new-era-university"),
         stop("management", "School of Management", "Inaugurated August 2019", "Home of Business Administration, Accountancy and International Relations. The five floors end in a teal roof with bright green eaves.",
-             at(-163, 0, 156.5), 11, at(-158.6, 1.65, 178), at(-171, 9.0, 146), NEU),
+             at(-163, 0, 156.5), 11, at(-162.6, 1.65, 175.8), at(-167, 8.4, 149), NEU),
         stop("unlad", "UNLAD Trade Center", "Central Avenue", "Shops and food stalls surround a tented courtyard next to the campus. UNLAD opened the centre in August 2023.",
              at(-121, 0, 173), 11, at(-127.0, 1.65, 187.9), at(-114.5, 2.8, 172.3), "https://www.facebook.com/UNLADInc/posts/a-new-chapter-delegates-have-witnessed-the-grand-opening-of-the-unlad-trade-cent/700710992101595/"),
         stop("library", "NEU Library", "University library since 2024", "The building housed the Iglesia ni Cristo Library until it was turned over to New Era University in 2024.",
@@ -148,12 +148,12 @@ def campus_map():
 
 
 def data(D):
-    S = stops(); gym = next(s for s in S if s["id"] == "gym"); room, view, put = hall(); S.insert(next(i for i, s in enumerate(S) if s["id"] == "main") + 1, view); x, y, z = HALL_DOOR
+    S = stops(); room, view, put = hall(); S.insert(next(i for i, s in enumerate(S) if s["id"] == "main") + 1, view); x, y, z = HALL_DOOR
     return dict(
         spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[dict(url="models/hall.glb", position=list(HALL), yaw=0)],
         interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[]), room],
-        portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym", to=dict(position=gym["position"], yaw=math.pi)),
-                 dict(position=gym["position"], radius=1.6, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),
+        portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym", to=dict(position=on(-67.3, 9.45, -9.6), yaw=-2.61)),
+                 dict(position=on(-67.3, 9.45, -7.7), radius=1.3, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),
                  dict(position=on(x, y, z + 1.3), radius=1.7, label="Enter University Hall", to=dict(position=put([0, 0, -2.6]), yaw=math.pi)),
                  dict(position=put([0, 0, -0.8]), radius=1.3, label="Back to the lobby", to=dict(position=on(x, y, z + 4.0), yaw=0.0))])
 

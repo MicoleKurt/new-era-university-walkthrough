@@ -12,6 +12,7 @@ import sys
 import time
 
 import numpy as np
+import scipy.sparse as sp
 import shapely
 from scipy.spatial import ConvexHull, Delaunay, cKDTree
 from functools import partial
@@ -68,26 +69,31 @@ def _grid(x, T, r, lo, h, n):
 
 
 @njit(**F)
-def _pairs(x, i0_, i1_, T, r, start, items, lo, h, n, uv, panel, layer, tl, skip, P, Pb, Ps, thick):
+def _pairs(x, layered, T, r, start, items, lo, h, n, uv, panel, allow, layer, tl, skip, rf, rn, P, Pb, Ps, thick):
     """Vertices lying over triangles closer than r. Between layers the outer one belongs outside; inside a layer the present side is kept."""
     m = 0; cap = len(P); z = np.empty(3)
-    for i in range(i0_, i1_):
+    for i in range(len(x)):
         a = int((x[i, 0] - lo[0]) / h); b = int((x[i, 1] - lo[1]) / h); c = int((x[i, 2] - lo[2]) / h)
         if a < 0 or b < 0 or c < 0 or a >= n[0] or b >= n[1] or c >= n[2]: continue
         cell = (a * n[1] + b) * n[2] + c
         for k in range(start[cell], start[cell + 1]):
             t = items[k]; i0, i1, i2 = T[t, 0], T[t, 1], T[t, 2]
-            if i == i0 or i == i1 or i == i2: continue
+            if i == i0 or i == i1 or i == i2 or not allow[panel[i], panel[i0]]: continue
             if panel[i] == panel[i0]:
                 du = uv[i, 0] - (uv[i0, 0] + uv[i1, 0] + uv[i2, 0]) / 3; dv = uv[i, 1] - (uv[i0, 1] + uv[i1, 1] + uv[i2, 1]) / 3
                 if du * du + dv * dv < skip * skip: continue
+            else:                                            # across a seam the two sheets meet: neighbours there are not in contact
+                near = False
+                for e in range(rf[i], rf[i + 1]):
+                    if rn[e] == i0 or rn[e] == i1 or rn[e] == i2: near = True; break
+                if near: continue
             q, B, D = x[i0], x[i1], x[i2]; u, v, w = _closest(x[i], q, B, D); d2 = 0.0
             for e in range(3): z[e] = x[i, e] - u * q[e] - v * B[e] - w * D[e]; d2 += z[e] * z[e]
             if d2 > r * r: continue
             dl = layer[i] - tl[t] if panel[i] != panel[i0] else 0.0; e0, e1, e2 = B[0] - q[0], B[1] - q[1], B[2] - q[2]; f0, f1, f2 = D[0] - q[0], D[1] - q[1], D[2] - q[2]; nx = e1 * f2 - e2 * f1; ny = e2 * f0 - e0 * f2; nz = e0 * f1 - e1 * f0; l = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-15; s = (z[0] * nx + z[1] * ny + z[2] * nz) / l
             if d2 - s * s > 2.3e-6: continue                 # not above this triangle: a neighbour in the same sheet, or past a rim
             if dl == 0:
-                if abs(s) > 2.6 * thick: continue
+                if layered or abs(s) > 2.6 * thick: continue
                 s = 1.0 if s >= 0 else -1.0
             else: s = 1.0 if dl > 0 else -1.0
             if m < cap: P[m, 0] = i; P[m, 1] = i0; P[m, 2] = i1; P[m, 3] = i2; Pb[m, 0] = u; Pb[m, 1] = v; Pb[m, 2] = w; Ps[m] = s; m += 1
@@ -116,8 +122,8 @@ def nearest_on(q, x, T, r):
 
 @njit(**F)
 def _run(x, v, w, E, L, Ea, Q, K, Qa, C, CL, Ca, pin, pinT, pinB, pinO, pink, bT, b0, b1, n0, n1, tri, bary, bthick, P, Pb, Ps, m, thick, sub, dt, g, damp, mu, mus):
-    """One frame of `sub` substeps. b0, b1: body vertices at its start and end with normals n0, n1."""
-    n = len(x); px = x.copy(); idt2 = 1.0 / (dt * dt); pc = np.empty(3); pn = np.empty(3); d = np.empty(3)
+    """One frame of `sub` substeps. b0, b1: body vertices at its start and end with normals n0, n1. push: sheets that got through one another are parted gently, never thrown."""
+    n = len(x); px = x.copy(); idt2 = 1.0 / (dt * dt); push = .35 * dt; pc = np.empty(3); pn = np.empty(3); d = np.empty(3)
     for s in range(sub):
         f1 = (s + 1) / sub; f0 = s / sub
         for i in range(n):
@@ -147,7 +153,7 @@ def _run(x, v, w, E, L, Ea, Q, K, Qa, C, CL, Ca, pin, pinT, pinB, pinO, pink, bT
             if tx * tx + ty * ty + tz * tz > 1.6e-4: continue          # slid off this triangle since the pairs were found
             ws = w[i] + w[i0] * u * u + w[i1] * vv * vv + w[i2] * ww * ww
             if ws == 0: continue
-            q = -c / ws * .9; r0 = (x[i, 0] - px[i, 0]) - u * (x[i0, 0] - px[i0, 0]) - vv * (x[i1, 0] - px[i1, 0]) - ww * (x[i2, 0] - px[i2, 0]); r1 = (x[i, 1] - px[i, 1]) - u * (x[i0, 1] - px[i0, 1]) - vv * (x[i1, 1] - px[i1, 1]) - ww * (x[i2, 1] - px[i2, 1]); r2 = (x[i, 2] - px[i, 2]) - u * (x[i0, 2] - px[i0, 2]) - vv * (x[i1, 2] - px[i1, 2]) - ww * (x[i2, 2] - px[i2, 2])
+            q = min(-c * .8, push) / ws; r0 = (x[i, 0] - px[i, 0]) - u * (x[i0, 0] - px[i0, 0]) - vv * (x[i1, 0] - px[i1, 0]) - ww * (x[i2, 0] - px[i2, 0]); r1 = (x[i, 1] - px[i, 1]) - u * (x[i0, 1] - px[i0, 1]) - vv * (x[i1, 1] - px[i1, 1]) - ww * (x[i2, 1] - px[i2, 1]); r2 = (x[i, 2] - px[i, 2]) - u * (x[i0, 2] - px[i0, 2]) - vv * (x[i1, 2] - px[i1, 2]) - ww * (x[i2, 2] - px[i2, 2])
             rn = r0 * nx + r1 * ny + r2 * nz; r0 -= rn * nx; r1 -= rn * ny; r2 -= rn * nz; rl = np.sqrt(r0 * r0 + r1 * r1 + r2 * r2) + 1e-12; fr = min(1.0, mus * (-c) / rl) / ws; d0 = q * nx - fr * r0; d1 = q * ny - fr * r1; d2 = q * nz - fr * r2
             for ii, kk in ((i, w[i]), (i0, -u * w[i0]), (i1, -vv * w[i1]), (i2, -ww * w[i2])): x[ii, 0] += kk * d0; x[ii, 1] += kk * d1; x[ii, 2] += kk * d2
         for i in range(n):                                  # cloth on body
@@ -163,7 +169,7 @@ def _run(x, v, w, E, L, Ea, Q, K, Qa, C, CL, Ca, pin, pinT, pinB, pinO, pink, bT
             if c >= 0: continue
             rn = d[0] * pn[0] + d[1] * pn[1] + d[2] * pn[2]; rl = 0.0
             for k in range(3): d[k] -= rn * pn[k]; rl += d[k] * d[k]
-            fr = min(1.0, mu * (-c) / (np.sqrt(rl) + 1e-12))
+            fr = min(1.0, mu * (-c) / (np.sqrt(rl) + 1e-12)); c = max(c, -3.0 * dt)
             for k in range(3): x[i, k] += -c * pn[k] - fr * d[k]
         for i in range(n):
             if w[i] == 0: continue
@@ -182,10 +188,10 @@ class Cloth:
     """All garments, and hair that hangs, of one person in one system."""
 
     def __init__(s, seed=1):
-        s.x = np.zeros((0, 3)); s.T = np.zeros((0, 3), int); s.uv = np.zeros((0, 2)); s.panel = np.zeros(0, int); s.layer = np.zeros(0); s.tl = np.zeros(0); s.mass = np.zeros(0); s.bt = np.zeros(0); s.E, s.L, s.Ea, s.Q, s.K, s.Qa, s.C = ([] for _ in range(7)); s.pins = []; s.parts = {}; s.rng = np.random.default_rng(seed)
+        s.x = np.zeros((0, 3)); s.T = np.zeros((0, 3), int); s.uv = np.zeros((0, 2)); s.panel = np.zeros(0, int); s.layer = np.zeros(0); s.tl = np.zeros(0); s.mass = np.zeros(0); s.bt = np.zeros(0); s.E, s.L, s.Ea, s.Q, s.K, s.Qa, s.C = ([] for _ in range(7)); s.pins = []; s.mute = []; s.parts = {}; s.rng = np.random.default_rng(seed)
 
     def points(s, name, x, uv, panel, layer, mass, thick):
-        o, n = len(s.x), len(x); s.parts[name] = slice(o, o + n); s.x = np.r_[s.x, x]; s.uv = np.r_[s.uv, uv]; s.panel = np.r_[s.panel, panel + (s.panel.max() + 1 if len(s.panel) else 0)]; s.layer = np.r_[s.layer, np.zeros(n) + layer]; s.mass = np.r_[s.mass, np.zeros(n) + mass]; s.bt = np.r_[s.bt, np.full(n, thick)]; return o
+        o, n = len(s.x), len(x); s.parts[name] = slice(o, o + n); s.x = np.r_[s.x, x]; s.uv = np.r_[s.uv, uv]; s.panel = np.r_[s.panel, np.zeros(n, int) + panel + (s.panel.max() + 1 if len(s.panel) else 0)]; s.layer = np.r_[s.layer, np.zeros(n) + layer]; s.mass = np.r_[s.mass, np.zeros(n) + mass]; s.bt = np.r_[s.bt, np.full(n, thick)]; return o
 
     def add(s, name, x, T, rest, uv, panel, layer=1, tl=None, flip=None, rho=.16, bend=1e-5, bendT=None, stretch=2e-7, shear=2e-6, thick=.0025):
         """rest: (triangles, 3, 2), the flat shape of every triangle as it was cut. bendT: bending stiffness per triangle in newton metres."""
@@ -205,18 +211,19 @@ class Cloth:
     def start(s):
         cl = s.mass > 0; s.w = np.where(cl, 1 / np.maximum(s.mass, 1e-9), 0); s.w = np.minimum(s.w, 3 / np.median(s.mass[cl])); s.v = np.zeros_like(s.x); B = lambda q, t: np.array(q, t); p = s.rng.permutation(len(s.E)); s.eE, s.eL, s.eA = B(s.E, np.int64)[p], B(s.L, float)[p], B(s.Ea, float)[p]
         p = s.rng.permutation(len(s.Q)); s.eQ, s.eK, s.eQa = B(s.Q, np.int64)[p], B(s.K, float)[p], B(s.Qa, float)[p]; c = s.C or [(0, 0, 0., 1e9)]; s.cC, s.cL, s.cA = B([q[:2] for q in c], np.int64), B([q[2] for q in c], float), B([q[3] for q in c], float)
-        s.h = float(np.median(s.eL)); s.P = np.empty((len(s.x) * 14, 4), np.int64); s.Pb = np.empty((len(s.P), 3)); s.Ps = np.empty(len(s.P)); s.m = 0; s.count = 0
+        s.h = float(np.median(s.eL)); s.P = np.empty((len(s.x) * 14, 4), np.int64); s.Pb = np.empty((len(s.P), 3)); s.Ps = np.empty(len(s.P)); s.m = 0; s.count = 0; k = int(s.panel.max()) + 1; s.allow = np.ones((k, k), np.bool_)
+        for a, b in s.mute: s.allow[a, b] = s.allow[b, a] = False
+        n = len(s.x); a, b = s.eE.T; M = sp.csr_matrix((np.ones(2 * len(a)), (np.r_[a, b], np.r_[b, a])), (n, n)); M = (M + M @ M).tocsr(); s.rf, s.rn = M.indptr.astype(np.int64), M.indices.astype(np.int64)
 
     def pin(s, idx, body, bT, offset=None, k=1.0):
         """Ties vertices to the nearest place on the body, keeping their present distance unless an offset is given."""
         idx = np.asarray(idx); t, b = nearest_on(s.x[idx], body, bT, .12); ok = t >= 0; idx, t, b = idx[ok], t[ok], b[ok]; n = vnormals(body, bT); c = (body[bT[t]] * b[:, :, None]).sum(1); m = (n[bT[t]] * b[:, :, None]).sum(1); s.pins.append((idx, t, b, ((s.x[idx] - c) * m).sum(1) if offset is None else np.full(len(idx), offset), np.full(len(idx), k)))
 
-    def frame(s, b0, b1, bT, sub=20, fps=60, g=(0, 0, -9.81), damp=.9985, mu=.35, mus=.25, thick=.0019, selfc=True, only=None, reach=.035):
-        """The body moves from b0 to b1 while this frame passes."""
+    def frame(s, b0, b1, bT, sub=20, fps=60, g=(0, 0, -9.81), damp=.9985, mu=.35, mus=.25, thick=.0019, layered=False, reach=.035):
+        """The body moves from b0 to b1 while this frame passes. layered: only sheets of different layers keep apart, for the time in which seams close."""
         tri, bary = nearest_on(s.x, b1, bT, reach); n0, n1 = vnormals(b0, bT), vnormals(b1, bT); s.count += 1
-        if not selfc: s.m = 0
-        elif s.count % 2 or not s.m:                        # finding the pairs costs as much as everything else, every other frame is enough
-            r = 4.5 * thick; h = max(.012, 1.6 * s.h); lo = s.x.min(0) - 2 * h - r; n = np.minimum(((s.x.max(0) - lo) / h + 3 + r / h).astype(np.int64), 220); q = s.parts[only] if only else slice(0, len(s.x)); k = (s.T[:, 0] >= q.start) & (s.T[:, 0] < q.stop); T = s.T[k]; start, items = _grid(s.x, T, r, lo, h, n); s.m = _pairs(s.x, q.start, q.stop, T, r, start, items, lo, h, n, s.uv, s.panel, s.layer, s.tl[k], 1.9 * s.h, s.P, s.Pb, s.Ps, thick)
+        if s.count % 2 or not s.m:                          # finding the pairs costs as much as everything else, every other frame is enough
+            r = 4.5 * thick; h = max(.012, 1.6 * s.h); lo = s.x.min(0) - 2 * h - r; n = np.minimum(((s.x.max(0) - lo) / h + 3 + r / h).astype(np.int64), 220); start, items = _grid(s.x, s.T, r, lo, h, n); s.m = _pairs(s.x, layered, s.T, r, start, items, lo, h, n, s.uv, s.panel, s.allow, s.layer, s.tl, 1.9 * s.h, s.rf, s.rn, s.P, s.Pb, s.Ps, thick)
         p = [np.concatenate([q[k] for q in s.pins]) for k in range(5)] if s.pins else [np.zeros(0), np.zeros(0), np.zeros((0, 3)), np.zeros(0), np.zeros(0)]
         _run(s.x, s.v, s.w, s.eE, s.eL, s.eA, s.eQ, s.eK, s.eQa, s.cC, s.cL, s.cA, p[0].astype(np.int64), p[1].astype(np.int64), p[2], p[3], p[4], bT, b0, b1, n0, n1, tri, bary, s.bt, s.P, s.Pb, s.Ps, s.m, thick, sub, 1 / fps / sub, np.array(g, float), damp, mu, mus)
 
@@ -329,6 +336,8 @@ def shirt(M, ease=.15, long=.70, sleeve=.235, sleeve_w=.70, hem_w=.93, neck_d=.0
         B_ = abs(q_) < lb / 2; cv = neckb if B_ else neckf; l = run(cv); s_ = q_ + lb / 2 if B_ else Ln / 2 - abs(q_); e = lambda t: np.array([np.interp(t, l, cv[:, 0]), np.interp(t, l, cv[:, 1])]); t = e(s_ + .004) - e(s_ - .004); t /= np.linalg.norm(t); aim[a] = e(s_) + np.array([t[1], -t[0]]) * w; pan[a] = names.index("back" if B_ else "front_L" if q_ > 0 else "front_R")
         if not B_ and q_ < 0: aim[a, 0] *= -1
     for c_ in np.unique(pan): j = np.where(g["panel"] == c_)[0]; dd, jj = cKDTree(g["uv"][j]).query(aim[pan == c_]); g["links"] += [(a, j[b], .0045 + d, 4e-4) for a, b, d in zip(i[pan == c_], jj, dd) if d < .012]
+    # at the throat four edges meet in one place: each half of the collar only minds its own side of the shirt
+    e = len(g["names"]); L_, R_ = g["names"].index("front_L"), g["names"].index("front_R"); g["sheet"] = np.where(k & (u < 0), e, g["panel"]); g["mute"] = [(c, c), (c, e), (e, e), (c, R_), (e, L_), (L_, R_)]
     nm = np.array(g["names"])[g["tp"]]; y = g["rest"][:, :, 1].mean(1); body = np.char.startswith(nm, "front") | (nm == "back"); sl = np.char.startswith(nm, "sleeve"); g["stiff"] = np.where(ct, 32., 1.) * np.where(body & (y < -long + .022) | sl & (y < -sleeve + .025), 4., 1.) * np.where(np.char.startswith(nm, "front") & (np.abs(tu) < .016), 5., 1.); return g
 
 
@@ -390,15 +399,15 @@ class Dressed:
         if extra is not None: foot = (s.S @ p.part["foot"].astype(float))[T].max(1) > .4; T = np.r_[T[~foot], extra[1] + s.S.shape[0]]
         s.T = T; s.rest = s.body(p.v, None); s.M = Measures(p, s.rest[:s.S.shape[0]], p.dummy()[1]); s.C = Cloth(); s.g = {}
         for name, f, layer, kw in garments:
-            g = f(s.M); s.g[name] = g; fab = {**FABRIC[g["kind"]], **kw}; o = g["o"] = s.C.add(name, g["x"], g["T"], g["rest"], g["uv"], g["panel"], layer=layer + g.get("layer", 0), tl=layer + g["tl"] if "tl" in g else None, flip=g.get("flip"), bendT=g["stiff"] * fab["bend"], rho=fab["rho"], thick=fab.get("thick", .0025))          # shirts lie over an undershirt
+            g = f(s.M); s.g[name] = g; fab = {**FABRIC[g["kind"]], **kw}; first = int(s.C.panel.max()) + 1 if len(s.C.panel) else 0; s.C.mute += [(a + first, b + first) for a, b in g.get("mute", ())]; o = g["o"] = s.C.add(name, g["x"], g["T"], g["rest"], g["uv"], g.get("sheet", g["panel"]), layer=layer + g.get("layer", 0), tl=layer + g["tl"] if "tl" in g else None, flip=g.get("flip"), bendT=g["stiff"] * fab["bend"], rho=fab["rho"], thick=fab.get("thick", .0025))          # shirts lie over an undershirt
             for a, b, l, c in g["links"]: s.C.link(a + o, b + o, l, c)
         s.hair = hair(s) if hair else None; s.C.start()
         for name, g in s.g.items():
             w = [v for k, v in g["edges"].items() if k[1] == "waist"]
             if w: s.C.pin(np.unique(np.concatenate(w)) + g["o"], s.rest, s.T, .0035)
         if s.hair: s.hair["pin"](s)
-        t = time.time(); fold = next((n for n, g in s.g.items() if g["kind"] == "skirt"), None)          # until the seams have closed, only the pleats keep apart
-        for f in range(int(os.environ.get("NEU_SEW", 50))): s.C.frame(s.rest, s.rest, s.T, sub=sub, g=(0, 0, -9.81 * min(1, f / 15)), damp=.990, selfc=bool(fold) or f > 10, only=fold if f <= 10 else None)
+        t = time.time()
+        for f in range(int(os.environ.get("NEU_SEW", 50))): s.C.frame(s.rest, s.rest, s.T, sub=sub, g=(0, 0, -9.81 * min(1, f / 15)), damp=.990, layered=f <= 10)
         s.say("sewn", t); s.prev = s.rest; s.vert = p.v; s.G = p.rig.fk({}); s.state = (s.C.x.copy(), s.C.v.copy())
 
     def body(s, v, G):

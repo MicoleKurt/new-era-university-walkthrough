@@ -15,7 +15,7 @@ from shapely.ops import unary_union
 
 import look
 from kit import Face, Kit
-from parts import FONTS, col, gable, hip, picture, rail, slope, text, wall_with_openings
+from parts import FONTS, col, gable, hip, picture, rail, slope, text
 
 for _n, _f, _c, _o in (
     ("main_wall", "stucco", "#ccb39c", dict(dirt=0.7, streak=0.85)), ("main_pil", "stucco", "#d2bba5", dict(dirt=0.6, streak=0.75)), ("main_stain", "stucco", "#bfa78f", dict(dirt=0.7, streak=0.8)), ("main_stain_b", "stucco", "#ae967e", dict(dirt=0.8, streak=0.9)), ("main_stain_c", "stucco", "#97806a", dict(dirt=0.9, streak=1.0)),
@@ -538,7 +538,7 @@ def louvres(F, u0, u1, s, h, rows, rng, d=-0.10):
 
 def pavilion(K, P, sides, top, seed, roof):
     """Three closed storeys over two open ones, under a wide hip roof. sides: facing -> (window groups, rows, part of the wall that stands free, free corners)."""
-    x0, z0, x1, z1 = P; K.group = "main"; rng = random.Random(seed); B, HI, soffit, c, out, inn = 5.05, 12.90, 16.40, 3.0, 0.45, 3.4; ring = rect(x0, z0, x1, z1)
+    x0, z0, x1, z1 = P; K.group = "main"; rng = random.Random(seed); B, HI, soffit, c, out, inn = 5.05, 12.90, PAV_W_SOFFIT, 3.0, 0.45, 3.4; ring = rect(x0, z0, x1, z1)
     for f, at, a, b in (("Z", z1, x0, x1), ("z", z0, -x1, -x0), ("x", x0, z0, z1), ("X", x1, -z1, -z0)):
         F = Wall(K, at, f)
         if f not in sides: F.quad("main_wall", a, b, HI + 0.02, soffit); F.inside("main_inner", a, b, FOOT, B, -0.04); continue
@@ -559,7 +559,7 @@ def pavilion(K, P, sides, top, seed, roof):
             if ok: F.bar("main_pil", p, q, B, 15.35, 0.0, 0.22, "Y")
         F.bar("main_pil", q0 + (0.28 if free[0] else 0), q1 - (0.28 if free[1] else 0), 15.17, 15.35, 0.0, 0.22, "eY")
         with fine(K):
-            for v in (5.62, 9.44): F.quad("main_ledge", q0, q1, v, v + 0.03, 0.004)
+            for v in (5.62, PAV_W_FLOOR): F.quad("main_ledge", q0, q1, v, v + 0.03, 0.004)
         # open storeys: columns between the window groups, a parapet on the upper one
         last = [u0 + 0.25 if free[0] else lo + 0.25, u1 - 0.25 if free[1] else hi - 0.25]; gaps = [v for v in ((q + p) / 2 for (_, q), (p, _) in zip(G, G[1:])) if min(abs(v - e) for e in last) > 1.5]; piers = sorted(set([round(v, 2) for v in ends + gaps + [u0 if free[0] else lo + 0.25, u1 if free[1] else hi - 0.25] if lo - out <= v <= hi + out]))
         for u in piers: F.box("main_pil", u - 0.25, u + 0.25, -1.35, B, -0.25, 0.25 if u in (piers[0], piers[-1]) else 0.20, "yY"); F.stop(u - 0.25, u + 0.25, FOOT, B, -0.25, 0.25)
@@ -680,6 +680,8 @@ def towers(K):
         stairwell(K, H)
     aircon(Wall(K, TZ - 0.02, "Z"), 9.14, 8.84, R)                                # one unit sits in the east tower's slit window
     with fine(K): K.tube("main_white", (8.4, T_TOP - 0.5, -3.5), (8.4, 21.6, -3.5), 0.03, 6); K.tube("main_white", (8.4, 19.6, -3.5), (8.4, 19.6, -2.7), 0.012, 4); K.tube("main_white", (11.7, FA1, 1.7), (11.7, FA1 + 0.95, 1.7), 0.02, 5)
+    with fine(K):                                                                # cable from the mast along the east wing (tiktok_tour_a.jpg, bar2025.jpg)
+        P = [(8.4 + 56.6 * i / 12, 18.9 - 3.3 * i / 12 - 5.2 * (i / 12) * (1 - i / 12), -3.5 + 2.0 * i / 12) for i in range(13)]; [K.tube("main_black", a, b, 0.012, 3) for a, b in zip(P, P[1:])]
 
 
 def flight(H, x0, x1, za, ya, zb, yb, n=11):
@@ -866,7 +868,7 @@ def side_stairs(K, H, W):
     """Cheek wall, the narrow stairs down behind the parapet, and the red planter that hangs over them."""
     c, m = 6.45, "main_trim"; quad = lambda mat, a, b, y0, y1, z0, z1, n: H.poly(mat, [(a, y0, z0), (b, y0, z0 if a != b else z1), (b, y1, z1), (a, y1, z1 if a != b else z0)], n)
     for x, n in ((W, -1), (c, 1)): H.poly(m, [(x, FOOT, 10.95), (x, FOOT, 11.70), (x, 1.00, 11.70), (x, 1.95, 10.95)], (n, 0, 0))
-    quad(m, W, c, 1.00, 1.95, 11.70, 10.95, (0, 1, 0.8)); quad(m, W, c, FOOT, 1.00, 11.70, 11.70, (0, 0, 1)); quad(m, W, c, FOOT, 1.95, 10.95, 10.95, (0, 0, -1)); H.col(W, c, FOOT, 1.95, 10.95, 11.72)
+    quad(m, W, c, 1.00, 1.95, 11.70, 10.95, (0, 1, 0.8)); quad(m, W, c, FOOT, 1.00, 11.70, 11.70, (0, 0, 1)); quad(m, W, c, FOOT, 1.95, 10.95, 10.95, (0, 0, -1)); quad("main_riser", W, W, FOOT, WALK + (BAND - WALK) / 4, 11.70, 11.80, (1, 0, 0)); H.col(W, c, FOOT, 1.95, 10.95, 11.72)
     b, z0, z1, n = 9.5, 9.80, 10.95, 14; r = (BAND + 1.5) / n; t = (b - c) / (n - 1); quad("main_band", W, c, BAND, BAND, z0, z1, (0, 1, 0))
     for i in range(n):
         x, y = c + i * t, BAND - (i + 1) * r; quad("main_riser", x, x, y, y + r, z0, z1, (1, 0, 0))

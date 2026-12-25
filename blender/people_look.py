@@ -35,7 +35,7 @@ def strips(P, width, normal=None):
 # ---- head, scalp and hair
 class Scalp:
     """Skin of the head as it is rendered, in the rest pose, with a hairline."""
-    LINE = dict(m=[(0, .60), (15, .60), (28, .585), (40, .56), (50, .49), (58, .34), (64, .08), (70, -.06), (78, -.08), (85, .19), (96, .25), (106, .22), (116, .05), (126, -.25), (140, -.42), (160, -.50), (180, -.52)],
+    LINE = dict(m=[(0, .60), (15, .60), (28, .585), (40, .56), (50, .49), (58, .36), (65, .20), (70, .02), (78, .0), (85, .19), (96, .25), (106, .22), (116, .05), (126, -.25), (140, -.42), (160, -.50), (180, -.52)],
                 f=[(0, .585), (15, .58), (28, .565), (40, .53), (50, .46), (58, .33), (64, .12), (70, .0), (78, -.02), (85, .19), (96, .25), (106, .22), (116, .03), (126, -.28), (140, -.45), (160, -.54), (180, -.56)])
 
     def __init__(s, p):
@@ -76,14 +76,14 @@ CUTS = {  # men: length on top, how it is combed, how it stands, and where the f
 
 def hair_m(s, cut, n_top, n_side, rng, radius=.00007):
     """Barber's cut: a skin fade round the sides that grows into the length on top."""
-    c = CUTS[cut]; lo, hi = c["fade"]; topness = lambda P: ss(hi - .10, hi + .06, s.polar(P)[1]); P, N = s.roots(n_top, rng, lambda q: topness(q) + .02); t = topness(P); keep = rng.random(len(P)) < t + .15; P, N, t = P[keep], N[keep], t[keep]; x = P[:, 0] - s.E[0]; pt = c.get("part"); sg = np.ones(len(P)) if pt is None else np.where(x > pt + .004 * np.sin((P[:, 1] - s.E[1]) * 90), 1., -1.)
+    c = CUTS[cut]; lo, hi = c["fade"]; topness = lambda P: ss(hi - .10, hi + .06, s.polar(P)[1]); P, N = s.roots(n_top, rng, lambda q: topness(q) + .02); t = topness(P); keep = rng.random(len(P)) < 1.4 * t - .05; P, N, t = P[keep], N[keep], t[keep]; x = P[:, 0] - s.E[0]; pt = c.get("part"); sg = np.ones(len(P)) if pt is None else np.where(x > pt + .004 * np.sin((P[:, 1] - s.E[1]) * 90), 1., -1.)
     th = rng.normal(0, 1, len(P)); q = rng.choice(len(P), max(8, len(P) // c["clump"][0]), replace=False); _, i = cKDTree(P[q]).query(P); th = th[q][i] * .75 + th * .25; a0 = np.array(c["aim"], float); y = P[:, 1] - s.E[1]; back = ss(.09, .17, y)
     def aim(X, u):
         a = np.tile(a0, (len(X), 1)); a[:, 0] *= sg; a[:, 1] = np.where(back > 0, a[:, 1] * (1 - back) + .55 * back, a[:, 1]); a[:, 2] -= back * .7 * u
         if c.get("up"): a[:, 2] += (1 - u) * .7 - u * .5; a[:, 1] -= (1 - u) * .45
         if c.get("both"): a[:, 2] -= u * .9
         w = th * c["messy"]; cs, sn = np.cos(w), np.sin(w); return np.stack([a[:, 0] * cs - a[:, 1] * sn, a[:, 0] * sn + a[:, 1] * cs, a[:, 2]], 1)
-    front = ss(.03, -.02, y); L = (c["side"] * 1.6 * (1 - t) + c["top"] * t) * (.80 + .32 * rng.random(len(P))) * (1 + .18 * front) * (1 - .35 * back); l0, l1 = c["lift"]; A = grow(s, P, N, L, 9, aim, lambda u: l0 + (l1 - l0) * u ** .7, c["floor"] * (.25 + .75 * rng.random(len(P)) ** .7) * t + .0008, rng, .10 + .10 * c["messy"]); A = clump(A, *c["clump"], rng)
+    front = ss(.03, -.02, y); L = (c["side"] * 1.6 * (1 - t) + c["top"] * t * (.50 + .50 * ss(hi - .02, hi + .24, s.polar(P)[1]))) * (.80 + .32 * rng.random(len(P))) * (1 + .18 * front) * (1 - .35 * back); l0, l1 = c["lift"]; A = grow(s, P, N, L, 9, aim, lambda u: l0 + (l1 - l0) * u ** .7, c["floor"] * (.25 + .75 * rng.random(len(P)) ** .7) * t + .0008, rng, .10 + .10 * c["messy"]); A = clump(A, *c["clump"], rng)
     P, N = s.roots(n_side, rng, lambda q: 1 - .9 * topness(q)); z = s.polar(P)[1]; g = ss(lo, hi, z); L = (.0003 + (c["side"] - .0003) * g ** 1.5) * (.8 + .4 * rng.random(len(P))); down = lambda X, u: np.stack([0 * X[:, 0], .35 + 0 * X[:, 0], -1 + 0 * X[:, 0]], 1); B = grow(s, P, N, L, 4, down, lambda u: .62 - .15 * u, .0002, rng, .22)
     return [(A, radius), (B, radius * .8)]
 
@@ -112,7 +112,7 @@ def guides_f(s, style, rng, n=460, K=24, body=None):
         return G, np.full(n, K), None
     for k in range(1, K):
         q = G[:, k - 1]; h, M, _ = s.height(q); d = q - s.E; th = np.degrees(np.arctan2(d[:, 0] * sg, -(d[:, 1] - s.ear[1] + .012))); around = np.stack([-d[:, 1] + s.ear[1] - .012, d[:, 0], 0 * h], 1) * sg[:, None]; around /= np.linalg.norm(around, axis=1, keepdims=True) + 1e-9; w = np.clip((drop - th) / 24, -.6, 1); z = d[:, 2] / s.hh; steep = ss(.95, .1, z)
-        a = around * (w * (1.15 - .75 * steep))[:, None] + V(0, 0, -1) * (.35 + .9 * steep)[:, None]; a = a - (a * M).sum(1, keepdims=True) * M * (alive * 1.0)[:, None]; a /= np.linalg.norm(a, axis=1, keepdims=True) + 1e-9; a = np.where(alive[:, None], a, V(0, 0, -1)); q = q + a * seg[:, None]; h, M, dd = s.height(q); fl = .0035 + .0110 * np.clip(k * seg / .11, 0, 1); q = q + M * np.where(dd < .035, np.maximum(fl - h, 0), 0)[:, None]
+        a = around * (w * (1.15 - .75 * steep))[:, None] + V(0, 0, -1) * (.35 + .9 * steep)[:, None]; a = a - (a * M).sum(1, keepdims=True) * M * (alive * 1.0)[:, None]; a /= np.linalg.norm(a, axis=1, keepdims=True) + 1e-9; a = np.where(alive[:, None], a, V(0, 0, -1)); q = q + a * seg[:, None]; h, M, dd = s.height(q); fl = .0030 + .0070 * np.clip(k * seg / .11, 0, 1); q = q + M * np.where(dd < .035, np.maximum(fl - h, 0), 0)[:, None]
         if tree is not None:
             for _ in range(3): d, j = tree.query(q); h = ((q - body[0][j]) * body[1][j]).sum(1); q = q + body[1][j] * np.where((d < .09) & ~alive, np.maximum(.020 - h, 0), 0)[:, None]; e = q - G[:, k - 1]; q = G[:, k - 1] + e / (np.linalg.norm(e, axis=1, keepdims=True) + 1e-9) * seg[:, None]
         G[:, k] = q
@@ -123,7 +123,7 @@ def guides_f(s, style, rng, n=460, K=24, body=None):
 
 def strands_f(s, style, G, rng, n=24000, spread=.0034, flyaway=.03):
     """Every hair as a mix of its three nearest guides plus its own small distance from them: (guide numbers, weights, offsets)."""
-    c = STYLES[style]; m, K = G.shape[:2]; P, N = s.roots(n, rng); g0 = G[:, 0]; x = lambda q: q[:, 0] - s.E[0]; y = lambda q: q[:, 1] - s.E[1]; side = lambda q: np.where(x(q) > c["part"] * ss(.16, .06, y(q)), 1., -1.); w3 = np.c_[g0, side(g0) * .05]; d, i = cKDTree(w3).query(np.c_[P, side(P) * .05], 3); w = 1 / (d + .002) ** 1.5; w /= w.sum(1, keepdims=True); u = np.linspace(0, 1, K); root = P - (g0[i] * w[:, :, None]).sum(1)
+    c = STYLES[style]; m, K = G.shape[:2]; P, N = s.roots(n, rng); g0 = G[:, 0]; x = lambda q: q[:, 0] - s.E[0]; y = lambda q: q[:, 1] - s.E[1]; side = lambda q: np.where(x(q) > c["part"] * ss(.16, .06, y(q)), 1., -1.); w3 = np.c_[g0, side(g0) * .05]; d, i = cKDTree(w3).query(np.c_[P, side(P) * .05], 3); w = 1 / (d + .002) ** 1.5; far = np.linalg.norm(G[i][:, :, [K // 2, K - 1]] - G[i[:, 0]][:, None][:, :, [K // 2, K - 1]], axis=3).max(2); w = np.where(far > .055, 0, w); w /= w.sum(1, keepdims=True); u = np.linspace(0, 1, K); root = P - (g0[i] * w[:, :, None]).sum(1)
     lock = rng.choice(len(P), len(P) // 55, replace=False); _, j = cKDTree(P[lock]).query(P); J = rng.normal(0, 1, (len(P), 3)); JL = rng.normal(0, 1, (len(lock), 3))[j]; a = spread * (.25 + 1.0 * ss(0, .5, u)); o = root[:, None] * (1 - ss(0, .30, u))[None, :, None] + (JL * .75)[:, None] * a[None, :, None] + J[:, None] * (a * (.62 - .34 * ss(.3, 1, u)))[None, :, None]; ph = rng.random((len(P), 1)) * 6.28; fr = .0006 * np.stack([np.sin(u[None] * 21 + ph), np.cos(u[None] * 17 + ph * 1.7), 0 * u[None] + 0 * ph], 2); o = o + fr * u[None, :, None]
     f = rng.random(len(P)) < flyaway; W = np.cumsum(rng.normal(0, .0045, (f.sum(), K, 3)), 1) * u[None, :, None]; W[..., 2] = np.abs(W[..., 2]) * .6; o[f] += W; return i, w, o
 
@@ -162,9 +162,9 @@ def brows(p, scalp, kind, rng, n=330, dark=1.0, long=.0072):
     Q = P[:, None] + d[:, None] * ll[:, None, None] * s + N[:, None] * (.0002 + .0011 * np.sin(np.pi * s * .75)); v, f = strips(Q, .00013 * dark, N); return v, f, np.repeat(np.arange(len(Q)) * 8, 8)
 
 
-def eyeball(R, cornea=False, n=26, m=36):
+def eyeball(R, cornea=False, n=30, m=48):
     """Eye looking along -y. Polar coordinates in uv: (angle from the axis / 180, turn)."""
-    a = np.concatenate([np.linspace(0, .50, 11), np.linspace(.56, .85, 5), np.linspace(1.0, 2.2, n - 16)]); al = .50; v, uv = [], []        # the iris ends at half a radian
+    a = np.concatenate([[0, .06, .11, .145, .165, .185, .21], np.linspace(.25, .50, 8), np.linspace(.56, .85, 5), np.linspace(1.0, 2.2, n - 20)]); al = .50; v, uv = [], []        # the iris ends at half a radian
     for t in a:
         r = R
         if cornea: r = R * (1.003 + .072 * max(0, 1 - (t / (al * 1.12)) ** 2) ** 1.3)
@@ -333,3 +333,14 @@ def umbrella(D, T, colour="umbrella_a", sd="R"):
     f = [(i * m_ + j, i * m_ + (j + 1) % m_, (i + 1) * m_ + (j + 1) % m_, (i + 1) * m_ + j) for i in range(8) for j in range(m_)]; v = np.array(v) - V(0, 0, .24); a = np.linspace(0, 2 * np.pi, 8, endpoint=False); tube = lambda q0, q1, rr: (np.array([(rr * math.cos(t), rr * math.sin(t), z) for z in (q0, q1) for t in a]), np.array([(j, (j + 1) % 8, 8 + (j + 1) % 8, 8 + j) for j in range(8)]))
     def place(m, x): G = m.G; from people_body import Poser; ax, side, pn = Poser(r).palm(sd); w = r.bn[f"wrist.{sd}"][0]; k3 = r.bn[f"finger3-1.{sd}"][0]; c = r.at(G, f"wrist.{sd}", w + (k3 - w) * .95 + pn * .022); tilt = rot("x", 9) @ rot("y", -5 if sd == "R" else 5); return c + x @ tilt.T
     T.add(colour, lambda m: place(m, v + V(0, 0, .66)), np.array(f)); s, sf = tube(-.02, .70, .0055); T.add("steel", lambda m: place(m, s), sf); h, hf = tube(-.11, .03, .0125); T.add("bag_trim", lambda m: place(m, h), hf)
+
+
+def glasses(D, T):
+    """Thin dark frame with clear lenses, resting on the nose."""
+    p = D.p; s = D.scalp; r = p.rig; E = s.E; v = p.v[p.part["head"]] - E; nose = v[(np.abs(v[:, 0]) < .004) & (np.abs(v[:, 2] + .004) < .006)][:, 1].min(); y = nose - .004; w, h, gap = .0245, .0195, .0095; k = 28; t = np.linspace(0, 2 * np.pi, k, endpoint=False); sq = lambda a: np.sign(a) * np.abs(a) ** (2 / 2.7); put = lambda x: (lambda m: r.at(m.G, "head", x))
+    for sg in (1, -1):
+        c = V(sg * (gap + w), y, -.004); curve = lambda q: .10 * (q[:, 0] - 0) ** 2 / .06; ring = np.stack([c[0] + w * sq(np.cos(t)), c[1] + 0 * t, c[2] + h * sq(np.sin(t))], 1); ring[:, 1] += 1.6 * ring[:, 0] ** 2; rows = []
+        for a in np.linspace(0, 2 * np.pi, 8, endpoint=False): n = np.stack([np.cos(t), 0 * t, np.sin(t)], 1); rows.append(ring + n * .0013 * math.cos(a) + V(0, 1, 0) * .0016 * math.sin(a))
+        rows = np.array(rows).transpose(1, 0, 2); i = np.arange(k * 8).reshape(k, 8); j = np.roll(i, -1, 0); f = np.stack([i, np.roll(i, -1, 1), np.roll(j, -1, 1), j], 2).reshape(-1, 4); T.add("strap", put(rows.reshape(-1, 3) + E), f); lens = np.r_[ring, [c + V(0, 1.6 * c[0] ** 2, 0)]]; T.add("lens", put(lens + E), np.stack([np.arange(k), np.roll(np.arange(k), -1), np.full(k, k), np.full(k, k)], 1))
+        a, b = V(sg * (gap + 2 * w - .001), y + 1.6 * (gap + 2 * w) ** 2, .003), V(sg * (s.ear[0] - .010), s.ear[1] - .006, .012); e = V(sg * (s.ear[0] - .012), s.ear[1] + .022, -.012); P = np.array([a, a * .5 + b * .5 + V(sg * .004, 0, .001), b, e]); q = np.stack([P + V(0, 0, .0018), P + V(sg * .0011, 0, 0), P - V(0, 0, .0018), P - V(sg * .0011, 0, 0)], 1).reshape(-1, 3); T.add("strap", put(q + E), np.array([(4 * m + n, 4 * m + (n + 1) % 4, 4 * m + 4 + (n + 1) % 4, 4 * m + 4 + n) for m in range(3) for n in range(4)]))
+    x = np.linspace(-gap - .001, gap + .001, 6); P = np.stack([x, y + 1.6 * x ** 2 - .0005, .002 + .0035 * (1 - (x / gap) ** 2)], 1); q = np.stack([P + V(0, 0, .0012), P + V(0, -.0012, 0), P - V(0, 0, .0012), P + V(0, .0012, 0)], 1).reshape(-1, 3); T.add("strap", put(q + E), np.array([(4 * m + n, 4 * m + (n + 1) % 4, 4 * m + 4 + (n + 1) % 4, 4 * m + 4 + n) for m in range(5) for n in range(4)]))
