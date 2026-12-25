@@ -376,10 +376,8 @@ def lamps(M, L):
         m = V.Model(); m.parts = []
         for q in (head, tail):
             if not q.parts: continue
-            far = max(p[1][:, 0].max() for p in q.parts)
-            for mat, v, t, n, u in q.parts:
-                v2, t2 = V.clip(v + n * 0.002, t, max(far * 0.80, 0.03) - v[:, 0] * s)
-                if len(t2): m.parts.append([mat, v2, t2, np.tile(n.mean(0), (len(v2), 1)), np.zeros((len(v2), 2))])
+            P, N = np.vstack([p[1] for p in q.parts]), np.vstack([p[3] for p in q.parts]); far = (P[:, 0] * s).max(); k = P[:, 0] * s > max(far * 0.86, 0.02); c, n = np.median(P[k], 0), V.unit(N[k].mean(0)); a = V.unit(np.cross((0, 0, 1.0), n)); b = np.cross(n, a); t = np.arange(12) * 2 * math.pi / 12
+            big = 0.045 if L > 2.5 else 0.022; m.flat("lens_amber", [c + n * 0.012 + a * big * np.cos(t)[:, None] + b * big * 0.6 * np.sin(t)[:, None]])      # a small round lamp at the outer end
         out[name] = m
     return out
 
