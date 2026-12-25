@@ -1,0 +1,28 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+medium 1280x720 started after 8718 ms
+complete after 13288 ms
+morning_medium_rotunda.png {"calls":736,"triangles":2235046,"geometries":508,"textures":756,"programs":72}
+morning_medium_utc-shops.png {"calls":757,"triangles":2742739,"geometries":648,"textures":995,"programs":72}
+morning_medium_gym.png {"calls":726,"triangles":2667068,"geometries":659,"textures":1009,"programs":73}
+morning_medium_unlad.png {"calls":795,"triangles":2863608,"geometries":697,"textures":1042,"programs":73}
+morning_medium_v4.png {"calls":365,"triangles":1453745,"geometries":752,"textures":1161,"programs":73}
+golden_medium_rotunda.png {"calls":814,"triangles":2953442,"geometries":759,"textures":1163,"programs":73}
+golden_medium_utc-shops.png {"calls":874,"triangles":3398440,"geometries":759,"textures":1163,"programs":73}
+golden_medium_gym.png {"calls":797,"triangles":3163251,"geometries":762,"textures":1164,"programs":73}
+golden_medium_unlad.png {"calls":933,"triangles":3520378,"geometries":764,"textures":1164,"programs":73}
+golden_medium_v4.png {"calls":366,"triangles":1456241,"geometries":764,"textures":1164,"programs":73}
+memory MB 588
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+low 1280x720 started after 7400 ms
+complete after 11914 ms
+morning_low_rotunda.png {"calls":578,"triangles":1282671,"geometries":422,"textures":691,"programs":71}
+morning_low_utc-shops.png {"calls":522,"triangles":1218570,"geometries":572,"textures":983,"programs":71}
+morning_low_gym.png {"calls":553,"triangles":1268808,"geometries":587,"textures":988,"programs":73}
+morning_low_unlad.png {"calls":580,"triangles":1154284,"geometries":610,"textures":1025,"programs":73}
+morning_low_v4.png {"calls":300,"triangles":586145,"geometries":660,"textures":1144,"programs":73}
+golden_low_rotunda.png {"calls":632,"triangles":1595769,"geometries":666,"textures":1148,"programs":73}
+golden_low_utc-shops.png {"calls":627,"triangles":1483762,"geometries":669,"textures":1148,"programs":73}
+golden_low_gym.png {"calls":597,"triangles":1427403,"geometries":673,"textures":1148,"programs":73}
+golden_low_unlad.png {"calls":678,"triangles":1358515,"geometries":673,"textures":1148,"programs":73}
+golden_low_v4.png {"calls":300,"triangles":587972,"geometries":673,"textures":1148,"programs":73}
+memory MB 588
