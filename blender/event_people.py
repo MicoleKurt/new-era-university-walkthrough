@@ -83,7 +83,7 @@ def person(p, start, first, last, seed, moves=True):
     """One copy of a person, on the spot, moving through the frames first to last."""
     who = p["model"] if p["model"] in _models else sorted(_models)[seed % len(_models)]; rig, meshes, clips = _models[who]; r = random.Random(seed); C = bpy.context.scene.collection
     body = rig.copy(); body.animation_data_clear(); C.objects.link(body); x, y, z = p["at"]; size = 1.0 if any(c.startswith("Volley") for _, c in p.get("acts", [])) else 0.97 + r.random() * 0.06
-    body.rotation_mode = "XYZ"; body.location = (x, -z, y); body.rotation_euler = (0, 0, p["yaw"]); body.scale = (size,) * 3; shade = 0.88 + r.random() * 0.17; tint = linear(p.get("tint", "#ffffff"))
+    body.rotation_mode = "XYZ"; body.location = (x, -z, y); body.rotation_euler = (0, 0, p.get("yaw", 0.0)); body.scale = (size,) * 3; shade = 0.88 + r.random() * 0.17; tint = linear(p.get("tint", "#ffffff"))
     for m in meshes:
         o = m.copy(); o.parent = body; o.matrix_parent_inverse = m.matrix_parent_inverse.copy(); C.objects.link(o); o["shade"] = (shade, shade ** 2, shade ** 2); o["tint"] = tint
         for k in o.modifiers:

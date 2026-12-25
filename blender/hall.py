@@ -8,6 +8,7 @@ the front row, z above the front floor (0.05 there, because the seals of the hea
 Set GLTFPACK to the path of gltfpack to compress the file.
 """
 import argparse
+import atexit
 import json
 import math
 import os
@@ -33,6 +34,7 @@ OFF = (0.0, 22.65, -0.90)
 SCALE = 2.6                       # light in the maps is stored as the square root of light / SCALE, as in bake.py
 rng, rnd = np.random.default_rng(1975), random.Random(1975)
 TMP = tempfile.mkdtemp(prefix="hall_")
+atexit.register(shutil.rmtree, TMP, ignore_errors=True)
 sin, cos, pi = math.sin, math.cos, math.pi
 
 # ------------------------------------------------------------------ measured layout
@@ -415,7 +417,7 @@ def letters(mat, s, width, height, depth, c, tint=WHITE, res=2):
 
 
 # ------------------------------------------------------------------ lamps
-WARM, COOL, VIOLET, BLUE_L, PEACH, DAY = (1., .70, .40), (.93, .96, 1.), (.24, .10, 1.), (.24, .10, 1.), (1., .52, .30), (.95, .98, 1.)
+WARM, COOL, VIOLET, BLUE_L, PEACH, DAY = (1., .77, .52), (.93, .96, 1.), (.24, .10, 1.), (.24, .10, 1.), (1., .52, .30), (.95, .98, 1.)
 
 
 def lamp(p, d, w, color=COOL, size=.15, size_y=None, spread=170):
@@ -679,7 +681,7 @@ def cloud(front, rear_, xm, z, hf=.24, hr=.24, n=40, tint=CEILING, wash=0.0, end
     if ends: [quad("paint", (s * xm, front(xm), z(front(xm))), (s * xm, rear_(xm), z(rear_(xm))), (s * xm, rear_(xm), z(rear_(xm)) + hr + .01), (s * xm, front(xm), z(front(xm)) + hf + .01), (s, 0, 0), tint=tint, dens=.8) for s in (-1, 1)]
 
 
-def arc_light(c, xm, z, d, w, color, n=14, o=0.0):
+def arc_light(c, xm, z, d, w, color, n=40, o=0.0):
     for i in range(n): a, b = -xm + 2 * xm * i / n, -xm + 2 * xm * (i + 1) / n; strip((a, c(a) + o, z(c(a))), (b, c(b) + o, z(c(b))), d, w, color, .03)
 
 
@@ -710,7 +712,7 @@ def ceiling():
     # black board between the band over the stage and the first cloud
     X = lambda u: -8.1 + 16.2 * u; bf = lambda x: min(B_R(x), tile_y(x) - .1 if abs(x) > 6.2 else 9); surf("mesh", lambda u, v: (X(u), bf(X(u)) * (1 - v) + (C_F(X(u)) - .02) * v, 5.38 * (1 - v) + (plane(C_F(X(u))) + .24) * v), 40, 2, (0, 0, -1), dens=.7, uv=lambda q, a, b: (a / .32, b / .32))
     for s in (-1, 1): quad("gloss", (s * 7.05, -.4, 5.9), (s * 10.3, -.4, 5.9), (s * 10.3, 4.2, 5.75), (s * 7.05, 4.2, 5.75), (0, 0, -1), tint=lin("#15161a"), dens=.4)
-    arc_light(C_R, 6.9, up(.30), (0, -1, .05), 6, (.80, .84, 1.), o=-.10); arc_light(D_R, 7.9, up(.30), (0, -1, .05), 6, (.80, .84, 1.), o=-.10); arc_light(C_F, 6.8, up(.27), (0, .4, 1), 4, (.55, .60, 1.), o=.06); arc_light(E_R, 7.9, up(.08), (0, -1, .5), 6, PEACH, 10, o=-.05); arc_light(B_R, 7.4, lambda y: B_Z + .37, (0, -1, .55), 5, (.42, .40, 1.), 12, o=-.06)
+    arc_light(C_R, 6.9, up(.42), (0, -1, .45), 3.5, (.80, .84, 1.), o=-.07); arc_light(D_R, 7.9, up(.42), (0, -1, .45), 3.5, (.80, .84, 1.), o=-.07); arc_light(C_F, 6.8, up(.27), (0, .4, 1), 4, (.55, .60, 1.), o=.06); arc_light(E_R, 7.9, up(.08), (0, -1, .5), 5, PEACH, 30, o=-.05); arc_light(B_R, 7.4, lambda y: B_Z + .37, (0, -1, .55), 5, (.42, .40, 1.), 30, o=-.06)
     beam = arc(-10.44, 60); surf("paint", lambda u, v: (-8.35 + 16.7 * u, E_R(-8.35 + 16.7 * u) * (1 - v) + (beam(-8.35 + 16.7 * u) + .02) * v, plane(E_R(-8.35 + 16.7 * u)) + .26), 20, 1, (0, 0, -1), tint=CEILING, dens=.8)
     surf("paint", lambda u, v: (-8.35 + 16.7 * u, beam(-8.35 + 16.7 * u), 6.44 + .36 * v), 20, 1, (0, 1, 0), tint=CEILING); surf("paint", lambda u, v: (-8.6 + 17.2 * u, beam(-8.6 + 17.2 * u) - .70 * v, 6.44 + .03 * v), 20, 1, (0, 0, -1), tint=CEILING, dens=.8)
     surf("paint", lambda u, v: (-8.9 + 17.8 * u, beam(-8.9 + 17.8 * u) - .70, 6.47 + 1.28 * v), 20, 1, (0, -1, 0), tint=CEILING, dens=.7)
@@ -804,7 +806,7 @@ def stage():
             x1, zt = STEP0 - STEP_T * i, F + h * (i + 1); x0 = x1 - STEP_T if i < STEPS - 1 else 6.35; quad("stagewood", (s * x1, 3.52, zt), (s * x1, tile_y(x1) + .03, zt), (s * x0, tile_y(x0) + .03, zt), (s * x0, 3.52, zt), (0, 0, 1), tex=1.7); quad("wood", (s * x1, 3.52, zt - h), (s * x1, tile_y(x1) + .03, zt - h), (s * x1, tile_y(x1) + .03, zt), (s * x1, 3.52, zt), (s, 0, 0), tint=WOOD, tex=1.4); quad("wood", (s * x1, 3.52, F - .02), (s * x0, 3.52, F - .02), (s * x0, 3.52, zt), (s * x1, 3.52, zt), (0, -1, 0), tint=WOOD, tex=1.4, dens=.5)
             with fine(): box("gloss", s * (x1 - .035), s * (x1 + .004), 3.52, tile_y(x1), zt - .004, zt + .004, "Z" + ("X" if s > 0 else "x"), tint=DARK)
         # upholstered wall in squares beside the opening, with rail, loudspeakers and a lit skirting
-        T = [6.13, 6.55, 7.0, 7.5, 8.0, 8.45, 8.85, 9.2, 9.53]; surf("grid", lambda u, v: (s * T[round(u * 8)], tile_y(T[round(u * 8)]), F - .02 + 5.7 * v), 8, 1, (0, -1, 0), uv=lambda q, a, b: (a / 1.22, (q.z - .12) / 1.22)); surf("wood", lambda u, v: (s * T[3 + round(u * 5)], tile_y(T[3 + round(u * 5)]) - .02, F - .01 + .12 * v), 5, 1, (0, -1, 0), tint=WOOD, tex=1.2)
+        T = [6.13, 6.55, 7.0, 7.5, 8.0, 8.45, 8.85, 9.2, 9.70]; surf("grid", lambda u, v: (s * T[round(u * 8)], tile_y(T[round(u * 8)]), F - .02 + 5.7 * v), 8, 1, (0, -1, 0), uv=lambda q, a, b: (a / 1.22, (q.z - .12) / 1.22)); surf("wood", lambda u, v: (s * T[3 + round(u * 5)], tile_y(T[3 + round(u * 5)]) - .02, F - .01 + .12 * v), 5, 1, (0, -1, 0), tint=WOOD, tex=1.2)
         surf("wood", lambda u, v: (s * T[3 + round(u * 5)], tile_y(T[3 + round(u * 5)]) - .02 * (1 - v), F + .11), 5, 1, (0, 0, 1), tint=WOOD, tex=1.2, dens=.4)
         for a, b in ((7.6, 8.4), (8.4, 9.3)): strip((s * a, tile_y(a) - .06, F + .10), (s * b, tile_y(b) - .06, F + .10), (0, -1, -.7), 2.2, (1., .82, .78), .02)
         with fine():
@@ -1193,7 +1195,7 @@ def shader(name, nice):
     if name.startswith("GLASS"):
         b.inputs["Base Color"].default_value = (.75, .85, .88, 1); b.inputs["Roughness"].default_value = .04; b.inputs["Alpha"].default_value = .22 if name == "GLASS_acrylic" else .12; m.surface_render_method = "BLENDED"; return m
     if name in GLOWS:
-        color, power = GLOWS[name]; b.inputs["Base Color"].default_value = (.02, .02, .02, 1); b.inputs["Roughness"].default_value = .5; b.inputs["Emission Strength"].default_value = power * ({"LAMP_white": 6, "LAMP_warm": 4, "LAMP_day": 1.6}.get(name, 1.6) if nice else 1)
+        color, power = GLOWS[name]; b.inputs["Base Color"].default_value = (.02, .02, .02, 1); b.inputs["Roughness"].default_value = 1; b.inputs["Specular IOR Level"].default_value = 0; b.inputs["Emission Strength"].default_value = power * ({"LAMP_white": 6, "LAMP_warm": 4, "LAMP_day": 1.6}.get(name, 1.6) if nice else 1)
         if color: b.inputs["Emission Color"].default_value = (*lin(color), 1)
         else: t = nt.nodes.new("ShaderNodeTexImage"); t.image = picture(name, tex_screen if name == "screen" else tex_signs); nt.links.new(t.outputs[0], b.inputs["Emission Color"])
         m.cycles.emission_sampling = "NONE"; return m
@@ -1377,7 +1379,7 @@ def notes():
     """docs/hall.json for the page, the tour and the forum. Coordinates of the page: x, height, -y, and the direction somebody looks to."""
     put = lambda x, y, z: [round(x + OFF[0], 3), round(z + OFF[2], 3), round(-(y + OFF[1]), 3)]; bulb = lambda p, c, i, d: dict(position=put(*p), color=c, intensity=i, distance=d); z = STAGE_Z
     data = dict(name="University Hall", min=[-12.6, -1.6, -31.5], max=[12.6, 7.8, 0.6], exposure=.42, envIntensity=.5, light="hall",
-                lights=[bulb((0, -20.0, 3.2), "#ffe9d0", 14, 12), bulb((-4.6, -4.5, 5.0), "#fff0e2", 120, 26), bulb((4.6, -4.5, 5.0), "#fff0e2", 120, 26), bulb((0, 3.4, 4.6), "#ffe0b8", 90, 18)],
+                lights=[bulb((0, -20.0, 3.2), "#ffe9d0", 10, 12), bulb((-4.6, -4.5, 5.0), "#fff0e2", 75, 26), bulb((4.6, -4.5, 5.0), "#fff0e2", 75, 26), bulb((0, 3.4, 4.6), "#ffe0b8", 60, 18)],
                 camera=dict(position=put(.7, -11.65, 5.19), target=put(0, 6.4, 1.75)), stop=put(-.8, -20.4, FLOOR0), seats=[[*put(x, y + .55, z), round(pi, 3)] for run in seat_blocks() for x, y, z in run])          # below the front edge of the seat, where the seated clips have their root
     data["places"] = dict(lectern=[*put(LECTERN[0], LECTERN[1] + .42, z), 0], guest1=[*put(GUESTS[0][0], GUESTS[0][1] - .27, z), 0], guest2=[*put(GUESTS[1][0], GUESTS[1][1] - .27, z), 0], camera=[*put(-8.95, -9.2, floor(8.95, -9.2)), round(pi, 3)])
     data["arrive"], data["leave"] = [*put(-1.1, -20.15, FLOOR0), round(pi, 3)], put(-1.1, -21.9, FLOOR0); return data               # through the glass doors, which stand open
@@ -1392,14 +1394,23 @@ def trace(objs, seats, side, spp):
     return light, seats
 
 
+def people(seats, start=12.0, first=0, last=0):
+    """Real seats at all places, and the audience of the forum on them."""
+    for o, q in seats: spread_out(o, q)
+    try: import event_people, places; print("people:", event_people.place(["forum"], start=start, first=first, last=last, move=tuple(-v for v in places.HALL)), flush=True)
+    except Exception as e: print("without people:", repr(e), flush=True)
+
+
+def scene(start=12.0, first=0, last=0):
+    """The hall with lamps and audience for a film, in its own coordinates: those of the page minus places.HALL."""
+    build(); assemble(True); seats = seat_objects(taken(notes())); lamps(); people(seats, start, first, last); w = bpy.data.worlds.new("dark"); bpy.context.scene.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0, 0, 0, 1)
+
+
 def main():
     p = argparse.ArgumentParser(); a = p.add_argument; a("--out", default=ROOT); a("--spp", type=int, default=0); a("--size", type=int, default=2048); a("--still"); a("--quick", action="store_true"); a("--front", action="store_true"); a("--no-bake", action="store_true"); A = p.parse_args()
     bpy.ops.wm.read_factory_settings(use_empty=True); build(); data = notes(); down = taken(data); data["taken"] = sorted(down); objs, seats = assemble(bool(A.still)), seat_objects(down); count = lambda o: sum(len(f.vertices) - 2 for f in o.data.polygons)
     print("triangles:", sum(map(count, objs.values())), "and in seats", sum(count(o) * len(q) for o, q in seats), "lamps", len(LAMPS), "seats down", len(down), flush=True); lamps(); trace_scene(A.spp or 64)
-    if A.still:
-        import places, shot, stills
-        for o, q in seats: spread_out(o, q)
-        os.makedirs(A.still, exist_ok=True); shot.engine(64, 64, A.spp or 40, int(os.environ.get("NEU_THREADS", 0))); return stills.take(places.hall()[1], A.still, A.spp or 40, A.quick, A.front, None, tuple(-v for v in places.HALL))
+    if A.still: import places, shot, stills; people(seats); os.makedirs(A.still, exist_ok=True); shot.engine(64, 64, A.spp or 40, int(os.environ.get("NEU_THREADS", 0))); return stills.take(places.hall()[1], A.still, A.spp or 40, A.quick, A.front, None, tuple(-v for v in places.HALL))
     collision(); cols = [mesh("COL_hall_" + n, V, F, None, None, None, 0) for n, V, F in COLS]; light = None
     for o in cols: o.hide_render = True
     if not A.no_bake: light, seats = trace(objs, seats, A.size, A.spp or 96)
@@ -1444,8 +1455,9 @@ def export(objs, cols, seats, out):
 def build():
     """The whole hall. The sheet of signs comes first, because it says where every sign lies."""
     picture("signs", tex_signs); house(); rear(); balcony(); ceiling(); stage(); lobby()
+    with fine():                                       # a dark box around everything, so that no sky shows through a narrow gap
+        x, a, b, c, d = 12.35, -23.35, 8.9, -.55, 9.0
+        for q, n in (((((-x, a, c), (x, a, c), (x, b, c), (-x, b, c))), (0, 0, 1)), (((-x, a, d), (x, a, d), (x, b, d), (-x, b, d)), (0, 0, -1)), (((-x, a, c), (x, a, c), (x, a, d), (-x, a, d)), (0, 1, 0)), (((-x, b, c), (x, b, c), (x, b, d), (-x, b, d)), (0, -1, 0)), (((-x, a, c), (-x, b, c), (-x, b, d), (-x, a, d)), (1, 0, 0)), (((x, a, c), (x, b, c), (x, b, d), (x, a, d)), (-1, 0, 0))): quad("gloss", *q, n, tint=lin("#08080a"))
 
 
-if __name__ == "__main__":
-    try: main()
-    finally: shutil.rmtree(TMP, ignore_errors=True)
+if __name__ == "__main__": main()
