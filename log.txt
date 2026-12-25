@@ -1,0 +1,7 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+high 1280x720 started after 14807 ms
+stopped TimeoutError: page.screenshot: Timeout 240000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
