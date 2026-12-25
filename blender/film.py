@@ -40,6 +40,9 @@ def shots():
         "main": dict(seconds=5, fov=74, keys=[(0, -13.5, 1.62, 19.8, 0, 5.2, 0), (1, -7.5, 1.62, 17.6, 1.5, 8.6, -1)], people=[("f3", "Walk", 0.2, -3.0, 13.6, E), ("m4", "Walk", 0.55, 6.5, 13.0, W), ("f2", "Talk", 0.0, 4.6, 14.6, W), ("m1", "Talk", 0.5, 3.6, 14.4, E)]),
         # the forum in University Hall: down from the balcony over the audience towards the stage, in the coordinates of docs/hall.json
         "hall": dict(seconds=5, fov=72, hall=True, ev=-0.7, absolute=True, steady=True, keys=[(0, 0.9, 4.25, -11.2, 0.2, 1.3, -28.0), (1, 0.25, 3.25, -14.6, 0.0, 1.35, -28.0)], people=[]),
+        "volleyball": dict(seconds=5, fov=72, ev=0.2, events=["volleyball"], at=2.2, keys=[(0, -97.3, 1.62, -53.4, -76, 1.7, -61.5), (1, -96.2, 1.62, -55.6, -75, 1.9, -61.0)], people=[]),
+        "food-hall": dict(seconds=5, fov=74, ev=0.25, events=["food"], at=4.0, keys=[(0, -96.75, 1.62, 145.2, -97.4, 1.25, 130), (1, -96.8, 1.62, 142.9, -96.4, 1.3, 128)], people=[]),
+        "program": dict(seconds=4.5, fov=66, events=["program"], at=3.0, keys=[(0, -194.6, 1.75, -128.6, -184.5, 2.2, -110), (1, -192.0, 1.75, -128.0, -183.6, 2.3, -109.5)], people=[]),
         "gym": dict(seconds=4, fov=80, absolute=True, keys=[(0, -83.0, 13.95, -27.4, -71, 10.2, -17), (1, -82.8, 13.85, -23.6, -69, 10.2, -19)], people=[]),
         "school": dict(seconds=4.5, fov=74, ev=0.3, keys=[(0, -212.0, 1.62, -48.2, -160, 5.6, -48.2), (1, -206.0, 1.62, -48.0, -150, 6.2, -48.2)], people=[("f4", "Talk", 0.1, -196, -46.4, E), ("f1", "Talk", 0.6, -195.0, -46.6, W), ("m2", "Walk", 0.3, -186, -52, W)]),
         "professional": dict(seconds=4, fov=74, ev=0.25, keys=[(0, -241.0, 1.62, -217.3, -257, 7.4, -190), (1, -242.5, 1.62, -214.4, -257, 8.6, -190)], people=[("m3", "Walk", 0.0, -250.5, -211.0, W), ("f2", "Walk", 0.4, -249.0, -209.8, E)]),
@@ -105,6 +108,15 @@ def crowd(s, first, last):
         for c in root.animation_data.action.fcurves if hasattr(root.animation_data.action, "fcurves") else (): [setattr(k, "interpolation", "LINEAR") for k in c.keyframe_points]
 
 
+def scenes(s, total):
+    """Whole events, see events.py, as far as this camera shows them. Every machine sets up the whole shot, so nobody jumps where two parts meet."""
+    if not s.get("events"): return
+    import event_people
+    k = s["keys"]; eye = Vector((k[0][1], k[0][3])); ahead = Vector((k[0][4], k[0][6])) - eye; ahead.normalize(); half = math.cos(math.radians(min(85, s["fov"] / 2 + 14)))
+    def seen(p): d = Vector((p.x, p.z)) - eye; return d.length < 95 and (d.length < 1.5 or d.normalized().dot(ahead) > half) and all((Vector((p.x, p.z)) - Vector((q[1], q[3]))).length > 1.3 for q in k)
+    print("people in the events:", event_people.place(s["events"], start=s.get("at", 0.0), first=0, last=total, seen=seen), flush=True)
+
+
 def main():
     p = argparse.ArgumentParser(); A = p.add_argument; A("--shot"); A("--frames", default=""); A("--size", default="1600x900"); A("--spp", type=int, default=20); A("--out", default=os.path.join(shot.ROOT, "renders/film")); A("--mods", default="all"); A("--list", action="store_true"); A("--no-people", action="store_true")
     a = p.parse_args(); all_shots = shots()
@@ -118,7 +130,9 @@ def main():
     w, h = map(int, a.size.split("x")); shot.engine(w, h, a.spp, int(os.environ.get("NEU_THREADS", 0)), 0.35 + s.get("ev", 0)); S = bpy.context.scene; S.render.fps = FPS
     if not inside: shot.sky(152.0); shot.air()
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = SHUTTER; S.render.motion_blur_position = "CENTER"; S.frame_start, S.frame_end = first, last
-    if not a.no_people: crowd(s, first, last)
+    if not a.no_people:
+        crowd(s, first, last)
+        if not inside: scenes(s, total)
     if not inside: sway(first, last); traffic(s, first, last)
     cam = shot.camera(a.shot, 0, 2, 0, 0, 2, -10, s["fov"]); cam.rotation_mode = "XYZ"; S.camera = cam; os.makedirs(a.out, exist_ok=True)
     for n in range(first - 1, last + 2):

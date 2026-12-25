@@ -122,8 +122,11 @@ def air(density=0.00007, reach=50000.0, end=5200.0):
             elif v is not None: L.new(v, q.inputs[i])
         return q.outputs[0]
 
+    # A pixel on a ridge can be half land although the depth pass calls it sky. It takes the depth of the land beside it, or it would stay dark and draw a dotted line.
+    near = n.new("CompositorNodeDilateErode"); near.inputs["Size"].default_value = -1; L.new(r.outputs["Depth"], near.inputs["Mask"]); sky_ = calc("GREATER_THAN", r.outputs["Depth"], reach)
+    depth = calc("ADD", calc("MULTIPLY", calc("MINIMUM", r.outputs["Depth"], reach), calc("SUBTRACT", 1.0, sky_)), calc("MULTIPLY", near.outputs["Mask"], sky_))
     # At `end`, where the modelled land stops, the air closes and takes the colour of the sky at the horizon, so that no edge is left there.
-    d = calc("MULTIPLY", r.outputs["Depth"], density); far = calc("POWER", calc("MULTIPLY", r.outputs["Depth"], 1 / end), 4.0); f = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", calc("ADD", d, far), -1.0))); f = calc("MULTIPLY", f, calc("LESS_THAN", r.outputs["Depth"], reach))
+    d = calc("MULTIPLY", depth, density); far = calc("POWER", calc("MULTIPLY", depth, 1 / end), 4.0); f = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", calc("ADD", d, far), -1.0))); f = calc("MULTIPLY", f, calc("LESS_THAN", depth, reach))
     x = n.new("ShaderNodeMix"); x.data_type = "RGBA"; A, B = [q for q in x.inputs if q.type == "RGBA"]; L.new(f, x.inputs[0]); L.new(r.outputs["Image"], A); y = n.new("ShaderNodeMix"); y.data_type = "RGBA"; a, b = [q for q in y.inputs if q.type == "RGBA"]; L.new(calc("MULTIPLY", f, f), y.inputs[0]); a.default_value, b.default_value = (*(t * v for t, v in zip(AIR, HAZE)), 1), (*HAZE, 1); L.new([q for q in y.outputs if q.type == "RGBA"][0], B)
     o = n.new("NodeGroupOutput"); L.new([q for q in x.outputs if q.type == "RGBA"][0], o.inputs[0]); S.render.use_compositing = True; S.render.compositor_device = "CPU"
 
