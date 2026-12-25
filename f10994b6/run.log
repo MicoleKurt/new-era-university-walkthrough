@@ -1,0 +1,31 @@
+  sewn 5.0 s, contacts 10443, stretch [0.94 1.   1.08 1.25], fastest 0.04 m/s
+  0 points of hair were inside the clothes
+  hung 0.8 s, contacts 11999, stretch [0.94 1.   1.12 1.85], fastest 0.21 m/s
+[f6] dressed in 8 s
+  posed 6.0 s, contacts 13273, stretch [0.94 1.   1.14 1.83], fastest 0.03 m/s
+  cloth picture: 565 pixels a metre
+  triangles SKIN_BODY 9103, CLOTH 1992, TRIM 3150, LANYARD 144, CARD 96, LEATHER 1688, SKIN 1849, HAIR 846, all 18868
+[f6] 8511 triangles, far 1149, 28 s
+  sewn 4.1 s, contacts 9575, stretch [0.96 1.   1.09 1.83], fastest 0.48 m/s
+  0 points of hair were inside the clothes
+[f7] dressed in 6 s
+  posed 8.0 s, contacts 10002, stretch [0.95 1.   1.11 1.85], fastest 0.69 m/s
+  cloth picture: 437 pixels a metre
+  triangles SKIN_BODY 6056, CLOTH 2158, LEATHER 638, SKIN 1838, HAIR 1433, all 12123
+[f7] 7966 triangles, far 1077, 22 s
+  sewn 1.3 s, contacts 3030, stretch [0.96 1.   1.1  1.27], fastest 0.03 m/s
+  0 points of hair were inside the clothes
+[f8] dressed in 3 s
+  posed 5.0 s, contacts 2944, stretch [0.95 1.   1.14 1.33], fastest 0.01 m/s
+  cloth picture: 516 pixels a metre
+  triangles SKIN_BODY 6035, CLOTH 1985, LEATHER 639, SKIN 1888, HAIR 1417, all 11964
+[f8] 8053 triangles, far 1141, 14 s
+  sewn 2.7 s, contacts 6529, stretch [0.96 1.   1.09 1.33], fastest 0.66 m/s
+  0 points of hair were inside the clothes
+[f9] dressed in 4 s
+  posed 8.5 s, contacts 7416, stretch [0.94 1.   1.15 1.76], fastest 0.17 m/s
+  cloth picture: 405 pixels a metre
+  triangles SKIN_BODY 2616, CLOTH 2624, LANYARD 144, CARD 96, LEATHER 704, SKIN 1844, HAIR 1414, all 9442
+[f9] 8726 triangles, far 1111, 21 s
+  18 clips, 53 s
+wrote /home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/renders/farm/f10994b6/people_f_2.glb 2.43 MB, text 310 kB
