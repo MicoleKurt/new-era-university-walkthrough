@@ -166,15 +166,19 @@ def cladding(w, h, nx, ny, seed, runs=1.0, px=400):
         for _ in range(int(W / 5 * runs)):
             x = int(rng.integers(0, W)); L = int(rng.exponential(0.30) * px * (0.4 + soft[x])) + 4; k = rng.uniform(0.04, 0.30) * (0.3 + soft[x]); t = rng.integers(1, 5); q = a[y0 : y0 + L, x : x + t]
             q *= 1 - k * np.linspace(1, 0, L)[: q.shape[0], None, None]
-    for x in X[1:-1]: a[:, x - 2 : x + 2] *= 0.42; a[:, x + 2 : x + 4] *= 1.10
-    for y in Y[1:-1]: a[y - 2 : y + 2] *= 0.42; a[y + 2 : y + 4] *= 1.10
-    yy, xx = np.mgrid[-4:5, -4:5]; dot = np.clip(3.6 - np.hypot(xx, yy), 0, 1)[..., None]
+    a = (np.roll(a, 1, 1) + 2 * a + np.roll(a, -1, 1)) / 4
+    if h > 4 and w > 0.5:                                   # pale patch and run high on the side, as in fbgroup_sites.jpg
+        yy, xx = np.mgrid[0:H, 0:W]; yy, xx = yy / H, xx / W; patch = np.exp(-(((xx - 0.42) / 0.11) ** 4 + ((yy - 0.32) / 0.03) ** 4)); run = (abs(xx - 0.45) < 0.07) & (yy > 0.33) & (yy < 0.58)
+        a *= 1 + 0.17 * patch[..., None] + 0.05 * run[..., None]
+    for x in X[1:-1]: a[:, x - 1 : x + 1] *= 0.62; a[:, x + 1 : x + 3] *= 1.05
+    for y in Y[1:-1]: a[y - 1 : y + 1] *= 0.62; a[y + 1 : y + 3] *= 1.05
+    yy, xx = np.mgrid[-4:5, -4:5]; dot = np.clip(2.5 - np.hypot(xx, yy), 0, 1)[..., None]
     for i in range(nx):
         for j in range(ny):
             x0, x1, y0, y1 = X[i] + 14, X[i + 1] - 14, Y[j] + 14, Y[j + 1] - 14; m, n = max(1, round((x1 - x0) / px / 0.36)), max(1, round((y1 - y0) / px / 0.36))
             for x, y in {(int(x0 + (x1 - x0) * u / m), y) for u in range(m + 1) for y in (y0, y1)} | {(x, int(y0 + (y1 - y0) * v / n)) for v in range(n + 1) for x in (x0, x1)}:
-                if 5 < x < W - 5 and 5 < y < H - 5: a[y - 4 : y + 5, x - 4 : x + 5] *= 1 - 0.45 * dot; a[y - 2, x - 1 : x + 1] *= 1.25
-    a[int(H * 0.94) :] *= 0.93; return Image.fromarray(np.clip(a + rng.normal(0, 1.3, (H, W, 1)), 0, 255).astype(np.uint8))
+                if 5 < x < W - 5 and 5 < y < H - 5: a[y - 4 : y + 5, x - 4 : x + 5] *= 1 - 0.28 * dot
+    a *= 1 - 0.09 * np.clip(np.linspace(-7, 1, H), 0, 1)[:, None, None]; return Image.fromarray(np.clip(a + rng.normal(0, 1.3, (H, W, 1)), 0, 255).astype(np.uint8))
 
 
 def fascia():

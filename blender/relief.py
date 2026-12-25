@@ -40,14 +40,14 @@ def _holds():
     """(name, outline, lift). The first outline that contains a point counts. A pair instead of a number is the door whose ground level counts."""
     B = P.BUILDINGS; b = B.__getitem__; m, u, g, r = b("ministry"), b("unlad"), b("gate"), b("recreation")
     H = [("walk_bridge", _rect(b("walk_bridge")["roof"], 0.4), 0.0), ("walk_school", _rect(b("walk_school")["roof"], 0.4), (-103.5, 4.0)),
-         ("main", _rect((-93.0, -46.0, 88.6, 11.5), 1.0), 0.0), ("covered_court", _rect(b("covered_court")["roof"]), 0.0), ("library", _rect((84.0, 36.0, 126.0, 70.5), 1.0), 0.0),
+         ("main", _rect((-93.0, -46.0, 88.6, 11.5), 1.0), 0.0), ("covered_court", _rect(b("covered_court")["roof"]), 0.0), ("library_guard", _rect((72.3, 35.5, 75.8, 41.5), 0.3), (75.4, 39.2)), ("library", _rect((82.6, 36.0, 126.0, 70.5), 1.0), 0.0),
          ("integrated_court", _rect(b("integrated_court")["roof"], 0.6), 1.35), ("walk_lane", _rect((-111.1, -79.6, -100.8, -71.9), 0.3), 1.2), ("integrated", _rect((-230.0, -95.0, -111.0, -2.4), 0.5), 1.35), ("kiosks", _rect((-161.3, 2.8, -111.8, 10.7), 0.8), 1.3),
-         ("professional", _turned(b("professional")["centre"], 92, 34, b("professional")["heading"], 2.5), -0.4), ("stage", _rect(b("stage")["roof"]), (-185.0, -112.0)),
+         ("professional", _turned((-271.3, -163.2), 104, 42, b("professional")["heading"], 2.5), -0.4), ("stage", _rect(b("stage")["roof"]), (-185.0, -112.0)),
          ("management", _rect(b("management")["roof"], 3.0), 6.9), ("management_annex", _rect(b("management_annex")["roof"], 2.0), 6.3), ("management_flat", _rect(b("management_flat")["walls"], 1.5), 6.3),
          ("lokal", [(float(x), float(z)) for x, z in b("lokal")["lot"]], 5.0), ("hall_lokal", _rect((-165.0, 38.0, -112.1, 81.5), 0.8), 4.6),
          ("recreation", _rect((r["roof"][0], 30.0, -225.0, 78.4), 0.4), 4.9), ("long_shed", _rect(m["long_shed"], 0.6), 4.85),
          ("gate", _rect((-14.0, 150.0, g["east"][2], 183.0)), 3.35),
-         ("unlad_front", _rect(u["front"], 1.0), (-147.0, 171.0)), ("unlad", _rect((-140.0, 111.5, -88.7, 167.8), 1.0), 5.9),
+         ("unlad_front", _rect(u["front"], 1.0), 6.2), ("unlad", _rect((-140.0, 111.5, -88.7, 167.8), 1.0), 6.2), ("unlad_yard", [(-140.7, 166.0), (-108.5, 167.0), (-112.0, 176.0), (-140.7, 176.0)], 6.2),
          ("ministry_parking", _rect(m["parking"], 1.0), (-229.0, 123.0)), ("ministry_gate_e", _rect((-263.0, 172.5, -244.0, 188.0), 0.8), (-248.0, 180.0)), ("ministry_gate_w", _rect((-321.0, 172.5, -308.0, 184.0), 1.0), (-317.0, 179.0)),
          ("ministry", _rect((-325.0, 90.0, -236.0, 158.5), 0.5), 4.75),
          ("brown", _rect((-326.5, -35.0, -285.0, 15.0), 1.0), 4.9), ("warehouse", _rect(b("warehouse")["roof"], 2.0), 2.5), ("water_tower", _turned(b("water_tower")["at"], 9, 9, 0), 5.0),
