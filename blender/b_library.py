@@ -20,8 +20,8 @@ from shapely.geometry import LineString, Polygon
 
 R = random.Random(2024)
 for _n, _f, _c, _o in (
-    ("lib_panel", "metal", "#b4b5bb", dict(dirt=0.35, streak=0.5)), ("lib_panel_b", "metal", "#adaeb5", dict(dirt=0.45, streak=0.5)), ("lib_panel_c", "metal", "#babbc0", dict(dirt=0.3, streak=0.4)), ("lib_spot", "light", "#d9d6cc", dict(power=0.35)), ("lib_navy", "metal", "#41466c", dict(dirt=0.6, streak=1.0)), ("lib_soffit", "metal", "#10173a", dict(dirt=0.15, streak=0.0)), ("lib_plinth", "smooth", "#404457", dict(dirt=0.6, streak=0.3)),
-    ("lib_joint", "metal", "#7d7f86", dict(dirt=0.2)), ("lib_navy_joint", "metal", "#2b2f4c", dict(dirt=0.2)), ("lib_beige", "metal", "#b4ada5", dict(dirt=0.3, streak=0.3)), ("lib_mirror", "mirror", "#97a5a8", {}), ("lib_glass", "glass", "#0c1516", {}), ("lib_glass2", "glass", "#15262a", {}),
+    ("lib_panel", "metal", "#b4b5bb", dict(dirt=0.35, streak=0.5)), ("lib_panel_b", "metal", "#adaeb5", dict(dirt=0.45, streak=0.5)), ("lib_panel_c", "metal", "#babbc0", dict(dirt=0.3, streak=0.4)), ("lib_spot", "light", "#d9d6cc", dict(power=0.35)), ("lib_navy", "metal", "#423f71", dict(dirt=0.6, streak=1.0)), ("lib_soffit", "metal", "#10173a", dict(dirt=0.15, streak=0.0)), ("lib_plinth", "smooth", "#404457", dict(dirt=0.6, streak=0.3)),
+    ("lib_joint", "metal", "#7d7f86", dict(dirt=0.2)), ("lib_navy_joint", "metal", "#2b2a4e", dict(dirt=0.2)), ("lib_beige", "metal", "#b4ada5", dict(dirt=0.3, streak=0.3)), ("lib_mirror", "mirror", "#97a5a8", {}), ("lib_glass", "glass", "#0c1516", {}), ("lib_glass2", "glass", "#15262a", {}),
     ("lib_frame", "metal", "#c4c7ca", dict(dirt=0.2)), ("lib_dark", "metal", "#1a1c20", {}), ("lib_green", "plastic", "#176560", dict(dirt=0.2)), ("lib_white", "plastic", "#c9d0d8", dict(dirt=0.2)), ("lib_red", "plastic", "#ac1c25", dict(dirt=0.2)),
     ("lib_frost", "plastic", "#dfe2e3", dict(dirt=0.15)), ("lib_letter", "metal", "#e4e4e4", dict(dirt=0.25, streak=0.3)), ("lib_roof", "seam", "#5ea3a4", dict(pitch=0.32, dirt=0.35)), ("lib_teal", "metal", "#2c8784", dict(dirt=0.4)), ("lib_step", "slab", "#aaa59b", dict(dirt=0.5)), ("lib_floor", "tile", "#b3ada4", dict(dirt=0.3)),
     ("lib_rail", "steel", "#c6c9cb", {}), ("lib_cream", "smooth", "#cdbf9f", dict(dirt=0.45, streak=0.4)), ("lib_inside", "smooth", "#d6d0c0", dict(dirt=0.2, streak=0.0)), ("lib_yellow", "plastic", "#d9b21c", dict(dirt=0.4)), ("lib_brass", "metal", "#4b2a22", dict(dirt=0.4)),
@@ -61,7 +61,7 @@ def _board():
 def _band():
     """Eight panels of the navy band: every sheet has faded differently, lime and soot run down from the joints of the parapet (lib_fact45, lib_4)."""
     n, a, h = 8, 160, 240; r = random.Random(77); im = Image.new("RGB", (n * a, h)); d = ImageDraw.Draw(im)
-    for i in range(n): f = r.uniform(0.92, 1.08); d.rectangle([i * a, 0, i * a + a, h], fill=tuple(int(c * f) for c in (65, 70, 108)))
+    for i in range(n): f = r.uniform(0.92, 1.08); d.rectangle([i * a, 0, i * a + a, h], fill=tuple(int(c * f) for c in (66, 63, 116)))
     run = Image.new("RGBA", im.size, (0, 0, 0, 0)); q = ImageDraw.Draw(run)
     for _ in range(95):
         x, w, l = r.uniform(0, n * a), r.uniform(2, 11), h * r.uniform(0.35, 1.05); pale = r.random() < 0.62; top = r.randint(24, 74)

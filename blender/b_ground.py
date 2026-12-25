@@ -31,7 +31,7 @@ TAR = dict(tex="clean_asphalt", m=2.1, keep=0.3, var=0.9, relief=4.0)      # the
 DIRT = dict(m=3.4, keep=0.3, var=0.9)      # the scan is orange, the bare ground here is grey-brown
 STONES = dict(tex="brick_pavement", m=2.0, keep=0.12, var=0.65)
 for _n, _f, _c, _o in (
-    ("g_road_a", "concrete", "#98938a", CONC), ("g_road_b", "concrete", "#928d84", CONC), ("g_road_c", "concrete", "#9f9a90", CONC), ("g_road_d", "concrete", "#8b867d", CONC), ("g_drive_brown", "concrete", "#82786a", dict(OLD, dirt=0.7)),
+    ("g_road_a", "concrete", "#98938a", CONC), ("g_psb_a", "concrete", "#a09684", CONC), ("g_psb_b", "concrete", "#9c9280", CONC), ("g_psb_c", "concrete", "#a59b8a", CONC), ("g_road_b", "concrete", "#928d84", CONC), ("g_road_c", "concrete", "#9f9a90", CONC), ("g_road_d", "concrete", "#8b867d", CONC), ("g_drive_brown", "concrete", "#82786a", dict(OLD, dirt=0.7)),
     ("g_old_a", "concrete", "#75726a", OLD), ("g_old_b", "concrete", "#706d65", OLD), ("g_old_c", "concrete", "#7b776f", OLD), ("g_lot_a", "concrete", "#8f8b82", OLD), ("g_lot_b", "concrete", "#858178", OLD), ("g_lot_c", "concrete", "#97938a", CONC),
     ("g_walk", "concrete", "#a8a399", FINE), ("g_walk_old", "concrete", "#918c82", dict(OLD, dirt=0.4)), ("g_path", "concrete", "#8c8172", OLD), ("g_apron", "concrete", "#9b978f", FINE), ("g_gutter", "concrete", "#b4ad9d", FINE), ("g_kerb", "concrete", "#c6bfb0", dict(FINE, dirt=0.6)),
     ("g_kerb_white", "paint", "#e2ded5", dict(wear=0.18)), ("g_kerb_yellow", "paint", "#dca226", dict(wear=0.35)), ("g_kerb_black", "paint", "#23221f", dict(wear=0.25)),
@@ -50,13 +50,13 @@ for _n, _f, _c, _o in (
     ("g_walk_b", "concrete", "#a29d93", FINE), ("g_walk_c", "concrete", "#aca79d", FINE), ("g_pave_b", "concrete", "#8b867c", dict(OLD, dirt=0.4)), ("g_grey_a", "concrete", "#8d887f", CONC), ("g_grey_b", "concrete", "#87827a", CONC), ("g_grey_c", "concrete", "#928d84", CONC),
     ("g_tan_a", "concrete", "#968f80", FINE), ("g_tan_b", "concrete", "#90897a", FINE), ("g_tan_c", "concrete", "#9c9585", FINE), ("g_median", "concrete", "#74705f", dict(OLD, dirt=0.6)), ("g_up_a", "concrete", "#6c6b61", OLD), ("g_up_b", "concrete", "#67665d", OLD), ("g_up_c", "concrete", "#717066", OLD),
     ("g_staff_a", "concrete", "#8a867c", CONC), ("g_staff_b", "concrete", "#847f76", CONC), ("g_staff_c", "concrete", "#908c82", CONC), ("g_yard_a", "concrete", "#7e7a6e", CONC), ("g_yard_b", "concrete", "#78756a", CONC),
-    ("g_dirt", "soil", "#7b7361", DIRT), ("g_dirt_grey", "soil", "#8b877b", DIRT), ("g_dirt_dark", "soil", "#615c4e", DIRT), ("g_dirt_track", "soil", "#8a7c62", DIRT), ("g_plank", "wood", "#8a7458", {}), ("g_tarp", "fabric", "#3f5f94", {}), ("g_tarp_white", "seam", "#dfe0dc", dict(pitch=0.25, dirt=0.8)),
+    ("g_dirt", "soil", "#7b7361", DIRT), ("g_dirt_grey", "soil", "#8b877b", DIRT), ("g_dirt_dark", "soil", "#615c4e", DIRT), ("g_dirt_track", "soil", "#8a7c62", DIRT), ("g_utc_a", "concrete", "#7d776c", dict(CONC, dirt=0.8)), ("g_utc_b", "concrete", "#797368", dict(CONC, dirt=0.8)), ("g_plank", "wood", "#8a7458", {}), ("g_tarp", "fabric", "#3f5f94", {}), ("g_tarp_white", "seam", "#dfe0dc", dict(pitch=0.25, dirt=0.8)),
     ("g_base", "wildgrass", "#77785a", {}),
 ): look.define(_n, _f, _c, **_o)
 
 # traced surface -> tones, picked slab by slab
-TONES = dict(lane_dark=("g_lane_dark",), drive_brown=("g_drive_brown",), paver_pale=("g_paver_pale",), walk_smooth=("g_walk",), road=("g_road_a", "g_road_a", "g_road_b", "g_road_c", "g_road_a", "g_road_d"), road_even=("g_road_a",), paver_walk=("g_paver_walk",), road_old=("g_old_a", "g_old_b", "g_old_a", "g_old_c"), road_grey=("g_grey_a", "g_grey_b", "g_grey_a", "g_grey_c"), lot=("g_lot_a", "g_lot_b", "g_lot_a", "g_lot_c"), paving=("g_walk_old", "g_pave_b", "g_walk_old"),
-             apron=("g_apron",), walk=("g_walk", "g_walk_b", "g_walk", "g_walk_c"), walk_tan=("g_tan_a", "g_tan_b", "g_tan_a", "g_tan_c"), road_upper=("g_up_a", "g_up_b", "g_up_a", "g_up_c"), road_staff=("g_staff_a", "g_staff_b", "g_staff_a", "g_staff_c"), road_yard=("g_yard_a", "g_yard_b", "g_yard_a"), dirt=("g_dirt",), path=("g_path",), concrete_old=("g_walk_old",), median=("g_median",), asphalt=("g_asphalt_dark",), asphalt_new=("g_asphalt",), asphalt_gravel=("g_gravel",), paver=("g_paver",), brickpave=("g_brick",),
+TONES = dict(road_psb=("g_psb_a", "g_psb_b", "g_psb_a", "g_psb_c"), lane_dark=("g_lane_dark",), drive_brown=("g_drive_brown",), paver_pale=("g_paver_pale",), walk_smooth=("g_walk",), road=("g_road_a", "g_road_a", "g_road_b", "g_road_c", "g_road_a", "g_road_d"), road_even=("g_road_a",), paver_walk=("g_paver_walk",), road_old=("g_old_a", "g_old_b", "g_old_a", "g_old_c"), road_grey=("g_grey_a", "g_grey_b", "g_grey_a", "g_grey_c"), lot=("g_lot_a", "g_lot_b", "g_lot_a", "g_lot_c"), paving=("g_walk_old", "g_pave_b", "g_walk_old"),
+             apron=("g_apron",), walk=("g_walk", "g_walk_b", "g_walk", "g_walk_c"), walk_tan=("g_tan_a", "g_tan_b", "g_tan_a", "g_tan_c"), road_upper=("g_up_a", "g_up_b", "g_up_a", "g_up_c"), road_staff=("g_staff_a", "g_staff_b", "g_staff_a", "g_staff_c"), road_yard=("g_yard_a", "g_yard_b", "g_yard_a"), road_utc=("g_utc_a", "g_utc_b", "g_utc_a"), dirt=("g_dirt",), path=("g_path",), concrete_old=("g_walk_old",), median=("g_median",), asphalt=("g_asphalt_dark",), asphalt_new=("g_asphalt",), asphalt_gravel=("g_gravel",), paver=("g_paver",), brickpave=("g_brick",),
              grass=("g_grass",), field=("g_field",), wild=("g_wild",), soil=("g_soil",), verge=("g_verge",))
 SOFT = {"grass", "field", "wild", "soil", "verge", "dirt"}
 
@@ -123,7 +123,7 @@ def outlines():
     out["extent"] = unary_union([a["g"] for a in A]).buffer(0.4, join_style=2).buffer(-0.4, join_style=2)
     ok = [a["g"] for a in A if not a["n"].startswith(CLOSED)] + [Polygon(q) for q in data()["open"]]
     w = unary_union(ok).buffer(1.6, join_style=2).buffer(-1.6, join_style=2); w = max(getattr(w, "geoms", [w]), key=lambda g: g.area)
-    w = Polygon(w.exterior).intersection(box(-345, -300, 165, 300)).difference(unary_union([Polygon(q) for q in data()["shut"]]))
+    w = Polygon(w.exterior).intersection(unary_union([box(-345, -300, 165, 300), Polygon([(145, -82), (158.7, -79.3), (158.8, -71.6), (163.4, -45), (166.3, -27), (169.0, 0), (170.75, 13), (170.75, 28.5), (156.35, 28.5), (150, 28.4)])])).difference(unary_union([Polygon(q) for q in data()["shut"]]))
     w = max(getattr(w, "geoms", [w]), key=lambda g: g.area).simplify(0.15).intersection(unary_union([a["g"] for a in A]).buffer(-0.06, join_style=2))      # never beyond the ground that is built
     w = max(getattr(w, "geoms", [w]), key=lambda g: g.area); out["walkable"] = Polygon(w.exterior, [r for r in w.interiors if Polygon(r).area > 30])      # the wood and the houses in the middle stay a hole
     return out
