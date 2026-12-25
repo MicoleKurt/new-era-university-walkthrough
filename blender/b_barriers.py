@@ -17,7 +17,7 @@ from kit import Face
 
 for _n, _f, _c, _o in (
     ("bar_post", "castcrete", "#aaa28e", dict(dirt=1.0, streak=0.9)), ("bar_plinth", "castcrete", "#98917f", dict(dirt=1.0, streak=1.0)), ("bar_spear", "metal", "#cfc6a8", dict(rust=0.12, dirt=0.8, streak=0.5)), ("bar_foot", "metal", "#4a4136", dict(rust=0.5)),
-    ("bar_cream", "metal", "#d8c9a0", dict(rust=0.10, dirt=0.5, streak=0.5)), ("bar_sheet", "metal", "#d3c291", dict(rust=0.12, dirt=0.7, streak=0.7)), ("bar_pier", "stucco", "#cbb99f", dict(dirt=0.7, streak=0.8)), ("bar_pier_low", "stucco", "#c29a63", dict(dirt=0.8, streak=0.6)),
+    ("bar_cream", "metal", "#d8c9a0", dict(rust=0.10, dirt=0.5, streak=0.5)), ("bar_sheet", "metal", "#d3c291", dict(rust=0.12, dirt=0.7, streak=0.7)), ("bar_pier", "stucco", "#cbb99f", dict(dirt=0.7, streak=0.8)), ("bar_pier_low", "stucco", "#b8946a", dict(dirt=0.8, streak=0.6)),
     ("bar_dark", "metal", "#34312e", dict(rust=0.25, dirt=0.4)), ("bar_steel", "steel", "#8d9092", {}), ("bar_white", "metal", "#e6e4dc", dict(dirt=0.5, rust=0.05)), ("bar_red", "metal", "#b3262b", dict(dirt=0.4)), ("bar_box", "metal", "#c9ccca", dict(dirt=0.6, rust=0.05)),
     ("bar_wall", "stucco", "#dccdb0", dict(dirt=0.6, streak=0.6)), ("bar_band", "smooth", "#ebe8df", dict(dirt=0.6, streak=0.6)), ("bar_deck", "concrete", "#8d8a83", dict(dirt=1.0)), ("bar_frame", "metal", "#4a3b31", {}), ("bar_glass", "glass", "#151b1d", {}), ("bar_door", "wood", "#6b4a33", {}), ("bar_pinkbar", "metal", "#c9aa9e", dict(rust=0.08, dirt=0.4)), ("bar_pink", "stucco", "#c9a294", dict(dirt=0.6, streak=0.6)),
 ): look.define(_n, _f, _c, **_o)
@@ -34,7 +34,8 @@ GATES = (
     ("Ministers, west drive", (-316.9, 184.45), "sliding gate", True, "OpenStreetMap node 5407808605 (2024)", "estimate"),
     ("School of Management, back", (-134.2, 115.4), "double gate", False, "OpenStreetMap node 8674225753 (2021)", "estimate"),
 )
-FENCE = [(158.75, -79.2), (158.8, -74.6)], [(158.8, -69.0), (163.4, -45.0), (166.3, -27.0), (169.0, 0.0), (170.7, 13.0), (170.8, 17.3)], [(170.8, 28.65), (164.0, 28.75), (156.35, 28.65)]
+# runs with the street on their right hand side
+FENCE = [(158.8, -74.6), (158.75, -79.2)], [(170.8, 17.3), (170.7, 13.0), (169.0, 0.0), (166.3, -27.0), (163.4, -45.0), (158.8, -69.0)], [(170.8, 28.65), (164.0, 28.75), (156.35, 28.65)]
 
 
 # ------------------------------------------------------------------ helpers
@@ -54,7 +55,7 @@ def spear(K, m, u, y0, y1, w=0.011):
     for p, r in zip(q, q[1:] + q[:1]): K.poly(m, [p, r, (u, y1 + 0.09, 0.0)], (p[0] + r[0] - 2 * u, 0.02, p[2] + r[2]))
 
 
-def diamond(K, m, u, y, w=0.036, h=0.062, d=0.013):
+def diamond(K, m, u, y, w=0.045, h=0.072, d=0.013):
     for s in (1, -1): K.poly(m, [(u - w, y, s * d), (u, y - h, s * d), (u + w, y, s * d), (u, y + h, s * d)], (0, 0, s))
 
 
@@ -109,11 +110,15 @@ def frame(K, L, y0, y1, m, r=0.024, mids=()):
     for y in (y0, *mids, y1): K.tube(m, (0, y, 0), (L, y, 0), r, 8)
 
 
-def scroll(K, m, u, y, s, t, r=0.052, w=0.0055):
-    """One C scroll beside a bar; s = side, t = up or down."""
-    p = []
-    for i in range(9): a = math.pi * (-0.5 + 1.75 * i / 8); q = r * (1 - 0.045 * i); p.append((u + s * (r + 0.012 + q * math.sin(a) * -1), y + t * (r * 1.1 - q * math.cos(a)), 0.0))
-    for a, b in zip(p, p[1:]): K.tube(m, a, b, w, 4)
+# ornament round a bar, one side: two S scrolls, read from the video frame in units of 0.51 mm (270 units = one bar spacing)
+SCROLL = [(80, 217), (108, 228), (113, 250), (98, 280), (72, 286), (40, 272), (14, 240), (6, 200), (30, 140), (80, 80), (130, 38), (185, 18), (235, 28), (262, 62), (258, 100), (225, 122), (192, 110), (184, 86), (202, 68)], \
+         [(203, -66), (214, -94), (240, -92), (254, -58), (232, -26), (185, -14), (118, -26), (56, -95), (20, -155), (18, -215), (45, -265), (86, -283), (118, -250), (106, -217), (72, -222)]
+
+
+def scroll(K, m, u, y, s, w=0.0034):
+    for q in SCROLL:
+        p = [(u + s * a * 0.00051, y + b * 0.00051, 0.0) for a, b in q]
+        for a, b in zip(p, p[1:]): K.tube(m, a, b, w, 4)
 
 
 def sheet_leaf(K, L, y, wicket=False):
@@ -125,10 +130,10 @@ def sheet_leaf(K, L, y, wicket=False):
         q = [(a, lo), (b, lo), (b, mid), (a, mid)]
         for s in (1, -1):
             for p, r in zip(q, q[1:] + q[:1]): K.poly("bar_sheet", [(p[0], p[1], s * 0.004), (r[0], r[1], s * 0.004), (c[0], c[1], s * 0.016)], (0, 0, s))
-    fine(K); k = max(3, round(L / 0.138))
-    for i in range(1, k): K.tube(m, (L * i / k, mid, 0), (L * i / k, hi, 0), 0.0085, 5)
+    K.box("bar_sheet", 0.02, L - 0.02, mid - 0.075, mid - 0.030, -0.014, 0.014, "xX"); fine(K); k = max(3, round(L / 0.138))
+    for i in range(1, k): K.tube(m, (L * i / k, mid, 0), (L * i / k, hi, 0), 0.0100, 6)
     for i in range(2, k - 1, 4):
-        for s in (1, -1): scroll(K, m, L * i / k, mid + 0.24, s, -1); scroll(K, m, L * i / k, mid + 0.42, s, 1)
+        for s in (1, -1): scroll(K, m, L * i / k, mid + 0.455, s)
     for i in range(1, n): K.box(m, L * i / n - 0.014, L * i / n + 0.014, lo, mid, -0.018, 0.018, "yY")
     if wicket:                      # the small door for people inside the leaf has its own frame, a bolt and a plate
         a, b = L - 1.08, L - 0.10
@@ -207,7 +212,7 @@ def exit_gate(K):
     y = -1.5; x0, x1, z0, z1 = -223.60, -217.62, 180.05, 184.70; K.group = "barriers"; f, H = y + 0.12, 2.45
     # guard house: outline from the satellite view, a pale rim round a grey deck; walls, door and windows are an estimate
     S, N, W, E = Face(K, (x0, f, z1), "Z"), Face(K, (x1, f, z0), "z"), Face(K, (x0, f, z0), "x"), Face(K, (x1, f, z1), "X"); w, d = x1 - x0, z1 - z0
-    win = dict(S=[(0.7, 2.1, 0.95, 2.05), (3.9, 5.5, 0.95, 2.05)], N=[(0.6, 2.2, 0.95, 2.05)], W=[], E=[(0.45, 1.95, 0.95, 2.05), (3.1, 3.95, 0.02, 2.08)])
+    win = dict(S=[(0.7, 2.1, 0.95, 2.05)], N=[(0.6, 2.2, 0.95, 2.05)], W=[], E=[(0.45, 1.95, 0.95, 2.05), (3.1, 3.95, 0.02, 2.08)])
     for F, k, m in ((S, "S", w), (N, "N", w), (W, "W", d), (E, "E", d)): wall_with_openings(K, F, "bar_wall", 0, m, -0.6, H, win[k], 0.10)
     K.box("bar_band", x0 - 0.30, x1 + 0.30, f + H, f + H + 0.32, z0 - 0.30, z1 + 0.30, "Y"); r = 0.22; a, b, c, e, t = x0 - 0.30, x1 + 0.30, z0 - 0.30, z1 + 0.30, f + H + 0.32
     for q in ([(a, c), (b, c), (b, c + r), (a, c + r)], [(a, e - r), (b, e - r), (b, e), (a, e)], [(a, c + r), (a + r, c + r), (a + r, e - r), (a, e - r)], [(b - r, c + r), (b, c + r), (b, e - r), (b - r, e - r)]): K.poly("bar_band", [(u, t, v) for u, v in q], (0, 1, 0))

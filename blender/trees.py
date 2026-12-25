@@ -242,6 +242,16 @@ def jitter(rng, col, n, light=0.16, hue=0.10):
     return np.clip(np.broadcast_to(col, (n, 3)) * k * np.exp(np.hstack([h, h * 0.35, -h * 0.6])), 0.002, 0.95)
 
 
+MOOD = {}           # state of the bough being grown: more fresh leaves, more dry ones, share of its twigs that still carry leaves
+
+
+def aged(rng, col, group, share=0.11, olive="#746f35", dry="#75603f"):
+    """Leaves past their best: olive and yellow ones everywhere, more on some twigs than on others, and a few brown ones."""
+    n = len(col); k = np.exp(rng.normal(-0.6, 1.4, int(group.max()) + 1 if n else 1))[group] if n else np.zeros(0); r = rng.random(n) / np.maximum(k, 1e-3); share = min(0.95, share + MOOD.get("dry", 0.0)); col = np.array(col)
+    a = r < share; t = rng.uniform(0.35, 1.0, int(a.sum()))[:, None]; col[a] = col[a] * (1 - t) + jitter(rng, lin(olive), int(a.sum()), 0.22, 0.12) * t
+    b = r < share * 0.13 + 0.9 * MOOD.get("dry", 0.0); col[b] = jitter(rng, lin(dry), int(b.sum()), 0.25, 0.12); return col
+
+
 # ------------------------------------------------------------------ branching
 def colonise(pos, par, targets, step, kill, rng, lift=0.0, wander=0.18, reach=99.0, rounds=260):
     """Space colonisation: branches grow towards the nearest free targets until every target is reached (Runions 2007)."""
@@ -342,6 +352,24 @@ def lumps(rng, a, b, zc, up, down, n, size, flat=1.0, low=-0.45, loose=0.13, gap
     return C[go], s[go], np.array([1, 1, flat])
 
 
+def masses(rng, R, H, zc, up, down, n, size, low, gaps, flat):
+    """Centres and radii of the bunches of a crown that has several heads, one for every big limb, with air between them."""
+    m = int(np.clip(round(3.2 + R * 0.62 + rng.uniform(-1, 1)), 4, 10)); i = np.arange(m); q = np.sqrt((i + 0.35) / m); a = i * 2.39996 + rng.random() * TAU + rng.normal(0, 0.28, m); r = R * rng.uniform(0.33, 0.50, m) * (1.08 - 0.20 * q); d = np.maximum(0, (R - r)) * q * rng.uniform(0.82, 1.08, m)
+    top = zc + up * (1 - 0.62 * q**2) * rng.uniform(0.86, 1.03, m); z = H * top - r * 0.78; M = np.stack([np.cos(a) * d, np.sin(a) * d, np.maximum(z, H * (zc - 0.6 * down))], 1); f = np.array([1, 1, 0.74 * flat ** 0.5])
+    skirt = rng.random(m) < 0.75; S = M[skirt] * [1.03, 1.03, 1] - UP * (H * down * rng.uniform(0.55, 1.0, int(skirt.sum())))[:, None]; M, r = np.vstack([M, S]), np.append(r, r[skirt] * rng.uniform(0.62, 0.85, int(skirt.sum())))      # a lower storey hangs under most heads
+    k = rng.choice(len(M), n * 26, p=r**2 / (r**2).sum()); D = unit(rng.normal(0, 1, (len(k), 3))); P = M[k] + D * f * (r[k] * rng.uniform(0.84, 1.0, len(k)))[:, None]; c = M.mean(0); deep = np.zeros(len(P))
+    for b, w in zip(M, r): deep = np.maximum(deep, 1 - np.linalg.norm((P - b) / f, axis=1) / w)
+    s = (size[0] + (size[1] - size[0]) * rng.random(len(P)) ** 1.5) * rng.uniform(0.68, 0.92, len(P)); go = (deep < 0.12) & (P[:, 2] > H * (zc - down) * 0.95) & ((D @ [0, 0, 1] > low) | (rng.random(len(P)) < 0.12)) & (((P - c) * D).sum(1) > -0.35 * r[k]); P, s = P[go], s[go]
+    lo, hi = 0.25, 1.6
+    for _ in range(9):          # as many bunches as asked for, evenly packed
+        g = (lo + hi) / 2; pick = []; X, Y = np.empty((0, 3)), np.empty(0)
+        for j in range(len(P)):
+            if not len(X) or (np.linalg.norm(X - P[j], axis=1) > g * (Y + s[j]) * 0.5).all(): pick.append(j); X, Y = np.vstack([X, P[j]]), np.append(Y, s[j])
+            if len(pick) > n * 1.1: break
+        lo, hi = (g, hi) if len(pick) > n else (lo, g)
+    C, s = P[pick], s[pick] * 1.0; thin = np.sin(C @ (rng.normal(0, 1, (3, 3)).T * 2.2 / R) + rng.random(3) * 6).sum(1) / 3; go = rng.random(len(C)) > gaps * np.clip(1 + 3.2 * thin, 0, 4); return C[go], s[go]
+
+
 def hull(rng, C, s, flat, density, inside=0.16, below=0.35, thick=0.22):
     """Points for leaf bunches on the outer skin of a set of lumps, with their outward direction."""
     pts, nor, own = [], [], []
@@ -391,7 +419,7 @@ RISE = (1.15, 0.30, -0.35)
 
 def flush(rng, K, n, mean, spread, own=0.16):
     """Share of fresh light leaves in every bunch; neighbours in one lump go together."""
-    return np.clip(rng.normal(mean, spread, n)[K] + rng.normal(0, own, len(K)), 0, 1)
+    return np.clip(rng.normal(mean + MOOD.get("fresh", 0.0), spread, n)[K] + rng.normal(0, own, len(K)), 0, 1)
 
 
 def blend(a, b, t):
@@ -399,26 +427,32 @@ def blend(a, b, t):
 
 
 def crown_tree(rng, bark, H, R, fork, trunk, full, size, r0, zc=0.48, up=0.52, down=0.27, low=-0.65, tilt=(0.35, 0.95), first=(1.2, 2.6), count=(2, 5), step=0.3, gaps=0.06, loose=0.12, flat=1.0, floor=1.4, lean=(0.05, 0.2),
-               tile=0.8, tip=0.021, flare=0.35, wander=0.20, lift=0.05, start=2):
+               tile=0.8, tip=0.021, flare=0.35, wander=0.20, lift=0.05, start=2, bare=0.0):
     """Trunk and limbs up to the foot of every bough, and the list of boughs: which one, where, turn, tilt, size, mirrored.
     `full` says how many times the boughs cover the skin of the crown; nothing hangs lower than `floor`, as on pruned campus trees."""
     u = H * (up + down * 0.5); skin = TAU * R * (R + u) * 0.5 * (1 - low) * 0.95; n = int(full * skin / (math.pi * (0.5 * (size[0] + size[1])) ** 2))
     G = Geo(); pos, par = stem(rng, fork, rng.uniform(*lean)); k0 = len(pos); pos, par = limbs(rng, pos, par, int(rng.integers(*count)), tilt, first, step, start=start)
-    C, s, _ = lumps(rng, R, R * rng.uniform(0.88, 1.06), H * zc, H * up, H * down, n, size, 1.0, low, loose, gaps); k = C[:, 2] - s * flat * 1.12 - 0.22 > floor * rng.uniform(1.0, 1.28, len(C)); C, s = C[k], s[k]
+    C, s = masses(rng, R, H, zc, up, down, n, size, low, gaps + 0.09, flat); k = C[:, 2] - s * flat * 1.12 - 0.22 > floor * rng.uniform(1.0, 1.28, len(C)); C, s = C[k], s[k]
     mid = np.array([0, 0, H * (zc - 0.10)]); out = unit((C - mid) * np.array([1, 1, 1.25])); foot = C - out * s[:, None] * 0.80 * np.array([1, 1, flat]) - UP * 0.10 * s[:, None]
     inner = np.vstack([foot, foot * 0.62 + pos[k0 - 1] * 0.38 + rng.normal(0, 0.25, foot.shape)]); pos, par = colonise(pos, par, inner, step, step * 0.9, rng, lift, wander); d, near = cKDTree(pos).query(foot)
-    add = np.arange(len(foot)) + len(pos); pos = np.vstack([pos, foot]); par = np.append(par, near); pos = relax(pos, par, k0); r = pipe(par, tip, trunk); wood(G, bark, pos, par, r, rng=rng, tile=tile, flare=flare)
+    add = np.arange(len(foot)) + len(pos); pos = np.vstack([pos, foot]); par = np.append(par, near); pos = relax(pos, par, k0); par = np.asarray(par); used = np.zeros(len(pos), bool); used[-len(foot):] = used[:k0] = True
+    for j in range(len(pos) - 1, 0, -1): used[par[j]] |= used[j]          # limbs that carry nothing are cut off, as on any pruned tree
+    new = np.cumsum(used) - 1; pos, par = pos[used], np.append(0, new[par[1:]])[used]; r = pipe(par, tip, trunk); wood(G, bark, pos, par, r, rng=rng, tile=tile, flare=flare)
     el = np.arcsin(np.clip(out[:, 2], -1, 1)); cls = np.abs(el[:, None] - np.array(RISE)[None]).argmin(1); az = np.arctan2(out[:, 1], out[:, 0]) + rng.normal(0, 0.35, len(C)) + np.where(cls == 0, rng.random(len(C)) * TAU, 0)
-    return G, np.stack([cls * 3 + rng.integers(0, 3, len(C)), *C.T, az, rng.normal(0, 0.09, len(C)), np.clip(s / r0, 0.62, 1.45), rng.integers(0, 2, len(C))], 1)
+    which = cls * 3 + rng.integers(0, 3, len(C)); odd = rng.random(len(C)); side = unit(rng.normal(0, 1, 3) * [1, 1, 0.6]); near = (C - C.mean(0)) @ side / R + 0.30 * np.sin(C @ rng.normal(0, 2.6 / R, 3) + rng.random() * 6); edge = rng.uniform(0.05, 0.40) if rng.random() < 0.36 else 9.0;          # one tree in three has a pale side
+    which = np.where(odd < 0.022 + 0.34 * bare, 9, np.where(odd < 0.21 + 0.62 * bare, 10, np.where((near > edge) & (odd > 0.25), 11, which)))      # dead, thin and freshly flushed boughs
+    return G, np.stack([which, *C.T, az, rng.normal(0, 0.09, len(C)), np.clip(s / r0, 0.62, 1.45), rng.integers(0, 2, len(C))], 1)
 
 
-def bough(rng, i, bark, r, density, leaf, sub=5, share=(0.46, 0.62), flat=1.0, inside=0.22, gap=0.30, step=0.15, twig=0.005, tip=0.006, base=0.022, below=0.45, up=0.35, noise=0.24):
+def bough(rng, i, bark, r, density, leaf, sub=5, share=(0.46, 0.62), flat=1.0, inside=0.22, gap=0.30, step=0.15, twig=0.005, tip=0.006, base=0.022, below=0.45, up=0.50, noise=0.36):
     """One leafy bunch of radius r, centred on the origin and fed by a branch from the inner side."""
     if MINI: r, sub, share, inside = MINI, 3, (0.55, 0.75), 0.4
-    G = Geo(); el = RISE[i // 3]; out = np.array([math.cos(el), 0, math.sin(el)]); C = unit(rng.normal(0, 1, (sub, 3)) + out * 0.5) * r * rng.uniform(0.30, 0.62, (sub, 1)) * np.array([1, 1, flat]); s = rng.uniform(*share, sub) * r
+    global MOOD
+    MOOD = {9: dict(keep=0.07, dry=0.8), 10: dict(keep=0.55, dry=0.05), 11: dict(fresh=0.50)}.get(i, {}); G = Geo(); el = RISE[i // 3] if i < 9 else 0.45; out = np.array([math.cos(el), 0, math.sin(el)]); C = unit(rng.normal(0, 1, (sub, 3)) + out * 0.5) * r * rng.uniform(0.30, 0.62, (sub, 1)) * np.array([1, 1, flat]); s = rng.uniform(*share, sub) * r
     P, N, K = hull(rng, C, s, np.array([1, 1, flat]), density, inside, below, 0.25); foot = -out * r * 0.80 * np.array([1, 1, flat]) - UP * 0.10 * r; pos = foot + (C.mean(0) - foot) * np.linspace(0, 0.55, 4)[:, None]
     pos, par = colonise(pos, [0, 0, 1, 2], spaced(rng, P - N * gap * 0.6, gap), step, step * 1.45, rng, 0.0, 0.2); pos = relax(pos, par, 1); q = pipe(par, tip, base); wood(G, bark, pos, par, q, flare=0, rng=rng, tile=0.6)
-    d = twigs(G, bark, pos, q, P, N, rng, twig); leaf(G, rng, P, unit(d * 0.5 + N * 0.5 + UP * up + rng.normal(0, noise, P.shape)), N, K, sub); return G
+    d = twigs(G, bark, pos, q, P, N, rng, twig); k = rng.random(len(P)) < MOOD.get("keep", 1.0); P, N, K, d = P[k], N[k], K[k], np.asarray(d)[k]
+    leaf(G, rng, P, unit(d * 0.35 + N * 0.38 + UP * up + rng.normal(0, noise, P.shape)), N, K, sub); MOOD = {}; return G
 
 
 def mango(rng, H=9.4, R=5.5, fork=2.0, trunk=0.25, full=1.65, floor=2.3, low=-0.74):
@@ -428,30 +462,31 @@ def mango(rng, H=9.4, R=5.5, fork=2.0, trunk=0.25, full=1.65, floor=2.3, low=-0.
 
 def mango_bough(rng, i=0):
     def leaf(G, rng, P, ax, N, K, m):
-        p, a, nn, age, j = rosettes(rng, P, ax, rng.integers(11, 19, len(P)), (0.40, 1.95), 0.09); k = len(p); f = flush(rng, K, m, 0.06, 0.16)[j] * (1 - 0.6 * age); col = jitter(rng, blend("#40621f", "#7f9a34", f), k, 0.17, 0.07); dead = rng.random(k) < 0.004; col[dead] = jitter(rng, lin("#8a6a35"), int(dead.sum()), 0.2, 0.1)
-        L = rng.uniform(0.15, 0.24, k); G.leaves(LEAF, p, a, nn, L, L * rng.uniform(0.19, 0.26, k), rng.choice(CELL["long"], k), col, "lance", rng.uniform(0.5, 1.25, k), rng.uniform(0.15, 0.5, k), 0.2 + 0.9 * age)
+        p, a, nn, age, j = rosettes(rng, P, ax, rng.integers(8, 20, len(P)), (0.35, 1.75), 0.11); a = unit(a - UP * (0.15 + 0.75 * age * rng.uniform(0.5, 1.4, len(p)))[:, None] + rng.normal(0, 0.10, a.shape)); k = len(p); f = flush(rng, K, m, 0.08, 0.13, 0.06)[j] * (1 - 0.6 * age); col = aged(rng, jitter(rng, blend("#45602c", "#8c9c42", f), k, 0.14, 0.06), j, 0.12)
+        if MOOD.get("fresh"): red = rng.random(len(P))[j] < 0.05; col[red] = jitter(rng, lin("#6a4c38"), int(red.sum()), 0.2, 0.1)          # shoots of the last days hang limp and copper-coloured
+        L = rng.uniform(0.13, 0.23, k) * np.exp(rng.normal(0, 0.24, len(P)))[j].clip(0.55, 1.5); G.leaves(LEAF, p, a, nn, L, L * rng.uniform(0.19, 0.27, k), rng.choice(CELL["long"], k), col, "lance", rng.uniform(0.3, 1.1, k), rng.uniform(0.15, 0.55, k), 0.3 + 1.1 * age)
     return bough(rng, i, "bark_mango", 1.35, 14, leaf)
 
 
-def rain_tree(rng, H=13.0, R=10.0, fork=2.8, trunk=0.44, full=1.5):
+def rain_tree(rng, H=13.0, R=10.0, fork=2.8, trunk=0.44, full=1.5, bare=0.0):
     """Samanea: huge umbrella on rising limbs, fine double-feathered leaves."""
-    return crown_tree(rng, "bark_mango", H, R, fork, trunk, full, (1.6, 3.0), 2.2, zc=0.72, up=0.25, down=0.14, low=-0.30, tilt=(0.55, 1.05), first=(3.0, 5.0), count=(3, 6), step=0.45, flat=0.55, floor=3.0, tile=1.1, tip=0.030, lean=(0.02, 0.12), gaps=0.08)
+    return crown_tree(rng, "bark_mango", H, R, fork, trunk, full, (1.6, 3.0), 2.2, zc=0.72, up=0.25, down=0.14, low=-0.30, tilt=(0.55, 1.05), first=(3.0, 5.0), count=(3, 6), step=0.45, flat=0.55, floor=3.0, tile=1.1, tip=0.030, lean=(0.02, 0.12), gaps=0.08, bare=bare)
 
 
 def rain_bough(rng, i=0):
     def leaf(G, rng, P, ax, N, K, m):
-        p, a, nn, age, j = rosettes(rng, P, ax, rng.integers(3, 6, len(P)), (0.5, 1.6), 0.22); f = flush(rng, K, m, 0.10, 0.14)[j]; col = jitter(rng, blend("#456626", "#86a03a", f), len(p), 0.12, 0.05); G.pinnate2("leaf_matt", rng, p, a, unit(nn + UP * 0.9), rng.uniform(0.24, 0.36, len(p)), 4, 4, 0.062, 0.031, CELL["small"], col, 0.5)
+        p, a, nn, age, j = rosettes(rng, P, ax, rng.integers(3, 6, len(P)), (0.5, 1.6), 0.22); f = flush(rng, K, m, 0.10, 0.14)[j]; col = aged(rng, jitter(rng, blend("#48642f", "#8a9d45", f), len(p), 0.16, 0.10), j, 0.09); G.pinnate2("leaf_matt", rng, p, a, unit(nn + UP * 0.9), rng.uniform(0.24, 0.36, len(p)), 4, 4, 0.062, 0.031, CELL["small"], col, 0.5)
     return bough(rng, i, "bark_mango", 2.2, 3.4, leaf, sub=6, flat=0.55, gap=0.55, step=0.26, twig=0.007, base=0.030, inside=0.16)
 
 
-def narra(rng, H=11.0, R=6.2, fork=2.4, trunk=0.32, full=1.5, floor=2.4):
+def narra(rng, H=11.0, R=6.2, fork=2.4, trunk=0.32, full=1.5, floor=2.4, bare=0.0):
     """Pterocarpus: wide dome with hanging branch ends, feathered leaves of oval leaflets, light new growth."""
-    return crown_tree(rng, "bark_mango", H, R, fork, trunk, full, (1.1, 2.1), 1.6, zc=0.56, up=0.42, down=0.30, low=-0.70, tilt=(0.4, 1.0), first=(1.8, 3.2), count=(3, 6), step=0.34, tile=1.0, floor=floor)
+    return crown_tree(rng, "bark_mango", H, R, fork, trunk, full, (1.1, 2.1), 1.6, zc=0.56, up=0.42, down=0.30, low=-0.70, tilt=(0.4, 1.0), first=(1.8, 3.2), count=(3, 6), step=0.34, tile=1.0, floor=floor, bare=bare)
 
 
 def narra_bough(rng, i=0):
     def leaf(G, rng, P, ax, N, K, m):
-        p, a, nn, age, j = rosettes(rng, P, ax, rng.integers(4, 7, len(P)), (0.5, 1.8), 0.22); f = flush(rng, K, m, 0.14, 0.26)[j] * (1 - 0.5 * age); col = jitter(rng, blend("#436a2a", "#8fae3a", f), len(p), 0.12, 0.06); G.feathers("leaf_gloss", rng, p, a, unit(nn + UP * 0.5), rng.uniform(0.20, 0.30, len(p)), 4, 0.082, 0.050, CELL["gloss"], col, "rhomb", 0.25, 1.15, 0.9)
+        p, a, nn, age, j = rosettes(rng, P, ax, rng.integers(4, 7, len(P)), (0.5, 1.8), 0.22); f = flush(rng, K, m, 0.14, 0.26)[j] * (1 - 0.5 * age); col = aged(rng, jitter(rng, blend("#466631", "#93aa45", f), len(p), 0.16, 0.11), j, 0.09, "#8f8a34"); G.feathers("leaf_gloss", rng, p, a, unit(nn + UP * 0.5), rng.uniform(0.20, 0.30, len(p)), 4, 0.082, 0.050, CELL["gloss"], col, "rhomb", 0.25, 1.15, 0.9)
     return bough(rng, i, "bark_mango", 1.6, 7.0, leaf, gap=0.40, step=0.2)
 
 
@@ -462,7 +497,7 @@ def mahogany(rng, H=11.0, R=4.6, fork=2.6, trunk=0.23, full=1.5, floor=2.4):
 
 def mahogany_bough(rng, i=0):
     def leaf(G, rng, P, ax, N, K, m):
-        p, a, nn, age, j = rosettes(rng, P, ax, rng.integers(5, 9, len(P)), (0.5, 1.8), 0.16); k = len(p); f = flush(rng, K, m, 0.05, 0.16)[j] * (1 - 0.5 * age); col = jitter(rng, blend("#3b5c23", "#7d9433", f), k, 0.14, 0.06); old = rng.random(k) < 0.02; col[old] = jitter(rng, lin("#9a7a2c"), int(old.sum()), 0.2, 0.12)
+        p, a, nn, age, j = rosettes(rng, P, ax, rng.integers(5, 9, len(P)), (0.5, 1.8), 0.16); k = len(p); f = flush(rng, K, m, 0.05, 0.16)[j] * (1 - 0.5 * age); col = aged(rng, jitter(rng, blend("#40592b", "#84953e", f), k, 0.17, 0.11), j, 0.11, "#87702c")
         G.feathers("leaf_gloss", rng, p, a, nn, rng.uniform(0.16, 0.24, k), 3, 0.115, 0.043, CELL["long"], col, "rhomb", 0.25, 0.95, 0.8, tip=False)
     return bough(rng, i, "bark_mango", 1.3, 9.5, leaf)
 
@@ -474,7 +509,7 @@ def small_tree(rng, H=4.6, R=1.7, fork=1.3, trunk=0.065, full=1.35, floor=0.9):
 
 def small_bough(rng, i=0, col=("#456b2b", "#8aa83c"), leaf=(0.07, 0.11), kind="broad"):
     def leaves(G, rng, P, ax, N, K, m):
-        p, a, nn, age, j = rosettes(rng, P, ax, rng.integers(6, 11, len(P)), (0.4, 1.6), 0.09); k = len(p); f = flush(rng, K, m, 0.12, 0.2)[j] * (1 - 0.6 * age); C = jitter(rng, blend(*col, f), k, 0.15, 0.06); L = rng.uniform(*leaf, k); G.leaves(LEAF, p, a, nn, L, L * rng.uniform(0.40, 0.50, k), rng.choice(CELL[kind], k), C, "rhomb", 0.6, 0.3, 0.2 + 0.3 * age)
+        p, a, nn, age, j = rosettes(rng, P, ax, rng.integers(6, 11, len(P)), (0.4, 1.6), 0.09); k = len(p); f = flush(rng, K, m, 0.12, 0.2)[j] * (1 - 0.6 * age); C = aged(rng, jitter(rng, blend(*col, f), k, 0.18, 0.11), j, 0.08); L = rng.uniform(*leaf, k); G.leaves(LEAF, p, a, nn, L, L * rng.uniform(0.40, 0.50, k), rng.choice(CELL[kind], k), C, "rhomb", 0.6, 0.3, 0.2 + 0.3 * age)
     return bough(rng, i, "bark_grey", 0.68, 42, leaves, gap=0.18, step=0.09, twig=0.0028, tip=0.003, base=0.009)
 
 
@@ -485,7 +520,7 @@ def airy_tree(rng, H=7.5, R=3.4, fork=2.0, trunk=0.10, full=1.15, floor=1.9):
 
 def airy_bough(rng, i=0):
     def leaf(G, rng, P, ax, N, K, m):
-        p, a, nn, age, j = rosettes(rng, P, ax, rng.integers(4, 7, len(P)), (0.5, 1.7), 0.2); f = flush(rng, K, m, 0.25, 0.25)[j]; col = jitter(rng, blend("#587834", "#93a94a", f), len(p), 0.12, 0.05); G.pinnate2("leaf_matt", rng, p, a, unit(nn + UP * 0.8), rng.uniform(0.18, 0.28, len(p)), 4, 5, 0.040, 0.014, CELL["small"], col, 0.6)
+        p, a, nn, age, j = rosettes(rng, P, ax, rng.integers(4, 7, len(P)), (0.5, 1.7), 0.2); f = flush(rng, K, m, 0.25, 0.25)[j]; col = aged(rng, jitter(rng, blend("#5a743b", "#95a652", f), len(p), 0.15, 0.10), j, 0.10); G.pinnate2("leaf_matt", rng, p, a, unit(nn + UP * 0.8), rng.uniform(0.18, 0.28, len(p)), 4, 5, 0.040, 0.014, CELL["small"], col, 0.6)
     return bough(rng, i, "bark_grey", 1.15, 4.6, leaf, gap=0.36, step=0.17, twig=0.004, tip=0.005, base=0.013, inside=0.25)
 
 
@@ -514,8 +549,8 @@ def talisay(rng, H=8.5, R=4.4, trunk=0.17, tiers=8, r0=3.2):
 
 def talisay_branch(rng, i=0, L=3.2):
     def leaf(G, rng, T, d):
-        ax = unit(d * 0.35 + UP + rng.normal(0, 0.22, T.shape)); p, a, nn, age, j = rosettes(rng, T, ax, rng.integers(7, 13, len(T)), (0.45, 1.65), 0.05); m = len(p); f = np.clip(rng.normal(0.2, 0.25, len(T))[j] * (1 - age), 0, 1); col = jitter(rng, blend("#486d28", "#8fae3c", f), m, 0.14, 0.06)
-        red = (rng.random(m) < 0.02) & (age > 0.4); col[red] = jitter(rng, lin("#a8481f"), int(red.sum()), 0.25, 0.2); L = rng.uniform(0.16, 0.25, m); G.leaves(LEAF, p, a, nn, L, L * rng.uniform(0.46, 0.56, m), rng.choice(CELL["broad"], m), col, "obovate", rng.uniform(0.2, 0.8, m), rng.uniform(0.1, 0.35, m), 0.1 + 0.6 * age)
+        ax = unit(d * 0.35 + UP + rng.normal(0, 0.22, T.shape)); p, a, nn, age, j = rosettes(rng, T, ax, rng.integers(7, 13, len(T)), (0.45, 1.65), 0.05); m = len(p); f = np.clip(rng.normal(0.2, 0.25, len(T))[j] * (1 - age), 0, 1); col = aged(rng, jitter(rng, blend("#4a682e", "#92aa46", f), m, 0.17, 0.11), j, 0.12, "#a08a30")
+        red = (rng.random(m) < 0.045) & (age > 0.35); col[red] = jitter(rng, lin("#a8481f"), int(red.sum()), 0.25, 0.2); L = rng.uniform(0.16, 0.25, m); G.leaves(LEAF, p, a, nn, L, L * rng.uniform(0.46, 0.56, m), rng.choice(CELL["broad"], m), col, "obovate", rng.uniform(0.2, 0.8, m), rng.uniform(0.1, 0.35, m), 0.1 + 0.6 * age)
     return spray(rng, "bark_grey", L, 9.0, 0.62, 0.13, 0.05, leaf, 0.34, 0.2, 0.008, 0.038, 0.007)
 
 
@@ -531,14 +566,14 @@ def mantaly_branch(rng, i=0):
     return spray(rng, "bark_grey", 1.4, 330, 0.50, 0.040, 0.075, leaf, 0.10, 0.065, 0.0022, 0.013, 0.0016, 0.10)
 
 
-def mast_tree(rng, H=7.0, R=0.62, trunk=0.075, density=105):
+def mast_tree(rng, H=7.0, R=0.62, trunk=0.075, density=105, bare=0.20, fresh=0.10):
     """Polyalthia: narrow green spire, wavy leaves hanging straight down."""
     G = Geo(); pos, par = stem(rng, H * 0.985, 0.02, 0.2, 0.03); r = np.interp(np.linspace(0, 1, len(pos)), [0, 0.1, 1], [trunk * 1.25, trunk, 0.008]); G.tube("bark_grey", pos, r, 9, tile=0.5)
-    n = int(density * TAU * R * H * 0.55); t = rng.uniform(0.0, 1.0, n); z = (0.10 + 0.90 * t**0.95) * H; prof = lambda t: np.interp(t, [0.0, 0.10, 0.25, 0.6, 0.85, 1.0], [0.55, 0.85, 1.0, 0.86, 0.45, 0.05]); w = rng.random(3) * TAU; a = rng.random(n) * TAU
+    n = int(density * TAU * R * H * 0.55); t = rng.uniform(0.0, 1.0, n); z = (bare + (1 - bare) * t**0.95) * H; prof = lambda t: np.interp(t, [0.0, 0.10, 0.25, 0.6, 0.85, 1.0], [0.55, 0.85, 1.0, 0.86, 0.45, 0.05]); w = rng.random(3) * TAU; a = rng.random(n) * TAU
     q = R * prof(z / H) * (1 + 0.10 * np.sin(2 * a + w[0] + z) + 0.10 * np.sin(z * 3.1 + w[1]) + 0.08 * np.sin(z * 7 + 3 * a + w[2]) + rng.normal(0, 0.06, n)) * rng.uniform(0.35, 1.05, n) ** 0.5; c = np.stack([np.interp(z, pos[:, 2], pos[:, k]) for k in (0, 1)] + [z], 1); out = np.stack([np.cos(a), np.sin(a), 0 * a], 1); T = c + out * q[:, None]
     root = c + UP * (0.35 * q[:, None]); L3 = np.stack([root, (root + T) / 2 + UP * 0.05, T], 1)
     for k in L3[:: max(1, n // 200)]: G.tube("bark_grey", k, [0.008, 0.006, 0.003], 3)
-    ax = unit(out * 0.7 - UP * 0.6 + rng.normal(0, 0.2, T.shape)); p, A, nn, age, i = rosettes(rng, T, ax, rng.integers(5, 9, n), (0.25, 1.05), 0.16); m = len(p); f = np.clip(rng.normal(0.08, 0.2, n)[i], 0, 1); col = jitter(rng, blend("#3b5f22", "#8aa83c", f), m, 0.15, 0.06)
+    ax = unit(out * 0.7 - UP * 0.6 + rng.normal(0, 0.2, T.shape)); p, A, nn, age, i = rosettes(rng, T, ax, rng.integers(5, 9, n), (0.25, 1.05), 0.16); m = len(p); f = np.clip(rng.normal(fresh, 0.22, n)[i] + 0.35 * np.clip((z[i] / H - 0.6) * 2, 0, 1) + 0.25 * (q[i] > 0.8 * R * prof(z[i] / H)), 0, 1); col = aged(rng, jitter(rng, blend("#415f2b", "#90a845", f), m, 0.18, 0.10), i, 0.06)
     L = rng.uniform(0.13, 0.21, m); G.foliage(LEAF, p, A, unit(nn + out[i] * 0.8 + UP * 0.5), L, L * rng.uniform(0.20, 0.26, m), rng.choice(CELL["long"], m), col, "lance", rng.uniform(0.1, 0.5, m), rng.uniform(0.2, 0.5, m), rng.uniform(0.9, 2.2, m), rng.random(m) < 0.45); return G
 
 
@@ -564,7 +599,7 @@ def frond(G, rng, base, az, elev, L, bend, n=80, foot=0.14, ll=0.75, lw=0.036, r
         k = np.arange(n) % len(ranks); rho = np.array([ranks[i][int(rng.integers(len(ranks[i])))] for i in k]) + rng.normal(0, 0.10, n); al = fan[0] + (fan[1] - fan[0]) * q + rng.normal(0, 0.05, n)
         W = SS * sg * np.cos(rho)[:, None] + UU * np.sin(rho)[:, None]; A = D * np.cos(al)[:, None] + W * np.sin(al)[:, None]; N = UU * np.cos(rho)[:, None] - SS * sg * np.sin(rho)[:, None]; out.append((P + W * 0.004, A, N))
     P, A, N = (np.concatenate(x) for x in zip(*out)); size = np.tile(size, 2) * rng.uniform(0.88, 1.08, 2 * n); go = rng.random(2 * n) > dead; P, A, N, size, q = P[go], A[go], N[go], size[go], np.tile(q, 2)[go]; k = len(P)
-    c = jitter(rng, lin(col) if isinstance(col, str) else col, k, 0.10, 0.05); G.leaves("leaf_palm", P, A, N, ll * size, lw * (0.65 + 0.35 * size), CELL[cell][0], c, rows, rng.uniform(0.2, 0.5, k) * stiff * 2, 0.35, sag * rng.uniform(0.7, 1.3, k) * (0.6 + 0.5 * size))
+    c = jitter(rng, lin(col) if isinstance(col, str) else col, k, 0.14, 0.09); old = rng.random(k) < 0.03 + 0.10 * q**4; c[old] = jitter(rng, lin("#94823e"), int(old.sum()), 0.25, 0.12); G.leaves("leaf_palm", P, A, N, ll * size, lw * (0.65 + 0.35 * size), CELL[cell][0], c, rows, rng.uniform(0.2, 0.5, k) * stiff * 2, 0.35, sag * rng.uniform(0.7, 1.3, k) * (0.6 + 0.5 * size))
     return pts
 
 
@@ -588,17 +623,19 @@ def palm_royal(rng, H=6.2, L=3.3, n=15, r=0.21):
     sl = 1.45; z = np.linspace(0, 1, 9); G.tube("stalk", top + d * (z * sl)[:, None], np.interp(z, [0, 0.12, 0.5, 1], [r * 0.80, r * 0.95, r * 0.70, r * 0.42]), 16, lin("#6f9344")[None] * np.interp(np.repeat(z, 17), [0, 0.15, 1], [0.75, 1, 1.05])[:, None])
     c0 = top + d * sl; az, el, age = crown(rng, n, -0.35, 1.32, 1.1)
     for i in range(n):
-        k = L * rng.uniform(0.9, 1.05) * (0.8 + 0.2 * min(1, age[i] * 4)); frond(G, rng, c0 + d * (-0.05 - 0.25 * age[i]) + np.array([np.cos(az[i]), np.sin(az[i]), 0]) * r * 0.30, az[i], el[i], k, rng.uniform(1.15, 1.6) * (1 - 0.3 * age[i]), n=118, foot=0.12, ll=0.86, lw=0.042,
-              ranks=((0.75, 0.55), (-0.15,), (0.25,), (-0.6, -0.4)), sag=0.75 + 0.9 * age[i], col=lin("#365a26") * (1.12 - 0.22 * age[i]), rib="#7f9a4c", thick=0.034, twist=rng.normal(0, 0.35), side=rng.normal(0, 0.15), prof=(0.5, 0.35, 0.35))
+        k = L * rng.uniform(0.86, 1.06) * (0.8 + 0.2 * min(1, age[i] * 4)); yellow = age[i] > 0.78 and rng.random() < 0.45; frond(G, rng, c0 + d * (-0.05 - 0.25 * age[i]) + np.array([np.cos(az[i]), np.sin(az[i]), 0]) * r * 0.30, az[i], el[i], k, rng.uniform(1.15, 1.6) * (1 - 0.3 * age[i]), n=118, foot=0.12, ll=0.86, lw=0.042,
+              ranks=((0.75, 0.55), (-0.15,), (0.25,), (-0.6, -0.4)), sag=0.75 + 0.9 * age[i], col=lin("#8f8f3a") * rng.uniform(0.8, 1.1) if yellow else lin("#42602f") * (1.15 - 0.25 * age[i]) * rng.uniform(0.85, 1.15), rib="#a39a4c" if yellow else "#7f9a4c", dead=0.12 if yellow else 0.03 * age[i], thick=0.034, twist=rng.normal(0, 0.45), side=rng.normal(0, 0.15), prof=(0.5, 0.35, 0.35))
+    for j in range(int(rng.integers(0, 3)) if not LIGHT else 0):          # dry leaves that have not dropped yet, hanging along the trunk
+        a = rng.random() * TAU; frond(G, rng, top + d * 0.10 + np.array([np.cos(a), np.sin(a), 0]) * r, a, -0.95, L * rng.uniform(0.65, 0.9), 0.55, n=80, foot=0.14, ll=0.6, lw=0.034, ranks=((0.5,), (-0.2,)), sag=2.2, col="#8c7248", rib="#93764a", thick=0.030, dead=0.35, prof=(0.5, 0.35, 0.35))
     G.tube("stalk", c0 + np.array([[0, 0, 0], [0.01, 0.02, 0.9], [0.05, 0.03, 1.9]]), [0.045, 0.03, 0.004], 6, lin("#86a554")); return G
 
 
-def palm_foxtail(rng, H=4.6, L=2.25, n=10, r=0.105):
+def palm_foxtail(rng, H=4.6, L=2.25, n=10, r=0.105, old=0.12):
     """Wodyetia: slim ringed trunk and leaves like bottle brushes."""
     G = Geo(); H *= rng.uniform(0.9, 1.1); top, d = ringed(G, "bark_palm", rng, H, [(0, r * 1.45), (0.06, r * 1.15), (0.4, r * 1.15), (1, r * 0.72)], 0.03, 0.03, 14, rings=0.02, pitch=0.12, tile=0.6)
     sl = 0.85; z = np.linspace(0, 1, 7); G.tube("stalk", top + d * (z * sl)[:, None], np.interp(z, [0, 0.15, 0.6, 1], [r * 0.75, r * 0.98, r * 0.65, r * 0.4]), 12, lin("#8aa860")); c0 = top + d * sl; az, el, age = crown(rng, n, -0.05, 1.25)
-    for i in range(n): frond(G, rng, c0 - d * 0.15 * age[i] + np.array([np.cos(az[i]), np.sin(az[i]), 0]) * 0.03, az[i], el[i], L * rng.uniform(0.9, 1.06), rng.uniform(1.6, 2.3) * (1 - 0.2 * age[i]), n=190, foot=0.13, ll=0.43, lw=0.027, ranks=((1.4, 1.1), (0.7,), (0.25,), (-0.2,), (-0.7,), (-1.2, -0.95)), fan=(1.1, 0.65),
-              sag=0.35 + 0.4 * age[i], col=(lin("#44702a") if age[i] < 0.9 or rng.random() < 0.5 else lin("#8a8a35")) * (1.1 - 0.2 * age[i]), rib="#8ea856", thick=0.022, stiff=0.5, side=rng.normal(0, 0.2), prof=(0.6, 0.25, 0.5), power=1.4)
+    for i in range(n): frond(G, rng, c0 - d * 0.15 * age[i] + np.array([np.cos(az[i]), np.sin(az[i]), 0]) * 0.03, az[i], el[i], L * rng.uniform(0.9, 1.06), rng.uniform(1.6, 2.3) * (1 - 0.2 * age[i]), n=230, foot=0.13, ll=0.50, lw=0.024, ranks=((1.4, 1.1), (0.7,), (0.25,), (-0.2,), (-0.7,), (-1.2, -0.95)), fan=(1.1, 0.65),
+              sag=0.35 + 0.4 * age[i], col=(lin("#4d6f38") if age[i] < 1 - old else lin("#97893a")) * (1.1 - 0.2 * age[i]), rib="#8ea856", thick=0.022, stiff=0.5, side=rng.normal(0, 0.2), prof=(0.6, 0.25, 0.5), power=1.4)
     G.tube("stalk", c0 + np.array([[0, 0, 0], [0.01, 0.0, 0.6], [0.04, 0.02, 1.2]]), [0.025, 0.018, 0.003], 5, lin("#9ab55c")); return G
 
 
@@ -692,22 +729,30 @@ def shell(rng, kind, size, n):
     N[edge] = unit(np.stack([0 * x, np.sign(P[:, 1]) * (1 - d[0] / q), 1 - d[1] / q], 1)[edge] + 1e-3); P[edge] -= N[edge] * 0.03; return P, N
 
 
-def clipped(rng, kind="ball", size=(0.5, 0.5, 0.46), n=17000, leaf=(0.024, 0.036), lw=0.5, cell="gloss", col=("#35561f", "#7f9d35"), fresh=0.12, tips=None, fuzz=0.022, bumps=0.035, shoots=40, mat=LEAF, core="#10150a", stems=0, thin=0.35, shape="kite", lift=0.0, up=0.5):
+def clipped(rng, kind="ball", size=(0.5, 0.5, 0.46), n=17000, leaf=(0.024, 0.036), lw=0.5, cell="gloss", col=("#46682f", "#8aa544"), fresh=0.18, tips=None, fuzz=0.022, bumps=0.035, shoots=40, mat="leaf_matt", core="#2a2618", stems=0, thin=0.30, holes=0.0, shape="kite", lift=0.0, up=0.5):
     """Trimmed shrub: a dense skin of small leaves over a dark twiggy core. `tips` colours the sunny side, `stems` stands it on legs `lift` high."""
     G = Geo(); P, N = shell(rng, kind, size, n); w = rng.normal(0, 1, (4, 3)) * (2.2 / max(size[0], 0.4)); ph = rng.random(4) * TAU
     if kind == "hedge": w[:, 0] = np.round(w[:, 0] / TAU) * TAU          # neighbouring metres fit together
-    wave = np.sin(P @ w.T + ph).sum(1) / 2; go = rng.random(len(P)) < 1 - thin * np.clip(wave - 0.4, 0, 1) - 0.45 * np.clip(0.12 - P[:, 2] / size[-1] * 0.5, 0, 1) * 4 * (lift == 0); P, N, wave = P[go], N[go], wave[go]; m = len(P); deep = rng.random(m) ** 1.6 * 0.09; P = P + N * (wave * bumps + rng.normal(0, fuzz, m) - deep)[:, None]
+    wave = np.sin(P @ w.T + ph).sum(1) / 2; go = rng.random(len(P)) < 1 - thin * np.clip(wave - 0.4, 0, 1) - 0.45 * np.clip(0.12 - P[:, 2] / size[-1] * 0.5, 0, 1) * 4 * (lift == 0); P, N, wave = P[go], N[go], wave[go]
+    # holes where shears or drought went too deep: the skin is gone, brown twigs and dry leaves show
+    v = rng.normal(0, 1, (3, 3)) * (3.4 / max(size[0], 0.4)); q = rng.random(3) * TAU
+    if kind == "hedge": v[:, 0] = np.round(v[:, 0] / TAU) * TAU
+    gap = np.clip((np.sin(P @ v.T + q).sum(1) / 1.7 - 1.25 + holes) * 2.2, 0, 1) * (holes > 0) + 0.5 * np.clip(0.16 - (P[:, 2] / size[-1]), 0, 1) * 6 * (lift == 0) * rng.random(len(P)); go = rng.random(len(P)) > 0.80 * gap; root = P[rng.choice(len(P), min(len(P), 170 + int(900 * gap.mean())), p=(gap + 0.04) / (gap + 0.04).sum())]
+    P, N, wave, gap = P[go], N[go], wave[go], gap[go]; m = len(P); deep = rng.random(m) ** 1.6 * 0.09; P = P + N * (wave * bumps + rng.normal(0, fuzz, m) - deep)[:, None]
     A = unit(N * 0.55 + rng.normal(0, 0.62, (m, 3)) + UP * 0.25); U = unit(N + UP * up + rng.normal(0, 0.35, (m, 3))); f = np.clip(rng.normal(fresh, 0.22, m) + 0.25 * (N[:, 2] - 0.3) - deep * 4, 0, 1); C = blend(*col, f)
     if tips: t = np.clip((N[:, 2] * 0.7 + 0.25 + wave * 0.35 + rng.normal(0, 0.3, m)) * (1 - deep * 9), 0, 1)[:, None] * tips[1]; C = C * (1 - t) + lin(tips[0]) * t
-    L = rng.uniform(*leaf, m); G.leaves(mat, P + UP * lift, A, U, L, L * lw * rng.uniform(0.85, 1.15, m), rng.choice(CELL[cell], m), jitter(rng, C, m, 0.17, 0.06), shape, 0.4, 0.25, 0.1)
+    L = rng.uniform(*leaf, m); C = jitter(rng, C, m, 0.19, 0.10); q = rng.random(m) < 0.015 + 0.45 * gap; C[q] = jitter(rng, lin("#80663a"), int(q.sum()), 0.25, 0.12); q = rng.random(m) < 0.05; C[q] = C[q] * 0.4 + jitter(rng, lin("#8c8636"), int(q.sum()), 0.2, 0.1) * 0.6; G.leaves(mat, P + UP * lift, A, U, L, L * lw * rng.uniform(0.85, 1.15, m), rng.choice(CELL[cell], m), C, shape, 0.4, 0.25, 0.1)
+    if not LIGHT:
+        mid = np.column_stack([root[:, 0] if kind == "hedge" else 0 * root[:, 0], 0 * root[:, 0], np.full(len(root), size[-1] * (0.45 if kind == "hedge" else 0.8))]); foot = mid + (root - mid) * rng.uniform(0.55, 0.75, (len(root), 1)); end = mid + (root - mid) * rng.uniform(0.92, 1.0, (len(root), 1)) + rng.normal(0, 0.025, root.shape)
+        for a, b in zip(foot, end): G.tube("stalk", np.array([a, (a + b) / 2 + rng.normal(0, 0.008, 3), b]) + UP * lift, [0.0032, 0.0024, 0.0012], 3, lin("#6b5a42") * rng.uniform(0.7, 1.3))
     if shoots:
-        j = rng.choice(np.nonzero(N[:, 2] > -0.1)[0], shoots); b, d = P[j] + UP * lift, unit(N[j] * 0.8 + UP * 0.7 + rng.normal(0, 0.25, (shoots, 3))); H = rng.uniform(0.04, 0.12, shoots)
+        j = rng.choice(np.nonzero(N[:, 2] > -0.1)[0], shoots); b, d = P[j] + UP * lift, unit(N[j] * 0.8 + UP * 0.7 + rng.normal(0, 0.25, (shoots, 3))); H = 0.035 + 0.17 * rng.random(shoots) ** 1.8
         for p, q, h in zip(b, d, H): G.tube("stalk", np.array([p, p + q * h]), [0.002, 0.001], 3, lin("#6a7a35"))
         p, a, nn, age, i = rosettes(rng, b + d * H[:, None], d, np.full(shoots, 7), (0.4, 1.4), 0.09); L = rng.uniform(*leaf, len(p)) * 1.1; G.leaves(mat, p, a, nn, L, L * lw, rng.choice(CELL[cell], len(p)), jitter(rng, blend(col[0], col[1], np.full(len(p), 0.75)) if not tips else lin(tips[0]), len(p), 0.15, 0.06), shape, 0.4, 0.25, 0.1)
     th = np.linspace(-1.35, 1.45, 9)
-    if kind == "ball": G.tube("core", np.stack([0 * th, 0 * th, lift + size[2] * (0.86 + 0.84 * np.sin(th))], 1), np.cos(th) * size[0] * 0.86, 16, lin(core), cap=True)
+    if kind == "ball": G.tube("core", np.stack([0 * th, 0 * th, lift + size[2] * (0.86 + 0.75 * np.sin(th))], 1), np.cos(th) * size[0] * 0.76, 16, lin(core), cap=True)
     else:
-        w_, h_ = size[0] / 2 * 0.80, size[1] * 0.90; Y, Z = np.array([-w_, -w_, -w_ * 0.8, w_ * 0.8, w_, w_]), np.array([0.0, h_ * 0.9, h_, h_, h_ * 0.9, 0.0]); V = np.array([(x, y, z + lift) for x in (-0.5, 0.5) for y, z in zip(Y, Z)]); F = [t for i in range(5) for t in ((i, i + 6, i + 7), (i, i + 7, i + 1))]; G.add("core", V, F, np.zeros((12, 2)), lin(core))
+        w_, h_ = size[0] / 2 * 0.62, size[1] * 0.78; Y, Z = np.array([-w_, -w_, -w_ * 0.8, w_ * 0.8, w_, w_]), np.array([0.0, h_ * 0.9, h_, h_, h_ * 0.9, 0.0]); V = np.array([(x, y, z + lift) for x in (-0.5, 0.5) for y, z in zip(Y, Z)]); F = [t for i in range(5) for t in ((i, i + 6, i + 7), (i, i + 7, i + 1))]; G.add("core", V, F, np.zeros((12, 2)), lin(core))
     for s in range(stems):
         a = rng.random() * TAU; q = size[0] * 0.45 * math.sqrt(rng.random()); z = np.linspace(0, 1, 6); G.tube("bark_grey", np.stack([np.cos(a) * q * (0.25 + 0.75 * z) + 0.05 * np.sin(z * 7 + a), np.sin(a) * q * (0.25 + 0.75 * z) + 0.05 * np.cos(z * 6 + a), z * (lift + 0.25)], 1), np.linspace(0.028, 0.016, 6), 6, tile=0.4)
     return G
@@ -721,8 +766,7 @@ def bush(rng, H=1.1, R=0.6, stems=16, leaf=(0.07, 0.11), lw=0.42, cell="gloss", 
         G.tube(bark, P, np.linspace(0.011, 0.004, 6) * (0.6 + 0.5 * H) * min(1, H / 0.6), 4, lin(woodcol)); t = np.linspace(bare, 1, nodes); c = np.stack([np.interp(t, z[:, 0], P[:, i]) for i in range(3)], 1); d = unit(P[-1] - P[-2]); T.append(c); D.append(np.repeat(d[None], nodes, 0) * 0.7 + UP * 0.3)
         for v in range(int(rng.integers(1, 4))):      # side shoots
             s = rng.uniform(0.35, 0.85); o = np.array([np.interp(s, z[:, 0], P[:, i]) for i in range(3)]); w = unit(rng.normal(0, 1, 3) * [1, 1, 0.3] + b * 0.6 + UP * 0.7); e = o + w * rng.uniform(0.14, 0.34) * H; G.tube(bark, np.array([o, (o + e) / 2 + UP * 0.01, e]), np.array([0.005, 0.004, 0.002]) * min(1, H / 0.6), 3, lin(woodcol)); T.append(np.array([(o + e * 2) / 3, e])); D.append(np.array([w, w]))
-    T, D = np.concatenate(T), np.concatenate(D); p, a, nn, age, i = rosettes(rng, T, unit(D + rng.normal(0, 0.2, D.shape)), rng.integers(*per, len(T)), spread, stalk); m = len(p); f = np.clip(rng.normal(fresh, 0.25, len(T))[i] + 0.25 * (T[i, 2] / H - 0.6), 0, 1); C = jitter(rng, blend(*col, f), m, 0.16, 0.07)
-    q = rng.random(m) < dead; C[q] = jitter(rng, lin("#8a6a35"), int(q.sum()), 0.2, 0.1); L = rng.uniform(*leaf, m); G.leaves(mat, p, a, nn, L, L * lw * rng.uniform(0.85, 1.15, m), rng.choice(CELL[cell], m), C, shape, rng.uniform(0.5, 1.3, m) * curl, 0.3, sag * (0.5 + age))
+    T, D = np.concatenate(T), np.concatenate(D); p, a, nn, age, i = rosettes(rng, T, unit(D + rng.normal(0, 0.2, D.shape)), rng.integers(*per, len(T)), spread, stalk); m = len(p); f = np.clip(rng.normal(fresh, 0.25, len(T))[i] + 0.25 * (T[i, 2] / H - 0.6), 0, 1); C = aged(rng, jitter(rng, blend(*col, f), m, 0.19, 0.10), i, 0.05 + dead); L = rng.uniform(*leaf, m); G.leaves(mat, p, a, nn, L, L * lw * rng.uniform(0.85, 1.15, m), rng.choice(CELL[cell], m), C, shape, rng.uniform(0.5, 1.3, m) * curl, 0.3, sag * (0.5 + age))
     if flowers: heads(G, rng, T[(T[:, 2] > H * 0.45) & (rng.random(len(T)) < flowers[2])], *flowers)
     return G
 
@@ -739,8 +783,8 @@ def croton(rng, H=0.75, R=0.42, stems=9, palette=("#ffffff",), cells=(0, 1, 3), 
     for k in range(stems):
         a = k * 2.39996 + rng.normal(0, 0.3); q = math.sqrt((k + 0.5) / stems); h = H * rng.uniform(0.62, 1.0) * (1.05 - 0.3 * q); b = np.array([np.cos(a), np.sin(a), 0]) * R * q; z = np.linspace(0, 1, 5)[:, None]; P = b * (0.25 + 0.6 * z) + UP * h * z; G.tube("bark_grey", P, np.linspace(0.010, 0.006, 5), 5, tile=0.3)
         for t in np.linspace(0.38, 1, max(2, int(h / 0.11))): T.append(np.array([np.interp(t, z[:, 0], P[:, i]) for i in range(3)])); D.append(unit(b * 0.5 + UP * 1.0))
-    T, D = np.array(T), np.array(D); p, a, nn, age, i = rosettes(rng, T, D, rng.integers(7, 12, len(T)), (0.45, 1.6), 0.10); m = len(p); L = rng.uniform(*leaf, m); low = np.clip(1.1 - T[i, 2] / H + rng.normal(0, 0.15, m), 0, 1); c = np.array(CELL["croton"])[rng.choice(cells, m)]
-    c = np.where((low > 0.75) & (rng.random(m) < 0.5), CELL["croton"][4], c); C = jitter(rng, np.ones(3) * 0.62, m, 0.14, 0.08) * (1 - 0.25 * low[:, None]); G.leaves(LEAF, p, a, nn, L, L * lw * rng.uniform(0.85, 1.15, m), c, C, "ovate", rng.uniform(0.3, 1.0, m), rng.uniform(0.1, 0.4, m), 0.25 + 0.4 * age); return G
+    T, D = np.array(T), np.array(D); p, a, nn, age, i = rosettes(rng, T, D, rng.integers(7, 12, len(T)), (0.45, 1.6), 0.10); m = len(p); L = rng.uniform(*leaf, m); low = np.clip(1.1 - T[i, 2] / H + rng.normal(0, 0.15, m), 0, 1); a = unit(a + UP * 0.35); c = np.array(CELL["croton"])[rng.choice(cells, m)]
+    c = np.where((low > 0.80) & (rng.random(m) < 0.22), CELL["croton"][4], c); C = jitter(rng, np.ones(3) * 0.62, m, 0.14, 0.08) * (1 - 0.25 * low[:, None]); G.leaves(LEAF, p, a, nn, L, L * lw * rng.uniform(0.85, 1.15, m), c, C, "ovate", rng.uniform(0.3, 1.0, m), rng.uniform(0.1, 0.4, m), 0.25 + 0.4 * age); return G
 
 
 def swordplant(rng, heads_=5, H=1.3, leaf=(0.42, 0.62), lw=0.055, n=60, col=("#3f6a35", "#8aa85a"), stiff=0.35):
@@ -763,7 +807,7 @@ def patch(rng, H=0.30, W=1.0, D=0.6, n=230, leaf=(0.05, 0.085), lw=0.30, cell="s
     G = Geo(); q = rng.uniform(-0.5, 0.5, (n, 2)) * [W * 1.06, D]; h = H * (1 - 0.55 * np.clip(np.abs(q[:, 1]) / (D / 2) * 1.05, 0, 1) ** 3) * rng.uniform(0.6, 1.1, n); lean = rng.normal(0, 0.22, (n, 2)) + np.stack([0 * h, q[:, 1] / D * 0.8], 1); foot = np.column_stack([q, 0 * h]); top = foot + np.column_stack([lean * h[:, None], h])
     for a, b in zip(foot, top): G.tube("stalk", np.array([a, (a + b) / 2 + rng.normal(0, 0.01, 3), b]), [0.003, 0.0025, 0.0015], 3, lin(col[0]) * 0.8 + 0.02)
     P = np.concatenate([top, foot + (top - foot) * 0.68, foot + (top - foot) * 0.38]); ax = unit(np.concatenate([top - foot] * 3) + 1e-6); p, a, nn, age, i = rosettes(rng, P, ax, rng.integers(*per, len(P)), spread, 0.03); m = len(p); L = rng.uniform(*leaf, m)
-    G.leaves(mat, p, a, nn, L, L * lw * rng.uniform(0.85, 1.15, m), rng.choice(CELL[cell], m), jitter(rng, blend(*col, np.clip(rng.normal(fresh, 0.25, len(P))[i], 0, 1)), m, 0.17, 0.07), shape, 0.6, 0.3, 0.3)
+    G.leaves(mat, p, a, nn, L, L * lw * rng.uniform(0.85, 1.15, m), rng.choice(CELL[cell], m), aged(rng, jitter(rng, blend(*col, np.clip(rng.normal(fresh, 0.25, len(P))[i], 0, 1)), m, 0.19, 0.10), i, 0.05), shape, 0.6, 0.3, 0.3)
     if flowers: heads(G, rng, top[rng.random(n) < flowers[2]], *flowers)
     return G
 
@@ -773,17 +817,17 @@ def weeds(rng, R=1.0, H=0.65, n=330, col=("#4f6f2c", "#9aae4c"), broad=0.45):
     G = Geo(); a, q = rng.random(n) * TAU, np.sqrt(rng.random(n)); w = rng.random(3) * TAU; rim = R * (1 + 0.22 * np.sin(2 * a + w[0]) + 0.16 * np.sin(3 * a + w[1]) + 0.10 * np.sin(7 * a + w[2])); foot = np.stack([np.cos(a) * q * rim, np.sin(a) * q * rim, 0 * a], 1); h = H * (1.05 - 0.75 * q**2) * rng.uniform(0.35, 1.15, n); lean = rng.normal(0, 0.28, (n, 2)); top = foot + np.column_stack([lean * h[:, None], h])
     b = rng.random(n) < broad
     for u, v in zip(foot[b], top[b]): G.tube("stalk", np.array([u, (u + v) / 2 + rng.normal(0, 0.02, 3), v]), [0.004, 0.003, 0.0015], 3, lin("#6d7a40"))
-    P = np.concatenate([foot[b] + (top[b] - foot[b]) * t for t in (0.35, 0.65, 1.0)]); p, A, nn, age, i = rosettes(rng, P, unit(np.concatenate([top[b] - foot[b]] * 3)), rng.integers(3, 7, len(P)), (0.5, 1.5), 0.05); m = len(p); L = rng.uniform(0.05, 0.13, m); G.leaves("leaf_matt", p, A, nn, L, L * rng.uniform(0.4, 0.7, m), rng.choice(CELL["broad"] + CELL["gloss"], m), jitter(rng, blend(*col, rng.random(m) ** 1.6), m, 0.18, 0.09), "rhomb", 0.6, 0.3, 0.4)
-    f = np.repeat(foot[~b], 5, 0) + rng.normal(0, 0.03, (5 * int((~b).sum()), 3)) * [1, 1, 0]; k = len(f); d = unit(np.column_stack([rng.normal(0, 0.42, (k, 2)), np.ones(k)])); L = rng.uniform(0.35, 1.0, k) * H * 1.2; c = jitter(rng, blend("#647f35", "#b4b062", rng.random(k) ** 2), k, 0.16, 0.08); G.leaves("leaf_matt", f, d, unit(np.column_stack([rng.normal(0, 1, (k, 2)), 0.3 * np.ones(k)])), L, 0.012, CELL["grass"][0], c, "lance", rng.uniform(0.5, 1.8, k), 0.3, rng.uniform(0.2, 1.2, k)); return G
+    P = np.concatenate([foot[b] + (top[b] - foot[b]) * t for t in (0.35, 0.65, 1.0)]); p, A, nn, age, i = rosettes(rng, P, unit(np.concatenate([top[b] - foot[b]] * 3)), rng.integers(3, 7, len(P)), (0.5, 1.5), 0.05); m = len(p); L = rng.uniform(0.05, 0.13, m); G.leaves("leaf_matt", p, A, nn, L, L * rng.uniform(0.4, 0.7, m), rng.choice(CELL["broad"] + CELL["gloss"], m), aged(rng, jitter(rng, blend(*col, rng.random(m) ** 1.6), m, 0.20, 0.12), i, 0.10), "rhomb", 0.6, 0.3, 0.4)
+    f = np.repeat(foot[~b], 5, 0) + rng.normal(0, 0.03, (5 * int((~b).sum()), 3)) * [1, 1, 0]; k = len(f); d = unit(np.column_stack([rng.normal(0, 0.42, (k, 2)), np.ones(k)])); L = rng.uniform(0.35, 1.0, k) * H * 1.2; c = jitter(rng, blend("#667d3c", "#bcb070", rng.random(k) ** 1.5), k, 0.16, 0.08); G.leaves("leaf_matt", f, d, unit(np.column_stack([rng.normal(0, 1, (k, 2)), 0.3 * np.ones(k)])), L, 0.012, CELL["grass"][0], c, "lance", rng.uniform(0.5, 1.8, k), 0.3, rng.uniform(0.2, 1.2, k)); return G
 
 
-def bougainvillea(rng, H=2.2, R=1.4, canes=17, col="#c2267e"):
+def bougainvillea(rng, H=2.2, R=1.4, canes=26, col="#b82a78"):
     """Arching canes covered in paper-thin coloured bracts."""
     G = Geo(); T, D = [], []
     for k in range(canes):
-        a = rng.random() * TAU; h = H * rng.uniform(0.6, 1.05); r = R * rng.uniform(0.3, 1.1); z = np.linspace(0, 1, 9); P = np.stack([np.cos(a) * r * z**1.3, np.sin(a) * r * z**1.3, h * np.sin(z * 2.2) / math.sin(1.57)], 1) + rng.normal(0, 0.02, (9, 3)) * z[:, None]; G.tube("bark_grey", P, np.linspace(0.014, 0.004, 9), 4, tile=0.3)
-        m = 62; t = rng.uniform(0.10, 1, m) ** 0.8; c = np.stack([np.interp(t, z, P[:, i]) for i in range(3)], 1); o = unit(rng.normal(0, 1, (m, 3)) + UP * 0.4); T.append(c + o * rng.uniform(0.03, 0.34, (m, 1))); D.append(o)
-    T, D = np.concatenate(T), np.concatenate(D); p, a, nn, age, i = rosettes(rng, T, D, rng.integers(6, 11, len(T)), (0.5, 1.6), 0.06); m = len(p); fl = (np.clip(rng.normal(0.5, 0.3, len(T)), 0, 1)[i] > rng.random(m)); C = jitter(rng, lin("#46702b"), m, 0.16, 0.06); C[fl] = jitter(rng, lin(col), int(fl.sum()), 0.16, 0.06); L = rng.uniform(0.035, 0.055, m)
+        a = rng.random() * TAU; h = H * rng.uniform(0.6, 1.05); r = R * rng.uniform(0.3, 1.1); z = np.linspace(0, 1, 9); q = rng.uniform(0.0, 0.28) * R; P = np.stack([np.cos(a) * (q + r * z**1.3), np.sin(a) * (q + r * z**1.3), h * np.sin(z * 2.2) / math.sin(1.57)], 1) + rng.normal(0, 0.02, (9, 3)) * z[:, None]; G.tube("bark_grey", P, np.linspace(0.014, 0.004, 9), 4, tile=0.3)
+        m = 78; t = rng.uniform(0.02, 1, m) ** 0.9; c = np.stack([np.interp(t, z, P[:, i]) for i in range(3)], 1); o = unit(rng.normal(0, 1, (m, 3)) + UP * 0.4); T.append(c + o * rng.uniform(0.03, 0.34, (m, 1))); D.append(o)
+    T, D = np.concatenate(T), np.concatenate(D); p, a, nn, age, i = rosettes(rng, T, D, rng.integers(6, 11, len(T)), (0.5, 1.6), 0.06); m = len(p); end = np.clip(np.hypot(T[:, 0], T[:, 1]) / R * 0.7 + T[:, 2] / H * 0.5 - 0.25 + rng.normal(0, 0.22, len(T)), 0, 1); fl = (end[i] ** 1.4 > rng.random(m) * 0.8); C = aged(rng, jitter(rng, blend("#4a6a34", "#8fa548", rng.random(m) ** 2), m, 0.18, 0.10), i, 0.07); pale = rng.random(len(T))[i][:, None] ** 2; C[fl] = (jitter(rng, lin(col), m, 0.16, 0.05) * (1 - 0.45 * pale) + lin("#e59ac0") * 0.45 * pale)[fl]; L = rng.uniform(0.035, 0.055, m)
     G.leaves("leaf_matt", p, a, nn, L, L * 0.72, np.where(fl, CELL["petal"][0], rng.choice(CELL["gloss"], m)), C, "rhomb", 0.4, 0.3, 0.2); return G
 
 
@@ -797,7 +841,7 @@ def turf(rng, W=0.5, n=620, h=(0.030, 0.085), w=0.0065, col=("#687d35", "#a0aa56
     return G
 
 
-def tallgrass(rng, H=0.75, R=0.20, n=120, col=("#6b8238", "#b5b266"), dry=0.18, heads_=3):
+def tallgrass(rng, H=0.75, R=0.20, n=120, col=("#6b8238", "#b5b266"), dry=0.10, heads_=3):
     """Clump of uncut grass with a few seed heads."""
     G = Geo(); P = np.column_stack([rng.normal(0, R * 0.5, (n, 2)), np.zeros(n)]); o = unit(P + 1e-6); d = unit(o * rng.uniform(0.05, 0.7, (n, 1)) + UP + rng.normal(0, 0.12, (n, 3))); L = H * rng.uniform(0.45, 1.25, n); C = jitter(rng, blend(*col, rng.random(n) ** 1.8), n, 0.15, 0.07); q = rng.random(n) < dry; C[q] = jitter(rng, lin("#b8a26a"), int(q.sum()), 0.2, 0.08)
     G.leaves("leaf_matt", P, d, unit(np.cross(d, np.column_stack([-o[:, 1], o[:, 0], 0 * o[:, 0]])) * -1 + 1e-6), L, 0.010 * (0.7 + 0.5 * H), CELL["grass"][0], C, "lance", rng.uniform(0.5, 1.9, n), 0.35, rng.uniform(0.3, 1.4, n))
@@ -806,9 +850,17 @@ def tallgrass(rng, H=0.75, R=0.20, n=120, col=("#6b8238", "#b5b266"), dry=0.18, 
     return G
 
 
+def jointweed(rng, n=14, broad=0.35, H=0.055):
+    """What grows in a crack: a few short blades and small flat leaves in a line along x, with a crumb of soil."""
+    G = Geo(); x = rng.normal(0, 0.02, n); f = np.column_stack([x, rng.normal(0, 0.006, n), np.full(n, 0.001)]); b = rng.random(n) < broad; k = int((~b).sum()); d = unit(np.column_stack([rng.normal(0, 0.6, (k, 2)), np.ones(k)]))
+    G.leaves("leaf_matt", f[~b], d, unit(np.column_stack([rng.normal(0, 1, (k, 2)), 0.4 * np.ones(k)])), H * rng.uniform(0.5, 1.6, k), 0.004, CELL["grass"][0], jitter(rng, blend("#61793a", "#b0a765", rng.random(k) ** 1.5), k, 0.16, 0.08), "rhomb", rng.uniform(0.5, 1.6, k), 0.3, 0.6)
+    if b.any(): p, a, nn, age, i = rosettes(rng, f[b], np.repeat(UP[None], int(b.sum()), 0), rng.integers(4, 9, int(b.sum())), (0.9, 1.45), 0.0); L = rng.uniform(0.010, 0.030, len(p)); G.leaves("leaf_matt", p, a, nn, L, L * 0.62, rng.choice(CELL["gloss"], len(p)), jitter(rng, lin("#58772f"), len(p), 0.18, 0.10), "kite", 0, 0.2, 0.0)
+    return G
+
+
 def fallen(rng, n=9, R=0.45, L=(0.07, 0.17), twigs_=2):
     """Dry leaves and twigs lying about."""
-    G = Geo(); a, q = rng.random(n) * TAU, np.sqrt(rng.random(n)) * R; P = np.column_stack([np.cos(a) * q, np.sin(a) * q, rng.uniform(0.006, 0.018, n)]); b = rng.random(n) * TAU; d = np.column_stack([np.cos(b), np.sin(b), rng.normal(0.0, 0.05, n)]); l = rng.uniform(*L, n); pal = np.array([lin(c) for c in ("#7a5230", "#9a7038", "#5d4028", "#b08a45", "#8a4a26", "#a09040")])
+    G = Geo(); a, q = rng.random(n) * TAU, np.sqrt(rng.random(n)) * R; P = np.column_stack([np.cos(a) * q, np.sin(a) * q, rng.uniform(0.006, 0.018, n)]); b = rng.random(n) * TAU; d = np.column_stack([np.cos(b), np.sin(b), rng.normal(0.0, 0.05, n)]); l = rng.uniform(*L, n); pal = np.array([lin(c) for c in ("#6f5a42", "#8b734c", "#5a4a38", "#9c875a", "#7a5a42", "#8f864f")])
     G.leaves("leaf_matt", P, d, unit(np.column_stack([rng.normal(0, 0.16, (n, 2)), np.ones(n)])), l, l * rng.uniform(0.26, 0.5, n), rng.choice(CELL["long"] + CELL["broad"], n), np.hstack([jitter(rng, pal[rng.integers(0, 6, n)], n, 0.18, 0.06), np.full((n, 1), 0.12)]), "lance", rng.uniform(-0.35, 0.45, n), rng.uniform(0.15, 0.6, n), 0.0)
     for k in range(twigs_): p = np.append(rng.normal(0, R * 0.6, 2), 0.008); t = unit(np.append(rng.normal(0, 1, 2), 0.02)); u = p + t * rng.uniform(0.10, 0.35); G.tube("bark_grey", np.array([p, (p + u) / 2 + [0.01, -0.01, 0.01], u]), [0.004, 0.003, 0.002], 4, tile=0.2)
     return G
@@ -823,7 +875,7 @@ def rubbish(rng, k=0):
 # ------------------------------------------------------------------ light versions
 def light_crown(rng, wood_, at, r0, flat, H, cells, card, most, mat="LEAF_trees", shade=0.42):
     """Picture cards over the same bunches that carry the boughs of the detailed tree. cells = (side, top, skirt) pictures."""
-    G = wood_; C, s = at[:, 1:4], at[:, 6] * r0; near = cKDTree(C).query(C, 3)[0][:, 2]; k = near < 1.35 * s + 0.6 * s.mean(); C, s = C[k], s[k]       # a bunch off by itself would seem to float once its twigs are gone
+    G = wood_; at = at[at[:, 0] != 9]; C, s = at[:, 1:4], at[:, 6] * r0; fresh = at[:, 0] == 11; near = cKDTree(C).query(C, 3)[0][:, 2]; k = near < 1.35 * s + 0.6 * s.mean(); C, s, fresh = C[k], s[k], fresh[k]       # a bunch off by itself would seem to float once its twigs are gone
     fl = np.array([1, 1, flat]); mid = np.array([C[:, 0].mean(), C[:, 1].mean(), C[:, 2].min() * 0.6 + C[:, 2].mean() * 0.4]); P, N, K = hull(rng, C, s * 0.92, fl, 9.0 / card**2 * 1.6, 0.10, 0.45, 0.30)
     lo, hi = 0.2 * card, 1.2 * card
     for _ in range(12):          # as many cards as the budget allows, evenly spread
@@ -832,11 +884,11 @@ def light_crown(rng, wood_, at, r0, flat, H, cells, card, most, mat="LEAF_trees"
             if not dead[i]: pick.append(i); dead[T.query_ball_point(P[i], g)] = True
         lo, hi = (g, hi) if len(pick) > most else (lo, g)
         if most * 0.93 < len(pick) <= most: break
-    k = np.array(pick)[:most]; P, N = P[k], N[k]; n = len(k); F = unit(N + rng.normal(0, 0.42, (n, 3)) + UP * 0.10); up = np.where((F[:, 2] > 0.75)[:, None], unit(rng.normal(0, 1, (n, 3)) * [1, 1, 0.01]), unit(UP + rng.normal(0, 0.24, (n, 3)))); which = np.where(F[:, 2] > 0.62, 1, np.where(F[:, 2] < -0.15, 2, 0))
+    k = np.array(pick)[:most]; P, N, K = P[k], N[k], K[k]; n = len(k); F = unit(N + rng.normal(0, 0.42, (n, 3)) + UP * 0.10); up = np.where((F[:, 2] > 0.75)[:, None], unit(rng.normal(0, 1, (n, 3)) * [1, 1, 0.01]), unit(UP + rng.normal(0, 0.24, (n, 3)))); which = np.where(F[:, 2] > 0.62, 1, np.where(F[:, 2] < -0.15, 2, 0))
     deep = np.zeros(n)
     for c, r in zip(C, s): deep = np.maximum(deep, 1 - np.linalg.norm((P - c) / fl, axis=1) / r)
     low = np.clip((P[:, 2] - C[:, 2].min() + 0.5) / max(np.ptp(C[:, 2]) + 0.5, 0.5), 0, 1); tone = (1 - shade * np.clip(deep * 1.5, 0, 1)) * (0.66 + 0.34 * low) * np.clip(rng.normal(1, 0.07, n), 0.8, 1.15)
-    rect = np.array([cells[w][int(rng.integers(len(cells[w])))] for w in which]); z = card * rng.uniform(0.88, 1.14, n); G.cards(mat, P - F * card * 0.30, F, up, z, z, rect, np.clip(tone, 0, 1)[:, None] * np.ones(3), 0.20, 1, mid, 0.75); return G
+    rect = np.array([cells[w][int(rng.integers(len(cells[w])))] for w in which]); z = card * rng.uniform(0.88, 1.14, n); own = rng.normal(0, 0.45, len(C))[K] + rng.normal(0, 0.35, n) + 1.1 * fresh[K]; hue = np.exp(np.clip(own, -1.2, 1.6)[:, None] * np.array([0.22, 0.07, -0.10])); G.cards(mat, P - F * card * 0.30, F, up, z, z, rect, np.clip(tone[:, None] * hue, 0, 1), 0.20, 1, mid, 0.75); return G
 
 
 def light_skin(rng, kind, size, skin, bunch, tone=1.0, lift=0.0, stems=0, cards=80, w=0.20, div=4, most_low=0.02):
@@ -860,7 +912,7 @@ def light_skin(rng, kind, size, skin, bunch, tone=1.0, lift=0.0, stems=0, cards=
         w2, h = size[0] / 2, size[1]; q = [((x, y * w2, h - 0.03), (0, y, 1)) for y in (-1, 1) for x in np.linspace(-0.46, 0.46, 8) + rng.normal(0, 0.03, 8)] + [((x * 0.49, y * w2 * 0.96, z), (x, y, 0.3)) for x in (-1, 1) for y in (-1, 1) for z in (0.22 * h, 0.62 * h)] + [((x * 0.49, y, h - 0.04), (x, 0, 1)) for x in (-1, 1) for y in (-0.5 * w2, 0.5 * w2)]
         P = np.vstack([P, [a for a, _ in q]]); N = np.vstack([N, unit(np.array([b for _, b in q], float))])
     n = len(P); t = unit(np.cross(N, rng.normal(0, 1, (n, 3)))); F = unit(N * rng.uniform(0.35, 0.9, (n, 1)) + t); up = unit(N + UP * 0.35 + rng.normal(0, 0.2, (n, 3))); z = w * rng.uniform(0.8, 1.25, n)
-    c = tone * (0.62 if kind == "ball" else 0.40) * (0.75 + 0.35 * np.clip(P[:, 2] / size[-1], 0, 1)); G.cards(mat, P + UP * lift + N * w * 0.16, F, up, z, z, np.array([bunch[int(rng.integers(len(bunch)))] for _ in range(n)]), np.clip(c, 0, 1)[:, None] * np.ones(3), 0.1, 1, np.array([0, 0, lift + size[-1] * 0.4]) if kind == "ball" else np.stack([P[:, 0], 0 * P[:, 0], 0 * P[:, 0] - 0.25 * size[-1]], 1)[:, None], 0.85 if kind == "ball" else 0.60)
+    c = tone * (0.62 if kind == "ball" else 0.40) * (0.75 + 0.35 * np.clip(P[:, 2] / size[-1], 0, 1)) * np.exp(rng.normal(0, 0.10, n)); G.cards(mat, P + UP * lift + N * w * 0.16, F, up, z, z, np.array([bunch[int(rng.integers(len(bunch)))] for _ in range(n)]), np.clip(c[:, None] * np.exp(rng.normal(0, 0.5, (n, 1)) * [0.22, 0.07, -0.10]), 0, 1), 0.1, 1, np.array([0, 0, lift + size[-1] * 0.4]) if kind == "ball" else np.stack([P[:, 0], 0 * P[:, 0], 0 * P[:, 0] - 0.25 * size[-1]], 1)[:, None], 0.85 if kind == "ball" else 0.60)
     for q in range(stems): a = rng.random() * TAU; r = size[0] * 0.45 * math.sqrt(rng.random()); z = np.linspace(0, 1, 4); G.tube("BARK_grey", np.stack([np.cos(a) * r * (0.25 + 0.75 * z) + 0.05 * np.sin(z * 7 + a), np.sin(a) * r * (0.25 + 0.75 * z) + 0.05 * np.cos(z * 6 + a), z * (lift + 0.25)], 1), np.linspace(0.028, 0.016, 4), 4)
     return G
 
@@ -869,7 +921,7 @@ def light_bush(rng, H, R, rects, cards, w, tone=1.0, flat=False, aspect=1.0):
     """Loose shrub or ground cover: overlapping tufts filling a dome."""
     G = Geo(); D = unit(rng.normal(0, 1, (cards, 3))); D[:, 2] = np.abs(D[:, 2]) * 1.1 - 0.15; q = rng.uniform(0.45, 0.95, cards) ** 0.6; P = np.stack([D[:, 0] * R * q * aspect, D[:, 1] * R * q, np.clip((0.30 + 0.62 * np.clip(D[:, 2], -0.3, 1) * q) * H, w * 0.36, H)], 1)
     F = unit(D * [1, 1, 0.45] + rng.normal(0, 0.35, (cards, 3)) + UP * 0.15); up = unit(UP + D * 0.35 + rng.normal(0, 0.12, (cards, 3))); z = w * rng.uniform(0.85, 1.15, cards); c = tone * (0.58 + 0.42 * np.clip(P[:, 2] / H, 0, 1)) * np.clip(rng.normal(1, 0.06, cards), 0.85, 1.1)
-    G.cards("LEAF_shrubs", P, F, up, z, z, np.array([rects[int(rng.integers(len(rects)))] for _ in range(cards)]), np.clip(c, 0, 1)[:, None] * np.ones(3), 0.18, 1, np.array([0, 0, H * 0.15 if not flat else -1.6 * H]), 0.85); return G
+    G.cards("LEAF_shrubs", P, F, up, z, z, np.array([rects[int(rng.integers(len(rects)))] for _ in range(cards)]), np.clip(c[:, None] * np.exp(rng.normal(0, 0.5, (cards, 1)) * [0.22, 0.07, -0.10]), 0, 1), 0.18, 1, np.array([0, 0, H * 0.15 if not flat else -1.6 * H]), 0.85); return G
 
 
 def light_tiers(rng, wood_, at, L, plate, bunch, w, per, two=True, tone=1.0):

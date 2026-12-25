@@ -1,7 +1,10 @@
 {
  "assets": false,
  "web": false,
- "stills": [],
+ "stills": [
+  "hall"
+ ],
+ "stills_spp": 48,
  "film": [],
  "views": [],
  "extra": [
@@ -14,5 +17,5 @@
    ]
   }
  ],
- "asked": 1798183482
+ "asked": 1798189537
 }

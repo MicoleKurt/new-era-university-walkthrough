@@ -293,19 +293,17 @@ def flagpole(image, L, H, h=9.2, seed=3):
 
 
 # ------------------------------------------------------------------ riders
-def rider(shirt="#23324a", pants="#1c1d22", lid="gloss"):
+def rider(shirt="cloth_b", pants="jeans", lid="gloss"):
     """Somebody riding a scooter, only for moving traffic seen from the pavement or farther."""
-    for n, c in (("st_shirt" + shirt[1:], shirt), ("st_pants" + pants[1:], pants)):
-        if n not in look.SPEC: look.define(n, "plain", c)
     M = Model(); sm = lambda *f: __import__("functools").reduce(lambda a, b: smin(a, b, 0.05), f); hip, neck = (0, 1.22, 0.90), (0, 1.03, 1.42)
     torso = lambda P: sm(capsule(P * (0.72, 1, 1), hip, (0, 1.10, 1.27), 0.125), capsule(P, (-0.13, 1.07, 1.34), (0.13, 1.07, 1.34), 0.085), *(capsule(P, (s * 0.19, 1.06, 1.34), (s * 0.30, 0.99, 1.10), 0.052) for s in (1, -1)), *(capsule(P, (s * 0.30, 0.99, 1.10), (s * 0.31, 0.76, 1.04), 0.042) for s in (1, -1)))
     legs = lambda P: sm(capsule(P, (-0.09, 1.22, 0.88), (0.09, 1.22, 0.88), 0.125), *(capsule(P, (s * 0.10, 1.18, 0.86), (s * 0.17, 0.80, 0.78), 0.082) for s in (1, -1)), *(capsule(P, (s * 0.17, 0.80, 0.78), (s * 0.13, 0.86, 0.42), 0.058) for s in (1, -1)))
-    M.blob("st_shirt" + shirt[1:], torso, (-0.45, 0.62, 0.70), (0.45, 1.45, 1.52), 0.045); M.blob("st_pants" + pants[1:], legs, (-0.33, 0.66, 0.32), (0.33, 1.42, 1.06), 0.045)
+    M.blob(shirt, torso, (-0.45, 0.62, 0.70), (0.45, 1.45, 1.52), 0.045); M.blob(pants, legs, (-0.33, 0.66, 0.32), (0.33, 1.42, 1.06), 0.045)
     for s in (1, -1): M.blob("trim", lambda P: capsule(P, (s * 0.13, 0.90, 0.385), (s * 0.13, 0.76, 0.375), 0.045), (s * 0.13 - 0.08, 0.66, 0.30), (s * 0.13 + 0.08, 1.0, 0.46), 0.03); M.blob("skin", lambda P: capsule(P, (s * 0.31, 0.75, 1.04), (s * 0.31, 0.69, 1.02), 0.036), (s * 0.31 - 0.07, 0.62, 0.95), (s * 0.31 + 0.07, 0.82, 1.11), 0.026)
     M.blob("skin", lambda P: capsule(P, neck, (0, 1.00, 1.55), 0.055), (-0.1, 0.9, 1.34), (0.1, 1.15, 1.64), 0.03); V.helmet(M, (0, 0.985, 1.61), lid); return M
 
 
-V.PLAIN["skin"] = ("#8a5a40", 0.6, 0)
+V.PLAIN["skin"] = ("#8a5a40", 0.7, 0)
 
 
 # ------------------------------------------------------------------ the list of kinds
@@ -325,7 +323,7 @@ FURNITURE = dict(
     flag_ph=[lambda: flagpole("flag_ph", 2.0, 1.0, seed=3)], flag_neu=[lambda: flagpole("flag_neu", 1.8, 1.2, seed=8)],
 )
 HAVEN = dict(car_covered=("covered_car", None), chair=("plastic_monobloc_chair_01", None), cctv=("security_camera_01", lambda n: n == "security_camera_01"), bin_steel=("metal_trash_can", lambda n: n.startswith("metal_trash_can_rust")))
-RIDERS = ((0, "#2b3f63", "#1c1d22", "gloss"), (1, "#7d2a2c", "#26282d", "white_plastic"), (3, "#c9c6bb", "#2a2f3a", "red_plastic"), (2, "#30383a", "#3b3a36", "gloss"))
+RIDERS = ((0, "cloth_b", "jeans", "gloss"), (1, "cloth_c", "jeans", "white_plastic"), (3, "cloth_a", "jeans", "red_plastic"), (2, "cloth_d", "jeans", "gloss"))
 _models = {}
 
 
@@ -351,7 +349,7 @@ def hires(kind):
     if kind == "motorcycle_ridden": return [_objects(f"ridden{i}", lambda: _rider_bike(i)) for i in range(len(RIDERS))]
     if kind == "bicycle": return [V.model("bicycle", variant=i) for i in range(2)]
     if kind == "tricycle": return [V.model("tricycle", variant=i) for i in range(2)]
-    if (body in V.CARS or body in V.HEAVY) and colour in V.PAINT: return [V.model(body, colour)]
+    if (body in V.CARS or body in V.HEAVY) and colour in V.PAINT: return [V.model(body, colour, i) for i in ((0, 1, 0, 2) if body in V.CARS else (0,))]
     if kind in HAVEN: name, keep = HAVEN[kind]; return [_haven(name, keep or (lambda n: True))]
     if kind in FURNITURE: pictures(); return [_objects(f"{kind}{i}", f) for i, f in enumerate(FURNITURE[kind])]
     return None
@@ -385,7 +383,6 @@ def web(kind):
     if not V.WEB_EXTRA.get("st_galv"):      # the furniture colours join the shared picture before it is drawn
         for n, s in look.SPEC.items():
             if n.startswith("st_"): f = look.FAMILY[s["family"]]; V.WEB_EXTRA[n] = (s["color"], sum(f["rough"]) / 2, f.get("metallic", 0) or (0.15 if s["family"] == "metal" else 0))
-        for v, shirt, pants, lid in RIDERS: V.WEB_EXTRA.update({"st_shirt" + shirt[1:]: (shirt, 0.8, 0), "st_pants" + pants[1:]: (pants, 0.8, 0)})
         V.WEB_EXTRA["img_sticker"] = ("#c9a59b", 0.6, 0)
     body, _, colour = kind.partition("_"); pictures()
     if kind == "motorcycle": return [[V.web_model("scooter" if k < 7 else "underbone", variant=k if k < 7 else k - 7)] for k in (0, 7, 1, 2, 8, 3, 4, 9, 5, 6, 10)]
@@ -410,7 +407,7 @@ def web(kind):
 BODY = dict(s="sedan", h="hatch", m="mpv", u="suv", p="pickup", v="van", l="vanlow"); COLOUR = dict(w="white", s="silver", g="grey", k="black", r="red", b="blue", n="brown")
 # The satellite view tells light from dark but not the tone. These shares come from two photographs of the same car park and rotunda with 60 cars
 # (2018_philsat_10.jpg, 2019_forum_front_steps_carpark.jpg): a quarter each white, silver and dark grey to black, one red in ten, and a few blue, brown and beige ones.
-TONE = dict(w=(("white", 90), ("beige", 5), ("silver", 5)), s=(("silver", 80), ("beige", 20)), g=(("grey", 76), ("darkblue", 24)), k=(("black", 48), ("grey", 26), ("darkblue", 18), ("bronze", 8)), r=(("darkred", 72), ("red", 28)), b=(("darkblue", 1),), n=(("bronze", 1),))
+TONE = dict(w=(("white", 78), ("silver", 17), ("beige", 5)), s=(("silver", 80), ("beige", 20)), g=(("grey", 76), ("darkblue", 24)), k=(("black", 48), ("grey", 26), ("darkblue", 18), ("bronze", 8)), r=(("darkred", 72), ("red", 28)), b=(("darkblue", 1),), n=(("bronze", 1),))
 SIZE = dict({k: (c["L"], 2 * max(x for x, _ in c["plan"])) for k, c in V.CARS.items()}, truck=(6.2, 2.1), bus=(10.6, 2.49), jeepney=(6.35, 1.9), tricycle=(2.3, 1.9), motorcycle=(1.9, 0.75), motorcycle_ridden=(1.9, 0.75), car=(4.38, 1.79))
 # body and colour, x, z, heading of the front in degrees (0 south, 90 east). Read from the satellite view; the car park of a weekday morning.
 # The truck and two vans at the School of Management come from the drone photo; the strip along the Lokal's front wall stays free on request.
@@ -511,7 +508,7 @@ def build(K, D):
             z = a + 0.31
             while z < b - 0.2:      # people park as it comes: closer, wider, a gap where somebody has just left
                 if pick.random() > 0.11: put("motorcycle", x0 + drift * (z - 28) + max(-0.28, min(0.28, pick.gauss(0, 0.13))), z, head + (180 if pick.random() < 0.22 else 0) + max(-15, min(15, pick.gauss(0, 6.5))))
-                z += pick.uniform(0.60, 0.80)
+                z += pick.uniform(0.66, 0.88)
     for x, z, h in BIKES: put("motorcycle", x, z, h + rnd.gauss(0, 5))
     posts = []
     for k, x, z, a in LAMPS: D.put(k, x, z, math.radians(a), 0.70 if k == "lamp_curved" else 1.0); posts.append((x, z, 0.2))
@@ -519,7 +516,7 @@ def build(K, D):
     for k, x, z in LANE: D.put(k, x, z, math.radians(90)); posts.append((x, z, 0.22))
     D.put("pole_line", -244.7, 188.3, 0.4); posts.append((-244.7, 188.3, 0.2))          # the group in front of the School for Ministers, sfm_video_3
     for x, z in ((-243.9, 188.3), (-283.9, 188.6)): D.put("lamp_single", x, z, math.radians(-90)); posts.append((x, z, 0.2))
-    D.put("sign_noparking", -281.7, 188.2, math.radians(0)); posts.append((-281.7, 188.2, 0.1))
+    D.put("pole_multi", -195.9, -185.5, math.radians(120)); posts.append((-195.9, -185.5, 0.22))      # behind the utility house, two sight lines of 2024 and 2026 cross there, +-5 m
     D.put("pole_mast", -200.3, 73.1, math.radians(35)); posts.append((-200.3, 73.1, 0.26))
     D.put("flag_ph", -7.1, 22.7, 0.45, 1.0, 0.95); D.put("flag_neu", 7.1, 22.7, 0.45, 1.0, 0.95)      # they stand in the planters of the lower stairs
     D.put("board_directory", 11.7, 23.62, math.radians(-6), 1.0, level(11.7, 26.4) + 0.56)              # on the stepped pedestal

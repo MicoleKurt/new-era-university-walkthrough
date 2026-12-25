@@ -19,12 +19,12 @@ from kit import Face
 from parts import col, turned, wall_with_openings
 
 for n, f, c, o in (
-    ("libin_wall", "smooth", "#ece8df", dict(dirt=0.08, streak=0.0)), ("libin_white", "plastic", "#eeece6", dict(dirt=0.06)), ("libin_ceiling", "smooth", "#e6e6e3", dict(dirt=0.05, streak=0.0)), ("libin_cream", "smooth", "#e2d0ad", dict(dirt=0.08, streak=0.0)),
-    ("libin_floor", "plastic", "#dddcd8", dict(dirt=0.12, rough=(0.06, 0.14))), ("libin_joint", "plastic", "#b9b8b3", {}), ("libin_floor2", "plastic", "#cfcabf", dict(dirt=0.15)), ("libin_step", "plastic", "#e4e2dc", dict(dirt=0.12)), ("libin_skirt", "plastic", "#4a4640", dict(dirt=0.1)),
+    ("libin_wall", "plastic", "#f3f3f1", dict(dirt=0.02, rough=(0.55, 0.70))), ("libin_white", "plastic", "#eeece6", dict(dirt=0.06)), ("libin_ceiling", "plastic", "#f3f4f4", dict(dirt=0.02, rough=(0.70, 0.85))), ("libin_cream", "plastic", "#ebe2cf", dict(dirt=0.02, rough=(0.70, 0.85))),
+    ("libin_floor", "plastic", "#eeeeed", dict(dirt=0.05, rough=(0.06, 0.14))), ("libin_joint", "plastic", "#b9b8b3", {}), ("libin_floor2", "plastic", "#cfcabf", dict(dirt=0.15)), ("libin_step", "plastic", "#e4e2dc", dict(dirt=0.12)), ("libin_skirt", "plastic", "#4a4640", dict(dirt=0.1)),
     ("libin_frost", "plastic", "#bccbc9", dict(dirt=0.05, rough=(0.15, 0.25))), ("libin_edge", "plastic", "#5f8580", {}), ("libin_steel", "steel", "#c3c6c7", {}), ("libin_glass", "clear", "#dfeae8", {}), ("libin_frame", "metal", "#c9cccd", {}), ("libin_back", "plastic", "#cfc6b4", dict(dirt=0.1)),
     ("libin_olive", "smooth", "#8a7a34", dict(dirt=0.1, streak=0.0)), ("libin_dark", "metal", "#26272a", {}), ("libin_leather", "plastic", "#1b1c1f", dict(dirt=0.1)), ("libin_sofa", "fabric", "#8d8b86", dict(dirt=0.1, streak=0.0)),
     ("libin_blue", "plastic", "#1f3f7c", dict(rough=(0.1, 0.25))), ("libin_terra", "plastic", "#a5492c", dict(rough=(0.1, 0.25))), ("libin_soil", "soil", "#5a4636", {}), ("libin_leaf", "plastic", "#4b7a34", {}), ("libin_flower", "plastic", "#e3b92c", {}), ("libin_screen", "glass", "#0b0d10", {}),
-    ("library_glow", "light", "#ffdca4", dict(power=2.6)), ("library_spot", "light", "#fffaf0", dict(power=26.0)), ("library_panel", "light", "#fbfaf4", dict(power=9.0)),
+    ("library_glow", "light", "#ffe0a2", dict(power=1.6)), ("library_spot", "light", "#f3f7ff", dict(power=85.0)), ("library_panel", "light", "#f3f7ff", dict(power=26.0)),
 ): look.define(n, f, c, **o)
 
 F0, SLAB, UP, TOP = 1.42, 5.05, 5.50, 8.95                      # ground floor, underside and top of the galleries, ceiling
@@ -39,7 +39,7 @@ DOOR = (54.89, 56.78)                                            # the open pair
 # ------------------------------------------------------------------ pictures
 def spines(w, h, seed):
     """One shelf board of equal volumes: long runs of one colour, as in both pictures, now and then a gap."""
-    r = np.random.default_rng(seed); im = Image.new("RGB", (w, h), "#b9ad98"); d = ImageDraw.Draw(im); tone = ("#2b3c72", "#26315c", "#6d2430", "#7b2a2c", "#5b3226", "#744431", "#2c2a2e", "#8fb6cf", "#6f9fbd", "#d98579", "#5c3f78", "#33518f", "#8a3b2c", "#a9b9b4", "#d9d4c8", "#3d5c57", "#7d2f3f"); x = 0
+    r = np.random.default_rng(seed); im = Image.new("RGB", (w, h), "#b9ad98"); d = ImageDraw.Draw(im); tone = ("#3a2523", "#452a24", "#33211f", "#4f3329", "#5b3a2c", "#232c52", "#2b3867", "#1e2747", "#33518f", "#3f1c24", "#5a2329", "#2a282c", "#39305c", "#5f8fae", "#8fb0c4", "#c9c4b6", "#2f4a48"); x = 0
     for y in range(h): k = 0.45 + 0.55 * min(1, y / (h * 0.42)); d.line([(0, y), (w, y)], fill=tuple(int(v * k) for v in (190, 178, 154)))      # shade under the board above
     while x < w:
         run = int(r.uniform(0.10, 0.42) * w); c = np.array(Image.new("RGB", (1, 1), tone[r.integers(len(tone))]).getpixel((0, 0)), float); t = int(r.uniform(5, 13)); top = int(h * r.uniform(0.10, 0.34)); label = r.random(); e = min(w, x + run)
@@ -54,7 +54,7 @@ def spines(w, h, seed):
 def blind():
     """Roller blind of alternating open and closed bands."""
     im = Image.new("RGB", (64, 512)); d = ImageDraw.Draw(im); n = 14
-    for i in range(n): a, b = 512 * i / n, 512 * (i + 1) / n; d.rectangle([0, a, 64, a + (b - a) * 0.55], fill="#a39a8b"); d.rectangle([0, a + (b - a) * 0.55, 64, b], fill="#d2c9b8")
+    for i in range(n): a, b = 512 * i / n, 512 * (i + 1) / n; d.rectangle([0, a, 64, a + (b - a) * 0.55], fill="#b9b1a3"); d.rectangle([0, a + (b - a) * 0.55, 64, b], fill="#e3dccd")
     return im.filter(ImageFilter.GaussianBlur(2))
 
 
@@ -107,7 +107,7 @@ def shell(K):
     # end wall of the hall: two piers, a drip edge, a sunk field with five blinds
     for a, b in ((47.61, 48.30), (58.00, 58.69)): K.box("libin_wall", XB - 0.18, XB, UP, TOP, a, b, "yYX")
     K.box("libin_wall", XB - 0.10, XB, 8.38, TOP, 48.30, 58.00, "YXzZ"); K.group = "library_in_d"
-    for i in range(5): a = 48.68 + 1.788 * i; shot_of(E, "blind", a - ZA + 0.02, a - ZA + 1.768, 5.75, 7.62, -0.03); E.box("libin_white", a - ZA + 0.02, a - ZA + 1.768, 7.55, 7.62, -0.03, 0.02, "Y")
+    for i in range(5): a = 48.68 + 1.788 * i; shot_of(E, "blind", a - ZA, a - ZA + 1.788, 5.75, 7.62, -0.03); E.box("libin_white", a - ZA + 0.02, a - ZA + 1.768, 7.55, 7.62, -0.03, 0.02, "Y")
     for x in np.arange(XA + 0.8, XB, 0.8): level(K, "libin_joint", x - 0.0015, x + 0.0015, ZC - FRONT, ZC + FRONT, F0 + 0.004)       # joints of the glossy tiles
     for i in range(-7, 8): z = ZC + 0.8 * i; level(K, "libin_joint", XA, 118.5, z - 0.0015, z + 0.0015, F0 + 0.0045)
     K.group = "COL"
@@ -192,7 +192,7 @@ def books(K):
     x0, x1, top = BOOKS[0], BOOKS[-1], LOW + 10 * PITCH; rnd = np.random.default_rng(5); t = 0.045; D = 0.34
     for s in (-1, 1):
         F = Face(K, (x0, 0, ZC - 4.82), "Z") if s < 0 else Face(K, (x1, 0, ZC + 4.82), "z"); U = [b - x0 for b in BOOKS] if s < 0 else [x1 - b for b in BOOKS[::-1]]; L = x1 - x0; K.group = "library_in"
-        F.quad("libin_back", 0, L, 3.22, top, -D); K.box("libin_wall", x0, x1, F0, top + t, *sorted((ZC + s * (4.82 + D + 0.02), ZC + s * 5.28)), "yY" + ("Z" if s < 0 else "z")); K.box("libin_white", x0, x1, top, top + t, *sorted((ZC + s * 4.82, ZC + s * 5.28)), "")
+        F.quad("libin_back", 0, L, 3.22, top, -D); K.box("libin_wall", x0, x1, F0, top, *sorted((ZC + s * (4.82 + D), ZC + s * 5.28)), "yY" + ("Z" if s < 0 else "z")); K.box("libin_white", x0, x1, top, top + t, *sorted((ZC + s * 4.82, ZC + s * 5.28)), "")
         for i, u in enumerate(U): a, b = (u, u + t) if i == 0 else (u - t, u) if i == len(U) - 1 else (u - t / 2, u + t / 2); bar(K, F, "libin_white", a, b, F0, top, -D, 0, "flr")
         for v in [3.22] + [LOW + PITCH * j for j in range(10)]: bar(K, F, "libin_white", 0, L, v - t, v, -D, -0.002, "fud")
         K.group = "library_in_d"
@@ -264,7 +264,9 @@ def pot(K, x, z, mat, seed, tall=False):
     for i in range(26 if tall else 34):
         a, l = r.uniform(0, 6.283), r.uniform(0.35, 0.75) * (1.5 if tall else 1); c, s = math.cos(a), math.sin(a); b = np.array([x + 0.12 * c, F0 + 0.57, z + 0.12 * s]); m = b + np.array([0.18 * l * c, 0.62 * l, 0.18 * l * s]); e = b + np.array([0.62 * l * c, 0.80 * l, 0.62 * l * s]); w = np.array([-s, 0, c]) * (0.075 if tall else 0.022)
         for n in (1, -1): K.poly("libin_leaf", [b - w * 0.6, b + w * 0.6, m + w, m - w], (n * c, 0.3 * n, n * s)); K.poly("libin_leaf", [m - w, m + w, e], (n * c * 0.4, n, n * s * 0.4))
-        if not tall and i % 3 == 0: f = b + np.array([0.35 * l * c, l * 1.05, 0.35 * l * s]); K.box("libin_flower", f[0] - 0.02, f[0] + 0.02, f[1] - 0.02, f[1] + 0.02, f[2] - 0.02, f[2] + 0.02, "")
+        if tall or i % 3: continue
+        f = b + np.array([0.30 * l * c, l, 0.30 * l * s]); K.tube("libin_leaf", b, f, 0.004, 3)
+        for _ in range(7): g = f + r.normal(0, 0.035, 3); K.box("libin_flower", g[0] - 0.012, g[0] + 0.012, g[1] - 0.007, g[1] + 0.007, g[2] - 0.012, g[2] + 0.012, "")
 
 
 TABLES = ((97.6, 50.2, 15), (103.6, 50.4, 200), (97.6, 56.1, 160), (103.6, 55.9, 330))
@@ -276,7 +278,7 @@ def furniture(K):
     for t in TABLES: table(K, *t)
     for c in _AROUND: chair(K, *c)
     for x, z, d in ((90.6, 49.0, 0), (95.0, 48.9, 0), (90.6, 57.3, 180)): sofa(K, x, z, d)
-    for x, z, m, tall in ((100.6, 53.1, "libin_blue", False), (106.6, 53.1, "libin_terra", False), (117.4, 49.0, "libin_dark", True), (117.4, 57.3, "libin_dark", True)): pot(K, x, z, m, int(x * 7 + z), tall)
+    for x, z, m, tall in ((100.6, 50.0, "libin_blue", False), (100.6, 56.3, "libin_terra", False), (117.4, 49.0, "libin_dark", True), (117.4, 57.3, "libin_dark", True)): pot(K, x, z, m, int(x * 7 + z), tall)
     x, z = 121.3, 49.55; K.box("libin_dark", x - 0.05, x, F0 + 0.95, F0 + 2.05, z - 0.95, z + 0.95, ""); K.poly("libin_screen", [(x - 0.053, F0 + 0.98, z - 0.92), (x - 0.053, F0 + 0.98, z + 0.92), (x - 0.053, F0 + 2.02, z + 0.92), (x - 0.053, F0 + 2.02, z - 0.92)], (-1, 0, 0))
     for q in (z - 0.45, z + 0.45): K.box("libin_dark", x - 0.04, x - 0.01, F0 + 0.05, F0 + 0.95, q - 0.03, q + 0.03, "yY"); K.box("libin_dark", x - 0.35, x + 0.25, F0, F0 + 0.05, q - 0.03, q + 0.03, "y")
     col(K, x - 0.1, x + 0.05, F0, F0 + 2.0, z - 0.95, z + 0.95); K.group = "library_in"
