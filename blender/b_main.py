@@ -15,12 +15,12 @@ from shapely.ops import unary_union
 
 import look
 from kit import Face, Kit
-from parts import FONTS, col, gable, hip, picture, rail, slope, text, wall_with_openings
+from parts import FONTS, col, gable, hip, picture, rail, slope, text
 
 for _n, _f, _c, _o in (
     ("main_wall", "stucco", "#ccb39c", dict(dirt=0.7, streak=0.85)), ("main_pil", "stucco", "#d2bba5", dict(dirt=0.6, streak=0.75)), ("main_stain", "stucco", "#bfa78f", dict(dirt=0.7, streak=0.8)), ("main_stain_b", "stucco", "#ae967e", dict(dirt=0.8, streak=0.9)), ("main_stain_c", "stucco", "#97806a", dict(dirt=0.9, streak=1.0)),
     ("main_trim", "smooth", "#e8dfd0", dict(dirt=0.5, streak=0.5)), ("main_field", "stucco", "#c9b39e", dict(dirt=0.4, streak=0.4)), ("main_column", "smooth", "#d2bfab", dict(dirt=0.4, streak=0.4)), ("main_groove", "smooth", "#b0967e", dict(dirt=0.4, streak=0.4)), ("main_red", "tilebrick", "#7d3c32", dict(dirt=0.4, streak=0.35)), ("main_redpaint", "smooth", "#83392a", dict(dirt=0.5, streak=0.5)),
-    ("main_algae", "castcrete", "#3d3a33", dict(dirt=0.6, streak=0.6)), ("main_algae_b", "castcrete", "#4a473f", dict(dirt=0.6, streak=0.6)), ("main_soffit", "smooth", "#5b3428", dict(dirt=0.3)), ("main_joist", "smooth", "#7a5444", dict(dirt=0.3)), ("main_fascia", "castcrete", "#57534b", dict(dirt=1.0, streak=1.0)), ("main_ledge", "concrete", "#8d8073", dict(dirt=0.9, streak=0.6)), ("main_plinth", "castcrete", "#8b8074", dict(dirt=0.8, streak=0.6)),
+    ("main_algae", "castcrete", "#423f38", dict(dirt=0.6, streak=0.6)), ("main_algae_b", "castcrete", "#4c4941", dict(dirt=0.6, streak=0.6)), ("main_soffit", "smooth", "#5b3428", dict(dirt=0.3)), ("main_joist", "smooth", "#7a5444", dict(dirt=0.3)), ("main_fascia", "castcrete", "#57534b", dict(dirt=1.0, streak=1.0)), ("main_ledge", "concrete", "#8d8073", dict(dirt=0.9, streak=0.6)), ("main_plinth", "castcrete", "#8b8074", dict(dirt=0.8, streak=0.6)),
     ("main_roof", "seam", "#ebe9e2", dict(dirt=0.45)), ("main_roof_grey", "seam", "#c6c7c2", dict(dirt=0.55)), ("main_cap", "metal", "#c9c6bd", dict(dirt=0.8, streak=0.5)), ("main_corner", "stucco", "#c5bfb5", dict(dirt=0.6, streak=0.6)),
     ("main_frame", "metal", "#e2dacc", dict(dirt=0.5, streak=0.4)), ("main_munt", "metal", "#7f796e", dict(dirt=0.5)), ("main_glass", "glass", "#141b1a", {}), ("main_pane", "plastic", "#c3beb2", dict(dirt=0.6, streak=0.5)), ("main_pane_b", "plastic", "#aeaea4", dict(dirt=0.6, streak=0.5)), ("main_pane_c", "plastic", "#7f857f", dict(dirt=0.5, streak=0.4)), ("main_pane_m", "plastic", "#a9bdb5", dict(dirt=0.5, streak=0.4)), ("main_pane_sky", "plastic", "#8f979a", dict(dirt=0.5, streak=0.4)), ("main_pane_tan", "plastic", "#968a7b", dict(dirt=0.5, streak=0.4)), ("main_void", "plain", "#11100e", dict(dirt=0.0)),
     ("main_ac", "metal", "#d3cdbf", dict(dirt=0.8, streak=0.6, rust=0.08)), ("main_ac_dark", "metal", "#2b2c2a", {}), ("main_ac_blue", "metal", "#8db9c4", dict(dirt=0.5)), ("main_iron", "metal", "#4b3a30", dict(rust=0.5)), ("main_pipe", "plastic", "#6f665b", dict(dirt=0.5)), ("main_pvc", "plastic", "#cfc8ba", dict(dirt=0.7, streak=0.6)),
@@ -252,14 +252,14 @@ def algae(F, u0, u1, v0, v1, d, rng):
     """Dark runs that rain leaves on bare concrete, starting at the upper edge."""
     u = u0 + 0.02
     with fine(F.k):
-        while u < u1 - 0.1:
-            w = min(rng.choice((0.10, 0.16, 0.25, 0.4, 0.7)) * rng.uniform(0.7, 1.3), u1 - u - 0.02); L = (v1 - v0) * min(0.98, rng.choice((0.25, 0.4, 0.55, 0.75, 1.0)) * rng.uniform(0.8, 1.2)); q = w * rng.uniform(0.1, 0.3)
-            F.poly(rng.choice(("main_algae", "main_algae", "main_algae_b")), [(u, v1 - 0.004), (u + w, v1 - 0.004), (u + w - q * 0.3, v1 - L * 0.6), (u + w - q, v1 - L), (u + q, v1 - L * 0.92), (u + q * 0.2, v1 - L * 0.5)], d + 0.005); u += w + rng.choice((0.0, 0.03, 0.1, 0.3, 0.6)) * rng.uniform(0.6, 1.3)
+        while u < u1 - 0.08:
+            w = min(rng.choice((0.05, 0.08, 0.13, 0.2, 0.32)) * rng.uniform(0.7, 1.3), u1 - u - 0.01); L = (v1 - v0) * min(0.99, rng.choice((0.3, 0.5, 0.7, 0.9, 1.1)) * rng.uniform(0.8, 1.2)); m = w * rng.uniform(0.3, 0.7)
+            F.poly(rng.choice(("main_algae", "main_algae_b", "main_algae_b")), [(u, v1 - 0.004), (u + w, v1 - 0.004), (u + w * 0.9, v1 - L * 0.55), (u + m, v1 - L), (u + w * 0.08, v1 - L * 0.5)], d + 0.005); u += w + rng.choice((0.0, 0.0, 0.03, 0.12, 0.3)) * rng.uniform(0.6, 1.3)
 
 
 def eave(F, u0, u1, over=OVER, soffit=True):
     if soffit: F.lay("main_soffit", u0, u1, -0.05, over - 0.09, SOF, -1)
-    F.bar("main_fascia", u0, u1, FA0, FA1, over - 0.10, over); algae(F, u0, u1, FA0, FA1, over, random.Random(int(u0 * 7))); F.inside("main_fascia", u0, u1, FA0 - 0.02, FA0, over - 0.10)
+    F.bar("main_fascia", u0, u1, FA0, FA1, over - 0.10, over); algae(F, u0, u1, FA0, FA1, over, random.Random(int(u0 * 7))); F.quad("main_fascia", u0, u1, SOF, FA0, over - 0.10)
 
 
 # ------------------------------------------------------------------ galleries towards the courts
@@ -407,7 +407,7 @@ def roofs(K):
     envelope(K, m, unary_union([rect(ridge, re, 58.6, -10.1), rect(ridge, -10.2, 58.6, f0), rect(58.5, -7.2, 64.1, f0), rect(58.5, re, 64.7, -32.8)]).difference(holes), [zs(C[3], kf), xs(C[0], -kc), xs(C[2], 0.20), zs(C[1], -kb)], [front, zs(re, kb)])
     for i, (x0, z0, x1, z1) in enumerate(COURTS):
         S = rect(x0 - 1.72, z0 - 1.72, x1 + 1.72, z1 + 1.72).difference(rect(x0 - 0.1, z0 - 0.1, x1 + 0.1, z1 + 0.1)); k = BLOCK[0] if i == 0 else x1; q = BLOCK[1] if i == 0 else z1; K.flat("main_soffit", S.difference(rect(*BLOCK[:4])), SOF, -1)
-        for F, a, b in ((Wall(K, z1, "z"), -k, -x0), (Wall(K, z0, "Z"), x0, x1), (Wall(K, x0, "X"), -z1, -z0), (Wall(K, x1, "x"), z0, q)): F.bar("main_fascia", a, b, FA0, FA1, -0.10, 0.0); algae(F, a, b, FA0, FA1, 0.0, random.Random(int(a * 7))); F.inside("main_fascia", a, b, FA0 - 0.02, FA0, -0.10)
+        for F, a, b in ((Wall(K, z1, "z"), -k, -x0), (Wall(K, z0, "Z"), x0, x1), (Wall(K, x0, "X"), -z1, -z0), (Wall(K, x1, "x"), z0, q)): F.bar("main_fascia", a, b, FA0, FA1, -0.10, 0.0); algae(F, a, b, FA0, FA1, 0.0, random.Random(int(a * 7))); F.quad("main_fascia", a, b, SOF, FA0, -0.10)
     F = Wall(K, 0, "Z"); eave(F, -63.10, -10.46); eave(F, 10.46, 63.55); eave(Wall(K, B_WEST, "z"), -6.4, 63.4, 1.70); eave(Wall(K, B_EAST, "z"), -64.5, -10.8, 1.70)
     r = e + kh * (0.25 - A[2])                                                  # gable of the hall over the entrance terrace
     for x0, y0, x1, y1 in ((A[2], e, 0.25, r), (0.25, r, B[0], e)): K.poly("main_wall", [(x0, 13.1, -10.38), (x1, 13.1, -10.38), (x1, y1, -10.38), (x0, y0, -10.38)], (0, 0, 1))
@@ -490,9 +490,9 @@ def courts(K):
             for i in range(6): u = -11.45 + 0.26 * i; F.bar("main_frame", u - 0.02, u + 0.02, s, s + 0.95, 0.0, 0.05, "yY")
             for v in (s, s + 0.32, s + 0.63, s + 0.95): F.bar("main_frame", -11.47, -10.13, v - 0.02, v + 0.02, 0.0, 0.045, "e")
     for i, (x0, x1, z0, z1) in enumerate(((WEST_X, HALL_W, w, n), (HALL_E, C1_E, e, n), (C2_W, C2_E, e, n))):
-        S = rect(x0, z0, x1, z1)
+        S = rect(x0, z0, x1, z1).buffer(0.12, join_style=2)
         if i == 0:
-            brown, green = rect(-44.2, z0, -31.4, z1), rect(-27.6, z0, -16.0, z1); K.flat("main_court_a", brown, -1.25); K.flat("main_court_b", green, -1.25); S = S.difference(unary_union([brown, green, rect(*STAGE), rect(*BLOCK[:4])]))
+            brown, green = rect(-44.2, z0 - 0.12, -31.4, z1 + 0.12), rect(-27.6, z0 - 0.12, -16.0, z1 + 0.12); K.flat("main_court_a", brown, -1.25); K.flat("main_court_b", green, -1.25); S = S.difference(unary_union([brown, green, rect(*STAGE), rect(*BLOCK[:4])]))
         K.flat("main_slab", S, -1.25); deck(K, rect(x0, z0, x1, z1), -1.25)
     court_things(K)
 
@@ -538,7 +538,7 @@ def louvres(F, u0, u1, s, h, rows, rng, d=-0.10):
 
 def pavilion(K, P, sides, top, seed, roof):
     """Three closed storeys over two open ones, under a wide hip roof. sides: facing -> (window groups, rows, part of the wall that stands free, free corners)."""
-    x0, z0, x1, z1 = P; K.group = "main"; rng = random.Random(seed); B, HI, soffit, c, out, inn = 5.05, 12.90, 16.40, 3.0, 0.45, 3.4; ring = rect(x0, z0, x1, z1)
+    x0, z0, x1, z1 = P; K.group = "main"; rng = random.Random(seed); B, HI, soffit, c, out, inn = 5.05, 12.90, PAV_W_SOFFIT, 3.0, 0.45, 3.4; ring = rect(x0, z0, x1, z1)
     for f, at, a, b in (("Z", z1, x0, x1), ("z", z0, -x1, -x0), ("x", x0, z0, z1), ("X", x1, -z1, -z0)):
         F = Wall(K, at, f)
         if f not in sides: F.quad("main_wall", a, b, HI + 0.02, soffit); F.inside("main_inner", a, b, FOOT, B, -0.04); continue
@@ -559,7 +559,7 @@ def pavilion(K, P, sides, top, seed, roof):
             if ok: F.bar("main_pil", p, q, B, 15.35, 0.0, 0.22, "Y")
         F.bar("main_pil", q0 + (0.28 if free[0] else 0), q1 - (0.28 if free[1] else 0), 15.17, 15.35, 0.0, 0.22, "eY")
         with fine(K):
-            for v in (5.62, 9.44): F.quad("main_ledge", q0, q1, v, v + 0.03, 0.004)
+            for v in (5.62, PAV_W_FLOOR): F.quad("main_ledge", q0, q1, v, v + 0.03, 0.004)
         # open storeys: columns between the window groups, a parapet on the upper one
         last = [u0 + 0.25 if free[0] else lo + 0.25, u1 - 0.25 if free[1] else hi - 0.25]; gaps = [v for v in ((q + p) / 2 for (_, q), (p, _) in zip(G, G[1:])) if min(abs(v - e) for e in last) > 1.5]; piers = sorted(set([round(v, 2) for v in ends + gaps + [u0 if free[0] else lo + 0.25, u1 if free[1] else hi - 0.25] if lo - out <= v <= hi + out]))
         for u in piers: F.box("main_pil", u - 0.25, u + 0.25, -1.35, B, -0.25, 0.25 if u in (piers[0], piers[-1]) else 0.20, "yY"); F.stop(u - 0.25, u + 0.25, FOOT, B, -0.25, 0.25)
@@ -572,7 +572,7 @@ def pavilion(K, P, sides, top, seed, roof):
     K.flat("main_slab", rect(x0 - 0.45, z0 - 0.45, x1 + 0.45, z1 + 0.45).difference(core), -1.35); deck(K, rect(x0 - 0.5, z0 - 0.5, x1 + 0.5, z1 + 0.5), -1.35)
     for f, at, a, b in (("Z", z1 + 0.45, x0 - 0.45, x1 + 0.45), ("z", z0 - 0.45, -x1 - 0.45, -x0 + 0.45), ("x", x0 - 0.45, z0 - 0.45, z1 + 0.45), ("X", x1 + 0.45, -z1 - 0.45, -z0 + 0.45)): Wall(K, at, f).quad("main_slab", a, b, FOOT, -1.35)
     e0, f0, e1, f1 = x0 - 2, z0 - 2, x1 + 2, z1 + 2; K.flat("main_soffit", rect(e0 + 0.1, f0 + 0.1, e1 - 0.1, f1 - 0.1).difference(rect(x0, z0, x1, z1)), soffit, -1)
-    for F, a, b in ((Wall(K, f1, "Z"), e0, e1), (Wall(K, f0, "z"), -e1, -e0), (Wall(K, e0, "x"), f0 + 0.12, f1 - 0.12), (Wall(K, e1, "X"), 0.12 - f1, -0.12 - f0)): F.bar("main_fascia", a, b, soffit + 0.02, top, -0.12, 0.0, "e" if F.f in "xX" else ""); algae(F, a, b, soffit + 0.02, top, 0.0, rng); F.inside("main_fascia", a, b, soffit, soffit + 0.02, -0.12)
+    for F, a, b in ((Wall(K, f1, "Z"), e0, e1), (Wall(K, f0, "z"), -e1, -e0), (Wall(K, e0, "x"), f0 + 0.12, f1 - 0.12), (Wall(K, e1, "X"), 0.12 - f1, -0.12 - f0)): F.bar("main_fascia", a, b, soffit + 0.02, top, -0.12, 0.0, "e" if F.f in "xX" else ""); algae(F, a, b, soffit + 0.02, top, 0.0, rng); F.quad("main_fascia", a, b, soffit, soffit + 0.02, -0.12)
     roof(e0 + 0.1, f0 + 0.1, e1 - 0.1, f1 - 0.1, top - 0.05)
 
 

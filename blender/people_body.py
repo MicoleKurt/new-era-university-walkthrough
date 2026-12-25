@@ -335,7 +335,7 @@ class Walk:
             k = s.arms[i]
             if sd in s.hold: s.hold[sd](P, ph); continue
             w = C(ph + o - .03); f = math.radians((3 + 15 * w) * k + 2 * n[5]); e = math.radians((15 + 13 * (C(ph + o - .10) + 1) / 2) * (.75 + .25 * k)); ab = math.radians(7.0 + 1.2 * n[6 + i] + w * w); P.shoulder(sd, up=-3.0 + .8 * w, fwd=1.5 + 3 * w * k); q = 3 * n[8 + i]
-            P.arm(sd, (sg * math.sin(ab), -math.sin(f), -math.cos(f)), (sg * (.040 - .05 * max(w, 0)), -math.sin(f + e), -math.cos(f + e)), pron=10 + 6 * w, hand=(6 - 5 * C(ph + o - .16), 2)); P.fingers(sd, (9 + q, 13 + q, 16 + q, 19))
+            P.arm(sd, (sg * math.sin(ab), -math.sin(f), -math.cos(f)), (sg * (.040 - .05 * max(w, 0)), -math.sin(f + e), -math.cos(f + e)), pron=10 + 6 * w, hand=(6 - 5 * C(ph + o - .16), 2)); P.fingers(sd, (18 + q, 24 + q, 28 + q, 32), close=.95, thumb=(13, 17, 17))
         return P
 
 
@@ -366,8 +366,8 @@ def standing(p, side=1, T=7.0, seed=0, amount=0.0, gesture="R", hold=None, stanc
             P.shoulder(sd, up=-3.5 + .5 * br, fwd=2)
             if sd in hold: hold[sd](P, ph)
             elif amount and sd == gesture:
-                e = min(1.1, amount * (g(.18, .006) + .85 * g(.40, .004) + g(.72, .006))); m = Sn(ph * 6 + n[10]); P.arm(sd, (sg * (.17 + .10 * e), -.03 - .30 * e, -1), (sg * (.03 + (.10 + .16 * m) * e), -.36 - 1.7 * e, -1 + 1.05 * e + .12 * m * e), pron=10 - 60 * e, hand=(6 - 16 * e + 6 * m * e, 3)); P.fingers(sd, (8 - 3 * e, 12 - 2 * e, 15 + 2 * e, 18 + 4 * e), close=.75 - .3 * e)
-            else: P.arm(sd, (sg * .160, .02, -1), (sg * .045, -.20 - .02 * br, -1), pron=12, hand=(6, 3)); P.fingers(sd, (8, 12, 15, 18))
+                e = min(1.1, amount * (g(.18, .006) + .85 * g(.40, .004) + g(.72, .006))); m = Sn(ph * 6 + n[10]); P.arm(sd, (sg * (.17 + .10 * e), -.03 - .30 * e, -1), (sg * (.03 + (.10 + .16 * m) * e), -.36 - 1.7 * e, -1 + 1.05 * e + .12 * m * e), pron=10 - 60 * e, hand=(6 - 16 * e + 6 * m * e, 3)); P.fingers(sd, (17 - 12 * e, 23 - 13 * e, 27 - 10 * e, 31 - 9 * e), close=.95 - .5 * e, thumb=(13 - 7 * e, 17 - 8 * e, 17 - 7 * e))
+            else: P.arm(sd, (sg * .160, .02, -1), (sg * .045, -.20 - .02 * br, -1), pron=12, hand=(6, 3)); P.fingers(sd, (17, 23, 27, 31), close=.95, thumb=(13, 17, 17))
         return P
     return f
 

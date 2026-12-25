@@ -181,7 +181,7 @@ def small_things(K):
         fitted(K, "LIBRARY", "lib_letter", 1.35, 8.55, 11.66, 12.90, 0.02, 0.12, "sans"); fitted(K, "NEW ERA UNIVERSITY", "lib_letter", 1.15, 8.50, 13.35, 13.86, 0.02, 0.09, "sans")
     K.group = "library_d"
     for x in (86.55, 87.05): K.tube("lib_brass", (x, 0.97, ZN), (x, 0.97, ZN - 0.16), 0.055, 10); K.tube("lib_dark", (x, 0.97, ZN - 0.16), (x, 0.97, ZN - 0.24), 0.085, 10); K.poly("lib_dark", [(x + 0.085 * math.cos(t), 0.97 + 0.085 * math.sin(t), ZN - 0.24) for t in [math.pi * k / 5 for k in range(10)]], (0, 0, -1))
-    g = RISE * 4.5; c, s = math.cos(math.radians(-18)), math.sin(math.radians(-18))
+    g = 0.085; c, s = math.cos(math.radians(-18)), math.sin(math.radians(-18))
     with K.transform(lambda x, y, z: (82.05 + x * c - z * s, g + y, ZN + 4.5 + x * s + z * c)):       # LIBRARY ZONE
         K.box("lib_dark", -0.34, 0.02, 0.0, 0.17, -0.13, 0.13, "y"); K.box("lib_yellow", 0.02, 0.38, 0.0, 0.17, -0.13, 0.13, "y"); [K.cyl(m, (0.02, 0.0), 0.026, a, b, 8, caps=False) for m, a, b in (("lib_dark", 0.17, 0.62), ("lib_yellow", 0.62, 0.98), ("lib_dark", 0.98, 1.62))]
         K.box("lib_frame", -0.39, 0.39, 1.60, 2.38, -0.045, -0.028); F = Face(K, (0.38, 1.61, -0.047), "z"); F.quad("lib_zone", 0, 0.76, 0, 0.76, 0, UV)
