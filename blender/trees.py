@@ -795,7 +795,7 @@ def pot(rng, plant, col="#7a4630", R=0.24, H=0.30, mat="stalk"):
 
 
 # ------------------------------------------------------------------ grass and what lies in it
-def turf(rng, W=0.5, n=620, h=(0.030, 0.085), w=0.0065, col=("#66782f", "#a3a550"), dry=0.10, lean=0.55, shape="rhomb", weeds_=5):
+def turf(rng, W=0.5, n=620, h=(0.030, 0.085), w=0.0065, col=("#586c2c", "#8c9546"), dry=0.08, lean=0.55, shape="rhomb", weeds_=5):
     """A mat of carabao grass: short blades in tufts, some straw, a few flat weeds. Edges are ragged so that mats run into each other."""
     G = Geo(); k = max(6, n // 14); c = rng.uniform(-0.5, 0.5, (k, 2)) * W * 1.04; P = c[rng.integers(0, k, n)] + rng.normal(0, W * 0.075, (n, 2)); s = rng.normal(0, 1, (3, 2)) * 6 / W; bare = np.sin(P @ s.T + rng.random(3) * 6).sum(1); go = rng.random(n) < 0.96 - 0.25 * np.clip(bare - 0.6, 0, 1); P = P[go]; bare = bare[go]; m = len(P)
     d = unit(np.column_stack([rng.normal(0, lean, (m, 2)), np.ones(m)])); L = rng.uniform(*h, m) * (1 + 0.18 * bare); C = jitter(rng, blend(*col, np.clip(rng.normal(0.25, 0.25, m) + 0.1 * bare, 0, 1)), m, 0.15, 0.07); q = rng.random(m) < dry; C[q] = jitter(rng, lin("#b39f68"), int(q.sum()), 0.2, 0.08); d[q] = unit(d[q] * [1.6, 1.6, 0.35])
@@ -839,7 +839,7 @@ def light_crown(rng, wood_, at, r0, flat, H, cells, card, most, mat="LEAF_trees"
             if not dead[i]: pick.append(i); dead[T.query_ball_point(P[i], g)] = True
         lo, hi = (g, hi) if len(pick) > most else (lo, g)
         if most * 0.93 < len(pick) <= most: break
-    k = np.array(pick)[:most]; P, N = P[k], N[k]; n = len(k); F = unit(N + rng.normal(0, 0.30, (n, 3)) + UP * 0.10); up = np.where((F[:, 2] > 0.75)[:, None], unit(rng.normal(0, 1, (n, 3)) * [1, 1, 0.01]), UP); which = np.where(F[:, 2] > 0.62, 1, np.where(F[:, 2] < -0.15, 2, 0))
+    k = np.array(pick)[:most]; P, N = P[k], N[k]; n = len(k); F = unit(N + rng.normal(0, 0.42, (n, 3)) + UP * 0.10); up = np.where((F[:, 2] > 0.75)[:, None], unit(rng.normal(0, 1, (n, 3)) * [1, 1, 0.01]), unit(UP + rng.normal(0, 0.24, (n, 3)))); which = np.where(F[:, 2] > 0.62, 1, np.where(F[:, 2] < -0.15, 2, 0))
     deep = np.zeros(n)
     for c, r in zip(C, s): deep = np.maximum(deep, 1 - np.linalg.norm((P - c) / fl, axis=1) / r)
     low = np.clip((P[:, 2] - C[:, 2].min() + 0.5) / max(np.ptp(C[:, 2]) + 0.5, 0.5), 0, 1); tone = (1 - shade * np.clip(deep * 1.5, 0, 1)) * (0.66 + 0.34 * low) * np.clip(rng.normal(1, 0.07, n), 0.8, 1.15)
@@ -882,7 +882,7 @@ def light_tiers(rng, wood_, at, L, plate, bunch, w, per, two=True, tone=1.0):
 def light_column(rng, wood_, H, R, rects, cards, w):
     """Mast tree: hanging tufts round a spire."""
     G = wood_; t = (np.arange(cards) + rng.random(cards)) / cards; z = (0.10 + 0.88 * t**1.15) * H; a = np.arange(cards) * 2.39996 + rng.normal(0, 0.3, cards); q = R * np.interp(z / H, [0.0, 0.10, 0.25, 0.6, 0.85, 1.0], [0.45, 0.72, 0.85, 0.72, 0.38, 0.03]); o = np.stack([np.cos(a), np.sin(a), 0 * a], 1); k = w * np.interp(z / H, [0, 0.8, 1], [1.0, 0.9, 0.5]) * rng.uniform(0.85, 1.15, cards)
-    G.cards("LEAF_trees", o * q[:, None] * 0.8 + UP * (z - k * 0.35)[:, None], unit(o + UP * 0.25 + rng.normal(0, 0.25, (cards, 3))), np.repeat(UP[None], cards, 0), k * 0.8, k, np.array([rects[int(rng.integers(len(rects)))] for _ in range(cards)]), np.clip(rng.normal(0.9, 0.07, cards), 0, 1)[:, None] * np.ones(3), 0.2, 1, None); return G
+    G.cards("LEAF_trees", o * q[:, None] * 0.86 + UP * (z - k * 0.35)[:, None], unit(o + UP * 0.25 + rng.normal(0, 0.25, (cards, 3))), np.repeat(UP[None], cards, 0), k * 0.8, k, np.array([rects[int(rng.integers(len(rects)))] for _ in range(cards)]), np.clip(rng.normal(0.9, 0.07, cards), 0, 1)[:, None] * np.ones(3), 0.2, 1, None); return G
 
 
 def hanging(rng, n=11, L=(0.13, 0.21)):

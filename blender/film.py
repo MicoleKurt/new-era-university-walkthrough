@@ -98,7 +98,7 @@ def main():
         return
     s = all_shots[a.shot]; total = s["seconds"] * FPS; first, last = (int(v) for v in (a.frames or f"0:{total}").split(":")); seed = sum(map(ord, a.shot))
     bpy.ops.wm.read_factory_settings(use_empty=True); K, D = shot.make([*shot.ORDER] if a.mods == "all" else a.mods.split(","), slopes=True); shot.emit(K); shot.scatter(D)
-    w, h = map(int, a.size.split("x")); shot.engine(w, h, a.spp, int(os.environ.get("NEU_THREADS", 0))); shot.sky(152.0); S = bpy.context.scene; S.render.fps = FPS
+    w, h = map(int, a.size.split("x")); shot.engine(w, h, a.spp, int(os.environ.get("NEU_THREADS", 0))); shot.sky(152.0); shot.air(); S = bpy.context.scene; S.render.fps = FPS
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = SHUTTER; S.cycles.motion_blur_position = "CENTER"; S.frame_start, S.frame_end = first, last
     if not a.no_people: crowd(s, first, last)
     sway(first, last)

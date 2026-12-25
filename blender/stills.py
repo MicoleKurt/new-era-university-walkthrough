@@ -38,14 +38,23 @@ def picture(path, w, h, spp):
     print(os.path.basename(path), f"{w}x{h} at {spp} samples in {time.time() - t:.0f} s,", round(os.path.getsize(path + ".webp") / 1e6, 2), "MB", flush=True)
 
 
+def strew(eye, name):
+    """Real grass, weeds and leaves all around the point of view."""
+    try: import b_ground, b_plants
+    except ImportError: return
+    b_plants.cover(b_ground.outlines(), (*eye, eye[0], eye[1] - 1, eye[2], 90)); c = bpy.data.collections.get("cover")
+    if c: c["camera"] = name
+
+
 def main():
     p = argparse.ArgumentParser(); A = p.add_argument; A("--stops"); A("--quick", action="store_true"); A("--spp", type=int, default=40); A("--mods", default="all"); A("--out", default=os.path.join(ROOT, "public/stills"))
     a = p.parse_args(); path = os.path.join(ROOT, "public/data/campus.json")
     bpy.ops.wm.read_factory_settings(use_empty=True); K_, D = shot.make([*shot.ORDER, "people"] if a.mods == "all" else a.mods.split(","), slopes=True)
     shot.emit(K_); shot.scatter(D); stops = [s for s in places.stops() if not a.stops or s["id"] in a.stops.split(",")]
-    shot.engine(64, 64, a.spp, int(os.environ.get("NEU_THREADS", 0))); shot.sky(152.0); os.makedirs(a.out, exist_ok=True); S = bpy.context.scene
+    shot.engine(64, 64, a.spp, int(os.environ.get("NEU_THREADS", 0))); shot.sky(152.0); shot.air(); os.makedirs(a.out, exist_ok=True); S = bpy.context.scene
     big, wide, spp = ((960, 540), (1024, 512), 12) if a.quick else ((2560, 1440), (3072, 1536), a.spp)
     for s in stops:
+        strew(s["camera"]["position"], s["id"])
         cam = shot.camera(s["id"], *s["camera"]["position"], *s["camera"]["target"], FOV); S.camera = cam; picture(os.path.join(a.out, s["id"] + "_front"), *big, spp)
         # an equirectangular camera looking north, level: its left edge is south, as the page expects
         cam.data.type = "PANO"; cam.data.panorama_type = "EQUIRECTANGULAR"; cam.rotation_euler = (math.pi / 2, 0, 0); picture(os.path.join(a.out, s["id"] + "_around"), *wide, spp)

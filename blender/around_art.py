@@ -30,6 +30,11 @@ def _noise(n, base, seed, stretch=1):
     return np.roll(fbm(n, base, 6, seed, stretch), int(seed * 37 % n), 0)
 
 
+def _dust(a, sat, dust):
+    """Takes some colour out and lays a film of grey-brown dust over a picture."""
+    l = a @ np.array([0.30, 0.59, 0.11], np.float32); return (l[..., None] + (a - l[..., None]) * sat) * (1 - dust) + rgb("#8a8174") * dust
+
+
 def _mix(a, b, m): return a * (1 - m[..., None]) + b * m[..., None]
 
 
@@ -38,10 +43,10 @@ def _step(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 
 
 # ------------------------------------------------------------------ roofs
 RUST = ("#6b3d25", "#8a5232", "#4d2f22", "#7a4a34")
-ZINC = ("#a9aaa4", "#989a96", "#b8b8b0", "#8b8b85")
+ZINC = ("#918f88", "#827f79", "#a09d95", "#75726c")
 ROOFS = [     # base colours of the sheets, share of odd sheets, rust, streaks, pitch of the ribs in metres
-    dict(c=ZINC, odd=0, rust=0.12, streak=0.4), dict(c=("#8d8a82", "#9c9a92", "#7d7a73"), odd=0.08, rust=0.35, streak=0.7), dict(c=RUST, odd=0.10, rust=0.9, streak=0.8), dict(c=("#8b8780", "#7a4a34", "#a5a39b", "#6b4230"), odd=0.22, rust=0.6, streak=0.8),
-    dict(c=("#9b9992", "#6f8b86", "#8c4a3a", "#87857d", "#5f7790"), odd=0.4, rust=0.5, streak=0.8), dict(c=("#8f3b34", "#994339", "#85362f"), odd=0.04, rust=0.2, streak=0.5), dict(c=("#9a5a4c", "#a4675a", "#8a4d40"), odd=0.05, rust=0.4, streak=0.7), dict(c=("#5d8c86", "#68968e", "#547f7a"), odd=0.04, rust=0.18, streak=0.5),
+    dict(c=ZINC, odd=0, rust=0.12, streak=0.4), dict(c=("#77726a", "#858078", "#69645d"), odd=0.10, rust=0.35, streak=0.7), dict(c=RUST, odd=0.10, rust=0.9, streak=0.8), dict(c=("#7d786f", "#6b4432", "#918c82", "#5c3a2c"), odd=0.20, rust=0.6, streak=0.8),
+    dict(c=("#89857c", "#66807b", "#7f4638", "#78746b", "#586d84"), odd=0.35, rust=0.5, streak=0.8), dict(c=("#8f3b34", "#994339", "#85362f"), odd=0.04, rust=0.2, streak=0.5), dict(c=("#9a5a4c", "#a4675a", "#8a4d40"), odd=0.05, rust=0.4, streak=0.7), dict(c=("#5d8c86", "#68968e", "#547f7a"), odd=0.04, rust=0.18, streak=0.5),
     dict(c=("#3e5f55", "#466a5d", "#365349"), odd=0.04, rust=0.25, streak=0.6), dict(c=("#5c7fa8", "#6a8bb0", "#53759b"), odd=0.04, rust=0.15, streak=0.5), dict(c=("#2f4688", "#354d92", "#2a3f7b"), odd=0.02, rust=0.06, streak=0.3), dict(c=("#6a4c3e", "#745547", "#5e4337"), odd=0.04, rust=0.3, streak=0.6),
     dict(c=("#d6d2c6", "#cbc7ba", "#dedacf"), odd=0.03, rust=0.10, streak=0.6), dict(deck="#8f8b82"), dict(deck="#7c776d", junk=True), dict(c=("#8a6248", "#a39c90", "#6b4a3a", "#8f8c84"), odd=0.35, rust=0.75, streak=0.9, junk=True)]
 
@@ -54,7 +59,7 @@ def _roof(n, k, s):
     else:
         a = np.zeros((n, n, 3), np.float32); w = int(0.8 * px); rust = np.zeros((n, n), np.float32); tone = np.ones((n, n), np.float32)
         for i in range(8):
-            off = r.uniform(-1.3, 0.1); y = off; j = 0
+            off = r.uniform(-1.3, 0.0); y = off; j = 0
             while y < 6.4:
                 h = r.choice([1.83, 2.13, 2.44, 3.05]); y0, y1 = int(max(0, y) * px), int(min(6.4, y + h) * px); y += h
                 if y1 <= y0: continue
@@ -159,7 +164,7 @@ def _opening(n, k):
 def sheets():
     """Paths of the three sheets, painted once and kept beside the scans."""
     folder = os.path.join(assets.DIR, "around"); os.makedirs(folder, exist_ok=True); out = {}; stamp = str(int(os.path.getmtime(__file__)))
-    for name, cols, rows, fn in (("roofs", 4, 4, lambda w, h, k: _roof(w, k, ROOFS[k])), ("walls", 4, 8, lambda w, h, k: _wall(w, h, k, *WALLS[k])), ("openings", 8, 8, lambda w, h, k: _opening(w, k))):
+    for name, cols, rows, fn in (("roofs", 4, 4, lambda w, h, k: _dust(_roof(w, k, ROOFS[k]), 0.74, 0.14)), ("walls", 4, 8, lambda w, h, k: _dust(_wall(w, h, k, *WALLS[k]), 0.80, 0.12)), ("openings", 8, 8, lambda w, h, k: _dust(_opening(w, k), 0.88, 0.05))):
         path = os.path.join(folder, f"{name}_{SIZE}_{stamp}.png")
         if not os.path.exists(path):
             side = SIZE if name != "openings" else SIZE // 2; w, h = side // cols, side // rows; S = np.zeros((side, side, 3), np.uint8)

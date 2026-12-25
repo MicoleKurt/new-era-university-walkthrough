@@ -291,22 +291,129 @@ def _objects(name, build):
 
 def _rider_bike(i):
     v, shirt, pants, lid = RIDERS[i]; M = Model(); M.merge(V.scooter({**V.SCOOTERS[v], "lean": 0, "steer": 0, "helmet": None})); M.merge(rider(shirt, pants, lid)); p = "paint_" + V.SCOOTERS[v]["paint"]
-    for q in M.parts: q[0] = p if q[0] == "paint" else "img_plate0" if q[0] == "img_plate_a" else q[0]; q[1] = q[1] - (0, 0.95, 0)
-    V.IMAGES["plate0"] = V.plate_image(V.PLATES[0]); return M
+    for q in M.parts: q[0] = p if q[0] == "paint" else q[0]; q[1] = q[1] - (0, 0.95, 0)
+    return M
 
 
 def hires(kind):
     """Variants of a kind, each a list of Blender objects standing on the origin. Kinds: motorcycle, motorcycle_ridden, <body>_<colour> and the furniture above."""
     body, _, colour = kind.partition("_")
-    if kind == "motorcycle": n = [("scooter", i) for i in range(len(V.SCOOTERS))] + [("underbone", i) for i in range(len(V.UNDERBONES))]; order = [0, 7, 1, 2, 8, 3, 4, 9, 5, 6, 10]; return [V.model(n[k][0], plate=j, variant=n[k][1]) for j, k in enumerate(order)]
+    if kind == "motorcycle": n = [("scooter", i) for i in range(len(V.SCOOTERS))] + [("underbone", i) for i in range(len(V.UNDERBONES))]; order = [0, 7, 1, 2, 8, 3, 4, 9, 5, 6, 10]; return [V.model(n[k][0], variant=n[k][1]) for k in order]
     if kind == "motorcycle_ridden": return [_objects(f"ridden{i}", lambda: _rider_bike(i)) for i in range(len(RIDERS))]
     if kind == "bicycle": return [V.model("bicycle", variant=i) for i in range(2)]
-    if kind == "tricycle": return [V.model("tricycle", plate=i, variant=i) for i in range(2)]
-    if (body in V.CARS or body in V.HEAVY) and colour in V.PAINT: return [V.model(body, colour, plate=j + sum(map(ord, kind))) for j in range(3)]
+    if kind == "tricycle": return [V.model("tricycle", variant=i) for i in range(2)]
+    if (body in V.CARS or body in V.HEAVY) and colour in V.PAINT: return [V.model(body, colour)]
     if kind in HAVEN: name, keep = HAVEN[kind]; return [_haven(name, keep or (lambda n: True))]
     if kind in FURNITURE: pictures(); return [_objects(f"{kind}{i}", f) for i, f in enumerate(FURNITURE[kind])]
     return None
 
 
+# ------------------------------------------------------------------ where everything stands
+BODY = dict(s="sedan", h="hatch", m="mpv", u="suv", p="pickup", v="van", l="vanlow"); COLOUR = dict(w="white", s="silver", g="grey", k="black", r="red", b="blue", n="brown")
+SIZE = dict({k: (c["L"], 2 * max(x for x, _ in c["plan"])) for k, c in V.CARS.items()}, truck=(6.2, 2.1), bus=(10.6, 2.49), jeepney=(6.35, 1.9), tricycle=(2.3, 1.9), motorcycle=(1.9, 0.75), motorcycle_ridden=(1.9, 0.75), car=(4.38, 1.79))
+# body and colour, x, z, heading of the front in degrees (0 south, 90 east). Read from the satellite view; the car park of a weekday morning.
+CARS = """
+ss -57.1 34.0 0; uw -54.8 34.1 0; hw -52.6 33.5 0; sk -49.9 33.7 0; ms -47.7 33.8 0; mw -45.0 33.7 180; sr -42.6 33.4 0; uw -39.7 34.4 0; mw -37.2 33.9 -12; sg -32.5 36.8 255
+hr -59.2 45.9 0; sw -57.1 45.5 0; uk -55.0 44.8 180; uw -51.8 45.4 180; ms -49.6 44.9 180; hs -47.2 45.1 180; mw -44.8 45.2 180; sk -42.7 45.2 0; ss -40.1 45.2 180; mw -34.7 45.3 180; ms -32.2 45.1 180; sr -29.8 45.0 180; hg -27.4 45.2 180
+vw -56.6 51.9 4; sk -51.9 51.4 0; mw -46.7 51.9 0; sw -44.4 51.5 188; mw -38.9 51.7 0; sg -36.8 51.3 0; sr -34.2 51.4 0; sk -32.2 51.4 0; sk -26.7 51.5 0
+sw -55.2 63.2 188; hr -52.7 62.7 180; mw -49.8 63.0 180; sk -39.9 62.6 180; uk -37.4 62.5 180; sg -35.0 63.0 180; uw -32.5 62.9 180; hw -30.2 62.8 180; ms -24.8 62.8 180; mn -22.3 62.6 180; sr -19.7 62.3 196
+vw -46.7 69.5 180; sk -44.3 69.1 0; mw -39.4 68.9 0; hw -37.0 68.7 0; uk -35.0 69.1 0; sg -31.9 69.2 0; sk -29.0 69.0 0; hw -26.5 69.2 180; mw -24.0 69.4 0; uw -21.6 69.2 0; mw -31.1 79.5 90; sk -24.8 79.1 90; hw -18.8 78.6 0
+sk 31.4 30.9 90; sr 30.8 33.5 90; uk 30.6 35.8 90; hr 30.6 38.8 90; mg 30.3 41.5 90; sw 30.6 44.4 90; ms 30.1 47.0 90; hw 29.8 49.7 90; mw 29.9 52.3 90; sg 29.3 54.9 90; sw 29.1 57.6 90; sw 28.9 60.3 90; sk 28.7 62.9 90; hg 28.7 65.4 90; ur 28.5 68.3 90; pw 32.6 80.6 270
+sw 41.3 30.7 270; sk 41.0 33.0 270; uk 40.5 35.4 270; hk 40.4 38.4 270; sg 39.4 46.4 270; sk 39.7 49.0 270; hw 39.6 52.2 270; sr 39.2 54.8 270; uk 38.8 57.3 270; sg 38.8 60.1 270; mw 38.3 63.0 270; mn 37.6 67.8 270; sk 43.3 76.0 90
+hw 45.9 30.9 90; sk 45.8 33.1 90; un 45.6 35.8 90; sw 45.6 38.8 90; hr 44.9 44.4 90; sw 45.2 47.4 90
+sr 56.0 30.6 270; sk 55.9 32.9 270; mw 55.4 35.6 270; uw 55.4 38.4 270; sk 55.4 41.0 270; ug 54.9 43.3 270; mg 55.1 46.1 270; hr 55.0 49.0 90; sr 54.6 51.8 270; mw 54.4 54.7 270; uw 54.3 57.2 270; mn 53.9 62.3 270; lw 53.2 81.1 270; sk 52.6 83.5 270; sk 52.6 85.8 270; mg 58.3 85.0 0
+sw -83.0 10.0 -26; mr -80.2 9.9 -26; hr -77.6 10.2 -26; uw -71.3 9.4 -26; sk -68.9 9.9 -26; mw -66.2 9.7 -26; ss -63.2 10.0 -26; sk -60.6 10.0 -26; uw -57.2 9.6 -26; sk -52.0 10.0 -26; sg -48.9 9.7 -26; pw -45.7 9.2 -26; sw -42.4 10.2 -26; sw -81.3 2.9 270
+sw -96.7 2.1 8; sr -96.2 -40.0 0; ss -94.6 -46.1 310
+mr -183.0 82.9 0; sk -180.3 83.0 0; sr -177.9 83.5 0; sk -175.3 83.2 0; uk -172.9 84.0 10; sr -165.3 83.0 0; ss -157.9 83.5 0; mw -155.7 83.4 0; hr -153.3 83.3 0; vw -150.7 84.2 0; lw -148.3 83.5 0; sw -143.5 84.0 0; mr -140.8 84.2 0; sw -140.9 88.6 62; mw -137.4 83.6 0; hr -135.2 83.4 0; sk -132.8 83.2 0; sk -130.2 82.6 0; uk -127.8 82.9 0
+sk -192.8 92.2 90; hw -165.1 92.6 180; sk -145.5 92.4 90; sk -116.6 82.7 100
+lw -212.0 22.4 25; sw -212.7 48.6 313; sk -210.0 54.0 -8; sg -202.2 56.0 98; hr -202.6 59.5 90; mw -203.0 64.6 95; hg -204.0 71.9 90; sw -221.4 61.8 90; hr -222.0 64.5 90; sr -221.7 67.1 90; sn -222.0 69.7 90; hw -222.2 72.3 90; mw -216.6 71.9 5; sw -238.9 54.0 30; hr -233.6 53.4 35; sk -242.5 94.2 0; sk -240.3 97.0 0
+sk -221.5 99.2 0; pw -221.6 106.6 0; sw -222.1 113.4 0; sk -221.9 119.0 0; hr -222.0 124.1 0; sr -222.0 129.0 0; sw -222.1 133.7 0; hw -221.9 139.6 0; sk -221.7 148.3 0; sg -221.6 154.0 0; sk -221.8 160.0 0; sr -221.6 166.2 0; lw -216.7 124.9 0; mw -233.1 139.6 0; ss -229.1 152.7 90; mn -229.2 155.1 90
+sw -227.6 163.9 90; sr -227.6 166.2 90; sb -227.6 168.7 90; mw -227.6 171.3 90; sr -227.6 173.6 90; uk -227.6 176.1 90; sg -227.6 178.7 90; ss -227.6 181.3 90; sk -237.8 168.6 90; sw -237.8 171.1 90; hr -237.8 173.5 90; hr -237.8 178.4 90; ss -243.0 168.5 90; mn -243.0 171.2 90; mw -236.8 162.8 90; ss -208.2 126.0 0; sr -207.9 144.6 10
+sk -203.4 168.9 0; sr -198.4 169.0 0; sg -195.5 169.0 0; sw -193.0 169.0 0; hw -190.6 169.0 0; mg -187.7 168.8 0; sk -185.4 169.0 0; sg -182.3 168.9 0; sk -180.0 169.2 0; mw -174.7 169.0 0; sg -172.2 169.0 0; ss -195.0 121.9 270
+sk -227.0 -171.3 58; sw -228.4 -169.1 58; sg -229.9 -166.9 58; sw -231.4 -164.7 58; sk -232.9 -162.5 58; hw -234.3 -160.3 58; mw -235.8 -158.1 58; sk -250.5 -134.8 58; uw -253.4 -131.6 58; sg -254.9 -129.2 58; ss -256.4 -126.8 58; ss -260.8 -120.6 58; sw -263.3 -115.5 58
+sk -283.8 -208.0 58; hw -294.0 -191.0 58; sw -296.5 -187.6 58; hw -297.7 -185.5 58; ss -296.8 -159.3 147; hn -299.0 -183.6 58; sk -300.8 -180.9 58; sw -306.2 -172.9 58; hw -307.6 -170.4 58; ss -267.5 -208.0 147; sw -237.2 -212.2 58; sw -225.6 -98.3 90; sw -307.8 -95.3 90
+pw 87.4 71.3 270; sk 88.0 82.0 225; sg 92.7 79.5 240; uw 76.6 62.2 0; ls 90.0 34.7 90
+mw -120.4 -137.4 90; mw -116.5 -127.2 0; sk -119.8 -127.5 90; uk -120.7 -117.6 90; sw -120.9 -114.6 90; sk -120.9 -112.2 90
+sk 2.5 177.3 180; hr -6.0 156.8 0; mw -6.2 139.3 0; sk 37.5 164.4 0; uk 40.3 167.2 0; sw 43.4 170.9 -15; sw 67.8 182.7 0; mw 95.5 183.3 0
+sk -296.3 191.0 270; ss -237.5 190.1 270; uk -230.3 190.4 270; sw -122.0 191.4 270; sg -117.7 188.9 270; ss -110.7 188.1 270; sn -105.3 188.1 270; mw -97.2 187.9 270; sr -46.8 191.2 270; sk -40.6 187.4 270; uw -32.5 191.4 270; sw -17.9 191.2 270; sw 30.2 190.8 270; sk 35.8 188.3 270; hw 112.5 187.4 270
+sw -136.5 199.6 90; sr 67.2 196.4 90; sw -172.8 199.8 90; sw -4.6 200.5 15
+"""
+BIG = [("truck_white", -197.4, 81.0, 275), ("truck_white", -174.3, 92.2, 270), ("truck_white", -123.4, 90.5, 270), ("truck_white", 84.2, 86.4, 225), ("truck_white", 85.9, 83.2, 225), ("bus_lightblue", 76.0, 76.3, 0), ("bus_lightblue", -320.6, -137.0, 327), ("bus_lightblue", -305.0, -114.8, 54),
+       ("car_covered", -37.4, 45.3, 180), ("jeepney_steel", -150.0, 197.7, 90), ("jeepney_steel", 98.0, 196.3, 90), ("tricycle", -207.7, 196.9, 90), ("tricycle", -1.0, 196.0, 180)]
+RIDDEN = [(-286.8, 195.3, 90), (-255.0, 190.0, 270), (12.3, 193.8, 110), (54.2, 191.4, 270), (162.5, 188.4, 270), (-143.0, 192.2, 270), (4.2, 172.7, 180), (10.0, 189.3, 270)]
+# rows of motorcycles in the staff car park: x at z = 28, drift per metre, and the stretches that are occupied
+ROWS = [(60.9, -0.066, 90, ((27.6, 36.4), (37.9, 54.0), (55.9, 57.6), (58.5, 60.0), (61.1, 62.4), (64.3, 65.1), (66.1, 66.3))), (64.8, -0.059, 90, ((27.9, 53.0), (54.4, 60.4))), (66.9, -0.043, 270, ((27.9, 54.4), (55.6, 59.0))), (72.6, 0.0, 90, ((27.8, 31.5),)), (71.2, -0.032, 90, ((33.6, 41.7), (42.5, 68.0)))]
+BIKES = [(68.6, 50.0, 0), (57.0, 28.2, 90), (84.7, 35.9, 20), (86.0, 36.1, 8), (87.2, 36.0, -4)] + [(-189.6 + 0.72 * i, 160.0, 180 if i % 3 else 0) for i in range(8)] + [(x, 157.3, 90) for x in (-198.5, -195.5, -182.7, -180.5)] + [(x, 163.0, 0) for x in (-192.6, -191.2, -186.0, -184.4)] + [(x, -110.6 + 0.8 * i, h) for x, h in ((-121.7, 90), (-119.3, 270)) for i in range(8 if h == 90 else 7)]
+# lamps: kind, x, z, degrees the arm is turned from east towards north
+LAMPS = [("lamp_single", 28.0, 28.9, 0), ("lamp_single", 26.4, 51.0, 0), ("lamp_single", 24.8, 73.0, 0)] + [("lamp_double", x, z, 0) for x, z in ((43.5, 30.4), (42.4, 51.0), (41.1, 73.0), (59.6, 29.0), (58.9, 51.0), (56.6, 70.5))] + [("lamp_double", -0.7, z, 0) for z in (62.6, 86.8, 109.8, 132.8, 155.6)] \
+    + [("lamp_globe", x, z, 0) for x, z in ((-3.5, 46.1), (-5.6, 37.8), (5.7, 42.6), (3.2, 36.4))] + [("lamp_twin", x, 10.95, 0) for x in (-11.0, -26.0, 13.0, 31.0, 49.0, 67.0, 85.0, 103.0)] + [("lamp_curved", -171.0, 168.5, 180), ("lamp_curved", -148.0, 158.0, 180)] \
+    + [("lamp_single", -223.1, -207.8, 180), ("lamp_single", -240.7, -220.5, 180), ("lamp_double", -259.5, -225.1, 0)] + [("lamp_globe", x, 193.45, 0) for x in (-77.0, -67.0, -57.0, -47.0, -37.0)] + [("lamp_globe", x, 192.6, 0) for x in (26.9, 38.9, 51.8, 64.8, 76.2)]
+AVENUE = [(-304.0, 188.3), (-272.0, 188.0), (-241.0, 187.8), (-209.0, 187.5), (-176.0, 187.2), (-143.0, 186.9), (-113.0, 186.6), (-80.0, 186.4), (-45.8, 186.0), (20.6, 183.7), (47.3, 184.0), (82.0, 184.6), (116.0, 184.4), (150.0, 184.2)]
+SOUTH = [(-94.0, 202.3), (-8.0, 202.6), (78.0, 201.4)]
+LANE = [("pole_line", -213.4, 178.0), ("pole_line", -213.4, 151.5), ("pole_line", -213.2, 124.5), ("pole_line", -209.9, 93.4), ("pole_arms", -205.3, 73.8), ("pole_transformer", -204.9, 69.4)]
+DROPS = [((20.6, 183.7), (15.5, 4.9, 171.6)), ((47.3, 184.0), (57.0, 6.0, 177.0)), ((-45.8, 186.0), (-41.0, 5.4, 179.5)), ((-80.0, 186.4), (-80.0, 5.2, 183.6)), ((-113.0, 186.6), (-104.5, 4.4, 160.2)), ((-143.0, 186.9), (-144.0, 4.2, 181.2)), ((-204.9, 69.4), (-192.5, 5.2, 57.5)), ((-204.9, 69.4), (-225.0, 7.4, 62.0)), ((-213.4, 151.5), (-203.6, 13.6, 146.0)), ((-213.2, 124.5), (-205.6, 4.8, 114.0)), ((-241.0, 187.8), (-244.6, 4.4, 181.6))]
+
+
+def cable(K, mat, a, b, sag, r, n=9, rnd=None):
+    """One hanging wire as a thin three-sided tube."""
+    a, b = np.array(a, float), np.array(b, float); t = np.linspace(0, 1, n + 1); P = a + (b - a) * t[:, None]; P[:, 1] -= 4 * sag * t * (1 - t)
+    if rnd: P[1:-1] += np.array([[rnd.gauss(0, 0.012) for _ in range(3)] for _ in range(n - 1)])
+    d = b - a; s = unit(np.cross(d, (0, 1, 0))); o = [s * r * math.cos(q) + np.array((0, r * math.sin(q), 0)) for q in (math.pi / 2, math.pi / 2 + TAU / 3, math.pi / 2 + 2 * TAU / 3)]
+    for p, q in zip(P, P[1:]):
+        for i in range(3): j = (i + 1) % 3; K.poly(mat, [p + o[i], p + o[j], q + o[j], q + o[i]], o[i] + o[j], smooth=True)
+
+
+def wires(K, level):
+    """Overhead lines: three conductors on the cross arms, low-voltage wires below them and the sagging bundle of telecom cables."""
+    K.group = "street_wires"; rnd = random.Random(12); H = dict(pole_line=11.5, pole_transformer=12.6, pole_arms=12.6)
+    def run(p, q, along_x):
+        (hp, xp, zp), (hq, xq, zq) = p, q; yp, yq = level(xp, zp) + hp, level(xq, zq) + hq; L = math.hypot(xq - xp, zq - zp); k = (L / 33) ** 2; n = 9 if L < 45 else 14
+        side = lambda u: (0, u) if along_x else (u, 0)
+        for u in (-0.95, 0.0, 0.95): dx, dz = side(u); up = -0.16 if u else 0.24; cable(K, "st_wire", (xp + dx, yp + up, zp + dz), (xq + dx, yq + up, zq + dz), 0.55 * k + rnd.uniform(0, 0.1), 0.008, n)
+        for i in range(3): dx, dz = side(0.14); cable(K, "st_cable", (xp + dx, yp - 2.7 - 0.22 * i, zp + dz), (xq + dx, yq - 2.7 - 0.22 * i, zq + dz), 0.60 * k + rnd.uniform(0, 0.12), 0.010, n)
+        dx, dz = side(-0.16); base = 0.80 * k; cable(K, "st_cable", (xp + dx, yp - 5.0, zp + dz), (xq + dx, yq - 5.0, zq + dz), base, 0.052, n, rnd); cable(K, "st_cable", (xp + dx, yp - 5.12, zp + dz * 1.4), (xq + dx, yq - 5.08, zq + dz * 1.4), base * 1.06, 0.034, n, rnd)
+        for i in range(rnd.randint(4, 8)): u, v = rnd.uniform(-0.30, 0.20), rnd.uniform(-0.75, 0.55); dx, dz = side(u); cable(K, "st_cable", (xp + dx, yp - 5.0 + v, zp + dz), (xq + dx, yq - 5.0 + v * rnd.uniform(0.7, 1.2), zq + dz), base * rnd.uniform(0.75, 1.75), rnd.choice((0.006, 0.008, 0.011, 0.015)), n, rnd)
+    P = [(11.5, x, z) for x, z in AVENUE]; [run(a, b, True) for a, b in zip(P, P[1:])]; Q = [(H[k], x, z) for k, x, z in LANE]; [run(a, b, False) for a, b in zip([P[3]] + Q, Q)]
+    for x, z in SOUTH:      # lines crossing the avenue to the poles on the other side
+        a = min(AVENUE, key=lambda p: abs(p[0] - x)); [cable(K, "st_cable", (a[0], level(*a) + 6.6 - 0.2 * i, a[1]), (x, level(x, z) + 6.9 - 0.2 * i, z), rnd.uniform(0.3, 0.8), rnd.choice((0.008, 0.012, 0.02)), 8, rnd) for i in range(4)]
+    for (x, z), (u, v, w) in DROPS: [cable(K, "st_cable", (x, level(x, z) + 6.5 - 0.12 * i, z), (u + 0.25 * i, level(u, w) + v, w), rnd.uniform(0.25, 0.6), rnd.choice((0.006, 0.009, 0.012)), 7, rnd) for i in range(3)]
+    x, z = -200.3, 73.1; [cable(K, "st_cable", (LANE[4][1], level(*LANE[4][1:]) + 8.0 - 0.3 * i, LANE[4][2]), (x, level(x, z) + 8.6 - 0.3 * i, z), 0.12, 0.009, 5, rnd) for i in range(3)]
+
+
 def build(K, D):
-    pass
+    from b_ground import level, outlines
+    walk = outlines()["walkable"]; rnd = random.Random(77); block = []
+    def put(kind, x, z, head, base=None):
+        """A vehicle on its wheels: where the traced kerb runs under it, the level of the road counts."""
+        L, W = SIZE[base or kind.split("_")[0]]; a = math.radians(head); s, c = math.sin(a), math.cos(a); at = lambda u, v: (x + u * s + v * c, z + u * c - v * s); ys = [level(*at(i * L * 0.33, j * W * 0.4)) for i in (1, -1) for j in (1, -1)]
+        D.put(kind, x, z, a, 1.0, None if max(ys + [level(x, z)]) - min(ys + [level(x, z)]) < 0.02 else sorted(ys)[1]); q = Polygon([at(i * L / 2, j * W / 2) for i, j in ((1, 1), (1, -1), (-1, -1), (-1, 1))])
+        if walk.intersects(q): block.append((q, min(ys), 1.0 if "motorcycle" in kind else 1.5))
+    for e in CARS.replace("\n", ";").split(";"):
+        if e.strip(): k, x, z, h = e.split(); put(f"{BODY[k[0]]}_{COLOUR[k[1]]}", float(x), float(z), float(h) + rnd.gauss(0, 0.8))
+    for k, x, z, h in BIG: put(k, x, z, h)
+    for x, z, h in RIDDEN: put("motorcycle_ridden", x, z, h, "motorcycle")
+    for x0, drift, head, runs in ROWS:
+        for a, b in runs:
+            for i in range(max(1, round((b - a) / 0.62))):
+                z = a + 0.31 + i * 0.62
+                if rnd.random() < 0.035: continue
+                put("motorcycle", x0 + drift * (z - 28) + rnd.gauss(0, 0.09), z + rnd.gauss(0, 0.03), head + (180 if rnd.random() < 0.18 else 0) + rnd.gauss(0, 4))
+    for x, z, h in BIKES: put("motorcycle", x, z, h + rnd.gauss(0, 5))
+    posts = []
+    for k, x, z, a in LAMPS: D.put(k, x, z, math.radians(a)); posts.append((x, z, 0.2))
+    for i, (x, z) in enumerate(AVENUE + SOUTH): D.put("pole_line", x, z, 0.0); posts.append((x, z, 0.2))
+    for k, x, z in LANE: D.put(k, x, z, math.radians(90)); posts.append((x, z, 0.22))
+    D.put("pole_mast", -200.3, 73.1, math.radians(35)); posts.append((-200.3, 73.1, 0.26))
+    D.put("flag_ph", -7.1, 22.7, 0.45, 1.0, 0.95); D.put("flag_neu", 7.1, 22.7, 0.45, 1.0, 0.95)      # they stand in the planters of the lower stairs
+    D.put("board_directory", 11.7, 23.62, math.radians(-6), 1.0, level(11.7, 26.4) + 0.56)              # on the stepped pedestal
+    for x, z, h in ((-208.6, 76.8, 62), (-209.1, 72.9, 75), (-209.4, 67.5, 20)): D.put("barrier_yellow", x, z, math.radians(h)); posts.append((x, z, 0.35))
+    for x, z, h in ((-7.6, 170.2, 0), (-5.4, 170.3, 4), (-245.8, -218.6, 33)): D.put("barrier_white", x, z, math.radians(h)); posts.append((x, z, 0.5))
+    for x, z in ((1.4, 170.6), (6.2, 170.9), (-3.2, 170.4), (24.9, 28.0), (47.9, 28.2), (62.6, 26.6)): D.put("cone", x, z, x)
+    for i, (x, z, h) in enumerate(((78.6, 90.6, 90), (78.6, 91.4, 86), (78.7, 92.3, 94), (-205.0, 95.2, 0), (-204.2, 95.2, 5))): D.put("bin_green", x, z, math.radians(h)); posts.append((x, z, 0.36))
+    wires(K, level)
+    # neighbours that nearly touch become one block, so nobody gets caught between two motorcycles
+    for (y, h) in {(round(y, 2), h) for _, y, h in block}:
+        g = unary_union([q.buffer(0.16, join_style=2) for q, yy, hh in block if (round(yy, 2), hh) == (y, h)]).buffer(-0.12, join_style=2)
+        for p in getattr(g, "geoms", [g]): parts.col_poly(K, list(Polygon(p.exterior).simplify(0.08).exterior.coords)[:-1], y - 0.05, y + h)
+    for x, z, r in posts:
+        if walk.contains(Point(x, z)): y = level(x, z); parts.col(K, x - r, x + r, y - 0.05, y + 2.2, z - r, z + r)
