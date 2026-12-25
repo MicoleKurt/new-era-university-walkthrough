@@ -88,7 +88,7 @@ def utc_inside():
     h = STOPS.get("hall")
     hall = [stop("utc-hall", "UTC food hall", "UNLAD Trade Center", "Stalls under small tents and long shared tables fill the court behind the shops. It follows a broadcast picture of October 2025, and the parts outside that picture are an estimate.", put(h["at"]), 5, put(h["camera"]), put(h["target"]), "https://www.youtube.com/live/niIqaxJX3Do")] if h else []
     return [*hall, stop("utc-shops", "UTC shops", "UNLAD Trade Center", "UNLAD Goodwill sells preloved goods here, and Haircuts by UNLAD is next door. Fronts and signs follow photographs, parts of the rooms are an interpretation.", put(s["at"]), 5, put(s["camera"]), put(s["target"]), web),
-            stop("utc-cafe", "Embrace Cafe", "UNLAD Trade Center", "The cafe opens onto the food yard. Only its front half appears in public photographs, so the rest of the room is an interpretation.", put(c["at"]), 5, put(c["camera"]), put(c["target"]), web)]
+            stop("utc-cafe", "Embrace Cafe", "UNLAD Trade Center", "The cafe opens onto the food yard. The room follows pictures of the cafe's branch at the university from 2019. Its counter and the number of tables are an estimate.", put(c["at"]), 5, put(c["camera"]), put(c["target"]), web)]
 
 
 def room_file(): return json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "hall.json")))

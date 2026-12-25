@@ -55,7 +55,7 @@ def spear(K, m, u, y0, y1, w=0.011):
     for p, r in zip(q, q[1:] + q[:1]): K.poly(m, [p, r, (u, y1 + 0.09, 0.0)], (p[0] + r[0] - 2 * u, 0.02, p[2] + r[2]))
 
 
-def diamond(K, m, u, y, w=0.036, h=0.062, d=0.013):
+def diamond(K, m, u, y, w=0.045, h=0.072, d=0.013):
     for s in (1, -1): K.poly(m, [(u - w, y, s * d), (u, y - h, s * d), (u + w, y, s * d), (u, y + h, s * d)], (0, 0, s))
 
 

@@ -311,7 +311,7 @@ def scene(t0, t1, fps=24, seed=1, near=None, warm=60.0, first=0):
             i = r.randrange(len(B.RIDERS))
             if i not in bikes: M, W = split(B._rider_bike(i), ((-0.65, 0.252), (0.625, 0.260)), (0.252, 0.260)); mats = lambda n: B.mats(n) if n in B.look.SPEC else V.surface(n); bikes[i] = M.mesh(f"moving_bike{i}", mats), [w.mesh(f"moving_bike{i}_wheel{j}", mats) for j, w in enumerate(W)]
             m, w = bikes[i]; return [bpy.data.objects.new("rider", m)], [([bpy.data.objects.new("wheel", q)], 0.0, y, z, y < 0) for q, (y, z) in zip(w, ((-0.65, 0.252), (0.625, 0.260)))]
-        objs = V.model(kind, paint) if kind not in V.BIKES else V.model(kind); rolling = [o for o in objs if "_wheel" in o.name]; return [o for o in objs if o not in rolling], [([o], *o.location, o.location.y < -0.3) for o in rolling]
+        objs = V.model(kind, paint, 3) if kind in V.CARS else V.model(kind, paint) if kind in V.HEAVY else V.model(kind); rolling = [o for o in objs if "_wheel" in o.name]; return [o for o in objs if o not in rolling], [([o], *o.location, o.location.y < -0.3) for o in rolling]
 
     for kind, paint, frames in moving(t0, max(t1, t0 + 0.01), fps, seed, warm=warm):
         if near and min(math.hypot(f[1] - near[0], f[3] - near[1]) for f in frames) > near[2]: continue

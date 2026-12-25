@@ -470,16 +470,16 @@ def signbox(K, F, u, v, image, w=2.55, h=0.79, d=0.16):
     for q in ((a, b, v, v + t), (a, b, v + h - t, v + h), (a, a + t, v + t, v + h - t), (b - t, b, v + t, v + h - t)): bx(F, "unlad_case", *q, d - 0.01, d + 0.004, "b")
 
 
-def open_wing(K, facing, origin, L, depth, y, step=2.8):
-    """Side of the court: an open shed on cream posts, light steel trusses under dark sheets, tubes on thin rods, as in the picture of October 2025. Step and height of the posts are measured in it. u runs along the court's edge."""
-    F = Face(K, (origin[0], y, origin[1]), facing); n = max(1, round(L / step)); low = lambda d: HIGH + (EAVE - HIGH) * d / (depth + 0.35) - 0.09; K.group = "unlad_d"; s_ = 0.62
+def open_wing(K, facing, origin, L, depth, y, step=2.8, posts=None):
+    """Side of the court: an open shed on cream posts, light steel trusses under dark sheets, tubes on thin rods, as in the picture of October 2025. Step and height of the posts are measured in it. u runs along the court's edge; `posts` gives their places where stalls stand between them."""
+    F = Face(K, (origin[0], y, origin[1]), facing); U_ = posts or [L * i / max(1, round(L / step)) for i in range(max(1, round(L / step)) + 1)]; n = len(U_) - 1; low = lambda d: HIGH + (EAVE - HIGH) * d / (depth + 0.35) - 0.09; K.group = "unlad_d"; s_ = 0.62
     for i in range(n + 1):
-        u = min(max(L * i / n, 0.12), L - 0.12); bx(F, "unlad_wall", u - 0.09, u + 0.09, -0.3, low(s_), -s_ - 0.09, -s_ + 0.09, "yY"); c = F.p(u, 0, -s_); col(K, c[0] - 0.12, c[0] + 0.12, y, y + 2.2, c[2] - 0.12, c[2] + 0.12)
+        u = min(max(U_[i], 0.12), L - 0.12); bx(F, "unlad_wall", u - 0.09, u + 0.09, -0.3, low(s_), -s_ - 0.09, -s_ + 0.09, "yY"); c = F.p(u, 0, -s_); col(K, c[0] - 0.12, c[0] + 0.12, y, y + 2.2, c[2] - 0.12, c[2] + 0.12)
         beam(K, "unlad_wall", F.p(u, 3.12, -s_ + 0.05), F.p(u, 3.80, 0.02), 0.09, 0.09); beam(K, "hall_steel", F.p(u, low(0.05), -0.05), F.p(u, low(depth), -depth), 0.05, 0.06); beam(K, "hall_steel", F.p(u, 3.20, -s_), F.p(u, 3.20, -depth), 0.05, 0.05); q = np.linspace(s_ + 0.1, depth - 0.1, 7)
         for k, (a, b) in enumerate(zip(q, q[1:])): beam(K, "hall_steel", F.p(u, 3.2 if k % 2 else low(a) - 0.02, -a), F.p(u, low(b) - 0.02 if k % 2 else 3.2, -b), 0.022, 0.022)
     for d in np.linspace(0.5, depth - 0.3, 6): beam(K, "hall_steel", F.p(0, low(d) + 0.035, -d), F.p(L, low(d) + 0.035, -d), 0.05, 0.07)
     for i in range(n):
-        u = L * (i + 0.5) / n; d = depth * 0.42; a, b = F.p(u - 0.6, 2.55, -d), F.p(u + 0.6, 2.55, -d); beam(K, "unlad_white", a, b, 0.09, 0.05, True); beam(K, "utc_tube", (a[0], a[1] - 0.04, a[2]), (b[0], b[1] - 0.04, b[2]), 0.035, 0.03)
+        u = (U_[i] + U_[i + 1]) / 2; d = depth * 0.42; a, b = F.p(u - 0.6, 2.55, -d), F.p(u + 0.6, 2.55, -d); beam(K, "unlad_white", a, b, 0.09, 0.05, True); beam(K, "utc_tube", (a[0], a[1] - 0.04, a[2]), (b[0], b[1] - 0.04, b[2]), 0.035, 0.03)
         for t in (-0.45, 0.45): p = F.p(u + t, 0, -d); K.tube("iron_black", (p[0], y + 2.57, p[2]), (p[0], y + low(d), p[2]), 0.004, 3)
     K.group = "unlad"
 
@@ -499,7 +499,7 @@ def building(K, y):
     K.poly("unlad_wall", [(x1 + 0.09, e - 0.05, zw + 0.05), (sw[0] + 0.09, e - 0.05, sw[1] + 0.05), (x1 + 0.09, h, zw + 0.05)], (0.8, 0, 0.5))
     beam(K, "unlad_blue", (x1 + 0.12, e - 0.07, zw + 0.1), (sw[0] + 0.12, e - 0.07, sw[1] + 0.1), 0.06, 0.18); block(K, out, y, y + 3.4, 0.3); block(K, [(x1, zw), (XR, ZS)], y, y + 3.4, 0.3)
     # court fronts
-    open_wing(K, "X", (x1, zw), zw - zn, x1 - x0, y); open_wing(K, "Z", (x1, zn), e0 - x1, zn - z0, y); open_wing(K, "x", (e0, zn), ze - zn, e1 - e0, y); g = 0.05
+    open_wing(K, "X", (x1, zw), zw - zn, x1 - x0, y); open_wing(K, "Z", (x1, zn), e0 - x1, zn - z0, y, posts=[0.0] + [x - x1 for x in (-101.69, -98.93, -96.03)] + [e0 - x1]); open_wing(K, "x", (e0, zn), ze - zn, e1 - e0, y, posts=[z - zn for z in (117.5, 119.42, 122.85, 124.86, 129.75, 132.35, 135.75, 138.7, 141.6, 144.5, 147.2, ze)]); g = 0.05
     for q in ([(x0 - 0.35, e, z0 - 0.35), (x0 - 0.35, e, 159.3), (x1, h, zw), (x1, h, zn)], [(e1 + 0.35, e, z0 - 0.35), (x0 - 0.35, e, z0 - 0.35), (x1, h, zn), (e0, h, zn)], [(e1 + 0.35, e, se[1] + 0.1), (e1 + 0.35, e, z0 - 0.35), (e0, h, zn), (e0, h, ze)], [(x0 - 0.35, e, 159.3), (sw[0], e + 0.05, sw[1]), (x1, h, zw)]): K.poly("hall_under", [(a, b - g, c) for a, b, c in q], (0, -1, 0))
     wall(K, "unlad_wall", [(x0, 160.15), (-106.1, 160.15)], y, h - 0.4, 0.14); block(K, [(x0, 160.15), (-106.1, 160.15)], y, y + 3, 0.2)
     fascia(K, [(e0 - 0.02, ze), (e0 - 0.02, zn + 0.02), (x1 + 0.02, zn + 0.02), (x1 + 0.02, zw)][::-1], h - 0.44, 0.44)

@@ -496,7 +496,7 @@ PAINT = dict(white=("#e4e4e0", 0.0), silver=("#a9adb0", 0.75), grey=("#53585c", 
              darkred=("#4d0d12", 0.35), darkblue=("#16243a", 0.55), bronze=("#6b5a48", 0.7), beige=("#a89c88", 0.6), any=("#ffffff", 0.0))
 PLAIN = {      # colour, roughness, metal
     "gloss": ("#08090a", 0.06, 0), "trim": ("#1c1d1f", 0.55, 0), "rubber": ("#121213", 0.75, 0), "under": ("#0d0d0d", 0.9, 0), "chrome": ("#d5d8da", 0.09, 1), "alloy": ("#a6a9ac", 0.28, 0.85), "alloy_dark": ("#3a3c3f", 0.32, 0.7),
-    "disc": ("#77787a", 0.35, 1), "cast": ("#6e6f70", 0.6, 0.6), "reflector": ("#dfe2e4", 0.12, 1), "facet": ("#e3e5e6", 0.30, 0.55), "cabin": ("#1d1c1c", 0.8, 0), "seat": ("#57514a", 0.9, 0), "foil": ("#c9ccd0", 0.28, 0.9), "toy": ("#b98a5a", 0.9, 0), "sticker_a": ("#d9b43a", 0.5, 0), "sticker_b": ("#e6e6e2", 0.5, 0), "bag": ("#7d2f3a", 0.6, 0), "dash": ("#161616", 0.7, 0), "liner": ("#6d6860", 0.95, 0), "white_metal": ("#d8d9d6", 0.4, 0), "hubcap": ("#8f9396", 0.35, 0.35),
+    "disc": ("#77787a", 0.35, 1), "cast": ("#6e6f70", 0.6, 0.6), "reflector": ("#dfe2e4", 0.12, 1), "facet": ("#e3e5e6", 0.30, 0.55), "cabin": ("#1d1c1c", 0.8, 0), "seat": ("#57514a", 0.9, 0), "foil": ("#c9ccd0", 0.28, 0.9), "toy": ("#b98a5a", 0.9, 0), "sticker_a": ("#d9b43a", 0.5, 0), "sticker_b": ("#e6e6e2", 0.5, 0), "bag": ("#7d2f3a", 0.6, 0), "skin2": ("#8a5a40", 0.6, 0), "hair": ("#14110f", 0.6, 0), "cloth_a": ("#d9dadb", 0.9, 0), "cloth_b": ("#3b4a63", 0.9, 0), "cloth_c": ("#7a3a35", 0.9, 0), "cloth_d": ("#5c6b52", 0.9, 0), "jeans": ("#262c38", 0.9, 0), "dash": ("#161616", 0.7, 0), "liner": ("#6d6860", 0.95, 0), "white_metal": ("#d8d9d6", 0.4, 0), "hubcap": ("#8f9396", 0.35, 0.35),
     "exhaust": ("#8b8c8d", 0.3, 0.95), "black_steel": ("#17181a", 0.45, 0.2), "gold": ("#a9812c", 0.35, 0.8), "red_plastic": ("#8d1016", 0.35, 0), "orange_rim": ("#b9601b", 0.35, 0.3), "blue_plastic": ("#1a3c80", 0.35, 0), "white_plastic": ("#dcdcd8", 0.35, 0), "grey_plastic": ("#4b4d50", 0.45, 0),
     "tarp": ("#2b2c2e", 0.7, 0), "alu_box": ("#c9cccd", 0.38, 0.7), "steelplate": ("#c2c5c6", 0.22, 0.95), "paint2": ("#5b8fb0", 0.35, 0), "wood": ("#5b4530", 0.7, 0), "cable": ("#101011", 0.6, 0), "amber_plastic": ("#d9730f", 0.25, 0), "liner_black": ("#191a1b", 0.8, 0),
 }
@@ -1368,8 +1368,21 @@ def jeepney():
     M.box("under", (-X + 0.04, 1.75, 0.56), (X - 0.04, 6.05, 0.64)); M.box(steel, (-0.55, 6.05, 0.36), (0.55, 6.35, 0.41), 0.01); [M.box("black_steel", (x - 0.02, 6.0, 0.36), (x + 0.02, 6.08, 0.60)) for x in (-0.5, 0.5)]; mc_plate(M, (0.62, 6.095, 0.80), 0, w=0.39, h=0.14); t = np.linspace(0, TAU, 25); M.tube("trim", np.stack([0.42 + 0.20 * np.cos(t), 2.02 + 0.09 * np.sin(t), 1.33 - 0.17 * np.sin(t)], 1), 0.013, 6, caps=False); M.box("dash", (-0.86, 1.82, 1.12), (0.86, 2.0, 1.36), 0.03)
     for s in (1, -1): M.box("black_steel", (s * 0.36 - 0.03, 0.2, 0.46), (s * 0.36 + 0.03, 6.0, 0.58)); M.box("rubber", (s * 0.76 - 0.13, ra + 0.46, 0.16), (s * 0.76 + 0.13, ra + 0.47, 0.60)); [M.tube("black_steel", [(0, a, 0.37), (s * 0.68, a, 0.37)], 0.045, 10) for a in (fa, ra)]
     for y in np.linspace(2.0, 5.9, 8): M.tube("chrome", [(-0.80, y, 2.275), (0.80, y, 2.275)], 0.009, 6)
+    sitter(M, (0.42, 2.27, 0.99), 0.0, "cloth_b", True)
+    for y, sx, c in ((3.0, 1, "cloth_a"), (3.55, 1, "cloth_c"), (4.75, 1, "cloth_d"), (3.25, -1, "cloth_a"), (4.35, -1, "cloth_b"), (5.45, -1, "cloth_a")): sitter(M, (sx * 0.64, y, 1.03), sx * math.pi / 2 * -1, c)
     [M.tube("chrome", [(x, 1.95, 2.29), (x, 5.95, 2.29)], 0.011, 6) for x in (-0.80, -0.27, 0.27, 0.80)]; W = wheel(0.74, 0.20, 15, "steel", "white_metal", 6); M.wheels = [(W, s, a, 0.74, 0.366) for a in (fa, ra) for s in (1, -1)]; M.length = L
     return M
+
+
+def sitter(M, hip, yaw=0.0, shirt="cloth_a", wheel=False, lean=0.0):
+    """Somebody who sits in a vehicle, seen through glass or from the pavement. `hip`: the seat under them, `yaw` 0 looks ahead, `wheel`: hands at a steering wheel."""
+    i = M.mark(); sm = lambda *f: __import__("functools").reduce(lambda a, b: smin(a, b, 0.05), f); q = lambda y, z: (0, y + lean * z, z); h = 0.05
+    M.blob(shirt, lambda P: sm(capsule(P * (0.74, 1, 1), q(0.02, 0.12), q(0.08, 0.42), 0.125), capsule(P, (-0.13, 0.08, 0.50), (0.13, 0.08, 0.50), 0.075), *(capsule(P, (s * 0.19, 0.08, 0.49), (s * 0.25, 0.00, 0.24), 0.05) for s in (1, -1))), (-0.36, -0.16, -0.05), (0.36, 0.28, 0.62), h)
+    hand = (0.13, -0.36, 0.34) if wheel else (0.09, -0.24, 0.10)
+    for s in (1, -1): M.blob("skin2", lambda P: capsule(P, (s * 0.25, 0.0, 0.24), (s * hand[0], *hand[1:]), 0.036), (s * 0.19 - 0.13, -0.44, 0.03), (s * 0.19 + 0.13, 0.08, 0.42), 0.035)
+    M.blob("jeans", lambda P: sm(*(capsule(P, (s * 0.09, 0.02, 0.05), (s * 0.13, -0.42, 0.08), 0.08) for s in (1, -1)), *(capsule(P, (s * 0.13, -0.42, 0.08), (s * 0.12, -0.50, -0.34), 0.055) for s in (1, -1))), (-0.26, -0.62, -0.42), (0.26, 0.16, 0.2), h)
+    M.blob("skin2", lambda P: smin(capsule(P, (0, 0.08, 0.52), (0, 0.05, 0.66), 0.05), capsule(P, (0, 0.035, 0.69), (0, 0.045, 0.75), 0.083), 0.03), (-0.13, -0.08, 0.46), (0.13, 0.18, 0.88), 0.03); M.blob("hair", lambda P: np.maximum(capsule(P, (0, 0.06, 0.73), (0, 0.065, 0.76), 0.096), -(P[:, 2] - 0.72 + 0.9 * (P[:, 1] - 0.0)) if True else 0), (-0.14, -0.08, 0.6), (0.14, 0.2, 0.9), 0.03)
+    return M.move(i, turn("z", math.degrees(yaw)), hip)
 
 
 def tricycle():
@@ -1379,7 +1392,7 @@ def tricycle():
     M.blob(c, lambda P: smax(smax(np.abs(P[:, 0] + 0.08) - 0.90, np.abs(P[:, 1] - 1.28) - 1.02, 0.10), np.maximum(P[:, 2] - 1.72 + 0.10 * (P[:, 0] + 0.08) ** 2 + 0.06 * (P[:, 1] - 1.3) ** 2, 1.60 - P[:, 2]), 0.04), (-1.06, 0.18, 1.52), (0.92, 2.40, 1.80), 0.06)
     for x, y, z in ((-0.88, 0.66, 0.85), (-0.88, 1.96, 0.85), (0.08, 0.66, 0.85), (0.08, 1.98, 0.85), (0.76, 0.70, 1.02), (0.58, 2.02, 0.84)): M.tube("steelplate", [(x, y, z), (x, y, 1.64)], 0.014, 8)
     M.flat("glass_front", [[(-0.86, 0.66, 0.96), (0.06, 0.66, 0.96), (0.06, 0.62, 1.58), (-0.86, 0.62, 1.58)]]); M.tube("steelplate", [(-0.88, 0.655, 0.95), (0.08, 0.655, 0.95)], 0.013, 6); M.tube("black_steel", [(-0.90, 0.60, 0.30), (0.10, 0.60, 0.30), (0.46, 0.80, 0.34)], 0.018, 8); M.tube("black_steel", [(0.05, 1.90, 0.32), (0.46, 1.70, 0.36)], 0.018, 8); [M.lathe("chrome", [(0, -0.06), (0.05, -0.03), (0.062, 0), (0.05, 0.02), (0, 0.03)], (x, 0.60, 0.74), (0, -1, 0), 18) for x in (-0.76, -0.04)]
-    i = M.mark(); bike_wheel(M, 1.62, 0.235, 0.235, 0.090, 0.150, "white_metal", "six"); mudguard(M, "paint", 1.62, 0.235, 0.262, 0.075, -80, 80); M.move(i, None, (-0.985, 0, 0))
+    i = M.mark(); bike_wheel(M, 1.62, 0.235, 0.235, 0.090, 0.150, "white_metal", "six"); mudguard(M, "paint", 1.62, 0.235, 0.262, 0.075, -80, 80); M.move(i, None, (-0.985, 0, 0)); sitter(M, (0.52, 1.42, 0.80), 0.0, "cloth_c", True, 0.05); sitter(M, (-0.40, 1.66, 0.70), 0.0, "cloth_a")
     return M
 
 
@@ -1613,6 +1626,8 @@ def things(car, i):
         M.flat(mat, [q])
 
     label("sticker_a", -edge(z0 + 0.06) + 0.16, z0 + 0.07, 0.075, 0.055); label("sticker_b", -edge(z0 + 0.06) + 0.16, z0 + 0.075, 0.05, 0.018, out=-0.002)
+    if i == 3:      # somebody drives
+        W_ = float(car.f["glass"](c.get("belt", c["H"] * 0.66))) - 0.10; row = c["seats"][0]; sitter(M, (W_ * 0.5, row[0] + 0.10, c.get("hip", 0.52) + 0.05), 0.0, ("cloth_a", "cloth_b", "cloth_d")[len(c["doors"]) % 3], True, 0.18)
     if i == 1:
         rows = []
         for t in np.linspace(0, 1, 9):

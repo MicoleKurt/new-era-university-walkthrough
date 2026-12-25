@@ -398,7 +398,7 @@ def stair(K, x, side, zs, zn, L):
         with fine(K):                                                    # welded grid of flat bars, 0.36 m square, from parapet to parapet (photograph of 22 November 2025)
             up = (m + STOREY - 0.55) if k < len(mids) - 1 else top - 1.15; c, h = 0.36, 0.013
             def strip(p, q, r, t, n):                                    # flat bar seen from both sides
-                for g in (1, -1): K.poly("is_grid", [p, q, r, t], (n[0] * g, 0, n[1] * g))
+                for g in (1, -1): K.poly("is_grid", [(v[0] + n[0] * g * 0.005, v[1], v[2] + n[1] * g * 0.005) for v in (p, q, r, t)], (n[0] * g, 0, n[1] * g))      # apart, or both sides shade each other black
             z = zs - s * 0.06; lo_, hi_ = m + 0.85, up
             for i in range(1, round(W / c)): a = x + side * c * i; strip((a - h, y(lo_), z), (a + h, y(lo_), z), (a + h, y(hi_), z), (a - h, y(hi_), z), (0, 1))
             for i in range(1, round((hi_ - lo_) / c) + 1): v = lo_ + c * i - 0.1; strip((x, y(v - h), z), (x1, y(v - h), z), (x1, y(v + h), z), (x, y(v + h), z), (0, 1)) if v < hi_ - 0.05 else None
@@ -508,7 +508,7 @@ def pebbles(n=768, seed=6):
         x, y, a, b = r.randrange(n), r.randrange(n), r.uniform(4, 9), r.uniform(4, 7); t = tuple(c + r.randint(-14, 14) for c in r.choice(tones)); k = tuple(int(c * 0.62) for c in t)
         for i in (0, -n):
             for j in (0, -n): d.ellipse((x + i - a, y + j - b + 2, x + i + a, y + j + b + 2), k); d.ellipse((x + i - a, y + j - b, x + i + a, y + j + b), t)
-    return im.filter(ImageFilter.GaussianBlur(0.8))
+    return Image.blend(im.filter(ImageFilter.GaussianBlur(0.8)), Image.new("RGB", im.size, (232, 208, 196)), 0.42)      # washed out by the weather
 
 
 look.define("is_pebble", "image", "#f2ece6", image=picture("is_pebble", pebbles()), roughness=0.9)
@@ -604,7 +604,7 @@ def hall_front(K, lv):
         rect_storey(F, a, b, band[1], L2, rng, "clear", pale, None); rect_storey(F, a, b, L2 + 0.13, L3, rng, "clear", pale, None)
         if wide:
             arch_storey(F, a, b, L3, upper[0], rng, "clear", pale, None); F.bar("is_cement", a + PIER / 2, b - PIER / 2, *upper, 0, 0.42, "e"); rect_storey(F, a, b, upper[1], top, rng, "clear", pale, None, False)
-        else: rect_storey(F, a, b, L3 + 0.13, L4, rng, "clear", pale, None, False); F.bar("is_trim", u0 + FIN, u1 - FIN, L4 - 0.33, L4 - 0.21, 0, OUT_FIN, "e"); F.quad("is_wall", u0, u1 if i == 0 else min(u1, cut), L4, top); (F.quad("is_wall", cut, u1, L4, low) if i == 5 and cut < u1 else None)
+        else: rect_storey(F, a, b, L3 + 0.13, L4, rng, "clear", pale, None, False); F.bar("is_trim", u0 + FIN, u1 - FIN, L4 - 0.33, L4 - 0.21, 0, OUT_FIN, "e"); [F.quad("is_wall", g, g + FIN, L4 - 0.24, L4) for g in (u0, u1 - FIN)]; F.quad("is_wall", u0, u1 if i == 0 else min(u1, cut), L4, top); (F.quad("is_wall", cut, u1, L4, low) if i == 5 and cut < u1 else None)
         # behind: solid between the windows, open where they are
         inside(a, u0 + FIN, lv[1], top if i < 5 else low); inside(u1 - FIN, b, lv[1], top if i < 5 else low); v = lv[1]
         for h in (L2, L3): inside(u0 + FIN, u1 - FIN, v, h - 2.22); v = h - 0.33
@@ -1116,10 +1116,15 @@ def north_strip(K, D):
     for u, w, s in ((-113.6, -92.6, 0.8), (-115.6, -93.4, 0.7), (-110.4, -92.4, 0.75)): D.put("bush_green", u, w, rng.uniform(0, 6.28), s, y)
 
 
-def lawn_things(K):
-    """Drain covers in the grass and wires across the lanes."""
+def lawn_things(K, D):
+    """Drain covers in the grass, low plants at the foot of the walls and wires across the lanes. A picture of about 2021 from the ramp tower shows covers in a row near both walls
+    and small shrubs between the pier feet on both sides; single places are estimates."""
     y = float(level(-166.0, -48.0))
-    for x, z, a, b in ((-198.6, -57.0, 0.75, 0.32), (-204.2, -39.6, 0.6, 0.3), (-183.0, -57.4, 0.5, 0.4), (-170.4, -39.4, 0.7, 0.3), (-156.2, -56.9, 0.7, 0.32), (-143.0, -39.8, 0.5, 0.35)): K.box("is_cement_pale", x - a, x + a, y - 0.08, y + 0.035, z - b, z + b, "y")
+    for x, z, a, b in ((-198.6, -57.0, 0.75, 0.32), (-204.2, -39.6, 0.6, 0.3), (-183.0, -57.4, 0.5, 0.4), (-170.4, -39.4, 0.7, 0.3), (-156.2, -56.9, 0.7, 0.32), (-143.0, -39.8, 0.5, 0.35), (-147.4, -57.3, 0.42, 0.42), (-151.8, -39.6, 0.40, 0.40), (-160.6, -39.5, 0.45, 0.35), (-165.0, -57.2, 0.42, 0.42), (-174.0, -57.4, 0.40, 0.40), (-179.2, -39.5, 0.42, 0.42), (-191.8, -57.3, 0.45, 0.35), (-188.0, -39.5, 0.40, 0.40)): K.box("is_cement_pale", x - a, x + a, y - 0.08, y + 0.035, z - b, z + b, "y")
+    r = random.Random(21)
+    for i in range(38):
+        x, side = -140.5 - 1.95 * i + r.uniform(-0.6, 0.6), i % 2; near = x > -178
+        if r.random() < (0.8 if near else 0.4): D.put(r.choice(("bush_green", "bush_green", "bush_pale")), x, -58.55 if side else -38.45, r.uniform(0, 6.28), r.uniform(0.28, 0.5), float(level(x, -48.0)) - 0.03)
     for a, b, sag in (((-117.0, BASE + 11.0, -5.6), (-101.9, BASE + 3.0, 2.0), 1.1), ((-129.0, BASE + 4.6, -5.2), (-128.9, BASE + 2.75, 3.2), 0.25), ((-141.0, BASE + 4.2, -5.2), (-140.8, BASE + 2.9, 3.6), 0.3), ((-111.4, BASE + 5.4, -58.2), (-102.0, BASE + 3.1, -49.5), 0.5)): hang(K, a, b, sag, 0.009, 9)
 
 
@@ -1136,4 +1141,4 @@ def build(K, D):
     # flat sheet roof along the north side of B's east court, lit in the satellite view
     K.box("is_roofgrey", -153.0, -140.4, BASE + 2.95, BASE + 3.03, -81.6, -77.5); [K.box("is_strut", x - 0.04, x + 0.04, BASE + 0.06, BASE + 2.95, -77.7, -77.62, "yY") for x in (-152.8, -146.7, -140.6)]
     pots(K, D, tower(K), rng); west_block(K); walks(K); stalls(K); north_strip(K, D); lane_fence(K, D); parked(K, D)
-    with fine(K): boards(K); lawn_things(K)
+    with fine(K): boards(K); lawn_things(K, D)
