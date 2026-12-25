@@ -40,35 +40,35 @@ def stop(id, title, subtitle, body, position, radius, camera, target, source):
 def stops():
     return [
         stop("gate", "Main gate", "Central Avenue", "Cars pass under the white canopy and people walk through the hall beside it. Behind the gate a covered walk leads all the way to the Main Building, so nobody has to cross the campus in the rain.",
-             at(4.5, 0, 176), 12, at(-13, 1.75, 187.5), at(5, 3.0, 163), NEU),
+             at(4.5, 0, 176), 12, at(9.0, 1.65, 187.0), at(-3.0, 3.6, 170.5), NEU),
         stop("rotunda", "Rotunda", "Arrival", "Every car turns around this planted island below the main entrance. Red planters and twin stairs lead up to the road in front of the Main Building.",
-             at(-10.5, 0, 48), 9, at(-15.5, 1.75, 62), at(3, 5.0, 15), NEU),
+             at(-10.5, 0, 48), 9, at(6.3, 1.65, 57.4), at(-1.6, 6.2, 28.0), NEU),
         stop("main", "Main Building", "Inaugurated May 10, 1986", "The permanent campus opened here in 1986, when the school was still New Era College. The front between the red towers holds the entrance, and two long wings run left and right of it to the end pavilions.",
              at(0, 0, 13.4), 9, at(-17, 1.75, 19.6), at(1, 8.0, 0), NEU),
         stop("courtyard", "Inner courtyard", "Main Building", "Behind the front wing, open galleries on four floors look onto three courts. No public photograph shows this side in full, so its details are an estimate.",
              on(-38, -1.25, -26), 11, on(-15, 0.5, -29.0), on(-45, 5.0, -18), None),
         stop("gym", "NEU Gymnasium", "Home of the NEU Hunters", "The university reopened its renovated gymnasium in 2023. The full-size basketball court lies on the top floor of the Main Building's west pavilion, under the black steel trusses of the hipped roof.",
-             on(-72.8, 9.45, -14.5), 9, on(-61.5, 12.6, -10.5), on(-79, 11.0, -27), FB + "one-day-after-the-neu-hunters-won-the-psl-21u-championship-two-milestone-events/368711622168033/"),
+             on(-72.8, 9.45, -21.6), 9, on(-83.1, 13.9, -27.8), on(-70.0, 10.4, -18.2), FB + "one-day-after-the-neu-hunters-won-the-psl-21u-championship-two-milestone-events/368711622168033/"),
         stop("covered-court", "NEU Covered Court", "Behind the Main Building", "An arched roof on steel trusses keeps this open court usable in every season. Classes, assemblies and sports events share it.",
              at(-80, 0, -61), 12, at(-97, 1.75, -53), at(-72, 3.2, -64), FB + "one-day-after-the-neu-hunters-won-the-psl-21u-championship-two-milestone-events/368711622168033/"),
         stop("school", "Integrated School", "Buildings A and B", "Elementary and high school moved into their own buildings on the campus in 1991. The two long blocks face each other across a lawn.",
-             at(-140, 0, -48.5), 11, at(-127, 1.75, -48.5), at(-190, 6.0, -48.5), NEU),
+             at(-190, 0, -48.0), 11, at(-209, 1.65, -47.8), at(-160, 5.6, -48.2), NEU),
         stop("field", "Open field", "North of the Integrated School", "The largest open space of the campus. Its stage serves field demonstrations and school programmes.",
              at(-172, 0, -124), 14, at(-140, 1.75, -146), at(-200, 5.0, -112), NEU),
         stop("professional", "Professional Schools Building", "Inaugurated June 17, 2014", "Law, medicine and other professional programmes are taught here. Blue end blocks and white bands make it easy to spot across the field.",
-             at(-294, 0, -118), 12, at(-306, 1.75, -100), at(-272, 10.0, -160), NEU),
+             at(-242, 0, -209), 11, at(-241.5, 1.65, -216.5), at(-257, 8.6, -188), NEU),
         stop("recreation", "Central Recreation and Fitness Center", "Opened October 2019", "This sports hall stands just west of the Lokal. New Era University reported on its opening in October 2019.",
-             at(-254, 0, 56), 12, at(-233, 1.75, 84), at(-280, 8.0, 56), FB + "2169202656512631/"),
+             at(-255, 0, 54), 9, at(-246.4, 1.65, 57.4), at(-268, 7.6, 49), FB + "2169202656512631/"),
         stop("lokal", "Lokal ng New Era University", "Iglesia ni Cristo", "The house of worship of the New Era University congregation. Slender spires rise over the gable and the side piers of its front.",
-             at(-177, 0, 76), 11, at(-166, 1.75, 88), at(-183, 6.0, 54), "https://directory.iglesianicristo.net/locales/new-era-university"),
+             at(-185.2, 0, 79.5), 9, at(-189.0, 1.65, 83.5), at(-184.5, 5.4, 66.0), "https://directory.iglesianicristo.net/locales/new-era-university"),
         stop("management", "School of Management", "Inaugurated August 2019", "Home of Business Administration, Accountancy and International Relations. The five floors end in a teal roof with bright green eaves.",
-             at(-160, 0, 154), 11, at(-131, 1.75, 171), at(-172, 8.0, 138), NEU),
+             at(-163, 0, 156.5), 11, at(-162.6, 1.65, 175.8), at(-167, 8.4, 149), NEU),
         stop("unlad", "UNLAD Trade Center", "Central Avenue", "Shops and food stalls surround a tented courtyard next to the campus. UNLAD opened the centre in August 2023.",
-             at(-99.5, 0, 154), 9, at(-99.5, 1.75, 168), at(-99.5, 2.6, 130), "https://www.facebook.com/UNLADInc/posts/a-new-chapter-delegates-have-witnessed-the-grand-opening-of-the-unlad-trade-cent/700710992101595/"),
+             at(-121, 0, 173), 11, at(-127.0, 1.65, 187.9), at(-114.5, 2.8, 172.3), "https://www.facebook.com/UNLADInc/posts/a-new-chapter-delegates-have-witnessed-the-grand-opening-of-the-unlad-trade-cent/700710992101595/"),
         stop("library", "NEU Library", "University library since 2024", "The building housed the Iglesia ni Cristo Library until it was turned over to New Era University in 2024.",
-             at(80, 0, 52), 11, at(66, 1.75, 78), at(92, 6.0, 50), FB + "fact-45-in-2024-the-building-that-once-housed-the-iglesia-ni-cristo-library-was/747001731005685/"),
+             at(79, 0, 47), 10, at(71.8, 1.75, 50), at(84, 7.5, 51), FB + "fact-45-in-2024-the-building-that-once-housed-the-iglesia-ni-cristo-library-was/747001731005685/"),
         stop("barn", "The Barn Studio", "East of the library", "The curved roof belongs to a studio on the edge of the campus, next to the radio station DZEM.",
-             at(129.5, 0, 44), 9, at(127, 1.75, 62), at(146, 4.0, 38), "https://www.openstreetmap.org/way/170831320"),
+             at(129.5, 0, 44), 9, at(127.5, 1.65, 61), at(141, 4.2, 35), "https://www.openstreetmap.org/way/170831320"),
     ]
 
 
@@ -148,12 +148,12 @@ def campus_map():
 
 
 def data(D):
-    S = stops(); gym = next(s for s in S if s["id"] == "gym"); room, view, put = hall(); S.insert(next(i for i, s in enumerate(S) if s["id"] == "main") + 1, view); x, y, z = HALL_DOOR
+    S = stops(); room, view, put = hall(); S.insert(next(i for i, s in enumerate(S) if s["id"] == "main") + 1, view); x, y, z = HALL_DOOR
     return dict(
         spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[dict(url="models/hall.glb", position=list(HALL), yaw=0)],
         interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[]), room],
-        portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym", to=dict(position=gym["position"], yaw=math.pi)),
-                 dict(position=gym["position"], radius=1.6, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),
+        portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym", to=dict(position=on(-67.3, 9.45, -9.6), yaw=-2.61)),
+                 dict(position=on(-67.3, 9.45, -7.7), radius=1.3, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),
                  dict(position=on(x, y, z + 1.3), radius=1.7, label="Enter University Hall", to=dict(position=put([0, 0, -2.6]), yaw=math.pi)),
                  dict(position=put([0, 0, -0.8]), radius=1.3, label="Back to the lobby", to=dict(position=on(x, y, z + 4.0), yaw=0.0))])
 

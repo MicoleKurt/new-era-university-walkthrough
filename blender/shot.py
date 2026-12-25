@@ -9,6 +9,7 @@ A module is blender/b_<name>.py with build(K, D). "all" means every module in th
 """
 import argparse
 import importlib
+import json
 import math
 import os
 import sys
@@ -28,6 +29,7 @@ from kit import Kit
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ORDER = ["ground", "main", "integrated", "sports", "professional", "management", "library", "lokal", "unlad", "gate", "around", "plants", "street"]
 SKY = "kloofendal_48d_partly_cloudy_puresky"
+HAZE = json.load(open(os.path.join(ROOT, "public/sky/sky.json")))["morning"]["haze"]        # light of the air near the horizon
 
 
 class Tiles:
@@ -49,7 +51,7 @@ class Data:
 
 def make(mods, slopes=False):
     """Builds modules. `slopes` adds the real relief; without it everything stands on the two flat levels of site_plan."""
-    K, D = Kit(), Data(); K.tile = Tiles()
+    K, D = Kit(), Data(); K.tile = Tiles(); K.owner = {}           # group -> module that made it
     for m in mods:
         t = time.time()
         try:
@@ -59,6 +61,7 @@ def make(mods, slopes=False):
             raise
         if not hasattr(mod, "build"): print("not ready:", m); continue
         K.group = m; before = set(K.parts); mod.build(K, D); print(f"built {m} in {time.time() - t:.1f} s", flush=True)
+        K.owner.update({g: m for g, _ in set(K.parts) - before if g != "COL"})
         for key in [k for k in K.parts if k[0] == "COL" and k not in before]:        # colliders remember their module
             V, F, U, S = K.parts.pop(key); v, f, u, s = K.parts.setdefault(("COL", m), ([], [], [], [])); n = len(v); v.extend(V); f.extend(tuple(i + n for i in q) for q in F); u.extend(U); s.extend(S)
     if slopes: import terrain; terrain.shape(K, D)
@@ -90,9 +93,30 @@ def sky(azimuth, elevation=None, strength=1.0, name=SKY, res="8k"):
     here = 90 - (u - 0.5) * -360                     # azimuth of the sun with no turn
     m = nt.nodes.new("ShaderNodeMapping"); c = nt.nodes.new("ShaderNodeTexCoord")
     m.inputs["Rotation"].default_value = (0, 0, math.radians(azimuth - here))
-    nt.links.new(c.outputs["Generated"], m.inputs[0]); nt.links.new(m.outputs[0], env.inputs[0]); nt.links.new(env.outputs[0], bg.inputs[0])
+    nt.links.new(c.outputs["Generated"], m.inputs[0]); nt.links.new(m.outputs[0], env.inputs[0])
+    # milky air above the horizon, the same curve as in src/world/sky.ts
+    up = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(c.outputs["Generated"], up.inputs[0]); r = nt.nodes.new("ShaderNodeMapRange"); r.interpolation_type = "SMOOTHSTEP"; r.inputs[1].default_value, r.inputs[2].default_value = -0.012, 0.16; nt.links.new(up.outputs[2], r.inputs[0])
+    x = nt.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; A, B = [q for q in x.inputs if q.type == "RGBA"]; A.default_value = (*HAZE, 1); nt.links.new(r.outputs[0], x.inputs[0]); nt.links.new(env.outputs[0], B); nt.links.new([q for q in x.outputs if q.type == "RGBA"][0], bg.inputs[0])
     W.cycles.sampling_method = "MANUAL"; W.cycles.sample_map_resolution = 4096
     return (v - 0.5) * 180
+
+
+def air(density=0.00085, reach=5000.0):
+    """Distance fades into the haze, by the same rule as the fog of the web page. Uses the depth pass, because blended values at
+    the edge of the sky would draw a pale line round everything."""
+    S = bpy.context.scene; S.view_layers[0].use_pass_z = True
+    g = bpy.data.node_groups.new("air", "CompositorNodeTree"); S.compositing_node_group = g; g.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); n, L = g.nodes, g.links; r = n.new("CompositorNodeRLayers"); r.scene = S
+
+    def calc(op, a, b=None):
+        q = n.new("ShaderNodeMath"); q.operation = op
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)): q.inputs[i].default_value = v
+            elif v is not None: L.new(v, q.inputs[i])
+        return q.outputs[0]
+
+    d = calc("MULTIPLY", r.outputs["Depth"], density); f = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", calc("MULTIPLY", d, d), -1.0))); f = calc("MULTIPLY", f, calc("LESS_THAN", r.outputs["Depth"], reach))
+    x = n.new("ShaderNodeMix"); x.data_type = "RGBA"; A, B = [q for q in x.inputs if q.type == "RGBA"]; L.new(f, x.inputs[0]); L.new(r.outputs["Image"], A); B.default_value = (*(0.92 * v for v in HAZE), 1)
+    o = n.new("NodeGroupOutput"); L.new([q for q in x.outputs if q.type == "RGBA"][0], o.inputs[0]); S.render.use_compositing = True; S.render.compositor_device = "CPU"
 
 
 def camera(name, x, y, z, tx, ty, tz, fov, blur=0.0):
@@ -103,7 +127,7 @@ def camera(name, x, y, z, tx, ty, tz, fov, blur=0.0):
     return c
 
 
-def engine(w, h, spp, threads=0, exposure=0.0):
+def engine(w, h, spp, threads=0, exposure=0.35):
     addon_utils.enable("cycles"); S = bpy.context.scene; S.render.engine = "CYCLES"; C = S.cycles
     C.device = "CPU"; C.samples = spp; C.use_adaptive_sampling = True; C.adaptive_threshold = 0.02 if spp >= 64 else 0.05
     C.use_denoising = True; C.denoiser = "OPENIMAGEDENOISE"; C.denoising_input_passes = "RGB_ALBEDO_NORMAL"; C.denoising_prefilter = "ACCURATE"
@@ -157,15 +181,16 @@ def scatter(D, only=("plants", "street", "people")):
             for o in group:
                 for u in list(o.users_collection):
                     if u is not c: u.objects.unlink(o)
-        for i, (x, y, z, r, s) in enumerate(rows):
+        for i, (x, y, z, r, s, *slope) in enumerate(rows):
             e = bpy.data.objects.new(f"{kind}.{i}", None); e.instance_type = "COLLECTION"; e.instance_collection = cols[i * 7919 % len(cols)]
-            e.location = (x, -z, y); e.rotation_euler = (0, 0, r); e.scale = (s, s, s); S.collection.objects.link(e)
+            e.location = (x, -z, y); e.scale = (s, s, s); S.collection.objects.link(e)
+            e.rotation_euler = (Vector((0, 0, 1)).rotation_difference(Vector((-slope[0], slope[1], 1))).to_matrix() @ Matrix.Rotation(r, 3, "Z")).to_euler() if any(slope) else (0, 0, r)
 
 
 def main():
     p = argparse.ArgumentParser(); A = p.add_argument
     A("--mods", default="all"); A("--cam", action="append", required=True); A("--size", default="960x540"); A("--spp", type=int, default=24); A("--out", default=os.path.join(ROOT, "renders/tmp"))
-    A("--ref"); A("--sun", default="152"); A("--exposure", type=float, default=0.0); A("--threads", type=int, default=int(os.environ.get("NEU_THREADS", 0))); A("--blur", type=float, default=0.0)
+    A("--ref"); A("--sun", default="152"); A("--exposure", type=float, default=0.35); A("--threads", type=int, default=int(os.environ.get("NEU_THREADS", 0))); A("--blur", type=float, default=0.0)
     A("--slopes", action="store_true", help="real relief instead of two flat levels; cameras are lifted with the ground"); A("--no-copies", action="store_true"); A("--floor", type=float, default=None, help="add a plain floor at this height"); A("--save", help="also store the scene as a .blend")
     a = p.parse_args(); t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -176,7 +201,7 @@ def main():
         K.poly("paving", [(c[3] - 150, y, c[5] - 150), (c[3] + 150, y, c[5] - 150), (c[3] + 150, y, c[5] + 150), (c[3] - 150, y, c[5] + 150)], (0, 1, 0))
     objs = emit(K)
     if not a.no_copies: scatter(D)
-    w, h = map(int, a.size.split("x")); engine(w, h, a.spp, a.threads, a.exposure); sky(float(a.sun.split()[0]))
+    w, h = map(int, a.size.split("x")); engine(w, h, a.spp, a.threads, a.exposure); sky(float(a.sun.split()[0])); air()
     tris = sum(len(q.vertices) - 2 for o in objs for q in o.data.polygons); print("triangles", tris, "scene ready in", round(time.time() - t0, 1), "s", flush=True)
     if a.save: bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a.save), compress=False)
     os.makedirs(a.out, exist_ok=True)

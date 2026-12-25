@@ -1,7 +1,10 @@
 {
- "assets": true,
- "views": [],
+ "assets": false,
+ "web": true,
  "stills": [],
  "film": [],
- "web": false
+ "views": [],
+ "light_quality": 1.0,
+ "light_scale": 0.75,
+ "asked": 1798166800
 }
