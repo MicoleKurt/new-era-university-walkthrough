@@ -19,7 +19,7 @@ from shapely.geometry import Polygon
 R = random.Random(2019)
 for _n, _f, _c, _o in (
     ("som_wall", "smooth", "#eae4d6", dict(dirt=0.3, streak=0.3)), ("som_green", "smooth", "#0f6b4a", dict(dirt=0.2, streak=0.15)), ("som_eave", "smooth", "#079d6c", dict(dirt=0.25, streak=0.2)), ("som_soffit", "smooth", "#0c5c42", dict(dirt=0.2, streak=0.0)),
-    ("som_roof", "seam", "#509aa4", dict(pitch=0.26, dirt=0.35)), ("som_ridge", "metal", "#62a3ab", dict(dirt=0.4)), ("som_groove", "smooth", "#aeaba4", dict(dirt=0.3)), ("som_mirror", "mirror", "#93b0b8", {}), ("som_mull", "metal", "#23474a", dict(dirt=0.1)),
+    ("som_roof", "seam", "#4c807f", dict(pitch=0.26, dirt=0.35)), ("som_ridge", "metal", "#5c8c8a", dict(dirt=0.4)), ("som_groove", "smooth", "#aeaba4", dict(dirt=0.3)), ("som_mirror", "mirror", "#93b0b8", {}), ("som_mull", "metal", "#23474a", dict(dirt=0.1)),
     ("som_frame", "metal", "#eceae4", dict(dirt=0.25)), ("som_glass", "glass", "#0b1114", {}), ("som_glass2", "glass", "#141f24", {}), ("som_blind", "glass", "#8a9092", {}), ("som_slab", "concrete", "#8d7a57", dict(dirt=0.9)), ("som_cream", "smooth", "#d9cda9", dict(dirt=0.4, streak=0.35)),
     ("som_floor", "tile", "#b5ada0", dict(dirt=0.4)), ("som_step", "slab", "#c3b9a8", dict(dirt=0.5)), ("som_rail", "steel", "#b4b8ba", {}), ("som_dark", "metal", "#1f2322", {}), ("som_door", "metal", "#1c4a39", {}), ("som_unit", "metal", "#d3cec3", dict(dirt=0.5)), ("som_cage", "metal", "#cbb594", dict(dirt=0.5)),
     ("som_post", "smooth", "#e4dccb", dict(dirt=0.4, streak=0.35)), ("som_bars", "metal", "#b7a68a", dict(dirt=0.4)), ("som_lantern", "light", "#efe9da", dict(power=0.30)), ("som_letter", "plastic", "#ecebf0", {}), ("som_stone", "smooth", "#cdc5bb", dict(dirt=0.3, streak=0.25)),
@@ -185,14 +185,21 @@ def porch(K, S, u):
 
 
 def end(K, west):
-    """Short sides: a strip of mirror glass between two broad green fins over a small canopy, slots of washroom windows. The east end is not
-    photographed and repeats the west one."""
+    """Short sides: a strip of glass between two broad green fins over a small canopy. The west end has slots of washroom windows; the east
+    end is blank beside the fins and has one door and a tall grille (drone picture of 22 February 2026)."""
     F = Face(K, (X0, 0, Z0), "x") if west else Face(K, (X1, 0, Z1), "X"); L = Z1 - Z0; f0, g0, g1, f1 = 7.15, 10.05, 11.95, 14.85
-    slots = [(a, a + 1.8, v, v + 0.29) for a in (3.1, 17.05) for v in (16.46, 13.06, 9.58, 6.24)]; wall_with_openings(K, F, "som_wall", 0, L, -0.25, SOFFIT, slots + [(g0 - 0.6, g1 + 0.6, 0.2, 2.75)], 0.12, "som_wall")
+    slots = [(a, a + 1.8, v, v + 0.29) for a in (3.1, 17.05) for v in (16.46, 13.06, 9.58, 6.24)] if west else []; door = (g0 - 0.6, g1 + 0.6, 0.2, 2.75) if west else (10.25, 11.75, 0.2, 2.45)
+    wall_with_openings(K, F, "som_wall", 0, L, -0.25, SOFFIT, slots + [door], 0.12, "som_wall")
     for q in slots: strip(K, F, *q, 2, R.random() < 0.45)
     for a, b in ((f0, g0), (g1, f1)): F.box("som_green", a, b, 3.9, SOFFIT, 0, 0.5, "yY")
-    curtain(K, F, g0, g1, 4.0, 17.5, 2, 12, 0.10); panes(K, F, [g0 - 0.6 + (g1 - g0 + 1.2) * i / 4 for i in range(5)], [0.2, 2.2, 2.75], -0.12, GLASS, "som_door", 0.07, 0.05)
-    p, q = F.p(f0 - 0.7, 0, 0), F.p(f1 + 0.4, 0, 1.9); x0, x1 = sorted((p[0], q[0])); z0, z1 = sorted((p[2], q[2])); inner = "X" if west else "x"; ledge(K, x0, x1, z0, z1, 3.55, 4.0, 0.14, inner); K.box("som_step", x0 + 0.1, x1, -0.1, 0.20, z0 + 1.0, z1 - 1.0, "y" + inner)
+    n = 4 if west else 2; panes(K, F, [door[0] + (door[1] - door[0]) * i / n for i in range(n + 1)], [0.2, 2.2, door[3]], -0.12, GLASS, "som_door", 0.07, 0.05)
+    if west: curtain(K, F, g0, g1, 4.0, 17.5, 2, 12, 0.10)
+    else:                               # dark windows with pale sheets at the floors, fine pale joints across the green, a grille beside the corner
+        vs = [4.0, *[q for f in range(1, 5) for q in (1.75 + 3.42 * f - 0.50, 1.75 + 3.42 * f + 0.10, 1.75 + 3.42 * f + 1.45)], 17.5]
+        panes(K, F, [g0, (g0 + g1) / 2, g1], vs, 0.10, lambda i, j: "som_frame" if j % 3 == 1 else GLASS[(i + j) % 4], "som_frame", 0.05, 0.03, 0.05)
+        for f in range(1, 5): F.quad("som_groove", f0, g0, 3.42 * f + 1.30, 3.42 * f + 1.325, 0.504); F.quad("som_groove", g1, f1, 3.42 * f + 1.30, 3.42 * f + 1.325, 0.504)
+        F.quad("som_dark", 1.0, 2.0, 1.1, 3.05, 0.004); [bar(K, F, "som_unit", 1.0, 2.0, 1.12 + 0.15 * i, 1.17 + 0.15 * i, 0.004, 0.03, "fu") for i in range(13)]
+    p, q = F.p(f0 - (0.7 if west else 1.35), 0, 0), F.p(f1 + (0.4 if west else 1.35), 0, 1.9); x0, x1 = sorted((p[0], q[0])); z0, z1 = sorted((p[2], q[2])); inner = "X" if west else "x"; ledge(K, x0, x1, z0, z1, 3.55, 4.0, 0.14, inner); K.box("som_step", x0 + 0.1, x1, -0.1, 0.20, z0 + 1.0, z1 - 1.0, "y" + inner)
     if west: cooling(K)
 
 
