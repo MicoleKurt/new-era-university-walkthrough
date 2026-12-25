@@ -125,7 +125,7 @@ def window(K, F, u0, u1, v0, v1, cols=2, rows=1, frame="alu", glass="glass", dep
     d = -depth; F.quad(glass, u0, u1, v0, v1, d)
     for i in range(cols + 1): u = u0 + (u1 - u0) * i / cols; F.box(frame, max(u0, u - bar / 2), min(u1, u + bar / 2), v0, v1, d, d + 0.045)
     for j in range(rows + 1): v = v0 + (v1 - v0) * j / rows; F.box(frame, u0, u1, max(v0, v - bar / 2), min(v1, v + bar / 2), d, d + 0.04)
-    if sill: F.box(sill, u0 - 0.08, u1 + 0.08, v0 - 0.07, v0, d, 0.07)
+    if sill: F.box(sill, u0 - 0.08, u1 + 0.08, v0 - 0.07, v0 + 0.005, d, 0.07)       # a trace above the edge of the opening, so that the two never flicker
 
 
 def wall_with_openings(K, F, mat, u0, u1, v0, v1, holes, reveal=0.12, reveal_mat=None):

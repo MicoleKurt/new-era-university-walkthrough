@@ -1,7 +1,42 @@
 {
  "assets": true,
- "views": [],
+ "web": false,
  "stills": [],
  "film": [],
- "web": false
+ "views": [],
+ "extra": [
+  {
+   "name": "try-main",
+   "run": [
+    "film.py",
+    "--shot",
+    "main",
+    "--frames",
+    "60:63"
+   ]
+  },
+  {
+   "name": "try-walk",
+   "run": [
+    "film.py",
+    "--shot",
+    "covered-walk",
+    "--frames",
+    "40:42"
+   ]
+  },
+  {
+   "name": "try-still",
+   "run": [
+    "stills.py",
+    "--stops",
+    "main,rotunda,gate",
+    "--quick",
+    "--front",
+    "--spp",
+    "64"
+   ]
+  }
+ ],
+ "asked": 1798172122
 }

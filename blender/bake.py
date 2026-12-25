@@ -177,6 +177,23 @@ def smooth(a, rects, rounds):
     return a
 
 
+def fill_hidden(light, seen, rects):
+    """Texels right behind something that touches the surface get no light at all. They take the light around them, or they would
+    show as a dark rim beside it."""
+    from scipy.ndimage import gaussian_filter
+    dark = light.max(-1) < 2e-4
+    for (x, y), (w, h) in zip(*rects):
+        at = np.s_[y + 1 : y + h - 1, x + 1 : x + w - 1]; todo = dark[at].copy()
+        if not todo.any() or todo.all(): continue
+        lit = (~todo).astype(np.float32); L, s = light[at], seen[at]; L0, s0 = L * lit[..., None], s * lit
+        for sigma in (1.5, 5, 16, 50, 200):
+            share = gaussian_filter(lit, sigma, mode="nearest"); k = todo & (share > 0.02)
+            if k.any():
+                for c in range(3): L[..., c][k] = gaussian_filter(L0[..., c], sigma, mode="nearest")[k] / share[k]
+                s[k] = gaussian_filter(s0, sigma, mode="nearest")[k] / share[k]; todo &= ~k
+            if not todo.any(): break
+
+
 def paint(j, slots, flat, side):
     """Plain colour of every texel of a map seen from above."""
     im = Image.new("F", (side, side), 0.5); d = ImageDraw.Draw(im); me = j.data; uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers["Light"].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2) * side
@@ -205,9 +222,10 @@ def joined(objs):
 CHUNKS = [f"small-{i}" for i in range(6)]          # small parts, split so that several machines can share them
 
 
-def fingerprint(objs):
-    """Changes when the shape or the surfaces of a group change, so that old light is never put on new walls."""
-    h = hashlib.md5(str(SCALE).encode())
+def fingerprint(objs, sky=[]):
+    """Changes when the sky, or the shape or the surfaces of a group change, so that old light is never put on new walls."""
+    if not sky: sky.append(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public/sky/sky.json"), "rb").read())
+    h = hashlib.md5(str(SCALE).encode() + sky[0])
     for o in objs: v, li, *_ = corners(o.data); h.update(o.name.encode()); h.update(np.round(v * 200).astype(np.int32).tobytes()); h.update(li.tobytes())
     return h.hexdigest()
 
@@ -244,22 +262,22 @@ class Baker:
         for o in self.objs:
             o.data.materials.clear()
             for m in self.real[o.name]: o.data.materials.append(m)
-        for o in self.occluders: o.hide_render = True
-        self.ready[0].hide_render = True
+        for o in self.occluders: bpy.data.objects.remove(o)            # thousands of copies would slow every export down
+        self.occluders = (); self.ready[0].hide_render = True
 
     def spp(self, n):
         return max(3, int(n * self.quality))
 
-    def passes(self, target, read):
+    def passes(self, target, read, n=40):
         """Sky light, light sent on by the surroundings, and the sun's direct share."""
         sun, bg, *_ = self.prepare(); t = time.time()
-        sun.hide_render = True; bg.inputs[1].default_value = 1; trace(target, self.spp(40), direct=True); sky = read()
-        sun.hide_render = False; trace(target, self.spp(40), indirect=True); far = read()
-        bg.inputs[1].default_value = 0; trace(target, self.spp(6), direct=True); direct = read(); bg.inputs[1].default_value = 1
+        sun.hide_render = True; bg.inputs[1].default_value = 1; trace(target, self.spp(n), direct=True); sky = read()
+        sun.hide_render = False; trace(target, self.spp(n), indirect=True); far = read()
+        bg.inputs[1].default_value = 0; trace(target, self.spp(n // 6), direct=True); direct = read(); bg.inputs[1].default_value = 1
         print(f"  traced in {time.time() - t:.0f} s", flush=True); return sky + far, direct.max(-1)
 
     def known(self, name, objs):
-        f = os.path.join(self.store, name + ".json"); return os.path.exists(f) and json.load(open(f)) == [fingerprint(objs), self.quality]
+        f = os.path.join(self.store, name + ".json"); return os.path.exists(f) and json.load(open(f)) == [fingerprint(objs), self.quality] and os.path.exists(f[:-5] + ".npz")
 
     def sign(self, name, objs):
         json.dump([fingerprint(objs), self.quality], open(os.path.join(self.store, name + ".json"), "w"))
@@ -268,8 +286,13 @@ class Baker:
     def layout(self, name):
         group, side, above = self.jobs[name]; return from_above(group, self.bounds) if above else atlas(group, side)
 
+    def light_uv(self, o):
+        uv = np.empty(len(o.data.loops) * 2, np.float32); o.data.uv_layers["Light"].data.foreach_get("uv", uv); return uv.reshape(-1, 2)
+
     def trace_map(self, name):
         group, side, above = self.jobs[name]; print("map", name, flush=True); rects = self.layout(name); _, _, toward, power = self.prepare()
+        # kept with the light, because another processor may round differently and arrive at another layout
+        np.savez_compressed(os.path.join(self.store, name + ".npz"), uv=np.concatenate([self.light_uv(o) for o in group]))
         img = bpy.data.images.new("bake_" + name, side, side, alpha=False, float_buffer=True); img.colorspace_settings.name = "Non-Color"; mats = {o.data.materials[0].name: o.data.materials[0] for o in group}
         for m in mats.values(): t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; m.node_tree.nodes.active = t
         for o in group: o.data.uv_layers.active = o.data.uv_layers["Light"]
@@ -284,7 +307,9 @@ class Baker:
             k = 0
             for o in group:
                 for c in corners(o.data)[4] @ toward: (x, y), (w, h) = rects[0][k], rects[1][k]; facing[y : y + h, x : x + w] = c; k += 1
-        seen = np.where(facing > 0.04, np.clip(direct / np.maximum(facing * power / math.pi, 1e-4), 0, 1), 0); light = smooth(light, rects, 2 if above else 3); seen = smooth(seen, rects, 1)
+        seen = np.where(facing > 0.04, np.clip(direct / np.maximum(facing * power / math.pi, 1e-4), 0, 1), 0)
+        if not above: fill_hidden(light, seen, rects)
+        light = smooth(light, rects, 2 if above else 3); seen = smooth(seen, rects, 1)
         t = time.time(); tone, flat = wear(j, img, self.spp(16), read); base = np.full((side, side), 0.5, np.float32); slots = np.empty(len(j.data.polygons), np.int32); j.data.polygons.foreach_get("material_index", slots)
         if above: base = paint(j, slots, flat, side)
         else:
@@ -301,10 +326,10 @@ class Baker:
     # -------------------------------------------------------------- vertices
     def trace_small(self, name):
         """Probe points a little inside every face, so that corners touching a wall do not turn black."""
-        group = self.chunks[name]; S = bpy.context.scene; _, _, toward, power = self.prepare(); P, N = [], []
+        group = self.chunks[name]; S = bpy.context.scene; _, _, toward, power = self.prepare(); P, N, Q = [], [], []
         for o in group:
             v, li, s, n, nn = corners(o.data); fi = np.repeat(np.arange(len(n)), n); q = v[li]; c = np.zeros((len(n), 3), np.float32); np.add.at(c, fi, q); c /= n[:, None]
-            P.append(c[fi] + (q - c[fi]) * 0.78 + nn[fi] * 0.004); N.append(nn[fi])
+            P.append(c[fi] + (q - c[fi]) * 0.78 + nn[fi] * 0.004); N.append(nn[fi]); Q.append(np.round(np.hstack([q * 50, nn[fi] * 4])).astype(np.int32))
         P, N = np.vstack(P), np.vstack(N); print(name, len(P), "corners", flush=True)
         # one tiny triangle per probe point, turned the way its face looks
         a = np.cross(N, np.where(np.abs(N[:, 2:3]) < 0.9, [[0, 0, 1.0]], [[1.0, 0, 0]])); a /= np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-9); b = np.cross(N, a); r = 0.004
@@ -315,7 +340,9 @@ class Baker:
 
         def read(): x = np.empty(len(V) * 4, np.float32); me.color_attributes["Light"].data.foreach_get("color", x); return x.reshape(-1, 3, 4).mean(1)[:, :3]
 
-        light, direct = self.passes("VERTEX_COLORS", read); face = N @ toward; seen = np.where(face > 0.04, np.clip(direct / np.maximum(face * power / math.pi, 1e-4), 0, 1), 0)
+        light, direct = self.passes("VERTEX_COLORS", read, 160); face = N @ toward; seen = np.where(face > 0.04, np.clip(direct / np.maximum(face * power / math.pi, 1e-4), 0, 1), 0)
+        # corners that meet in one point of the same surface share their light, which removes noise and seams between triangles
+        _, i = np.unique(np.vstack(Q), axis=0, return_inverse=True); i = i.ravel(); m = np.bincount(i); light = np.stack([np.bincount(i, light[:, k]) / m for k in range(3)], 1)[i]; seen = (np.bincount(i, seen) / m)[i]
         bpy.data.objects.remove(o); np.savez_compressed(os.path.join(self.store, name + ".npz"), c=(np.concatenate([encode(light), seen[:, None]], 1) * 255 + 0.5).astype(np.uint8)); self.sign(name, group)
 
     # -------------------------------------------------------------- use
@@ -332,8 +359,9 @@ class Baker:
         """Traces what is missing, then writes texture coordinates, vertex colours and public/light."""
         for name in self.all(): self.trace(name)
         self.restore(); out = os.path.join(self.root, "public/light"); shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
-        for name in self.jobs:
-            self.layout(name)
+        for name, (group, *_) in self.jobs.items():
+            uv = np.load(os.path.join(self.store, name + ".npz"))["uv"]; k = 0
+            for o in group: n = len(o.data.loops); set_uv(o.data, uv[k : k + n]); k += n
             for end in (".webp", "_sun.webp"): shutil.copy(os.path.join(self.store, name + end), out)
         for name, group in self.chunks.items():
             if not group: continue

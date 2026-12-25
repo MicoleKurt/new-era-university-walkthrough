@@ -29,7 +29,7 @@ def _ease(t):
 
 
 # The road below the retaining wall dips in front of the stairs and climbs eastwards (heights above LOW at x). Measured in four photographs.
-_DIP = ((-28, 0.0), (-12, -0.55), (9, -0.55), (12, -0.48), (17, -0.08), (23, 0.22), (32, 0.36), (45, 0.50), (62, 0.64), (75, 0.70), (90, 0.68), (112, 0.36), (132, 0.0))
+_DIP = ((-28, 0.0), (-12, -0.55), (9, -0.55), (12, -0.48), (17, -0.08), (23, 0.25), (32, 0.55), (45, 0.88), (60, 1.10), (80, 1.20), (94, 1.30), (100, 1.25), (107, 0.98), (113, 0.67), (120, 0.29), (126, 0.08), (132, 0.0))
 
 
 @lru_cache(None)
@@ -66,21 +66,21 @@ def ground(x, z):
 BUILDINGS = dict(
     # ---- the university
     main=dict(name="Main Building", eave=13.4, floors=3.5, parts=dict(
-        entrance=dict(walls=(-9.8, -10.0, 9.8, 0.0), top=18.2), front_west=dict(walls=(-63.4, -10.5, -9.8, 0.0)), front_east=dict(walls=(9.8, -10.5, 64.7, 0.0)),
-        tower_west=dict(walls=(-67.2, -5.0, -63.4, 2.0), top=16.0), tower_east=dict(walls=(64.7, -5.0, 68.4, 2.0), top=16.0),
-        pavilion_west=dict(walls=(-87.5, -36.2, -58.1, -7.0), eave=20.5, top=26.0, roof=(-89.5, -38.2, -56.1, -5.0)),
-        pavilion_east=dict(walls=(58.6, -32.8, 84.6, -7.2), eave=16.5, top=20.0, roof=(56.6, -34.8, 86.6, -5.2)),
+        entrance=dict(walls=(-9.8, -10.0, 9.8, 0.0), top=16.0), front_west=dict(walls=(-63.4, -10.5, -9.8, 0.0)), front_east=dict(walls=(9.8, -10.5, 64.7, 0.0)),
+        tower_west=dict(walls=(-67.2, -5.0, -63.4, 2.0), top=15.3), tower_east=dict(walls=(64.7, -5.0, 68.4, 2.0), top=15.3),
+        pavilion_west=dict(walls=(-87.5, -36.2, -58.1, -7.0), eave=17.3, top=21.7, roof=(-89.5, -38.2, -56.1, -5.0)),
+        pavilion_east=dict(walls=(58.6, -32.8, 84.6, -7.2), eave=17.4, top=21.2, roof=(56.6, -34.8, 86.6, -5.2)),
         annex_west=dict(walls=(-93.0, -9.0, -76.0, 1.7), top=5.0),
         back_west=dict(walls=(-63.4, -43.3, 6.4, -31.6)), back_east=dict(walls=(10.8, -40.0, 64.7, -28.7)),
-        tower_back_west=dict(walls=(-67.0, -45.3, -63.4, -38.7), top=16.5), tower_back_mid=dict(walls=(6.4, -45.0, 10.8, -36.0), top=17.0), tower_back_east=dict(walls=(64.5, -42.0, 68.8, -36.0), top=16.5),
+        tower_back_west=dict(walls=(-67.0, -45.3, -63.4, -38.7), top=15.6), tower_back_mid=dict(walls=(6.4, -45.0, 10.8, -36.0), top=15.6), tower_back_east=dict(walls=(64.5, -42.0, 68.8, -36.0), top=15.6),
         hall=dict(walls=(-11.1, -37.0, 11.6, -10.5)), cross_east=dict(walls=(22.5, -29.5, 43.4, -11.0))),
         courts=((-52.9, -31.6, -11.1, -11.7), (11.6, -28.7, 22.5, -11.7), (43.4, -28.7, 53.9, -11.7))),
     integrated_b=dict(name="Integrated School, Building B", eave=14.6, floors=4, walls=(-215.0, -91.6, -117.4, -59.2), roof=(-216.9, -93.5, -115.5, -57.3),
                       wings=((-228.6, -84.3, -215.0, -66.4), (-117.4, -84.1, -112.9, -66.4)), courts=((-201.0, -80.8, -176.3, -69.8), (-155.8, -80.8, -135.7, -69.8))),
-    integrated_a=dict(name="Integrated School, Building A", eave=14.6, floors=4, walls=(-214.6, -37.8, -116.8, -5.7), roof=(-216.5, -39.7, -114.9, -3.8),
+    integrated_a=dict(name="Integrated School, Building A", eave=18.0, floors=5, walls=(-214.6, -37.8, -116.8, -5.7), roof=(-216.5, -39.7, -114.9, -3.8),
                       wings=((-228.1, -30.8, -214.6, -12.9), (-116.8, -30.4, -112.3, -12.7)), courts=((-200.6, -27.3, -175.9, -16.3), (-155.3, -27.3, -135.2, -16.3))),
-    integrated_court=dict(name="Integrated School covered court", eave=10.0, top=14.5, walls=(-242.4, -61.4, -225.3, -35.8), roof=(-244.0, -63.0, -223.7, -34.2)),
-    integrated_stage=dict(name="Integrated School stage building", eave=11.0, top=13.0, floors=3, walls=(-130.4, -57.0, -120.8, -44.8), roof=(-131.8, -58.0, -119.5, -43.5), apron=(-134.0, -57.5, -112.0, -41.0)),
+    integrated_court=dict(name="Integrated School, west block", eave=15.2, floors=4, top=17.0, walls=(-242.4, -61.4, -225.3, -35.8), roof=(-244.0, -63.0, -223.7, -34.2)),
+    integrated_stage=dict(name="Integrated School, ramp tower", eave=14.1, top=14.9, floors=4, walls=(-130.4, -57.0, -120.8, -44.8), roof=(-131.8, -58.0, -119.5, -43.5), apron=(-134.0, -57.5, -112.0, -41.0)),
     kiosks=dict(name="Canteen kiosks", top=3.2, rows=((-161.3, 2.8, -152.5, 10.7, "red"), (-151.3, 2.8, -140.5, 10.7, "red"), (-139.5, 2.8, -128.0, 10.7, "grey"), (-125.5, 3.5, -117.0, 10.7, "red"), (-115.0, 4.0, -111.8, 10.7, "white"))),
     covered_court=dict(name="NEU Covered Court (gymnasium)", eave=8.0, top=10.6, walls=(-98.6, -72.0, -61.3, -49.8), roof=(-99.2, -72.6, -60.7, -49.2)),
     professional=dict(name="Professional Schools Building", eave=18.0, top=26.0, floors=5, centre=(-269.5, -164.0), length=86.0, width=26.0, heading=33.5),
@@ -95,7 +95,7 @@ BUILDINGS = dict(
     recreation_shed_n=dict(name="Shed north of the recreation centre", eave=4.6, top=6.2, roof=(-259.0, 32.0, -227.3, 51.4)),
     recreation_shed_s=dict(name="Green hip-roofed shed east of the recreation centre", eave=4.6, top=8.0, roof=(-259.0, 60.5, -225.3, 78.0)),
     stage=dict(name="Open field stage", top=5.0, roof=(-193.4, -110.8, -176.7, -103.7)),
-    walk_main=dict(name="Covered walk from the gate to the rotunda", top=3.3, width=5.3, line=((10.7, 151.5), (10.7, 57.0), (13.2, 52.6), (17.0, 49.0), (19.6, 44.0))),
+    walk_main=dict(name="Covered walk from the gate to the rotunda", top=3.3, width=5.3, line=((10.95, 149), (11.0, 56.3), (15.7, 54.05), (18.4, 49.75), (19.6, 44.65), (19.8, 39.5), (19.95, 34.5), (20, 31.3))),
     walk_school=dict(name="Covered walk beside the Integrated School", top=3.5, roof=(-102.4, -50.5, -98.1, 11.7)),
     walk_bridge=dict(name="Covered link between the school and the Main Building", top=4.6, roof=(-104.6, -25.5, -92.0, -19.0)),
     gate=dict(name="Main gate", canopy=(-9.0, 160.0, 7.9, 168.4), hall=(7.9, 151.9, 20.4, 171.9), east=(20.4, 150.0, 29.7, 174.0), porch=((7.9, 172.0), (17.6, 172.0), (17.6, 181.0), (13.0, 181.0)), top=5.0, base=LOW),
