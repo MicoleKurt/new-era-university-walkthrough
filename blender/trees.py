@@ -795,7 +795,7 @@ def pot(rng, plant, col="#7a4630", R=0.24, H=0.30, mat="stalk"):
 
 
 # ------------------------------------------------------------------ grass and what lies in it
-def turf(rng, W=0.5, n=620, h=(0.030, 0.085), w=0.0065, col=("#586c2c", "#8c9546"), dry=0.08, lean=0.55, shape="rhomb", weeds_=5):
+def turf(rng, W=0.5, n=620, h=(0.030, 0.085), w=0.0065, col=("#687d35", "#a0aa56"), dry=0.08, lean=0.55, shape="rhomb", weeds_=5):
     """A mat of carabao grass: short blades in tufts, some straw, a few flat weeds. Edges are ragged so that mats run into each other."""
     G = Geo(); k = max(6, n // 14); c = rng.uniform(-0.5, 0.5, (k, 2)) * W * 1.04; P = c[rng.integers(0, k, n)] + rng.normal(0, W * 0.075, (n, 2)); s = rng.normal(0, 1, (3, 2)) * 6 / W; bare = np.sin(P @ s.T + rng.random(3) * 6).sum(1); go = rng.random(n) < 0.96 - 0.25 * np.clip(bare - 0.6, 0, 1); P = P[go]; bare = bare[go]; m = len(P)
     d = unit(np.column_stack([rng.normal(0, lean, (m, 2)), np.ones(m)])); L = rng.uniform(*h, m) * (1 + 0.18 * bare); C = jitter(rng, blend(*col, np.clip(rng.normal(0.25, 0.25, m) + 0.1 * bare, 0, 1)), m, 0.15, 0.07); q = rng.random(m) < dry; C[q] = jitter(rng, lin("#b39f68"), int(q.sum()), 0.2, 0.08); d[q] = unit(d[q] * [1.6, 1.6, 0.35])
@@ -813,10 +813,10 @@ def tallgrass(rng, H=0.75, R=0.20, n=120, col=("#6b8238", "#b5b266"), dry=0.18, 
     return G
 
 
-def fallen(rng, n=9, R=0.45, L=(0.08, 0.22), twigs_=2):
+def fallen(rng, n=9, R=0.45, L=(0.07, 0.17), twigs_=2):
     """Dry leaves and twigs lying about."""
-    G = Geo(); a, q = rng.random(n) * TAU, np.sqrt(rng.random(n)) * R; P = np.column_stack([np.cos(a) * q, np.sin(a) * q, rng.uniform(0.004, 0.03, n)]); b = rng.random(n) * TAU; d = np.column_stack([np.cos(b), np.sin(b), rng.normal(0.05, 0.12, n)]); l = rng.uniform(*L, n); pal = np.array([lin(c) for c in ("#7a5230", "#9a7038", "#5d4028", "#b08a45", "#8a4a26", "#a09040")])
-    G.leaves("leaf_matt", P, d, unit(np.column_stack([rng.normal(0, 0.35, (n, 2)), np.ones(n)])), l, l * rng.uniform(0.26, 0.5, n), rng.choice(CELL["long"] + CELL["broad"], n), jitter(rng, pal[rng.integers(0, 6, n)], n, 0.18, 0.06), "lance", rng.uniform(-1.4, 0.6, n), rng.uniform(0.2, 0.8, n), 0.0)
+    G = Geo(); a, q = rng.random(n) * TAU, np.sqrt(rng.random(n)) * R; P = np.column_stack([np.cos(a) * q, np.sin(a) * q, rng.uniform(0.006, 0.018, n)]); b = rng.random(n) * TAU; d = np.column_stack([np.cos(b), np.sin(b), rng.normal(0.0, 0.05, n)]); l = rng.uniform(*L, n); pal = np.array([lin(c) for c in ("#7a5230", "#9a7038", "#5d4028", "#b08a45", "#8a4a26", "#a09040")])
+    G.leaves("leaf_matt", P, d, unit(np.column_stack([rng.normal(0, 0.16, (n, 2)), np.ones(n)])), l, l * rng.uniform(0.26, 0.5, n), rng.choice(CELL["long"] + CELL["broad"], n), np.hstack([jitter(rng, pal[rng.integers(0, 6, n)], n, 0.18, 0.06), np.full((n, 1), 0.12)]), "lance", rng.uniform(-0.35, 0.45, n), rng.uniform(0.15, 0.6, n), 0.0)
     for k in range(twigs_): p = np.append(rng.normal(0, R * 0.6, 2), 0.008); t = unit(np.append(rng.normal(0, 1, 2), 0.02)); u = p + t * rng.uniform(0.10, 0.35); G.tube("bark_grey", np.array([p, (p + u) / 2 + [0.01, -0.01, 0.01], u]), [0.004, 0.003, 0.002], 4, tile=0.2)
     return G
 

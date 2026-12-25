@@ -332,8 +332,8 @@ GLYPH = {"N": [((0, 0), (0, 1.05)), ((0, 1.05), (0.7, 0)), ((0.7, 0), (0.7, 1.05
 
 # ------------------------------------------------------------------ east side: The Barn, radio station, dormitories
 def barn(K, D):
-    """Hall with an arched roof of cream ribbed sheets; the ridge runs north to south."""
-    b = B["barn"]; groups(K, "barn"); x0, z0, x1, z1 = b["roof"]; e, r = b["eave"], b["top"] - b["eave"]; n = 12; w0, w1, a0, a1 = x0 + 0.35, x1 - 0.35, z0 + 0.3, z1 - 0.3; c = (x0 + x1) / 2; h = (x1 - x0) / 2
+    """Hall with an arched roof of cream ribbed sheets; the ridge runs north to south. Eave and top come from its shadow and from the terrace photo."""
+    b = B["barn"]; groups(K, "barn"); x0, z0, x1, z1 = b["roof"]; e, r = 5.3, 1.85; n = 12; w0, w1, a0, a1 = x0 + 0.35, x1 - 0.35, z0 + 0.3, z1 - 0.3; c = (x0 + x1) / 2; h = (x1 - x0) / 2
     y = lambda x: e + r * (1 - ((x - c) / h) ** 2)
     with Shift(K, c, 40):
         xs = np.linspace(x0, x1, n + 1)
@@ -342,8 +342,8 @@ def barn(K, D):
             W = Wall(K, 0, 0, z, f); q = [((x if s > 0 else -x), y(x) - 0.05) for x in xs[1:-1]]; u0, u1 = sorted((s * w0, s * w1)); W.poly("ar_clad_pale", [(u0, -1.6), (u1, -1.6), (u1, y(w0) - 0.05)] + sorted(q, reverse=True) + [(u0, y(w0) - 0.05)])
             for a, d in zip(xs, xs[1:]): K.poly("ar_clad_trim", [(a, y(a) - 0.12, z + s * 0.32), (d, y(d) - 0.12, z + s * 0.32), (d, y(d) + 0.1, z + s * 0.32), (a, y(a) + 0.1, z + s * 0.32)], (0, 0, s))
         for x, f, s in ((w0, "x", -1), (w1, "X", 1)):
-            L = a1 - a0; W = Wall(K, x, 0, a0 if s < 0 else a1, f); W.quad("ar_clad_pale", 0, L, 0.5, y(w0)); W.quad("ar_clad_base", 0, L, -1.6, 0.5, 0.04); slab(W, "ar_clad_trim", -0.3, L + 0.3, y(w0) - 0.14, y(w0) + 0.08, 0, 0.45, True)
-            for u in np.arange(0.1, L + 0.2, (L - 0.2) / 4): W.box("ar_clad_trim", u - 0.05, u + 0.05, 0.5, y(w0) - 0.1, 0, 0.06, "yY")
+            L = a1 - a0; W = Wall(K, x, 0, a0 if s < 0 else a1, f); W.quad("ar_clad_pale", 0, L, 2.2, y(w0)); W.quad("ar_clad_low", 0, L, -1.6, 2.2, 0.0); slab(W, "ar_clad_trim", 0, L, 2.14, 2.24, 0, 0.07); slab(W, "ar_clad_trim", -0.3, L + 0.3, y(w0) - 0.14, y(w0) + 0.08, 0, 0.45, True)
+            for u in np.arange(0.1, L + 0.2, (L - 0.2) / 4): W.box("ar_clad_trim", u - 0.05, u + 0.05, -1.6, y(w0) - 0.1, 0, 0.06, "yY")
             g = K.group; fine(K); [parts.downspout(K, x + s * 0.16, a0 + q * L, -0.6, y(w0) - 0.1, 0.06, "ar_clad_trim") for q in (0.02, 0.5, 0.98)]; K.group = g
         W = Wall(K, w0, 0, a1, "Z"); W.quad("ar_door_dark", 8.0, 11.0, -0.2, 2.4, 0.04); W = Wall(K, w1, 0, a0, "z"); W.quad("ar_clad_trim", 13.4, 16.2, -1.4, 2.0, 0.04); pane(K, W, 2.0, 4.0, 1.0, 2.0, 2, 1, "ar_glass_grey", d=0.03)
         K.box("ar_white_old", 143.0, 151.0, -1.6, 3.2, z1, z1 + 2.6, "yz", "ar_roof_cream")
@@ -585,7 +585,7 @@ def ministry_wall_south(K, D):
 for _n, _f, _c, _o in (
     ("ar_shed_cream", "seam", "#cdc3b6", dict(pitch=0.4, dirt=0.7)), ("ar_roof_cream", "seam", "#d8d0ba", dict(pitch=0.35, dirt=0.7)), ("ar_roof_mauve", "seam", "#a59d9e", dict(pitch=0.6, dirt=0.5)), ("ar_roof_shed", "seam", "#8e9294", dict(pitch=0.3, dirt=0.9)), ("ar_roof_zinc", "seam", "#b9b7ae", dict(pitch=0.25, dirt=1.0, rust=0.12)), ("ar_sky", "plastic", "#c4c8c0", {}),
     ("ar_roof_brown", "seam", "#5c4a42", dict(pitch=0.45)), ("ar_roof_brick", "seam", "#876150", dict(pitch=0.4, dirt=0.6)), ("ar_roof_red", "seam", "#8f3f39", dict(pitch=0.4, dirt=0.6)), ("ar_roof_slate", "seam", "#55656f", dict(pitch=0.4, dirt=0.7)), ("ar_roof_blue", "seam", "#4d7ea6", dict(pitch=0.4, dirt=0.6)), ("ar_roof_green", "seam", "#4c7a5c", dict(pitch=0.45, dirt=0.7)), ("ar_roof_sky", "seam", "#7ba3bd", dict(pitch=0.45, dirt=0.5)),
-    ("ar_clad", "seam", "#b9c0c8", dict(pitch=0.9, dirt=0.5)), ("ar_clad_pale", "seam", "#ccd5d8", dict(pitch=0.35, dirt=0.45)), ("ar_clad_old", "seam", "#9ba0a0", dict(pitch=0.25, dirt=0.9, rust=0.1)), ("ar_clad_base", "stucco", "#a6a8a8", dict(dirt=0.9, streak=0.7)), ("ar_clad_trim", "metal", "#c3c8cd", {}), ("ar_shutter", "shutter", "#a9adb0", dict(dirt=0.7)),
+    ("ar_clad", "seam", "#b9c0c8", dict(pitch=0.9, dirt=0.5)), ("ar_clad_pale", "seam", "#ccd6db", dict(pitch=1.5, dirt=0.4)), ("ar_clad_low", "smooth", "#cbd4d8", dict(dirt=0.7, streak=0.6)), ("ar_clad_old", "seam", "#9ba0a0", dict(pitch=0.25, dirt=0.9, rust=0.1)), ("ar_clad_base", "stucco", "#a6a8a8", dict(dirt=0.9, streak=0.7)), ("ar_clad_trim", "metal", "#c3c8cd", {}), ("ar_shutter", "shutter", "#a9adb0", dict(dirt=0.7)),
     ("ar_tank", "steel", "#c4c8cb", {}), ("ar_tank_paint", "metal", "#ccd1d6", dict(dirt=0.7)), ("ar_letter_blue", "metal", "#2f5f8f", {}), ("ar_door_dark", "wood", "#4c3a30", {}), ("ar_cream", "stucco", "#dccb9c", dict(dirt=0.6, streak=0.7)), ("ar_apricot", "stucco", "#e0ab5c", dict(dirt=0.5, streak=0.5)), ("ar_peach", "stucco", "#e3cbb4", dict(dirt=0.5, streak=0.6)), ("ar_sky_blue", "stucco", "#6fb0dd", dict(dirt=0.45, streak=0.5)), ("ar_navy", "glass", "#1b2f63", {}),
     ("ar_ivory", "stucco", "#dcd3bd", dict(dirt=0.8, streak=0.9)), ("ar_pale_blue", "stucco", "#a5bdd6", dict(dirt=0.7, streak=0.7)), ("ar_rose", "stucco", "#d9a9a0", dict(dirt=0.7, streak=0.7)), ("ar_rose_white", "stucco", "#ddd0cd", dict(dirt=0.6, streak=0.6)), ("ar_sky_dark", "metal", "#2d4c5e", {}), ("ar_sign_white", "smooth", "#e9e6df", {}),
     ("ar_panel", "smooth", "#6f747b", {}), ("ar_panel_light", "smooth", "#b3b5b8", {}), ("ar_wall_drab", "stucco", "#aaa395", dict(dirt=0.9, streak=0.9)), ("ar_brick", "tilebrick", "#b9774f", {}), ("ar_leaf", "lawn", "#4e6b30", {}),

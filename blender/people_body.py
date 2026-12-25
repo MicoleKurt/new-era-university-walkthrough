@@ -183,10 +183,10 @@ class Person:
         for _ in range(8): x = x + w * (A @ x - x) * .60; x = x - w * (A @ x - x) * .55
         for _ in range(6): x = x + w * (A @ x - x) * .5
         # front of the chest: a low polynomial in breadth and height, blended in towards the sides, the collarbones and the waist
-        sh, wz = s.rig.bn["upperarm01.L"][0], s.rig.bn["spine03"][0][2]; X, Y, Z = x.T; ax = abs(sh[0]); z0, z1 = wz + .02, sh[2] + .005; mid = s.rig.bn["spine02"][0][1]; k = body & (Y < mid - .015) & (np.abs(X) < ax * .80) & (Z > z0 - .05) & (Z < z1 + .03) & (w[:, 0] > .5)
-        B = lambda X, Z: np.stack([(X / ax) ** i * ((Z - z0) / (z1 - z0)) ** j for i in (0, 2, 4) for j in range(4)], 1); c = np.linalg.lstsq(B(X[k], Z[k]), Y[k], rcond=None)[0]; m = body & (Y < mid) & (w[:, 0] > .3); t = lambda a, b, q: np.clip((q - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((q - a) / (b - a), 0, 1)); g = np.where(m, t(ax * .86, ax * .62, np.abs(X)) * t(z0 - .05, z0 + .02, Z) * t(z1 + .04, z1 - .01, Z) * t(mid, mid - .03, Y), 0); Y = Y * (1 - g) + (B(np.clip(X, -ax, ax), Z) @ c) * g; x[:, 1] = np.where(m, Y, x[:, 1])
-        for _ in range(10): x = x + w * (A @ x - x) * .5
-        return x
+        sh, wz = s.rig.bn["upperarm01.L"][0], s.rig.bn["spine03"][0][2]; X, Y, Z = x.T; ax = abs(sh[0]); z0, z1 = wz + .02, sh[2] + .005; mid = s.rig.bn["spine02"][0][1]; k = body & (Y < mid - .015) & (np.abs(X) < ax * .72) & (Z > z0 - .05) & (Z < z1 + .03) & (w[:, 0] > .5)
+        B = lambda X, Z: np.stack([((Z - z0) / (z1 - z0)) ** j for j in range(4)] + [(X / ax) ** 2, (X / ax) ** 4], 1); c = np.linalg.lstsq(B(X[k], Z[k]), Y[k], rcond=None)[0]; m = body & (Y < mid) & (w[:, 0] > .3); t = lambda a, b, q: np.clip((q - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((q - a) / (b - a), 0, 1)); g = np.where(m, t(ax * .97, ax * .74, np.abs(X)) * t(z0 - .05, z0 + .02, Z) * t(z1 + .04, z1 - .01, Z) * t(mid, mid - .03, Y), 0); Y = Y * (1 - g) + (B(np.clip(X, -ax, ax), Z) @ c) * g; x[:, 1] = np.where(m, Y, x[:, 1])
+        for _ in range(12): x = x + w * (A @ x - x) * .5
+        nrm = np.zeros((n, 3)); f = s.q; np.add.at(nrm, f.ravel(), np.repeat(np.cross(x[f[:, 2]] - x[f[:, 0]], x[f[:, 3]] - x[f[:, 1]]), 4, 0)); return x + nrm / (np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12) * w * .006          # smoothing shrinks a form, this gives the girth back
 
     def dummy(s):
         """The same form refined for cloth to lie on, without fingers and toes: matrix from the base vertices, and triangles."""

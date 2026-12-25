@@ -5,6 +5,7 @@ walls     4 x 8 tiles, 6.4 x 3.2 m each (one storey): hollow block, cement, pain
 openings  8 x 8 tiles: windows, doors, shutters, shop signs, small plain colours
 One sheet serves every house, so the browser needs few materials. SIZE is the edge of a sheet in pixels.
 """
+import hashlib
 import math
 import os
 
@@ -41,6 +42,27 @@ def _mix(a, b, m): return a * (1 - m[..., None]) + b * m[..., None]
 def _step(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
 
+def _runs(w, h, px, r, n, starts, length, width=(0.006, 0.022)):
+    """Thin traces of running water: n lines that start at one of `starts` (metres from the top), fade downwards and differ in strength."""
+    m = np.zeros((h, w), np.float32)
+    for _ in range(n):
+        s = max(0.55, r.uniform(*width) * px / 2); x = r.uniform(0, w); y0 = int(starts[r.integers(len(starts))] * px + r.uniform(0, 0.03) * px); L = min(3.0 * length, r.exponential(length) + 0.08) * px; y = np.arange(y0, min(h, int(y0 + L)))
+        if not len(y): continue
+        c = np.arange(int(x - 3 * s), int(x + 3 * s) + 2); t = (y - y0) / L; a = r.uniform(0.15, 1.0) ** 1.4 * (1 - t) ** 1.2 * np.minimum(1, (y - y0 + 1) / (0.02 * px + 1)) * (0.8 + 0.2 * np.sin(y / px * r.uniform(9, 30) + r.uniform(0, 6))); q = a[:, None] * np.exp(-0.5 * ((c - x) / s) ** 2)[None]; ci = c % w; m[y[:, None], ci[None]] = np.maximum(m[y[:, None], ci[None]], q)
+    return m
+
+
+def _cracks(w, h, px, r, n):
+    """Hairline cracks: broken lines a pixel wide that wander and sometimes fork."""
+    im = Image.new("L", (w, h), 0); d = ImageDraw.Draw(im); todo = [(r.uniform(0, w), r.uniform(0, h), r.uniform(0, 6.28), r.uniform(0.4, 1.7) * px, 150) for _ in range(n)]
+    while todo:
+        x, y, a, L, v = todo.pop()
+        while L > 0:
+            s = r.uniform(0.02, 0.07) * px; a += r.normal(0, 0.45); u, b = x + s * math.cos(a), y + s * math.sin(a); d.line([(x, y), (u, b)], fill=int(v * r.uniform(0.6, 1)), width=1); x, y, L = u, b, L - s
+            if r.random() < 0.05 and v > 80: todo.append((x, y, a + r.choice([-1, 1]) * r.uniform(0.5, 1.2), L * 0.5, int(v * 0.7)))
+    return np.asarray(im.filter(ImageFilter.GaussianBlur(0.5)), np.float32) / 255
+
+
 # ------------------------------------------------------------------ roofs
 RUST = ("#6b3d25", "#8a5232", "#4d2f22", "#7a4a34")
 ZINC = ("#918f88", "#827f79", "#a09d95", "#75726c")
@@ -67,9 +89,8 @@ def _roof(n, k, s):
                 a[max(0, y1 - 3) : y1, i * w : (i + 1) * w] *= 0.45; a[y1 : min(n, y1 + 2), i * w : (i + 1) * w] *= 1.12          # lap joint
             a[:, max(0, i * w - 1) : i * w + 2] *= 0.72
         a *= tone[..., None]; ribs = 6.4 / 0.0762; wave = np.sin(2 * math.pi * ribs / 1.0 * xx) if n >= 512 else 0; a *= (1 + 0.13 * wave)[..., None] if n >= 512 else 1
-        run = _noise(n, 40, 420 + k, 20); run = np.asarray(Image.fromarray((_noise(n, 60, 440 + k) * 255).astype(np.uint8)).resize((n, max(4, n // 24)), Image.BOX).resize((n, n), Image.BICUBIC), np.float32) / 255
-        a = _mix(a, rgb("#3a332c") * 1.0, 0.55 * s["streak"] * _step(run, 0.5, 0.66) * _step(big + 0.15, 0.35, 0.65))
-        m = _step(big * 0.45 + run * 0.35 + fine * 0.2 + rust, 0.72 - 0.36 * s["rust"], 0.80 - 0.28 * s["rust"]); a = _mix(a, _mix(np.ones_like(a) * rgb("#5a3220"), rgb("#8e5531") * 1.0, _step(mid, 0.35, 0.65)), m * min(1, 0.35 + s["rust"] * 0.65))
+        run = _runs(n, n, px, r, 420, np.arange(0, 6.2, 0.75), 0.8, (0.008, 0.035)); a = _mix(a, rgb("#3a332c") * 1.0, 0.42 * s["streak"] * run * (0.5 + big)); a = _mix(a, rgb("#4a443b") * 1.0, 0.30 * s["streak"] * _step(mid * 0.5 + big * 0.5, 0.5, 0.66))
+        m = _step(big * 0.52 + mid * 0.2 + fine * 0.28 + rust + 0.10 * run, 0.76 - 0.36 * s["rust"], 0.86 - 0.28 * s["rust"]); a = _mix(a, _mix(np.ones_like(a) * rgb("#5a3220"), rgb("#8e5531") * 1.0, _step(mid, 0.35, 0.65)), m * min(1, 0.35 + s["rust"] * 0.65)); a = _mix(a, rgb("#6e412a") * 1.0, 0.5 * s["rust"] * _runs(n, n, px, r, 260, np.arange(0.35, 6.2, 0.75), 0.35, (0.006, 0.02)))
         for i in range(8):                                                                                                  # nail rows
             for y in np.arange(0.35, 6.4, 0.75): q = int(y * px); a[q : q + 2, int((i + 0.12) * w) :: max(3, int(0.23 * px))][:, :1] *= 0.5
         a *= (0.9 + 0.2 * mid)[..., None]
@@ -93,7 +114,7 @@ WALLS = [("block", "#96938b"), ("block", "#85827a"), ("block", "#a39e94"), ("cem
 def _wall(w, h, k, kind, c):
     r = np.random.default_rng(700 + k); n = w; px = w / 6.4; yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); y01 = yy / h
     big, mid, fine = (_noise(n, b, s + k)[:h] for b, s in ((4, 700), (14, 760), (60, 820)))
-    run = np.asarray(Image.fromarray((_noise(n, 70, 900 + k) * 255).astype(np.uint8)).resize((n, max(4, n // 30)), Image.BOX).resize((n, n), Image.BICUBIC), np.float32)[:h] / 255
+    sill = r.uniform(0.60, 0.70) * 3.2; run = _runs(w, h, px, r, 150, (0, 0, 0, 0.02, sill, sill + 0.12), 0.55)
     if kind == "zinc": a = _roof(n, 40 + k, dict(ROOFS[c], rust=min(1, ROOFS[c]["rust"] + 0.15)))[:h].copy(); return a * (0.82 + 0.25 * (1 - y01))[..., None]
     base = rgb(c) if isinstance(c, str) else rgb("#999999"); a = np.ones((h, w, 3), np.float32) * base
     if kind in ("block", "half"):
@@ -110,10 +131,15 @@ def _wall(w, h, k, kind, c):
         for x in np.arange(0, 6.4, 0.92): q = int(x * px); a[:, q : q + max(1, int(0.03 * px))] *= 0.5
         for y in (1.05, 2.2): q = int(y * px); a[q : q + max(1, int(0.03 * px))] *= 0.55
     elif kind == "plank": q = (yy // (0.18 * px)).astype(int); a *= np.random.default_rng(5).uniform(0.75, 1.2, 99)[q % 99][..., None]; a[(yy % (0.18 * px)) < 2] *= 0.45; a *= (0.8 + 0.4 * fine)[..., None]
-    else:
-        a *= (0.94 + 0.12 * big)[..., None] * (0.96 + 0.08 * fine)[..., None]; peel = _step(mid * 0.6 + big * 0.4, 0.60, 0.63) * (0.9 if k % 3 == 0 else 0.45); a = _mix(a, rgb("#a19c91") * (0.9 + 0.2 * fine[..., None]), peel)
-    a = _mix(a, rgb("#4e473c") * 1.0, 0.55 * _step(run, 0.5, 0.68) * _step(1.15 - y01, 0.2, 1.0) * (0.5 + big)); a = _mix(a, rgb("#5b5343") * 1.0, 0.6 * _step(y01 + 0.3 * (mid - 0.5), 0.80, 1.0)); a = _mix(a, rgb("#3f3a31") * 1.0, 0.5 * _step(0.10 - y01 + 0.12 * (mid - 0.5), 0.0, 0.08))
-    return a
+    else:                                                                 # paint on plaster: chalky, repaired, with hairline cracks
+        a *= (0.975 + 0.05 * big)[..., None]; grey = float(base @ np.array([0.3, 0.59, 0.11])); pale = base * 0.55 + (0.35 * grey + 0.12); a = _mix(a, pale * np.ones_like(a), 0.45 * _step(big * 0.7 + fine * 0.3, 0.42, 0.68)); a *= (_scan("plastered_wall", n)[:h].mean(2) ** 0.5)[..., None] * (0.97 + 0.06 * fine)[..., None]
+        for _ in range(r.integers(1, 4)):                                 # patches of new plaster, some painted over
+            cx, cy, sx, sy = r.uniform(0.05, 0.95) * w, r.uniform(0.15, 0.9) * h, r.uniform(0.15, 0.55) * px, r.uniform(0.12, 0.4) * px; dx, dy = np.abs(xx - cx + 0.12 * (yy - cy)) / sx, np.abs(yy - cy) / sy; q = 0.72 * np.maximum(dx, dy) + 0.28 * np.hypot(dx, dy) + 1.5 * (mid - 0.5) + 0.7 * (fine - 0.5); tone = rgb("#a9a397") if r.random() < 0.55 else base * r.uniform(0.86, 1.08); a = _mix(a, tone * (0.93 + 0.14 * fine[..., None]), 0.62 * _step(1.12 - q, 0.03, 0.2))
+        flake = _step(fine * 0.6 + mid * 0.4 + 0.22 * _step(y01, 0.55, 1.0), 0.735, 0.77); a = _mix(a, rgb("#a19c90") * (0.9 + 0.2 * fine[..., None]), 0.8 * flake)
+    a = _mix(a, rgb("#37332a") * 1.0, 0.55 * _cracks(w, h, px, r, 3 if kind in ("block", "board", "plank") else 6))
+    a = _mix(a, rgb("#514b3f") * 1.0, (0.50 if kind == "paint" else 0.42) * run); wet = _noise(n, 26, 960 + k)[:h]; edge = 0.89 + 0.11 * (wet - 0.5) + 0.05 * (fine - 0.5)
+    a = _mix(a, rgb("#e2ddd0") * 1.0, 0.10 * np.exp(-((y01 - edge + 0.012) / 0.012) ** 2) * (kind == "paint")); a = _mix(a, rgb("#4f493b") * 1.0, 0.62 * _step(y01, edge, edge + 0.07)); a = _mix(a, rgb("#454f36") * 1.0, 0.35 * _step(y01, 0.95, 1.0) * _step(mid, 0.45, 0.6))
+    a = _mix(a, rgb("#3f3a31") * 1.0, 0.35 * _step(0.045 - y01 + 0.05 * (fine - 0.5), 0.0, 0.045)); return a
 
 
 # ------------------------------------------------------------------ openings
@@ -163,7 +189,7 @@ def _opening(n, k):
 
 def sheets():
     """Paths of the three sheets, painted once and kept beside the scans."""
-    folder = os.path.join(assets.DIR, "around"); os.makedirs(folder, exist_ok=True); out = {}; stamp = str(int(os.path.getmtime(__file__)))
+    folder = os.path.join(assets.DIR, "around"); os.makedirs(folder, exist_ok=True); out = {}; stamp = hashlib.md5(open(__file__, "rb").read()).hexdigest()[:8]
     for name, cols, rows, fn in (("roofs", 4, 4, lambda w, h, k: _dust(_roof(w, k, ROOFS[k]), 0.74, 0.14)), ("walls", 4, 8, lambda w, h, k: _dust(_wall(w, h, k, *WALLS[k]), 0.80, 0.12)), ("openings", 8, 8, lambda w, h, k: _dust(_opening(w, k), 0.88, 0.05))):
         path = os.path.join(folder, f"{name}_{SIZE}_{stamp}.png")
         if not os.path.exists(path):
@@ -174,6 +200,12 @@ def sheets():
                 if f.startswith(f"{name}_{SIZE}_") and f != os.path.basename(path) and f.endswith(".png"): os.remove(os.path.join(folder, f))
         out[name] = path
     return out
+
+
+def spot(sheet, k, q):
+    """Sheet coordinates of points given as fractions of tile k, 0..1 along and up."""
+    cols, rows = {"roofs": (4, 4), "walls": (4, 8), "openings": (8, 8)}[sheet]; m = 0.006; i, j = k % cols, k // cols
+    return [((i + m + float(a) * (1 - 2 * m)) / cols, 1 - (j + 1 - m - float(b) * (1 - 2 * m)) / rows) for a, b in q]
 
 
 def uv(sheet, k, a=0.0, b=1.0, c=0.0, d=1.0):

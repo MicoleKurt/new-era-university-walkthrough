@@ -388,7 +388,7 @@ class Dressed:
             if w: s.C.pin(np.unique(np.concatenate(w)) + g["o"], s.rest, s.T, .0035)
         if s.hair: s.hair["pin"](s)
         t = time.time(); fold = next((n for n, g in s.g.items() if g["kind"] == "skirt"), None)          # until the seams have closed, only the pleats keep apart
-        for f in range(50): s.C.frame(s.rest, s.rest, s.T, sub=sub, g=(0, 0, -9.81 * min(1, f / 15)), damp=.990, selfc=bool(fold) or f > 10, only=fold if f <= 10 else None)
+        for f in range(int(os.environ.get("NEU_SEW", 50))): s.C.frame(s.rest, s.rest, s.T, sub=sub, g=(0, 0, -9.81 * min(1, f / 15)), damp=.990, selfc=bool(fold) or f > 10, only=fold if f <= 10 else None)
         s.say("sewn", t); s.prev = s.rest; s.vert = p.v; s.G = p.rig.fk({}); s.state = (s.C.x.copy(), s.C.v.copy())
 
     def body(s, v, G):

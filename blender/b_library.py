@@ -8,6 +8,7 @@ import math
 import random
 
 import look
+import numpy as np
 import site_plan as P
 from b_management import fitted
 from b_professional import bar, panes
@@ -86,32 +87,44 @@ def mass(K, F, L, foot, top, left, ground, slots=()):
         s = b
 
 
-def bay(K, F, u0, u1, ground, cu, lower=True, hide=(0.0, 0.0)):
-    """Between two columns: glass over a ledge over glass, on a plane set back behind the face. `hide` trims the ends that lie behind a mass."""
-    d = -RECESS; a, b = u0 + hide[0], u1 - hide[1]; v0, v1 = UPPER; e = 0.32; n = max(2, round((b - a - 2 * e) / 1.12))
-    F.quad("lib_beige", a, b, LEDGE[1] - 0.02, v0, d); F.quad("lib_beige", a, b, v1, SOFFIT, d); [F.quad("lib_panel", p, q, v0, v1, d) for p, q in ((a, a + e), (b - e, b))]
-    panes(K, F, [a + e + (b - a - 2 * e) * i / n for i in range(n + 1)], [v0, (v0 + v1) / 2, v1], d + 0.03, "lib_mirror", "lib_frame", 0.03, 0.02, 0.05, 0.004)
-    F.quad("lib_beige", a, b, HEAD, LEDGE[0] + 0.02, d)
-    if not lower: return
-    [F.quad("lib_panel", p, q, SILL, HEAD, d) for p, q in ((a, a + e), (b - e, b))]; F.quad("lib_panel", a, b, -0.25, SILL, d)
-    panes(K, F, [a + e + (b - a - 2 * e) * i / n for i in range(n + 1)], [SILL, HEAD], d + 0.03, ["lib_glass", "lib_glass2"], "lib_frame", 0.04, 0.02, 0.05, 0.004)
+def bay(K, F, u0, u1, ground, hide=(0.0, 0.0), floors=(True, True), v=(SILL, HEAD)):
+    """Between two columns: glass over a ledge over glass, on a plane set back behind the face and as wide as the bay, so that the columns
+    show again in the panes. `hide` trims the ends that lie behind a leaning mass, `floors` tells which storeys have a window."""
+    d = -RECESS; a, b = u0 + hide[0], u1 - hide[1]; v0, v1 = UPPER; n = max(2, round((b - a) / 1.12)); us = [a + (b - a) * i / n for i in range(n + 1)]
+    if floors[1]:
+        F.quad("lib_beige", a, b, LEDGE[1] - 0.02, v0, d); F.quad("lib_beige", a, b, v1, SOFFIT, d); bar(K, F, "lib_dark", a, b, v1 - 0.01, v1 + 0.07, d, d + 0.05, "fd")
+        panes(K, F, us, [v0, (v0 + v1) / 2, v1], d + 0.03, "lib_mirror", "lib_frame", 0.03, 0.02, 0.05, 0.004)
+    else: F.quad("lib_panel", a, b, LEDGE[1] - 0.02, SOFFIT, d)
+    if floors[0] is None: F.quad("lib_beige", a, b, HEAD, LEDGE[0] + 0.02, d); return               # the entrance fills the rest
+    if floors[0]:
+        F.quad("lib_beige", a, b, v[1], LEDGE[0] + 0.02, d); F.quad("lib_panel", a, b, -0.25, v[0], d); bar(K, F, "lib_dark", a, b, v[1] - 0.01, v[1] + 0.07, d, d + 0.05, "fd")
+        panes(K, F, us, [v[0], v[1]], d + 0.03, ["lib_glass", "lib_glass2"], "lib_frame", 0.04, 0.02, 0.05, 0.004)
+    else: F.quad("lib_panel", a, b, -0.25, LEDGE[0] + 0.02, d)
     g0, g1 = ground(a), ground(b); K.poly("lib_plinth", [F.p(a, g0 - 0.3, d + 0.015), F.p(b, g1 - 0.3, d + 0.015), F.p(b, g1 + 0.37, d + 0.015), F.p(a, g0 + 0.37, d + 0.015)], (F.n[0], 0, F.n[1]))
 
 
-def side(K, F, L, foot, top, columns, w, ground, slots=(), entrance=None):
-    """One elevation: two masses, columns, bays, ledge, soffit, navy band and parapet."""
-    K.group = "library"; mass(K, F, L, foot, top, True, ground, slots); mass(K, F, L, foot, top, False, ground); e = foot + (top - foot) * UPPER[1] / SOFFIT - 0.05
-    ends = [top] + [c for u in columns for c in (u - w / 2, u + w / 2)] + [L - top]
-    for i in range(0, len(ends), 2): bay(K, F, ends[i], ends[i + 1], ground, None, entrance != i // 2, (e - top if i == 0 else 0, e - top if i == len(ends) - 2 else 0))
-    for u in columns:
-        bar(K, F, "lib_panel", u - w / 2, u + w / 2, -0.25, SOFFIT, -RECESS, -FRONT, "flr"); g = ground(u); bar(K, F, "lib_plinth", u - w / 2 - 0.012, u + w / 2 + 0.012, -0.3, g + 0.37, -RECESS, -FRONT + 0.012, "flru"); a, b = F.p(u - w / 2, 0, -RECESS), F.p(u + w / 2, 3, -FRONT); col(K, a[0], b[0], 0, 4, a[2], b[2])
-    s0 = lambda v: foot + (top - foot) * v / SOFFIT; runs = [(s0(LEDGE[0]), L - s0(LEDGE[0]))] if entrance is None else [(s0(LEDGE[0]), columns[entrance - 1] - w / 2), (columns[entrance] + w / 2, L - s0(LEDGE[0]))]
-    for a, b in runs: bar(K, F, "lib_navy", a, b, *LEDGE, -RECESS, -0.05, "fud")
-    K.poly("lib_soffit", [F.p(top, SOFFIT, -RECESS), F.p(L - top, SOFFIT, -RECESS), F.p(L - top, SOFFIT, 0), F.p(top, SOFFIT, 0)], (0, -1, 0))
+def side(K, F, L, foot, top, columns, w, ground, slots=(), entrance=None, masses=(True, True), blank=(), v=(SILL, HEAD)):
+    """One elevation: a leaning mass or a plain pier at each end, columns, bays, ledge, soffit, navy band and parapet. `entrance` is the bay
+    with the doors, `blank` maps bays to the storeys that have a window (lower, upper)."""
+    K.group = "library"; P1 = 1.10; e = foot + (top - foot) * UPPER[1] / SOFFIT - 0.05 - top; s0 = lambda y: foot + (top - foot) * y / SOFFIT
+    for left, there in ((True, masses[0]), (False, masses[1])):
+        if there: mass(K, F, L, foot, top, left, ground, slots if left else ())
+    piers = [(u - w / 2, u + w / 2, "flr") for u in columns] + ([] if masses[0] else [(FRONT, P1, "fr")]) + ([] if masses[1] else [(L - P1, L - FRONT, "fl")])
+    ends = [top if masses[0] else P1] + [c for u in columns for c in (u - w / 2, u + w / 2)] + [L - top if masses[1] else L - P1]; m = len(ends) - 2
+    for i in range(0, len(ends), 2): bay(K, F, ends[i], ends[i + 1], ground, (e if i == 0 and masses[0] else 0, e if i == m and masses[1] else 0), (None, True) if entrance == i // 2 else dict(blank).get(i // 2, (True, True)), v)
+    for a, b, q in piers:
+        bar(K, F, "lib_panel", a, b, -0.25, SOFFIT, -RECESS, -FRONT, q); g = ground((a + b) / 2); bar(K, F, "lib_plinth", a - (0.012 if "l" in q else 0), b + (0.012 if "r" in q else 0), -0.3, g + 0.37, -RECESS, -FRONT + 0.012, q + "u"); c, d = F.p(a, 0, -RECESS), F.p(b, 3, -FRONT); col(K, c[0], d[0], 0, 6, c[2], d[2])
+    l0, l1 = s0(LEDGE[0]) if masses[0] else 0.05, L - s0(LEDGE[0]) if masses[1] else L - 0.05
+    for a, b in ([(l0, l1)] if entrance is None else [(l0, columns[entrance - 1] - w / 2), (columns[entrance] + w / 2, l1)]): bar(K, F, "lib_navy", a, b, *LEDGE, -RECESS, -0.05, "fud")
+    a, b = top if masses[0] else 0, L - top if masses[1] else L; a1, b1 = a if masses[0] else RECESS, b if masses[1] else L - RECESS
+    K.poly("lib_soffit", [F.p(a1, SOFFIT, -RECESS), F.p(b1, SOFFIT, -RECESS), F.p(b, SOFFIT, 0), F.p(a, SOFFIT, 0)], (0, -1, 0))
     K.poly("lib_soffit", [F.p(0, SOFFIT, 0), F.p(L, SOFFIT, 0), F.p(L + OUT, BAND[0], OUT), F.p(-OUT, BAND[0], OUT)], (0, -1, 0)); F.quad("lib_navy", -OUT, L + OUT, *BAND, OUT); K.poly("lib_navy", [F.p(0, BAND[1], 0), F.p(L, BAND[1], 0), F.p(L + OUT, BAND[1], OUT), F.p(-OUT, BAND[1], OUT)], (0, 1, 0))
     F.quad("lib_panel", 0, L, BAND[1], TOP, 0); t = 0.25; K.poly("lib_panel", [F.p(0, TOP, 0), F.p(L, TOP, 0), F.p(L - t, TOP, -t), F.p(t, TOP, -t)], (0, 1, 0)); K.poly("lib_teal", [F.p(t, 12.1, -t), F.p(L - t, 12.1, -t), F.p(L - t, TOP, -t), F.p(t, TOP, -t)], (-F.n[0], 0, -F.n[1]))
     K.group = "library_d"; joints(K, F, Polygon([(0, BAND[1]), (L, BAND[1]), (L, TOP), (0, TOP)]), [1.1 + 1.2 * k for k in range(int(L / 1.2))], [11.37, 12.57, 13.77]); joints(K, F, Polygon([(-OUT, BAND[0]), (L + OUT, BAND[0]), (L + OUT, BAND[1]), (-OUT, BAND[1])]), [0.5 + 1.2 * k for k in range(int(L / 1.2) + 1)], [], "lib_navy_joint", 0.008, OUT + 0.003)
-    for u in columns: joints(K, F, Polygon([(u - w / 2, 0), (u + w / 2, 0), (u + w / 2, SOFFIT), (u - w / 2, SOFFIT)]), [], GRID, d=-FRONT + 0.003)
+    for a, b, q in piers: joints(K, F, Polygon([(a, 0), (b, 0), (b, SOFFIT), (a, SOFFIT)]), [], GRID, d=-FRONT + 0.003)
+    for i, f in dict(blank).items():                                        # panel joints of the blank walls
+        a, b = ends[2 * i], ends[2 * i + 1]
+        for ok, y0, y1 in ((f[0], 0, LEDGE[0]), (f[1], LEDGE[1], SOFFIT)): ok or joints(K, F, Polygon([(a, y0), (b, y0), (b, y1), (a, y1)]), [a + 1.2 * k for k in range(1, int((b - a) / 1.2) + 1)], GRID, d=-RECESS + 0.003)
     K.group = "library"
 
 
@@ -187,11 +200,14 @@ def _solid(u0, u1, v0, v1, holes):
 
 def build(K, D):
     surfaces(); base = P.BUILDINGS["library"].get("base", P.LOW); L, M = ZS - ZN, XE - XW; up = lambda u: RISE * u
+    grid = (92.4, 100.3, 108.1, 115.9); south = lambda u: float(np.interp(u, (0, 13, 20, 30, 41), (1.6, 2.1, 2.1, 2.35, 3.0)))     # column lines; pavement in the drone photo
     with K.transform(lambda x, y, z: (x, y + base, z)):
         W, N, E, S = Face(K, (XW, 0, ZN), "x"), Face(K, (XE, 0, ZN), "z"), Face(K, (XE, 0, ZS), "X"), Face(K, (XW, 0, ZS), "Z")
         side(K, W, L, 9.25, 4.95, (11.0, 21.3), 1.16, up, SLOTS, 1); entrance(K, W, up)
-        side(K, N, M, 7.0, 2.35, [XE - x for x in (116.5, 110.25, 104.0, 97.75, 91.5)], 0.95, lambda u: 0.0)
-        side(K, S, M, 7.0, 2.35, [x - XW for x in (97.5, 105.9, 114.3)], 0.95, lambda u: 1.6)
-        side(K, E, L, 9.25, 4.95, (11.0, 21.3), 1.16, lambda u: RISE * (L - u))
+        side(K, N, M, 7.0, 2.35, [XE - x for x in grid[::-1]], 1.10, lambda u: 0.0, masses=(False, True))
+        side(K, S, M, 7.0, 2.35, [x - XW for x in grid], 1.10, south, masses=(True, False), blank={4: (False, False)}, v=(2.35, 3.60))
+        # the rear is hidden in every photograph: columns as in front, windows above, a plain wall with a steel door below
+        side(K, E, L, 9.25, 4.95, (11.0, 21.3), 1.16, lambda u: 3.0 - 2.7 * u / L, masses=(False, False), blank={0: (False, True), 1: (False, True), 2: (False, True)})
+        E.box("lib_plinth", 23.4, 25.3, -0.2, 3.25, -RECESS, -RECESS + 0.05, "yz"); E.quad("lib_navy", 23.5, 24.33, 0.9, 3.15, -RECESS + 0.055); E.quad("lib_navy", 24.37, 25.2, 0.9, 3.15, -RECESS + 0.055)
         roof(K); small_things(K); col(K, XW + 0.8, XE - 0.8, 0, 6, ZN + 0.8, ZS - 0.8)
-        for x0, x1, z0, z1 in ((XW, XW + 0.9, ZN, ZN + 8.6), (XW, XW + 0.9, ZS - 8.6, ZS), (XE - 0.9, XE, ZN, ZN + 8.6), (XE - 0.9, XE, ZS - 8.6, ZS), (XW, XW + 6.4, ZN, ZN + 0.9), (XE - 6.4, XE, ZN, ZN + 0.9), (XW, XW + 6.4, ZS - 0.9, ZS), (XE - 6.4, XE, ZS - 0.9, ZS)): col(K, x0, x1, 0, 6, z0, z1)
+        for x0, x1, z0, z1 in ((XW, XW + 0.9, ZN, ZN + 8.6), (XW, XW + 0.9, ZS - 8.6, ZS), (XW, XW + 6.4, ZN, ZN + 0.9), (XW, XW + 6.4, ZS - 0.9, ZS)): col(K, x0, x1, 0, 6, z0, z1)

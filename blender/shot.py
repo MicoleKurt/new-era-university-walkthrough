@@ -101,9 +101,10 @@ def sky(azimuth, elevation=None, strength=1.0, name=SKY, res="8k"):
     return (v - 0.5) * 180
 
 
-def air(density=0.00085, reach=3000.0):
-    """Distance fades into the haze, by the same rule as the fog of the web page."""
-    S = bpy.context.scene; S.view_layers[0].use_pass_mist = True; m = S.world.mist_settings; m.start, m.depth, m.falloff = 0, reach, "LINEAR"
+def air(density=0.00085, reach=5000.0):
+    """Distance fades into the haze, by the same rule as the fog of the web page. Uses the depth pass, because blended values at
+    the edge of the sky would draw a pale line round everything."""
+    S = bpy.context.scene; S.view_layers[0].use_pass_z = True
     g = bpy.data.node_groups.new("air", "CompositorNodeTree"); S.compositing_node_group = g; g.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); n, L = g.nodes, g.links; r = n.new("CompositorNodeRLayers"); r.scene = S
 
     def calc(op, a, b=None):
@@ -113,7 +114,7 @@ def air(density=0.00085, reach=3000.0):
             elif v is not None: L.new(v, q.inputs[i])
         return q.outputs[0]
 
-    d = calc("MULTIPLY", r.outputs["Mist"], reach * density); f = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", calc("MULTIPLY", d, d), -1.0))); f = calc("MULTIPLY", f, calc("LESS_THAN", r.outputs["Mist"], 0.999))
+    d = calc("MULTIPLY", r.outputs["Depth"], density); f = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", calc("MULTIPLY", d, d), -1.0))); f = calc("MULTIPLY", f, calc("LESS_THAN", r.outputs["Depth"], reach))
     x = n.new("ShaderNodeMix"); x.data_type = "RGBA"; A, B = [q for q in x.inputs if q.type == "RGBA"]; L.new(f, x.inputs[0]); L.new(r.outputs["Image"], A); B.default_value = (*(0.92 * v for v in HAZE), 1)
     o = n.new("NodeGroupOutput"); L.new([q for q in x.outputs if q.type == "RGBA"][0], o.inputs[0]); S.render.use_compositing = True; S.render.compositor_device = "CPU"
 
