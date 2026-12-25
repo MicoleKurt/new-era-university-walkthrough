@@ -31,7 +31,7 @@ TAR = dict(tex="clean_asphalt", m=2.1, keep=0.3, var=0.9, relief=4.0)      # the
 DIRT = dict(m=3.4, keep=0.3, var=0.9)      # the scan is orange, the bare ground here is grey-brown
 STONES = dict(tex="brick_pavement", m=2.0, keep=0.12, var=0.65)
 for _n, _f, _c, _o in (
-    ("g_road_a", "concrete", "#98938a", CONC), ("g_road_b", "concrete", "#928d84", CONC), ("g_road_c", "concrete", "#9f9a90", CONC), ("g_road_d", "concrete", "#8b867d", CONC), ("g_drive_brown", "concrete", "#82786a", dict(OLD, dirt=0.7)),
+    ("g_road_a", "concrete", "#98938a", CONC), ("g_psb_a", "concrete", "#a09684", CONC), ("g_psb_b", "concrete", "#9c9280", CONC), ("g_psb_c", "concrete", "#a59b8a", CONC), ("g_road_b", "concrete", "#928d84", CONC), ("g_road_c", "concrete", "#9f9a90", CONC), ("g_road_d", "concrete", "#8b867d", CONC), ("g_drive_brown", "concrete", "#82786a", dict(OLD, dirt=0.7)),
     ("g_old_a", "concrete", "#75726a", OLD), ("g_old_b", "concrete", "#706d65", OLD), ("g_old_c", "concrete", "#7b776f", OLD), ("g_lot_a", "concrete", "#8f8b82", OLD), ("g_lot_b", "concrete", "#858178", OLD), ("g_lot_c", "concrete", "#97938a", CONC),
     ("g_walk", "concrete", "#a8a399", FINE), ("g_walk_old", "concrete", "#918c82", dict(OLD, dirt=0.4)), ("g_path", "concrete", "#8c8172", OLD), ("g_apron", "concrete", "#9b978f", FINE), ("g_gutter", "concrete", "#b4ad9d", FINE), ("g_kerb", "concrete", "#c6bfb0", dict(FINE, dirt=0.6)),
     ("g_kerb_white", "paint", "#e2ded5", dict(wear=0.18)), ("g_kerb_yellow", "paint", "#dca226", dict(wear=0.35)), ("g_kerb_black", "paint", "#23221f", dict(wear=0.25)),
@@ -48,15 +48,15 @@ for _n, _f, _c, _o in (
     ("g_sheet_white", "seam", "#dcdfdd", dict(pitch=0.25, dirt=0.6)), ("g_sheet_grey", "seam", "#8d959b", dict(pitch=0.25, dirt=0.7)), ("g_sheet_sand", "seam", "#b5ada0", dict(pitch=0.25, dirt=0.8)), ("g_sheet_brown", "seam", "#7f786f", dict(pitch=0.25, dirt=0.8)), ("g_sheet_blue", "seam", "#4c62a0", dict(pitch=0.25, dirt=0.5)), ("g_sheet_green", "seam", "#5f8f80", dict(pitch=0.25, dirt=0.7)), ("g_sheet_mauve", "seam", "#8a8590", dict(pitch=0.25, dirt=0.6)),
     # tones of single places, measured in the aerial view against the drive: median, tan walk of the avenue, embankment road, staff car park, yards, bare lot
     ("g_walk_b", "concrete", "#a29d93", FINE), ("g_walk_c", "concrete", "#aca79d", FINE), ("g_pave_b", "concrete", "#8b867c", dict(OLD, dirt=0.4)), ("g_grey_a", "concrete", "#8d887f", CONC), ("g_grey_b", "concrete", "#87827a", CONC), ("g_grey_c", "concrete", "#928d84", CONC),
-    ("g_tan_a", "concrete", "#968f80", FINE), ("g_tan_b", "concrete", "#90897a", FINE), ("g_tan_c", "concrete", "#9c9585", FINE), ("g_median", "concrete", "#74705f", dict(OLD, dirt=0.6)), ("g_up_a", "concrete", "#6c6b61", OLD), ("g_up_b", "concrete", "#67665d", OLD), ("g_up_c", "concrete", "#717066", OLD),
-    ("g_staff_a", "concrete", "#8a867c", CONC), ("g_staff_b", "concrete", "#847f76", CONC), ("g_staff_c", "concrete", "#908c82", CONC), ("g_yard_a", "concrete", "#7e7a6e", CONC), ("g_yard_b", "concrete", "#78756a", CONC),
-    ("g_dirt", "soil", "#7b7361", DIRT), ("g_dirt_grey", "soil", "#8b877b", DIRT), ("g_dirt_dark", "soil", "#615c4e", DIRT), ("g_dirt_track", "soil", "#8a7c62", DIRT), ("g_plank", "wood", "#8a7458", {}), ("g_tarp", "fabric", "#3f5f94", {}), ("g_tarp_white", "seam", "#dfe0dc", dict(pitch=0.25, dirt=0.8)),
+    ("g_tan_a", "concrete", "#968f80", FINE), ("g_tan_b", "concrete", "#90897a", FINE), ("g_tan_c", "concrete", "#9c9585", FINE), ("g_median", "concrete", "#74705f", dict(OLD, dirt=0.6)), ("g_up_a", "concrete", "#626158", OLD), ("g_up_b", "concrete", "#5d5c54", OLD), ("g_up_c", "concrete", "#67665d", OLD),
+    ("g_staff_a", "concrete", "#7c786e", CONC), ("g_staff_b", "concrete", "#767269", CONC), ("g_staff_c", "concrete", "#827e74", CONC), ("g_yard_a", "concrete", "#7e7a6e", CONC), ("g_yard_b", "concrete", "#78756a", CONC),
+    ("g_dirt", "soil", "#7b7361", DIRT), ("g_dirt_grey", "soil", "#827c6d", DIRT), ("g_dirt_dark", "soil", "#6b6455", DIRT), ("g_dirt_track", "soil", "#7f7460", DIRT), ("g_utc_a", "concrete", "#7d776c", dict(CONC, dirt=0.8)), ("g_utc_b", "concrete", "#797368", dict(CONC, dirt=0.8)), ("g_plank", "wood", "#8a7458", {}), ("g_tarp", "fabric", "#3f5f94", {}), ("g_tarp_white", "seam", "#dfe0dc", dict(pitch=0.25, dirt=0.8)),
     ("g_base", "wildgrass", "#77785a", {}),
 ): look.define(_n, _f, _c, **_o)
 
 # traced surface -> tones, picked slab by slab
-TONES = dict(lane_dark=("g_lane_dark",), drive_brown=("g_drive_brown",), paver_pale=("g_paver_pale",), walk_smooth=("g_walk",), road=("g_road_a", "g_road_a", "g_road_b", "g_road_c", "g_road_a", "g_road_d"), road_even=("g_road_a",), paver_walk=("g_paver_walk",), road_old=("g_old_a", "g_old_b", "g_old_a", "g_old_c"), road_grey=("g_grey_a", "g_grey_b", "g_grey_a", "g_grey_c"), lot=("g_lot_a", "g_lot_b", "g_lot_a", "g_lot_c"), paving=("g_walk_old", "g_pave_b", "g_walk_old"),
-             apron=("g_apron",), walk=("g_walk", "g_walk_b", "g_walk", "g_walk_c"), walk_tan=("g_tan_a", "g_tan_b", "g_tan_a", "g_tan_c"), road_upper=("g_up_a", "g_up_b", "g_up_a", "g_up_c"), road_staff=("g_staff_a", "g_staff_b", "g_staff_a", "g_staff_c"), road_yard=("g_yard_a", "g_yard_b", "g_yard_a"), dirt=("g_dirt",), path=("g_path",), concrete_old=("g_walk_old",), median=("g_median",), asphalt=("g_asphalt_dark",), asphalt_new=("g_asphalt",), asphalt_gravel=("g_gravel",), paver=("g_paver",), brickpave=("g_brick",),
+TONES = dict(road_psb=("g_psb_a", "g_psb_b", "g_psb_a", "g_psb_c"), lane_dark=("g_lane_dark",), drive_brown=("g_drive_brown",), paver_pale=("g_paver_pale",), walk_smooth=("g_walk",), road=("g_road_a", "g_road_a", "g_road_b", "g_road_c", "g_road_a", "g_road_d"), road_even=("g_road_a",), paver_walk=("g_paver_walk",), road_old=("g_old_a", "g_old_b", "g_old_a", "g_old_c"), road_grey=("g_grey_a", "g_grey_b", "g_grey_a", "g_grey_c"), lot=("g_lot_a", "g_lot_b", "g_lot_a", "g_lot_c"), paving=("g_walk_old", "g_pave_b", "g_walk_old"),
+             apron=("g_apron",), walk=("g_walk", "g_walk_b", "g_walk", "g_walk_c"), walk_tan=("g_tan_a", "g_tan_b", "g_tan_a", "g_tan_c"), road_upper=("g_up_a", "g_up_b", "g_up_a", "g_up_c"), road_staff=("g_staff_a", "g_staff_b", "g_staff_a", "g_staff_c"), road_yard=("g_yard_a", "g_yard_b", "g_yard_a"), road_utc=("g_utc_a", "g_utc_b", "g_utc_a"), dirt=("g_dirt",), path=("g_path",), concrete_old=("g_walk_old",), median=("g_median",), asphalt=("g_asphalt_dark",), asphalt_new=("g_asphalt",), asphalt_gravel=("g_gravel",), paver=("g_paver",), brickpave=("g_brick",),
              grass=("g_grass",), field=("g_field",), wild=("g_wild",), soil=("g_soil",), verge=("g_verge",))
 SOFT = {"grass", "field", "wild", "soil", "verge", "dirt"}
 
@@ -123,7 +123,7 @@ def outlines():
     out["extent"] = unary_union([a["g"] for a in A]).buffer(0.4, join_style=2).buffer(-0.4, join_style=2)
     ok = [a["g"] for a in A if not a["n"].startswith(CLOSED)] + [Polygon(q) for q in data()["open"]]
     w = unary_union(ok).buffer(1.6, join_style=2).buffer(-1.6, join_style=2); w = max(getattr(w, "geoms", [w]), key=lambda g: g.area)
-    w = Polygon(w.exterior).intersection(box(-345, -300, 165, 300)).difference(unary_union([Polygon(q) for q in data()["shut"]]))
+    w = Polygon(w.exterior).intersection(unary_union([box(-345, -300, 165, 300), Polygon([(145, -82), (158.7, -79.3), (158.8, -71.6), (163.4, -45), (166.3, -27), (169.0, 0), (170.75, 13), (170.75, 28.5), (156.35, 28.5), (150, 28.4)])])).difference(unary_union([Polygon(q) for q in data()["shut"]]))
     w = max(getattr(w, "geoms", [w]), key=lambda g: g.area).simplify(0.15).intersection(unary_union([a["g"] for a in A]).buffer(-0.06, join_style=2))      # never beyond the ground that is built
     w = max(getattr(w, "geoms", [w]), key=lambda g: g.area); out["walkable"] = Polygon(w.exterior, [r for r in w.interiors if Polygon(r).area > 30])      # the wood and the houses in the middle stay a hole
     return out
@@ -429,7 +429,7 @@ def surface(K, seed=8):
 
 def cracks(K, S, rnd):
     """Broken slabs: a few traced from tiktok_tour_a.jpg beside the stairs, the others scattered over the old concrete."""
-    start = [(8.6, 27.4, 60, 7.5), (12.4, 31.6, 40, 5.0), (14.2, 33.5, 100, 4.0), (16.2, 26.4, 35, 5.5), (-9.5, 27.6, 170, 6.0), (-17.5, 28.4, 15, 5.0), (-14.6, 36.6, 118, 11.0), (4.0, 28.2, 20, 5.0)]; items = []
+    start = [(8.6, 27.4, 60, 7.5), (12.4, 31.6, 40, 5.0), (14.2, 33.5, 100, 4.0), (16.2, 26.4, 35, 5.5), (-9.5, 27.6, 170, 6.0), (-17.5, 28.4, 15, 5.0), (-14.6, 36.6, 118, 11.0), (4.0, 28.2, 20, 5.0), (-6.5, 183.4, 25, 4.5), (3.5, 185.6, 200, 5.0), (9.6, 183.0, 70, 3.0), (13.0, 185.4, 170, 4.0)]; items = []
     old = [a["g"] for a in areas() if a["n"] in ("upper road", "mid road", "lower road", "staff parking", "north lane", "rear lane", "front lane west", "front lane east", "east lane", "west road", "library lane", "Lokal south yard", "field road", "forecourt", "school front yard", "library pavement", "library pavement")]
     for g in old:
         x0, z0, x1, z1 = g.bounds
@@ -587,16 +587,27 @@ def embankment(K):
         K.poly("g_walk_old", [(i0, d0, z0 + 0.24), (i1, d0, z0 + 0.24), (i1, d0, z1 - 0.24), (i0, d0, z1 - 0.24)], (0, 1, 0)); K.cyl("g_walk", ((a + b) / 2, 22.6), 0.42, d0, d0 + 0.44, 16, 0.30)
         K.box("g_cap_cream", a + 0.02, b - 0.02, t, c0, z0 - 0.012, z0, "yYZ"); K.box("g_red", a + 0.28, b - 0.28, t + 0.17, c0 - 0.16, z0 - 0.02, z0 - 0.012, "yYZxX"); col(K, a, b, f - 0.2, y1, z0, z1)
     w, y1, z0, z1 = BOXW, 1.0, 21.1, 24.3; c0 = y1 - 0.30; o, sp, ar = 2.12, 0.30, 0.42                                      # cream box between the flights, open to the rotunda
+    # inside, measured in 2019_front_1946.jpg: back wall 2.9 m behind the front, door x 1.06..1.75 with its top at -0.31 (also in bar2025.jpg), short sloping rails, floor lower than the sill (three steps are an estimate)
+    zi, fl, d0, d1, dt = 21.42, f - 0.44, 1.02, 1.80, -0.31
     arch = [(o * math.cos(u) if 0 < u < math.pi else math.copysign(o, math.cos(u)), sp + (ar - sp) * math.sin(u)) for u in np.linspace(0, math.pi, 13)]
     K.box("g_cap_cream", -w - 0.03, w + 0.03, c0, y1, z0 - 0.03, z1 + 0.03, "y")
     for p, q in zip(arch, arch[1:]): K.poly("g_wall_cream", [(p[0], p[1], z1), (q[0], q[1], z1), (q[0], c0, z1), (p[0], c0, z1)], (0, 0, 1)); K.poly("g_wall_cream", [(p[0], p[1], z1), (q[0], q[1], z1), (q[0], q[1], z1 - 0.3), (p[0], p[1], z1 - 0.3)], (0, -1, 0))
     for s in (-1, 1):
-        x0, x1 = sorted((o * s, w * s)); K.poly("g_wall_cream", [(x0, f, z1), (x1, f, z1), (x1, c0, z1), (x0, c0, z1)], (0, 0, 1)); K.poly("g_brown", [(o * s, f, z1), (o * s, f, 21.7), (o * s, ar, 21.7), (o * s, ar, z1 - 0.3), (o * s, sp, z1)], (-s, 0, 0))
+        x0, x1 = sorted((o * s, w * s)); K.poly("g_wall_cream", [(x0, f, z1), (x1, f, z1), (x1, c0, z1), (x0, c0, z1)], (0, 0, 1)); K.poly("g_brown", [(o * s, f - 0.46, z1), (o * s, f - 0.46, zi), (o * s, ar, zi), (o * s, ar, z1 - 0.3), (o * s, sp, z1)], (-s, 0, 0))
         # side towards the flight: red between a cream post in front and cream above
         K.poly("g_red", [(w * s, f, z1 - 0.34), (w * s, f + rise * 1.2, z1 - 0.34), (w * s, c0, z1 - 0.34), (w * s, c0, zt - 0.4), (w * s, t, zt - 0.4)], (s, 0, 0)); K.poly("g_wall_cream", [(w * s, f, z1), (w * s, f, z1 - 0.34), (w * s, c0, z1 - 0.34), (w * s, c0, z1)], (s, 0, 0)); K.poly("g_wall_cream", [(w * s, t, z0), (w * s, t, zt - 0.4), (w * s, c0, zt - 0.4), (w * s, c0, z0)], (s, 0, 0))
-    K.poly("g_brown", [(-o, f, 21.7), (o, f, 21.7), (o, ar, 21.7), (-o, ar, 21.7)], (0, 0, 1)); K.poly("g_wall_cream", [(-o, ar, 21.7), (o, ar, 21.7), (o, ar, z1 - 0.3), (-o, ar, z1 - 0.3)], (0, -1, 0)); K.poly("g_walk_old", [(-w, f, 21.7), (w, f, 21.7), (w, f, zf), (-w, f, zf)], (0, 1, 0))
-    K.box("g_door", -1.75, -0.95, f, f + 1.95, 21.7, 21.74, "yz"); K.box("g_wall_cream", -0.6, 1.95, f, f + 0.40, 21.7, 22.12, "yz"); K.box("g_walk", -0.64, 1.99, f + 0.40, f + 0.46, 21.7, 22.17, "z")
-    K.poly("g_wall_cream", [(-w, t, z0), (w, t, z0), (w, c0, z0), (-w, c0, z0)], (0, 0, -1)); K.poly("g_red", [(-w + 0.35, t + 0.12, z0 - 0.01), (w - 0.35, t + 0.12, z0 - 0.01), (w - 0.35, c0 - 0.10, z0 - 0.01), (-w + 0.35, c0 - 0.10, z0 - 0.01)], (0, 0, -1)); col(K, -w, w, f - 0.2, y1, z0, z1)
+    for a, b, lo in ((-o, d0, fl), (d0, d1, dt), (d1, o, fl)): K.poly("g_brown", [(a, lo, zi), (b, lo, zi), (b, ar, zi), (a, ar, zi)], (0, 0, 1))
+    K.poly("g_wall_cream", [(-o, ar, zi), (o, ar, zi), (o, ar, z1 - 0.3), (-o, ar, z1 - 0.3)], (0, -1, 0)); K.poly("g_walk_old", [(-w, f, z1 - 0.12), (w, f, z1 - 0.12), (w, f, zf), (-w, f, zf)], (0, 1, 0))
+    for i in range(3):
+        y, z = f - i * (f - fl) / 3, z1 - 0.12 - 0.30 * i; b = z - 0.30 if i < 2 else zi; e = y - (f - fl) / 3; K.poly("g_step", [(-o, e, z), (o, e, z), (o, y, z), (-o, y, z)], (0, 0, -1)); K.poly("g_step" if i < 2 else "g_walk_old", [(-o, e, b), (o, e, b), (o, e, z), (-o, e, z)], (0, 1, 0))
+    for a, b in ((d0 - 0.05, d0), (d1, d1 + 0.05)): K.box("g_door", a, b, fl, dt + 0.05, zi, zi + 0.03, "yz")
+    K.box("g_door", d0, d1, dt, dt + 0.05, zi, zi + 0.03, "xXz")
+    for s in (-1, 1):
+        K.poly("g_cap_cream", [(w * s, f, z1), (w * s, f, zf + 0.02), (w * s, f + 0.17, zf + 0.02), (w * s, f + 0.24, z1)], (-s, 0, 0))                    # back of the stair string beside the post
+        r = s * (o - 0.07); A, C = (r, -1.02, z1 - 0.38), (r, -1.42, z1 - 1.16); E = [(r, A[1], A[2] + 0.14), A, C, (r, C[1], C[2] - 0.14)]; [K.tube("g_dark" if "g_dark" in look.SPEC else "g_door", p, q, 0.022, 7) for p, q in zip(E, E[1:])]
+        for p in (A, C): K.tube("g_door", p, (s * o, p[1] - 0.05, p[2]), 0.011, 5)
+    K.poly("g_wall_cream", [(-w, t, z0), (w, t, z0), (w, c0, z0), (-w, c0, z0)], (0, 0, -1)); K.poly("g_red", [(-w + 0.35, t + 0.12, z0 - 0.01), (w - 0.35, t + 0.12, z0 - 0.01), (w - 0.35, c0 - 0.10, z0 - 0.01), (-w + 0.35, c0 - 0.10, z0 - 0.01)], (0, 0, -1)); [col(K, *v) for v in ((-w, -o, f - 0.7, y1, z0, z1), (o, w, f - 0.7, y1, z0, z1), (-o, d0, f - 0.7, y1, z0, zi), (d1, o, f - 0.7, y1, z0, zi), (d0, d1, 0.02, y1, z0, zi))]
+    g, K.group = K.group, "COL"; K.poly("none", [(-o, f, z1 - 0.1), (o, f, z1 - 0.1), (o, f, zf + 0.1), (-o, f, zf + 0.1)], (0, 1, 0)); K.poly("none", [(-o, fl, z1 - 1.0), (o, fl, z1 - 1.0), (o, f, z1 - 0.1), (-o, f, z1 - 0.1)], (0, 1, 0)); K.poly("none", [(-o, fl, zi - 0.1), (o, fl, zi - 0.1), (o, fl, z1 - 1.0), (-o, fl, z1 - 1.0)], (0, 1, 0)); K.group = g
     for cx, cz in PED:       # stepped pedestals with an arm to the wall; the eastern one carries the directory board
         b0 = P.lower(cx, cz) + KERB; y = b0
         for r, h in ((1.18, 0.20), (0.90, 0.19), (0.62, 0.17)):
@@ -611,7 +622,7 @@ def fences(K):
             l = math.hypot(c - a, d - b); n = max(1, round(l / step)); yield [((a + (c - a) * i / n, b + (d - b) * i / n)) for i in range(n + 1)], (c - a) / l, (d - b) / l
     def slab(m, a, b, y0, y1, ux, uz, off=0.0):        # a bar or wire as a flat strip seen from both sides
         n = (-uz, ux)
-        for s in (1, -1): K.poly(m, [(a[0] + n[0] * off, y0, a[1] + n[1] * off), (b[0] + n[0] * off, y0, b[1] + n[1] * off), (b[0] + n[0] * off, y1, b[1] + n[1] * off), (a[0] + n[0] * off, y1, a[1] + n[1] * off)], (n[0] * s, 0, n[1] * s))
+        for s, o in ((1, off + 0.0008), (-1, off - 0.0008)): K.poly(m, [(a[0] + n[0] * o, y0, a[1] + n[1] * o), (b[0] + n[0] * o, y0, b[1] + n[1] * o), (b[0] + n[0] * o, y1, b[1] + n[1] * o), (a[0] + n[0] * o, y1, a[1] + n[1] * o)], (n[0] * s, 0, n[1] * s))
     def post(m, x, z, w, y0, y1, ux, uz, cap=None):
         c = [(x + ux * i * w / 2 - uz * j * w / 2, z + uz * i * w / 2 + ux * j * w / 2) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; g = Polygon(c)
         K.prism(m, g, y0, y1); (K.prism(cap, g.buffer(0.035, join_style=2), y1, y1 + 0.06, bottom=False) if cap else None)

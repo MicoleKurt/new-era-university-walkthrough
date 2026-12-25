@@ -33,7 +33,7 @@ for _n, _f, _c, _o in (
     ("is_pane", "plastic", "#cfd0b8", dict(dirt=0.45, streak=0.4)), ("is_pane_out", "plastic", "#c8c7bd", dict(dirt=0.45, streak=0.4)), ("is_pane_b", "plastic", "#bcc3ae", dict(dirt=0.45, streak=0.4)), ("is_pane_c", "plastic", "#d6d0b5", dict(dirt=0.5, streak=0.5)), ("is_pane_sky", "plastic", "#8ea4aa", dict(dirt=0.3, streak=0.3)),
     ("is_curtain", "plastic", "#979c99", dict(dirt=0.2, streak=0.2)), ("is_curtain_b", "plastic", "#aca699", dict(dirt=0.2, streak=0.2)), ("is_veil", "plastic", "#b3b3b5", dict(dirt=0.2, streak=0.2)), ("is_dark", "plain", "#15140f", dict(dirt=0.0)), ("is_core", "smooth", "#7d756a", dict(dirt=0.6)),
     ("is_soffit", "seam", "#653a32", dict(pitch=0.17, dirt=0.35)), ("is_fascia", "castcrete", "#63646a", dict(dirt=0.9, streak=0.9)), ("is_beamend", "castcrete", "#d3d0ca", dict(dirt=1.0, streak=1.0)), ("is_mould", "stucco", "#5a544a", dict(dirt=0.8, streak=0.6)), ("is_mould_edge", "stucco", "#a69c8b", dict(dirt=0.8, streak=0.6)), ("is_plinth", "castcrete", "#8b7e6c", dict(dirt=0.7, streak=0.4)),
-    ("is_ac", "metal", "#d5d6d2", dict(dirt=0.7, streak=0.5, rust=0.08)), ("is_mesh", "metal", "#2b2a27", {}), ("is_louvre", "metal", "#4d5258", dict(dirt=0.6)), ("is_fan", "metal", "#2f3338", dict(dirt=0.4)), ("is_slat", "metal", "#8f8877", dict(dirt=0.6, streak=0.5)), ("is_shelf", "metal", "#8d8674", dict(dirt=0.9, streak=0.6, rust=0.35)), ("is_strut", "metal", "#7f8286", dict(rust=0.3)),
+    ("is_ac", "metal", "#d5d6d2", dict(dirt=0.7, streak=0.5, rust=0.08)), ("is_ac_cream", "metal", "#d6cab0", dict(dirt=0.7, streak=0.5, rust=0.12)), ("is_ac_grey", "metal", "#a6a8a5", dict(dirt=0.7, streak=0.5, rust=0.08)), ("is_ac_brown", "metal", "#8b7862", dict(dirt=0.6, streak=0.5, rust=0.2)), ("is_run", "stucco", "#9b8268", dict(dirt=0.7, streak=0.8)), ("is_broken", "concrete", "#8f8a80", dict(dirt=0.8)), ("is_mesh", "metal", "#2b2a27", {}), ("is_louvre", "metal", "#4d5258", dict(dirt=0.6)), ("is_fan", "metal", "#2f3338", dict(dirt=0.4)), ("is_slat", "metal", "#8f8877", dict(dirt=0.6, streak=0.5)), ("is_shelf", "metal", "#8d8674", dict(dirt=0.9, streak=0.6, rust=0.35)), ("is_strut", "metal", "#7f8286", dict(rust=0.3)),
     ("is_stain", "stucco", "#cbbda3", dict(dirt=0.6, streak=0.7)), ("is_rust", "stucco", "#c3a684", dict(dirt=0.6, streak=0.7)), ("is_cement", "concrete", "#aeaaa0", dict(dirt=0.8, streak=0.9)), ("is_cement_pale", "concrete", "#c3c0b8", dict(dirt=0.7, streak=0.9)),
     ("is_cap", "metal", "#cfcdc6", dict(dirt=0.8)), ("is_flash", "metal", "#9b9990", dict(dirt=0.9)), ("is_vent", "metal", "#a39d92", dict(dirt=0.6)), ("is_barge", "metal", "#d9d2b4", dict(dirt=0.6)), ("is_inner", "smooth", "#b39a8a", dict(dirt=0.4)), ("is_pipe", "plastic", "#c9c3b4", dict(dirt=0.6)),
     ("is_globe", "plastic", "#eeeae0", dict(dirt=0.2)), ("is_grid", "metal", "#dddad2", dict(dirt=0.5, rust=0.1)), ("is_walkroof", "seam", "#84aba1", dict(pitch=0.22, dirt=0.6)), ("is_purlin", "metal", "#a8a294", dict(dirt=0.6, rust=0.15)), ("is_liner", "metal", "#c6c4b8", dict(dirt=0.5)), ("is_post", "metal", "#d8d4c8", dict(dirt=0.6, rust=0.1)), ("is_barge_white", "metal", "#dcd8ce", dict(dirt=0.6)),
@@ -81,15 +81,42 @@ class Wall(Face):
 
 
 # ------------------------------------------------------------------ air conditioners and stains
+VARIED = [True]                                                         # off for the side towards the field, whose windows are taken one by one from a photograph
+
+
+def spot(F, u, v):
+    """Random numbers that belong to one place of a wall."""
+    return random.Random("%.2f %.2f %.2f" % tuple(F.p(u, v, 0)))
+
+
+def ledge_wear(F, u0, u1, vL):
+    """Ends of a ledge: rust and dirt that run down the upright below it, a darkened end of the front, here and there a broken lower edge (fac8.jpg)."""
+    for u, s in ((u0, 1), (u1, -1)):
+        r = spot(F, u, vL); c = u + s * (0.02 + FIN / 2)
+        if r.random() < 0.42:
+            h = r.uniform(0.30, 1.10); m = r.choice(("is_run", "is_run", "is_rust", "is_stain")); t = r.uniform(0.018, 0.045); q = r.uniform(-0.02, 0.02)
+            F.poly(m, [(c + q - t * 0.3, vL - h), (c + q + t * 0.3, vL - h), (c + t, vL - h * 0.4), (c + t * 1.1, vL), (c - t * 1.1, vL), (c - t * 0.8, vL - h * 0.5)], OUT_FIN + 0.004)
+        if r.random() < 0.35: l = r.uniform(0.12, 0.5); F.poly("is_run", sorted_pair(u, u + s * l, vL + 0.002, vL + r.uniform(0.05, 0.11)), OUT_LEDGE + 0.004)
+        if r.random() < 0.05: l = r.uniform(0.25, 0.5); x = u + s * r.uniform(0.0, 0.5); F.poly("is_broken", [(x, vL), (x + l, vL), (x + l * 0.8, vL + 0.05), (x + l * 0.45, vL + 0.085), (x + l * 0.2, vL + 0.04)], OUT_LEDGE + 0.006)
+
+
+def sorted_pair(a, b, v0, v1):
+    """Mark on the end of a ledge, full height at a and running out at b, as an outline from left to right."""
+    q = [(a, v0), (b, v0), (a, v1)]; return q if b > a else [(b, v0), (a, v0), (a, v1)]
+
+
 def aircon(F, u, v, w=0.65, h=0.47, fan=True):
     """Window unit on a hung shelf; v is the underside of the shelf. Pale frame, dark grille and the fan behind it as in the photograph of 2026."""
-    d0, d1 = GLASS, 0.47; a, b = u - w / 2, u + w / 2; v0 = v + 0.03; v1 = v0 + h; c = (v0 + v1) / 2
-    F.box("is_ac", a, b, v0, v1, d0, d1, F.back + "y"); F.bar("is_shelf", a - 0.03, b + 0.03, v, v0, d0, d1 + 0.04)
+    d0, d1 = GLASS, 0.47; box = "is_ac"
+    if VARIED[0]:                                                       # makes and ages differ from window to window (fac8.jpg); its own generator, so that nothing else shifts
+        r = spot(F, u, v); w = r.choice((0.58, 0.62, 0.65, 0.68, 0.72)); h = r.choice((0.42, 0.45, 0.47, 0.49)); d1 = r.uniform(0.38, 0.52); u += r.uniform(-0.05, 0.05); fan = r.random() < 0.6; box = r.choice(("is_ac",) * 4 + ("is_ac_cream",) * 3 + ("is_ac_grey",) * 2 + ("is_ac_brown",))
+    a, b = u - w / 2, u + w / 2; v0 = v + 0.03; v1 = v0 + h; c = (v0 + v1) / 2
+    F.box(box, a, b, v0, v1, d0, d1, F.back + "y"); F.bar("is_shelf", a - 0.03, b + 0.03, v, v0, d0, d1 + 0.04)
     F.quad("is_louvre", a + 0.055, b - 0.055, v0 + 0.055, v1 - 0.05, d1 + 0.006)
     if fan: F.poly("is_fan", [(u + 0.155 * math.cos(math.pi * i / 5), c + 0.155 * math.sin(math.pi * i / 5)) for i in range(10)], d1 + 0.012)
     for i in range(5): y = v0 + 0.085 + (h - 0.16) * i / 4; F.quad("is_slat", a + 0.055, b - 0.055, y - 0.004, y + 0.004, d1 + 0.018)
     for x, s in ((a - 0.008, -1), (b + 0.008, 1)):
-        F.k.poly("is_mesh", [F.p(x, v0 + 0.06, 0.12), F.p(x, v0 + 0.06, 0.42), F.p(x, v1 - 0.06, 0.42), F.p(x, v1 - 0.06, 0.12)], (s * F.u[0], 0, s * F.u[1]))
+        F.k.poly("is_mesh", [F.p(x, v0 + 0.06, 0.12), F.p(x, v0 + 0.06, d1 - 0.05), F.p(x, v1 - 0.06, d1 - 0.05), F.p(x, v1 - 0.06, 0.12)], (s * F.u[0], 0, s * F.u[1]))
         x += s * 0.03; F.k.tube("is_strut", F.p(x, v1 + 0.02, 0.0), F.p(x, v + 0.01, d1 + 0.02), 0.011, 3)
 
 
@@ -175,7 +202,10 @@ def rect_storey(F, a, b, v0, vL, rng, look_, frame, ac, ledge=True):
     F.quad("is_wall", u0, u1, v0, foot - 0.15); F.quad("is_wall", u0, u1, head, vL); F.bar("is_trim", u0, u1, foot - 0.15, foot, GLASS, 0.07, "e")
     K.poly("is_wall", [F.p(u0, head, GLASS), F.p(u1, head, GLASS), F.p(u1, head, 0), F.p(u0, head, 0)], (0, -1, 0))
     for u, s in ((u0, 1), (u1, -1)): K.poly("is_trim", [F.p(u, foot, GLASS), F.p(u, head, GLASS), F.p(u, head, 0), F.p(u, foot, 0)], (s * F.u[0], 0, s * F.u[1]))
-    if ledge: F.bar("is_trim", a + EDGE - 0.02, b - EDGE + 0.02, vL, vL + 0.13, 0, OUT_LEDGE)
+    if ledge:
+        F.bar("is_trim", a + EDGE - 0.02, b - EDGE + 0.02, vL, vL + 0.13, 0, OUT_LEDGE)
+        if VARIED[0]:
+            with fine(K): ledge_wear(F, a + EDGE - 0.02, b - EDGE + 0.02, vL)
     glazing(F, u0, u1, foot, head - 0.385, head, n, rng, look_, frame, ac if n >= 6 else None)
     if ac is not None and n >= 6:
         with fine(K):
@@ -503,9 +533,11 @@ def block(K, zc, n, seed):
         F = Wall(K, (x0 if side > 0 else x1, BASE, zc + side * WZ), "Z" if side > 0 else "z"); away = side == s
         field = away and n == 4                                          # towards the open field: bays counted from the east, 11 to 18 stand in the photograph of 28 February 2026
         now = dict(units={(11, 3): 4, (12, 3): 2, (13, 3): 3, (14, 3): (1, 6), (15, 3): 5, (16, 3): 3, (17, 3): 3, (18, 3): 3}, old={15: 9.05, 16: 8.97, 18: 9.15}) if field else {}
+        VARIED[0] = not field
+        if not away: t = random.Random(seed + 77 + side); now = dict(units={(i, k): t.choice((2, 3, 3, 4, 4, 5)) if t.random() > 0.05 else None for i in range(22) for k in range(n)})      # towards the lawn no two bays are alike
         # the bay at the east end lights the stair hall and has louvres instead of rooms with units
         facade(F, us, n, ["slate"] * 3 + [lambda i: "slate" if i in (2, 5, 6, 11, 12, 20) else "patch"] if field else outer if away else inner, [pale] * n if away else [pink] * n, 0.96 if away else 0.95, seed=seed + side, special={((21 if side > 0 else 0), None): louvre, **({(11, 0): entrance} if n == 5 else {})} if away else None, slots=(2, 4) if field else (2, 5) if away else (3,), **now)
-        rng = random.Random(seed + 40 * side); None if field else services(F, us, n, L, soffit, rng, (3, 8, 13, 18) if away else (5, 11, 17), (4, 19) if not away and n == 5 else (12, 20) if away and n == 5 else ())
+        VARIED[0] = True; rng = random.Random(seed + 40 * side); None if field else services(F, us, n, L, soffit, rng, (3, 8, 13, 18) if away else (5, 11, 17), (4, 19) if not away and n == 5 else (12, 20) if away and n == 5 else ())
         if away and n == 5:                                              # the side towards the canteen
             for i in (0, 1, 2, 5, 6, 9, 10, 12, 14, 17, 20, 21): grille(F, us[i], us[i + 1], L[0])
     # ends of the main block, solid beside the stairs

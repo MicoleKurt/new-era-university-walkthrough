@@ -25,7 +25,7 @@ for n, f, c, o in (
     ("utc_floor", "plastic", "#cfcabe", dict(dirt=0.3, rough=(0.12, 0.30))), ("utc_joint", "plastic", "#97928a", {}), ("utc_dark", "granite", "#46484a", dict(dirt=0.2)), ("utc_ceiling", "smooth", "#e9e7e0", dict(dirt=0.15, streak=0.0)), ("utc_white", "smooth", "#eceae4", dict(dirt=0.12, streak=0.02)),
     ("utc_mint", "smooth", "#c5d6b3", dict(dirt=0.14, streak=0.02)), ("utc_orange", "smooth", "#d97b32", dict(dirt=0.14, streak=0.02)), ("utc_golden", "smooth", "#e5a653", dict(dirt=0.14, streak=0.02)), ("utc_grey", "smooth", "#dedfda", dict(dirt=0.10, streak=0.0)),
     ("utc_ply", "wood", "#d8a868", dict(keep=0.35, dirt=0.2)), ("utc_oak", "wood", "#dcb98a", dict(keep=0.35, dirt=0.2)), ("utc_board", "plastic", "#efeee8", dict(dirt=0.15)), ("utc_black", "metal", "#1c1c1f", dict(dirt=0.2)), ("utc_steel", "steel", "#c6c9cb", {}),
-    ("utc_mirror", "mirror", "#e9eeee", {}), ("utc_lamp", "light", "#f7f8f3", dict(power=30.0)), ("utc_tube", "light", "#f3f7ff", dict(power=24.0)), ("utc_screen", "glass", "#0b0d10", {}), ("utc_leather", "plastic", "#1b1b1d", dict(dirt=0.15)), ("utc_skin", "plastic", "#cbb49c", {}),
+    ("utc_mirror", "mirror", "#e9eeee", {}), ("utc_lamp", "light", "#f7f8f3", dict(power=20.0)), ("utc_tube", "light", "#f3f7ff", dict(power=24.0)), ("utc_screen", "glass", "#0b0d10", {}), ("utc_leather", "plastic", "#1b1b1d", dict(dirt=0.15)), ("utc_skin", "plastic", "#cbb49c", {}),
     ("utc_laminate", "plastic", "#cdb796", dict(dirt=0.25)), ("utc_brown", "metal", "#3d2d2d", dict(dirt=0.4)), ("utc_panel", "metal", "#e8ebe4", dict(dirt=0.35, streak=0.3)), ("utc_brass", "metal", "#a8793f", {}), ("utc_paper", "plastic", "#f1efe8", {}), ("utc_kraft", "plastic", "#d3b182", {}),
     ("utc_rattan", "wood", "#b98a4e", dict(keep=0.35, dirt=0.3)), ("utc_plate", "plastic", "#edecea", {}), ("utc_cupclear", "plastic", "#cfd9dc", {}), ("utc_red", "plastic", "#b5282c", {}), ("utc_label", "plastic", "#3f9fc4", {}), ("utc_leafy", "plastic", "#4c7f35", {}), ("utc_soil", "soil", "#5a4636", {}),
     ("food_rice", "plastic", "#f1eee3", {}), ("food_meat", "plastic", "#74300f", {}), ("food_glaze", "plastic", "#9a4a18", {}), ("food_char", "plastic", "#3d1c10", {}), ("food_green", "plastic", "#5f8a35", {}), ("food_noodle", "plastic", "#d8a64a", {}), ("food_bread", "plastic", "#c98a45", {}), ("food_crust", "plastic", "#9a5f2a", {}),
@@ -252,7 +252,7 @@ def lathe(K, mat, x, z, y, prof, n=10, smooth=True, bottom=False):
             m = (p + q) / 2; f = [(x + r0 * math.cos(p), y + h0, z + r0 * math.sin(p)), (x + r0 * math.cos(q), y + h0, z + r0 * math.sin(q)), (x + r1 * math.cos(q), y + h1, z + r1 * math.sin(q)), (x + r1 * math.cos(p), y + h1, z + r1 * math.sin(p))]
             if r0 < 1e-4: f = f[1:]
             elif r1 < 1e-4: f = f[:3]
-            K.poly(mat, f, ((h1 - h0) * math.cos(m), r0 - r1, (h1 - h0) * math.sin(m)), smooth=smooth)
+            K.poly(mat, f, ((h1 - h0) * math.cos(m), r0 - r1, (h1 - h0) * math.sin(m)), smooth=smooth and abs(r0 - r1) < 2.5 * abs(h1 - h0))       # flat parts keep hard edges, or plates turn black
     if bottom: K.poly(mat, [(x + prof[0][0] * math.cos(q), y + prof[0][1], z + prof[0][0] * math.sin(q)) for q in a[:-1]], (0, -1, 0))
 
 
@@ -579,7 +579,7 @@ def cafe(K, y):
         for q in seats: chair(K, *cafe_seat(x, z, q)[:2], math.degrees(-cafe_seat(x, z, q)[2]), f, "mono_white")
         for q in seats[:2]: u = q[0]; meal(K, x + u * 0.20, z + q[1], f + 0.741, 90 if u > 0 else -90, 1 + n, rng)
     for i, (x, z, w, d, h) in enumerate(((-146.55, 180.75, 0.62, 0.55, 0.42), (-146.55, 180.75, 0.50, 0.45, 0.34), (-145.85, 180.85, 0.50, 0.45, 0.46), (-146.60, 180.05, 0.45, 0.50, 0.38))): v = f + (0.42 if i == 1 else 0); K.box("utc_kraft", x - w / 2, x + w / 2, v, v + h, z - d / 2, z + d / 2, "y"); K.box("utc_paper", x - 0.03, x + 0.03, v + h, v + h + 0.002, z - d / 2, z + d / 2, "y")
-    for x, z in ((-144.45, 174.95), (-144.45, 174.35)): lathe(K, "utc_leather", x, z, f, ((0.17, 0.0), (0.22, 0.10), (0.225, 0.52), (0.20, 0.60), (0.0, 0.58)), 12, smooth=False)      # crates in black bags beside the door
+    for i, z in enumerate((174.95, 174.36)): x = -144.45; loft(K, "utc_leather", [[(x + a * w + 0.012 * math.sin(7 * a + 3 * b + v * 9 + i), f + v, z + b * w * 1.15) for a, b in ((-1, -1), (-0.3, -1.05), (0.4, -0.97), (1, -1), (1.05, 0), (1, 1), (0.3, 1.04), (-0.4, 0.98), (-1, 1), (-1.04, 0))] for v, w in ((0.0, 0.19), (0.05, 0.215), (0.52, 0.22), (0.60, 0.235), (0.585, 0.20))], ends=(False, True), smooth=False)      # crates in black bags beside the door
     # tall menu board outside, left of the door
     K.group = "unlad_in_d"; x = -139.72; w, h_ = 0.70, 1.52; a, b = zs(-0.22), zs(-0.22 - w); lean = 0.10; bo = lambda z, v, d=0.0: (x + d - lean * v / h_, y + 0.05 + v, z); m_, uv = UVS["embrace"]; K.poly(m_, [bo(b, 0, .004), bo(a, 0, .004), bo(a, h_, .004), bo(b, h_, .004)], (1, 0.05, 0), uv); K.poly("utc_board", [bo(b, 0, -.012), bo(a, 0, -.012), bo(a, h_, -.012), bo(b, h_, -.012)], (-1, 0, 0)); [beam(K, "utc_black", bo(z, -0.05, -.02), bo(z, h_ * 0.9, -.02), 0.025, 0.02) for z in (a + 0.06, b - 0.06)]; [K.tube("utc_black", bo(z, h_ * 0.85, -.02), (x - 0.42, y, z), 0.010, 5) for z in (a + 0.06, b - 0.06)]
     block(K, [(x0 + 0.05, z0), (x0 + 0.05, z1)], f, f + 2.6, 0.10); block(K, [(x0, z0 + 0.05), (x1, z0 + 0.05)], f, f + 2.6, 0.10); col(K, -146.21, -145.56, f, f + 1.0, 172.0, zs(1.35) + 0.03); col(K, -145.45, -144.92, f, f + 0.8, zs(2.35), zs(1.33)); col(K, -145.42, -144.68, f, f + 2.1, zs(0.75), zs(-0.60)); col(K, -145.05, -144.55, f, f + 1.8, zs(1.25), zs(0.72)); col(K, x0, x0 + 1.4, f, f + 1.2, 179.75, z1); col(K, x0, x0 + 0.6, f, f + 1.7, 171.3, 172.8); [col(K, -144.67, -144.23, f, f + 0.6, z - 0.22, z + 0.22) for z in (174.95, 174.35)]; col(K, -140.15, -139.70, y, y + 1.4, a, b)
@@ -660,7 +660,7 @@ def laid(K, y, t, n, rng):
         if n % 2: [K.box("utc_plate", 0.42 - 0.004 * j, 0.60, y + h + j * 0.052, y + h + 0.048 + j * 0.052, -0.09, 0.10, "y") for j in range(1 + n % 3)]
         else: lathe(K, "food_cream", 0.50, 0.03, y + h, ((0.045, 0.0), (0.060, 0.075), (0.063, 0.082), (0.0, 0.084)), 10)
     for i in range(4):
-        q = seat(t, i); chair(K, *q, y, ("mono_white", "mono_white", "mono_blue", "mono_white", "mono_green")[n % 5]); col(K, q[0] - 0.2, q[0] + 0.2, y, y + 0.8, q[1] - 0.2, q[1] + 0.2)
+        q = seat(t, i); chair(K, *q, y, ("mono_white", "mono_white", "mono_blue", "mono_white", "mono_white")[n % 5]); col(K, q[0] - 0.2, q[0] + 0.2, y, y + 0.8, q[1] - 0.2, q[1] + 0.2)
         if i in taken: s_ = -1 if i < 2 else 1; p = T(-0.3 if i % 2 == 0 else 0.3, 0, s_ * 0.225); meal(K, p[0], p[2], y + h, deg + (180 if s_ > 0 else 0), i + n * 3, rng)
     col(K, x - 0.45, x + 0.45, y, y + 0.8, z - 0.45, z + 0.45)
 
@@ -766,6 +766,10 @@ def yard(K, y):
     for i in range(8):
         for m, v0, v1 in (("tent_blue", 2.18, 2.62), ("unlad_pane", 0.55, 2.18)):
             for o, n in ((0.006, 1), (-0.006, -1)): K.poly(m, [(p[0], p[1], p[2] + o) for p in (at(i, v0), at(i + 1, v0), at(i + 1, v1), at(i, v1))], (0, 0, n))
+    P_ = [(-126.0 + 13.0 * t, y + 5.9 - 0.3 * t - 5.2 * t * (1 - t), 186.6) for t in np.linspace(0, 1, 11)]            # twisted cable out of the tree, past the letters to the pole on the avenue
+    for o in (0.0, 0.035): q = [(a, b + o * math.cos(i * 3), c + o * math.sin(i * 2)) for i, (a, b, c) in enumerate(P_)]; [K.tube("iron_black", u, v, 0.011, 4) for u, v in zip(q, q[1:])]
+    q = [(-121.9 + 0.30 * math.cos(t) * (1 + 0.3 * math.sin(2.3 * t)), y + 4.55 + 0.13 * math.sin(1.7 * t), 186.6 + 0.10 * math.sin(t)) for t in np.linspace(0, 9, 20)]; [K.tube("iron_black", u, v, 0.006, 3) for u, v in zip(q, q[1:])]
+    for i, (dx, dz) in enumerate(((-3.9, -2.0), (-3.75, -2.12), (-3.58, -2.95), (-3.8, -3.02))): q = _bbq(dx, 0, dz); bottle(K, q[0], y + 0.505, q[2], ("utc_label", "food_coffee", "utc_cupclear", "food_green")[i], 0.24, 0.032, "utc_board")
     for a, b, sag in (((-132.4, 2.50, 169.1), (-124.0, 2.52, 173.9), 0.22), ((-128.3, 2.86, 176.2), (-124.0, 2.80, 175.4), 0.18), ((-127.6, 2.84, 183.0), (-124.4, 2.86, 179.2), 0.25), ((-124.4, 2.86, 179.2), (-120.9, 2.24, 176.4), 0.20), ((-122.0, 2.52, 169.0), (-118.0, 2.50, 174.0), 0.15)):
         P_ = [(a[0] + (b[0] - a[0]) * t, y + a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t) for t in np.linspace(0, 1, 7)]; [K.tube("iron_black", p, q, 0.006, 3) for p, q in zip(P_, P_[1:])]
 

@@ -64,7 +64,7 @@ def stops():
              at(-185.2, 0, 79.5), 9, at(-189.0, 1.65, 83.5), at(-184.5, 5.4, 66.0), "https://directory.iglesianicristo.net/locales/new-era-university"),
         stop("management", "School of Management", "Inaugurated August 2019", "Home of Business Administration, Accountancy and International Relations. The five floors end in a teal roof with bright green eaves.",
              at(-163, 0, 156.5), 11, at(-162.6, 1.65, 175.8), at(-167, 8.4, 149), NEU),
-        stop("unlad", "UNLAD Trade Center", "Central Avenue", "Shops and food stalls surround a tented courtyard next to the campus. UNLAD opened the centre in August 2023.",
+        stop("unlad", "UNLAD Trade Center", "Central Avenue", "Shops and food stalls stand round a tented yard on Central Avenue. UNLAD opened the centre in August 2023. The long court behind it is known only from above, so its walls and furniture are an estimate.",
              at(-121, 0, 173), 11, at(-127.0, 1.65, 187.9), at(-114.5, 2.8, 172.3), "https://www.facebook.com/UNLADInc/posts/a-new-chapter-delegates-have-witnessed-the-grand-opening-of-the-unlad-trade-cent/700710992101595/"),
         *utc_inside(),
         stop("library", "NEU Library", "University library since 2024", "The building housed the Iglesia ni Cristo Library until it was turned over to New Era University in 2024.",
@@ -87,6 +87,9 @@ def utc_inside():
     put = lambda q: at(q[0], q[2], q[1]); s, c = STOPS["shop"], STOPS["cafe"]; web = "https://www.facebook.com/UNLADInc/"
     return [stop("utc-shops", "UTC shops", "UNLAD Trade Center", "UNLAD Goodwill sells preloved goods here, and Haircuts by UNLAD is next door. Fronts and signs follow photographs, parts of the rooms are an interpretation.", put(s["at"]), 5, put(s["camera"]), put(s["target"]), web),
             stop("utc-cafe", "Embrace Cafe", "UNLAD Trade Center", "The cafe opens onto the food yard. Only its front half appears in public photographs, so the rest of the room is an interpretation.", put(c["at"]), 5, put(c["camera"]), put(c["target"]), web)]
+
+
+def room_file(): return json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "hall.json")))
 
 
 def hall():
@@ -174,8 +177,8 @@ def data(D):
                    dict(name="Embrace Cafe", min=[-147.05, 4.82, 171.2], max=[-140.85, 7.76, 181.25], exposure=1.05, envIntensity=0.55, lights=[])],
         portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym", to=dict(position=on(-67.3, 9.45, -9.6), yaw=-2.61)),
                  dict(position=on(-67.3, 9.45, -7.7), radius=1.3, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),
-                 dict(position=on(x, y, z + 1.3), radius=1.7, label="Enter University Hall", to=dict(position=put([0, 0, -2.6]), yaw=math.pi)),
-                 dict(position=put([0, 0, -0.8]), radius=1.3, label="Back to the lobby", to=dict(position=on(x, y, z + 4.0), yaw=0.0))])
+                 dict(position=on(x, y, z + 1.3), radius=1.7, label="Enter University Hall", to=dict(position=put(room_file().get("arrive", [0, 0, -2.6, math.pi])[:3]), yaw=room_file().get("arrive", [0, 0, 0, math.pi])[3])),
+                 dict(position=put(room_file().get("leave", [0, 0, -0.8])), radius=1.3, label="Back to the lobby", to=dict(position=on(x, y, z + 4.0), yaw=0.0))])
 
 
 def check():

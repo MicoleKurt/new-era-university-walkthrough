@@ -31,7 +31,7 @@ ORDER = ["ground", "main", "integrated", "field", "sports", "professional", "man
 SKY = "kloofendal_48d_partly_cloudy_puresky"
 HAZE, VEIL = (json.load(open(os.path.join(ROOT, "public/sky/sky.json")))["morning"][k] for k in ("haze", "veil"))        # light of the air near the horizon; colour and share of the humid air in front of the rest of the sky
 
-AIR = (0.76, 0.87, 0.98)        # the air in front of distant things is a little darker and bluer than the haze at the horizon
+AIR = (0.55, 0.75, 1.0)         # the air in front of distant things is darker and bluer than the haze at the horizon
 
 
 class Tiles:
@@ -97,7 +97,7 @@ def sky(azimuth, elevation=None, strength=1.0, name=SKY, res="8k"):
     m.inputs["Rotation"].default_value = (0, 0, math.radians(azimuth - here))
     nt.links.new(c.outputs["Generated"], m.inputs[0]); nt.links.new(m.outputs[0], env.inputs[0])
     # milky air above the horizon, the same curve as in src/world/sky.ts
-    up = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(c.outputs["Generated"], up.inputs[0]); r = nt.nodes.new("ShaderNodeMapRange"); r.interpolation_type = "SMOOTHSTEP"; r.inputs[1].default_value, r.inputs[2].default_value = -0.012, 0.16; nt.links.new(up.outputs[2], r.inputs[0])
+    up = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(c.outputs["Generated"], up.inputs[0]); r = nt.nodes.new("ShaderNodeMapRange"); r.interpolation_type = "SMOOTHSTEP"; r.inputs[1].default_value, r.inputs[2].default_value = -0.012, 0.24; nt.links.new(up.outputs[2], r.inputs[0])
     def mix(share, a, b):
         x = nt.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; sides = [q for q in x.inputs if q.type == "RGBA"]
         for q, v in ((x.inputs[0], share), *zip(sides, (a, b))): nt.links.new(v, q) if isinstance(v, bpy.types.NodeSocket) else setattr(q, "default_value", v)
@@ -107,8 +107,8 @@ def sky(azimuth, elevation=None, strength=1.0, name=SKY, res="8k"):
     return (v - 0.5) * 180
 
 
-def air(density=0.00033, reach=50000.0):
-    """Distance fades into the haze, by the same rule as the fog of the web page. Uses the depth pass, because blended values at
+def air(density=0.00007, reach=50000.0, end=5200.0):
+    """Distance fades into the haze, as much as on two drone pictures of the campus from 1.1 and 3.2 km (February 2026), by the same rule as the fog of the web page. Uses the depth pass, because blended values at
     the edge of the sky would draw a pale line round everything."""
     S = bpy.context.scene; S.view_layers[0].use_pass_z = True
     g = bpy.data.node_groups.new("air", "CompositorNodeTree"); S.compositing_node_group = g; g.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); n, L = g.nodes, g.links; r = n.new("CompositorNodeRLayers"); r.scene = S
@@ -120,8 +120,9 @@ def air(density=0.00033, reach=50000.0):
             elif v is not None: L.new(v, q.inputs[i])
         return q.outputs[0]
 
-    d = calc("MULTIPLY", r.outputs["Depth"], density); f = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", d, -1.0))); f = calc("MULTIPLY", f, calc("LESS_THAN", r.outputs["Depth"], reach))
-    x = n.new("ShaderNodeMix"); x.data_type = "RGBA"; A, B = [q for q in x.inputs if q.type == "RGBA"]; L.new(f, x.inputs[0]); L.new(r.outputs["Image"], A); B.default_value = (*(t * v for t, v in zip(AIR, HAZE)), 1)
+    # At `end`, where the modelled land stops, the air closes and takes the colour of the sky at the horizon, so that no edge is left there.
+    d = calc("MULTIPLY", r.outputs["Depth"], density); far = calc("POWER", calc("MULTIPLY", r.outputs["Depth"], 1 / end), 4.0); f = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", calc("ADD", d, far), -1.0))); f = calc("MULTIPLY", f, calc("LESS_THAN", r.outputs["Depth"], reach))
+    x = n.new("ShaderNodeMix"); x.data_type = "RGBA"; A, B = [q for q in x.inputs if q.type == "RGBA"]; L.new(f, x.inputs[0]); L.new(r.outputs["Image"], A); y = n.new("ShaderNodeMix"); y.data_type = "RGBA"; a, b = [q for q in y.inputs if q.type == "RGBA"]; L.new(calc("MULTIPLY", f, f), y.inputs[0]); a.default_value, b.default_value = (*(t * v for t, v in zip(AIR, HAZE)), 1), (*HAZE, 1); L.new([q for q in y.outputs if q.type == "RGBA"][0], B)
     o = n.new("NodeGroupOutput"); L.new([q for q in x.outputs if q.type == "RGBA"][0], o.inputs[0]); S.render.use_compositing = True; S.render.compositor_device = "CPU"
 
 
@@ -149,7 +150,7 @@ def engine(w, h, spp, threads=0, exposure=0.35):
 STOPS = 4.0                      # room above white in the stored pictures
 KEY = -1.9                       # log2 of the average brightness that needs no correction, as in src/render/grade.ts
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
-FILTERS = np.array([[1.07, -0.02, -0.05], [-0.02, 0.90, 0.12], [0.0, 0.0, 1.0]], np.float32)        # colour filters of a phone sensor: skies lean to cyan, greens to olive, neutrals stay
+FILTERS = np.array([[1.03, -0.01, -0.02], [-0.01, 0.97, 0.04], [0.0, 0.0, 1.0]], np.float32)        # colour filters of a phone sensor: skies lean a trace to cyan, greens to olive, neutrals stay
 
 
 def light(png):
@@ -183,25 +184,34 @@ def _areas(l):
     return _size(_box(a, 8), w, h) * l + _size(_box(m * (1 - a), 8), w, h)
 
 
+def _weights(h, w):
+    yy, xx = np.mgrid[0:h, 0:w]; k = 0.12 + np.exp(-2.2 * (2.25 * ((xx + 0.5) / w - 0.5) ** 2 + 3.61 * ((yy + 0.5) / h - 0.58) ** 2)); return k / k.sum()
+
+
 def meter(x):
     """log2 of the average brightness; the lower middle counts most, as in src/render/meter.ts."""
-    p = np.log2(np.clip(x @ LUMA, 0.004, 1.6)); h, w = p.shape; yy, xx = np.mgrid[0:h, 0:w]; k = 0.12 + np.exp(-2.2 * (2.25 * ((xx + 0.5) / w - 0.5) ** 2 + 3.61 * ((yy + 0.5) / h - 0.58) ** 2)); return float((p * k).sum() / k.sum())
+    return float((np.log2(np.clip(x @ LUMA, 0.004, 1.6)) * _weights(*x.shape[:2])).sum())
 
 
-def develop(x, ev=0.0, sat=1.0, warm=0.0, vignette=0.04, glare=0.015, shade=0.28, bright=0.08, detail=1.15, contrast=0.8):
-    """From linear light to the picture of a phone: half automatic exposure, a trace of stray light in the lens, areas in the
-    shade lifted without flattening what is in them, and a curve on which sunlit white really gets white. src/render/grade.ts
+def cast(x):
+    """How blue the light of the picture is, in stops between red and blue. Warm pictures count as neutral, because grass and lamps would lose their colour."""
+    r, b = (np.log2((x[..., i] + 0.004) / (x[..., 1] + 0.004)) for i in (0, 2)); return float(np.clip((np.clip((b - r) / 2, -1, 1) * _weights(*x.shape[:2])).sum(), 0, 0.6))
+
+
+def develop(x, ev=0.0, sat=0.92, warm=0.0, vignette=0.04, glare=0.01, shade=0.22, bright=0.3, detail=1.2, contrast=1.0):
+    """From linear light to the picture of a phone: half automatic exposure and white balance, a trace of stray light in the lens, areas in the
+    shade lifted and bright sky held back without flattening what is in them, and a curve on which sunlit white really gets white. src/render/grade.ts
     does the same, so change both."""
-    h, w = x.shape[:2]; x = x * 2 ** (0.5 * (KEY - meter(x)) + ev + 0.22)
+    h, w = x.shape[:2]; blue = 0.35 * cast(x); x = x * 2 ** (0.6 * (KEY - meter(x)) + ev - 0.12) * np.array([2 ** blue, 1, 2 ** -blue], np.float32)
     x = np.maximum(np.minimum(x, 12) @ FILTERS.T, 0); x = x * (1 - glare) + (_blur(x, w / 160) * 0.4 + _blur(x, w / 40) * 0.35 + _blur(x, w / 10) * 0.25) * glare
-    l = np.log2(np.maximum(x @ LUMA, 1e-4)); b = _areas(l); over = b + 1.2; lift = shade * 4.5 * np.tanh(np.maximum(-over, 0) / 4.5) - bright * np.maximum(over, 0)
+    l = np.log2(np.maximum(x @ LUMA, 1e-4)); b = _areas(l); lift = shade * 4.5 * np.tanh(np.maximum(-1.2 - b, 0) / 4.5) - bright * np.maximum(b + 1.2, 0)
     x = x * (2 ** (lift + (detail - 1) * (l - b)))[..., None]; x = np.where(x < 0.42, x, 0.42 + 0.58 * (1 - np.exp((0.42 - x) / 0.58)))
     c = np.where(x <= 0.0031308, 12.92 * x, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - 0.055); y = (c @ LUMA)[..., None]; c = np.clip(y + (c - y) * sat, 0, 1); c = c + (c * c * (3 - 2 * c) - c) * contrast
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); r2 = (((xx + 0.5) / w - 0.5) ** 2 + (((yy + 0.5) / h - 0.5) * h / w) ** 2) / 0.33
     return np.clip(c * np.array([1 + warm, 1, 1 - warm], np.float32) * (1 - vignette * r2)[..., None], 0, 1).astype(np.float32), r2
 
 
-def grade(png, out, grain=0.012, sat=1.0, warm=0.0, vignette=0.04, seed=1):
+def grade(png, out, grain=0.012, sat=0.92, warm=0.0, vignette=0.04, seed=1):
     """Develops a rendered picture and adds what is left of the camera: softer corners, sharpening, the soft blotches that a phone's noise filter leaves, and JPEG."""
     S = bpy.context.scene; ev = S.get("ev"); w0 = 1280
     if ev is None or S.view_settings.view_transform != "Standard":        # made with other settings: it is a finished picture already
@@ -244,7 +254,7 @@ def scatter(D, only=("plants", "street", "people")):
 def main():
     p = argparse.ArgumentParser(); A = p.add_argument
     A("--mods", default="all"); A("--cam", action="append", required=True); A("--size", default="960x540"); A("--spp", type=int, default=24); A("--out", default=os.path.join(ROOT, "renders/tmp"))
-    A("--ref"); A("--sun", default="152"); A("--exposure", type=float, default=0.35); A("--threads", type=int, default=int(os.environ.get("NEU_THREADS", 0))); A("--blur", type=float, default=0.0)
+    A("--ref"); A("--sun", default="152"); A("--sky", default=SKY, help="another scanned sky; aristea_wreck_puresky is bright broken cloud. The page and its light maps know only the default"); A("--exposure", type=float, default=0.35); A("--threads", type=int, default=int(os.environ.get("NEU_THREADS", 0))); A("--blur", type=float, default=0.0)
     A("--slopes", action="store_true", help="real relief instead of two flat levels; cameras are lifted with the ground"); A("--no-copies", action="store_true"); A("--floor", type=float, default=None, help="add a plain floor at this height"); A("--save", help="also store the scene as a .blend"); A("--raw", action="store_true", help="keeps the linear light of every picture as <name>_light.png")
     a = p.parse_args(); t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -255,7 +265,7 @@ def main():
         K.poly("paving", [(c[3] - 150, y, c[5] - 150), (c[3] + 150, y, c[5] - 150), (c[3] + 150, y, c[5] + 150), (c[3] - 150, y, c[5] + 150)], (0, 1, 0))
     objs = emit(K)
     if not a.no_copies: scatter(D)
-    w, h = map(int, a.size.split("x")); engine(w, h, a.spp, a.threads, a.exposure); sky(float(a.sun.split()[0])); air()
+    w, h = map(int, a.size.split("x")); engine(w, h, a.spp, a.threads, a.exposure); sky(float(a.sun.split()[0]), name=a.sky); air()
     tris = sum(len(q.vertices) - 2 for o in objs for q in o.data.polygons); print("triangles", tris, "scene ready in", round(time.time() - t0, 1), "s", flush=True)
     if a.save: bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a.save), compress=False)
     os.makedirs(a.out, exist_ok=True)
