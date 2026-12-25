@@ -496,7 +496,7 @@ PAINT = dict(white=("#e4e4e0", 0.0), silver=("#a9adb0", 0.75), grey=("#53585c", 
              darkred=("#4d0d12", 0.35), darkblue=("#16243a", 0.55), bronze=("#6b5a48", 0.7), beige=("#a89c88", 0.6), any=("#ffffff", 0.0))
 PLAIN = {      # colour, roughness, metal
     "gloss": ("#08090a", 0.06, 0), "trim": ("#1c1d1f", 0.55, 0), "rubber": ("#121213", 0.75, 0), "under": ("#0d0d0d", 0.9, 0), "chrome": ("#d5d8da", 0.09, 1), "alloy": ("#a6a9ac", 0.28, 0.85), "alloy_dark": ("#3a3c3f", 0.32, 0.7),
-    "disc": ("#77787a", 0.35, 1), "cast": ("#6e6f70", 0.6, 0.6), "reflector": ("#dfe2e4", 0.12, 1), "facet": ("#e3e5e6", 0.30, 0.55), "cabin": ("#1d1c1c", 0.8, 0), "seat": ("#57514a", 0.9, 0), "foil": ("#c9ccd0", 0.28, 0.9), "toy": ("#b98a5a", 0.9, 0), "sticker_a": ("#d9b43a", 0.5, 0), "sticker_b": ("#e6e6e2", 0.5, 0), "bag": ("#7d2f3a", 0.6, 0), "skin2": ("#8a5a40", 0.6, 0), "hair": ("#14110f", 0.6, 0), "cloth_a": ("#d9dadb", 0.9, 0), "cloth_b": ("#3b4a63", 0.9, 0), "cloth_c": ("#7a3a35", 0.9, 0), "cloth_d": ("#5c6b52", 0.9, 0), "jeans": ("#262c38", 0.9, 0), "dash": ("#161616", 0.7, 0), "liner": ("#6d6860", 0.95, 0), "white_metal": ("#d8d9d6", 0.4, 0), "hubcap": ("#8f9396", 0.35, 0.35),
+    "disc": ("#77787a", 0.35, 1), "cast": ("#6e6f70", 0.6, 0.6), "reflector": ("#dfe2e4", 0.12, 1), "facet": ("#e3e5e6", 0.30, 0.55), "cabin": ("#1d1c1c", 0.8, 0), "seat": ("#57514a", 0.9, 0), "saddle": ("#1a1a1b", 0.7, 0), "foil": ("#c9ccd0", 0.28, 0.9), "toy": ("#b98a5a", 0.9, 0), "sticker_a": ("#d9b43a", 0.5, 0), "sticker_b": ("#e6e6e2", 0.5, 0), "bag": ("#7d2f3a", 0.6, 0), "skin2": ("#8a5a40", 0.6, 0), "helmet": ("#1b1c1f", 0.30, 0), "hair": ("#14110f", 0.6, 0), "cloth_a": ("#d9dadb", 0.9, 0), "cloth_b": ("#3b4a63", 0.9, 0), "cloth_c": ("#7a3a35", 0.9, 0), "cloth_d": ("#5c6b52", 0.9, 0), "jeans": ("#262c38", 0.9, 0), "dash": ("#161616", 0.7, 0), "liner": ("#6d6860", 0.95, 0), "white_metal": ("#d8d9d6", 0.4, 0), "hubcap": ("#8f9396", 0.35, 0.35),
     "exhaust": ("#8b8c8d", 0.3, 0.95), "black_steel": ("#17181a", 0.45, 0.2), "gold": ("#a9812c", 0.35, 0.8), "red_plastic": ("#8d1016", 0.35, 0), "orange_rim": ("#b9601b", 0.35, 0.3), "blue_plastic": ("#1a3c80", 0.35, 0), "white_plastic": ("#dcdcd8", 0.35, 0), "grey_plastic": ("#4b4d50", 0.45, 0),
     "tarp": ("#2b2c2e", 0.7, 0), "alu_box": ("#c9cccd", 0.38, 0.7), "steelplate": ("#a7abad", 0.24, 0.95), "paint2": ("#5b8fb0", 0.35, 0), "wood": ("#5b4530", 0.7, 0), "cable": ("#101011", 0.6, 0), "amber_plastic": ("#d9730f", 0.25, 0), "liner_black": ("#191a1b", 0.8, 0),
 }
@@ -519,7 +519,7 @@ def surface(name):
     def grime(low, top, reach=0.62):
         """Road film on the lower body and dust on what faces up, a little different on every copy."""
         cloud = n.ramp(n.noise(obj, 2.6, 6.0, 0.62), 0.32, 0.75); fine = n.ramp(n.noise(obj, 34.0, 3.0), 0.3, 0.75, 0.55, 1.0); amount = n.ramp(n.math("POWER", rnd, 1.5), 0.0, 1.0, 0.35, 1.7, False)      # most are fairly clean, a few have not been washed for weeks
-        a = n.math("MULTIPLY", n.ramp(P.outputs[2], reach, 0.16), n.math("MULTIPLY", n.math("MULTIPLY_ADD", cloud, 0.7, 0.3), low))
+        a = n.math("MULTIPLY", n.ramp(P.outputs[2], reach, 0.22), n.math("MULTIPLY", n.math("MULTIPLY_ADD", cloud, 0.7, 0.3), low))
         t = n.math("MULTIPLY", n.ramp(Nz.outputs[2], 0.35, 0.95), n.math("MULTIPLY", n.math("MULTIPLY_ADD", cloud, 0.6, 0.4), top))
         # water ran down the sides and took the dust along in stripes
         run = n.ramp(n.noise(n.scale(obj, (26.0, 26.0, 1.6)), 1.0, 3.0), 0.48, 0.70); s = n.math("MULTIPLY", n.math("MULTIPLY", run, n.ramp(P.outputs[2], 1.25, 0.45)), low * 0.30)
@@ -530,7 +530,7 @@ def surface(name):
         h = n.math("ADD", n.math("MULTIPLY", n.noise(obj, 210.0, 2.0), 0.00005), n.math("MULTIPLY", n.noise(obj, 5.0, 1.0), 0.0011)); n.put(sock, n("Bump", i_Strength=strength, i_Distance=1.0, i_Height=h))
 
     if name.startswith("paint_"):
-        hexa, metal = PAINT[name[6:]]; base = lin(hexa); g = grime(0.40, 0.09); peel(b.inputs["Coat Normal"]); drops = nt.nodes.new("ShaderNodeTexVoronoi"); drops.inputs["Scale"].default_value = 70; n.put(drops.inputs["Vector"], obj); spots = n.math("MULTIPLY", n.math("MULTIPLY", n.ramp(drops.outputs["Distance"], 0.30, 0.36), n.ramp(drops.outputs["Distance"], 0.44, 0.38)), n.math("MULTIPLY", n.ramp(Nz.outputs[2], 0.5, 0.9), n.ramp(n.noise(obj, 3.0), 0.5, 0.7, 0.0, 0.10)))      # rims of dried rain drops on what faces up
+        hexa, metal = PAINT[name[6:]]; base = lin(hexa); g = grime(0.85, 0.14); peel(b.inputs["Coat Normal"]); drops = nt.nodes.new("ShaderNodeTexVoronoi"); drops.inputs["Scale"].default_value = 70; n.put(drops.inputs["Vector"], obj); spots = n.math("MULTIPLY", n.math("MULTIPLY", n.ramp(drops.outputs["Distance"], 0.30, 0.36), n.ramp(drops.outputs["Distance"], 0.44, 0.38)), n.math("MULTIPLY", n.ramp(Nz.outputs[2], 0.5, 0.9), n.ramp(n.noise(obj, 3.0), 0.5, 0.7, 0.0, 0.10)))      # rims of dried rain drops on what faces up
         if metal > 0.3:      # flakes: tiny facets that make a metallic coat sparkle and darken towards the edge
             v = nt.nodes.new("ShaderNodeTexVoronoi"); v.inputs["Scale"].default_value = 900; n.put(v.inputs["Vector"], obj); fl = nt.nodes.new("ShaderNodeSeparateColor"); n.put(fl.inputs[0], v.outputs["Color"])
             base = n.mix(n.math("MULTIPLY", fl.outputs[0], 0.22), base, tuple(min(1, c * 1.7 + 0.02) for c in base[:3]) + (1,))
@@ -567,6 +567,9 @@ def surface(name):
         if name == "gloss": b.inputs["Coat Weight"].default_value = 1.0
         if name == "facet":      # moulded prisms of a lamp reflector
             q = n.scale(obj, (70.0, 70.0, 70.0)); A = nt.nodes.new("ShaderNodeSeparateXYZ"); n.put(A.inputs[0], q); w = n.math("ADD", n.math("PINGPONG", n.math("ADD", A.outputs[0], A.outputs[1]), 0.5), n.math("PINGPONG", A.outputs[2], 0.5)); n.put(b.inputs["Normal"], n("Bump", i_Strength=0.6, i_Distance=0.01, i_Height=w))
+        if name.startswith("cloth_") or name in ("jeans", "tarp", "bag"):      # folds of a shirt, and its weave
+            f = n.noise(n.scale(obj, (9.0, 9.0, 5.0)), 1.0, 3.0, 0.5, 1.6); n.put(b.inputs["Normal"], n("Bump", i_Strength=0.9, i_Distance=1.0, i_Height=n.math("ADD", n.math("MULTIPLY", f, 0.035), n.math("MULTIPLY", n.noise(obj, 900.0, 1.0), 0.0002)))); n.put(b.inputs["Base Color"], n.mix(n.ramp(f, 0.35, 0.65, 0.0, 0.35), lin(c), tuple(q * 0.45 for q in lin(c)[:3]) + (1,)))
+        if name in ("skin", "skin2"): b.inputs["Subsurface Weight"].default_value = 0.25; b.inputs["Subsurface Scale"].default_value = 0.01
         if name == "trim": n.put(b.inputs["Normal"], n("Bump", i_Strength=0.35, i_Distance=0.0006, i_Height=n.noise(obj, 600.0, 2.0)))
     _M[name] = m
     return m
@@ -901,7 +904,7 @@ def top_box(M, y, z, mat="trim"):
 
 
 def helmet(M, p, mat="white_plastic", yaw=0.0):
-    p = np.array(p, float); F = lambda P: smax(((((P[:, 0] - p[0]) / 0.122) ** 2 + ((P[:, 1] - p[1]) / 0.150) ** 2 + ((P[:, 2] - p[2]) / 0.135) ** 2) ** 0.5 - 1) * 0.13, p[2] - 0.115 - P[:, 2], 0.03); S = Shell(F, p - 0.18, p + 0.18, 0.024); q = soft([(-0.17, -0.055), (0.0, -0.075), (0.02, 0.055), (-0.17, 0.045)], 0.03)
+    p = np.array(p, float); mat = "helmet" if mat == "gloss" else mat; F = lambda P: smax(((((P[:, 0] - p[0]) / 0.122) ** 2 + ((P[:, 1] - p[1]) / 0.150) ** 2 + ((P[:, 2] - p[2]) / 0.135) ** 2) ** 0.5 - 1) * 0.13, p[2] - 0.115 - P[:, 2], 0.03); S = Shell(F, p - 0.18, p + 0.18, 0.024); q = soft([(-0.17, -0.055), (0.0, -0.075), (0.02, 0.055), (-0.17, 0.045)], 0.03)
     S.panel("glass_dark", S.cut(lambda V: np.maximum(sd_poly(V[:, 1:] - p[1:], q), 0 * V[:, 0] - 1), 0.002), -0.002, 0.004); S.panel(mat, (S.V, S.T), 0, 0.01); M.merge(S, turn("z", yaw) if yaw else None, p - (turn("z", yaw) @ p) if yaw else (0, 0, 0))
 
 
@@ -940,7 +943,7 @@ def scooter(v):
     tail = S.cut(yz([(1.735, 0.60), (1.700, 0.90), (1.9, 0.90), (1.9, 0.60)]), 0.003, 0.014); S.panel("lens_red", tail, 0.0, 0.004); S.bucket(tail, 0.02, "reflector", "facet", d=(0, -1, 0)); S.panel("trim", S.cut(yz([(0.8, 0.2), (0.8, 0.520), (1.08, 0.500), (1.36, 0.575), (1.60, 0.655), (1.60, 0.2)], 0.05), 0.003), 0.003, 0.01)
     if "stripe" in v: S.panel(v["stripe"], S.cut(yz([(1.10, 0.560), (1.42, 0.660), (1.64, 0.735), (1.40, 0.690), (1.12, 0.610)], 0.008), 0.0, 0.014), 0.0, 0.0)
     S.panel(paint, (S.V, S.T), 0, 0.01); M.merge(S)
-    st, sb, sw = fn((0.88, 0.730), (0.98, 0.778), (1.18, 0.782), (1.28, 0.800), (1.45, 0.826), (1.68, 0.812)), fn((0.88, 0.690), (1.2, 0.700), (1.68, 0.765)), fn((0.88, 0.075), (1.02, 0.125), (1.25, 0.148), (1.50, 0.125), (1.68, 0.085)); S = Shell(lambda P: pod(P, 0.895, 1.665, st, sb, sw, 2.8, 0.05), (-0.2, 0.84, 0.64), (0.2, 1.72, 0.87), 0.024); S.panel("seat", (S.V, S.T), 0, 0); M.merge(S)
+    st, sb, sw = fn((0.88, 0.730), (0.98, 0.778), (1.18, 0.782), (1.28, 0.800), (1.45, 0.826), (1.68, 0.812)), fn((0.88, 0.690), (1.2, 0.700), (1.68, 0.765)), fn((0.88, 0.075), (1.02, 0.125), (1.25, 0.148), (1.50, 0.125), (1.68, 0.085)); S = Shell(lambda P: pod(P, 0.895, 1.665, st, sb, sw, 2.8, 0.05), (-0.2, 0.84, 0.64), (0.2, 1.72, 0.87), 0.024); S.panel("saddle", (S.V, S.T), 0, 0); M.merge(S)
     t = np.linspace(-1, 1, 15); M.tube(v.get("rail", "black_steel"), np.stack([0.105 * np.sign(t) * np.abs(t) ** 0.6, 1.80 - 0.36 * np.abs(t) ** 2.4, 0.835 - 0.018 * np.abs(t)], 1), 0.011, 8)
     # drive unit, exhaust and what hangs below
     bike_wheel(M, ry, rz, 0.260, 0.100, 0.184, rim, v.get("spokes", "five"), drum=True); cv = lambda P: smax(capsule(P * (0, 1, 1), (0, 1.10, 0.285), (0, 1.56, 0.262), 0.098), np.abs(P[:, 0] - 0.105) - 0.042, 0.03); M.blob("cast", cv, (0.04, 0.97, 0.15), (0.17, 1.70, 0.41), 0.022); M.lathe("trim", [(0, 0.012), (0.045, 0.010), (0.055, 0)], (0.146, 1.12, 0.285), (1, 0, 0), 20); M.lathe("cast", [(0, 0.010), (0.035, 0.008), (0.042, 0)], (0.146, 1.53, 0.262), (1, 0, 0), 18)
@@ -975,7 +978,7 @@ def underbone(v):
     S = Shell(lambda P: pod(P, 0.64, 1.815, top, bot, wid, 3.0, 0.035), (-0.18, 0.58, 0.43), (0.18, 1.87, 0.85), 0.022); tail = S.cut(yz([(1.725, 0.60), (1.690, 0.90), (1.9, 0.90), (1.9, 0.60)]), 0.003, 0.014); S.panel("lens_red", tail, 0, 0.004); S.bucket(tail, 0.018, "reflector", "facet", d=(0, -1, 0)); S.panel("trim", S.cut(yz([(0.86, 0.3), (0.86, 0.585), (1.02, 0.600), (1.20, 0.560), (1.20, 0.3)], 0.03), 0.003), 0.003, 0.01)
     if "stripe" in v: S.panel(v["stripe"], S.cut(yz([(1.20, 0.640), (1.50, 0.705), (1.72, 0.765), (1.48, 0.735), (1.20, 0.680)], 0.008), 0, 0.014), 0, 0)
     S.panel(paint, (S.V, S.T), 0, 0.01); M.merge(S)
-    st, sb, sw = fn((0.98, 0.700), (1.06, 0.772), (1.25, 0.780), (1.45, 0.800), (1.72, 0.822)), fn((0.98, 0.680), (1.3, 0.715), (1.72, 0.775)), fn((0.98, 0.060), (1.12, 0.110), (1.32, 0.128), (1.55, 0.105), (1.72, 0.070)); S = Shell(lambda P: pod(P, 0.995, 1.705, st, sb, sw, 2.8, 0.045), (-0.18, 0.94, 0.63), (0.18, 1.76, 0.87), 0.024); S.panel("seat", (S.V, S.T), 0, 0); M.merge(S)
+    st, sb, sw = fn((0.98, 0.700), (1.06, 0.772), (1.25, 0.780), (1.45, 0.800), (1.72, 0.822)), fn((0.98, 0.680), (1.3, 0.715), (1.72, 0.775)), fn((0.98, 0.060), (1.12, 0.110), (1.32, 0.128), (1.55, 0.105), (1.72, 0.070)); S = Shell(lambda P: pod(P, 0.995, 1.705, st, sb, sw, 2.8, 0.045), (-0.18, 0.94, 0.63), (0.18, 1.76, 0.87), 0.024); S.panel("saddle", (S.V, S.T), 0, 0); M.merge(S)
     t = np.linspace(-1, 1, 15); M.tube("chrome" if not v.get("dark") else "black_steel", np.stack([0.095 * np.sign(t) * np.abs(t) ** 0.6, 1.83 - 0.34 * np.abs(t) ** 2.4, 0.850 - 0.03 * np.abs(t)], 1), 0.010, 8)
     # engine: crankcase, round covers, finned cylinder lying forward
     M.blob("cast", lambda P: smax(capsule(P * (0, 1, 1), (0, 0.985, 0.345), (0, 1.135, 0.375), 0.105), np.abs(P[:, 0]) - 0.098, 0.03), (-0.13, 0.85, 0.21), (0.13, 1.28, 0.52), 0.022); [M.lathe("cast" if s > 0 else "black_steel", [(0, 0.020), (0.062, 0.018), (0.078, 0.008), (0.082, 0)], (s * 0.094, 0.995, 0.345), (s, 0, 0), 26) for s in (1, -1)]
@@ -1000,7 +1003,7 @@ def bicycle(v):
     M.tube("black_steel", [(0, 0.470, 0.635), (0, 0.565, 0.880)], 0.015, 8); e = np.linspace(-1, 1, 9); M.tube("black_steel", np.stack([e * 0.31, 0.545 + 0.03 * np.abs(e), 0.905 + 0 * e], 1), 0.0125, 8); [M.tube("rubber", [(s * 0.19, 0.555, 0.905), (s * 0.315, 0.575, 0.905)], 0.016, 8) for s in (1, -1)]; n1 = M.mark()
     for a, b, r in ((head + (0, 0.02, 0.03), head - (0, 0.035, 0.09), 0.020), (head, seat - (0, 0.02, 0.06), 0.015), (head - (0, 0.02, 0.06), bb, 0.018), (seat, bb, 0.016)): M.tube(f, [a, b], r, 10)
     for x in (-0.055, 0.055): M.tube(f, [(x * 0.3, 1.13, 0.70), (x, ry, z)], 0.008, 6); M.tube(f, [(x * 0.5, 1.00, 0.297), (x, ry, z)], 0.0095, 6)
-    M.tube("chrome", [seat, seat + (0, 0.045, 0.12)], 0.0135, 8); st, sb, sw = fn((1.04, 0.905), (1.2, 0.915), (1.32, 0.920)), fn((1.04, 0.885), (1.2, 0.870), (1.32, 0.878)), fn((1.04, 0.018), (1.18, 0.045), (1.32, 0.075)); S = Shell(lambda P: pod(P, 1.055, 1.315, st, sb, sw, 2.5, 0.02), (-0.1, 1.0, 0.84), (0.1, 1.36, 0.95), 0.016); S.panel("seat", (S.V, S.T), 0, 0); M.merge(S)
+    M.tube("chrome", [seat, seat + (0, 0.045, 0.12)], 0.0135, 8); st, sb, sw = fn((1.04, 0.905), (1.2, 0.915), (1.32, 0.920)), fn((1.04, 0.885), (1.2, 0.870), (1.32, 0.878)), fn((1.04, 0.018), (1.18, 0.045), (1.32, 0.075)); S = Shell(lambda P: pod(P, 1.055, 1.315, st, sb, sw, 2.5, 0.02), (-0.1, 1.0, 0.84), (0.1, 1.36, 0.95), 0.016); S.panel("saddle", (S.V, S.T), 0, 0); M.merge(S)
     bike_wheel(M, ry, z, 0.330, 0.050, 0.290, "black_steel", "wire", hub=0.020); M.lathe("black_steel", [(0.045, 0.002), (0.088, 0.002), (0.088, -0.002), (0.045, -0.002)], bb - (0.045, 0, 0), (1, 0, 0), 28); M.lathe("cast", [(0, 0.05), (0.02, 0.05), (0.02, -0.05), (0, -0.05)], bb, (1, 0, 0), 12)
     for s, a in ((1, 0.6), (-1, 0.6 + math.pi)): q = bb + (s * 0.06, 0.17 * math.sin(a), 0.17 * math.cos(a)); M.tube("cast", [bb + (s * 0.055, 0, 0), q], 0.009, 6, squash=(0.7, 1.2)); M.box("trim", q + (min(0, s * 0.09), -0.04, -0.012), q + (max(0, s * 0.09), 0.04, 0.012), 0.005)
     for dz in (0.086, -0.086): M.tube("black_steel", [bb + (-0.045, 0, dz), (-0.045, ry, z + dz * 0.35)], 0.0035, 4)
