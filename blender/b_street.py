@@ -158,7 +158,7 @@ def wheeled_bin(bag=False, seed=0):
     """Green 240 litre bin, some with full bags on top (roam_2.jpg)."""
     M = Model(); F = lambda P: smax(smax(np.abs(P[:, 0]) - 0.225 - 0.075 * (P[:, 2] / 0.95), np.abs(P[:, 1] + 0.02) - 0.235 - 0.095 * (P[:, 2] / 0.95), 0.05), np.abs(P[:, 2] - 0.50) - 0.45, 0.03); M.blob("st_bin", F, (-0.36, -0.42, 0.0), (0.36, 0.40, 1.0), 0.045); M.box("st_bin", (-0.305, -0.365, 0.915), (0.305, 0.335, 0.965), 0.014)
     for x in (-0.16, 0, 0.16): M.box("st_bin", (x - 0.012, -0.352, 0.28), (x + 0.012, -0.300, 0.88), 0.006)
-    L = lambda P: smax(smax(np.abs(P[:, 0]) - 0.305, np.abs(P[:, 1]) - 0.365, 0.06), np.abs(P[:, 2] - 0.995 - 0.05 * (1 - (P[:, 1] / 0.37) ** 2)) - 0.028, 0.02); i = M.mark(); M.blob("st_bin", L, (-0.36, -0.42, 0.93), (0.36, 0.42, 1.10), 0.04); M.move(i, turn("x", -9 if bag else 0), about=(0, 0.36, 1.0))
+    L = lambda P: smax(smax(np.abs(P[:, 0]) - 0.305, np.abs(P[:, 1]) - 0.365, 0.06), np.abs(P[:, 2] - 0.995 - 0.05 * (1 - (P[:, 1] / 0.37) ** 2)) - 0.028, 0.02); M.blob("st_bin", L, (-0.36, -0.42, 0.93), (0.36, 0.42, 1.10), 0.04)
     M.tube("st_bin", [(-0.25, 0.40, 0.985), (0.25, 0.40, 0.985)], 0.017, 8); [M.box("st_bin", (x - 0.012, 0.32, 0.955), (x + 0.012, 0.41, 1.0)) for x in (-0.24, 0, 0.24)]; M.tube("st_black", [(-0.26, 0.25, 0.10), (0.26, 0.25, 0.10)], 0.011, 6)
     for s in (1, -1): M.lathe("st_rubber", [(0, 0.028), (0.045, 0.026), (0.075, 0.030), (0.098, 0.024), (0.100, 0), (0.098, -0.024), (0.075, -0.030), (0, -0.028)], (s * 0.275, 0.25, 0.10), (1, 0, 0), 22)
     if bag:      # slack plastic: creases run towards the knot and the bag sags over the lid
@@ -320,6 +320,21 @@ def hires(kind):
     return None
 
 
+def _scan(kind, most):
+    """Scanned model as one light mesh with one small picture."""
+    me = bpy.data.meshes.get("web_" + kind)
+    if me is None:
+        import kit
+        obs = _haven(HAVEN[kind][0], HAVEN[kind][1] or (lambda n: True)); n = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in obs); C = bpy.context.scene.collection; M = Model()
+        im = next(q.image for q in obs[0].data.materials[0].node_tree.nodes if q.type == "TEX_IMAGE" and "diff" in q.image.name).copy(); im.scale(512, 512); im.filepath_raw = V.IMAGES[kind] = os.path.join(kit.TEX, f"scan_{kind}.png"); im.file_format = "PNG"; im.save()
+        for o in obs:
+            m = o.modifiers.new("fewer", "DECIMATE"); m.ratio = min(1.0, most / n); C.objects.link(o); q = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); q.validate(); q.calc_loop_triangles(); read = lambda data, field, k, kind=np.float32: (lambda a: (data.foreach_get(field, a), a)[1])(np.empty(len(data) * k, kind))
+            T, vi, co = read(q.loop_triangles, "loops", 3, np.int32), read(q.loops, "vertex_index", 1, np.int32), read(q.vertices, "co", 3).reshape(-1, 3); A = np.array(o.matrix_basis); rows, inv = np.unique(np.round(np.hstack([co[vi] @ A[:3, :3].T + A[:3, 3], read(q.corner_normals, "vector", 3).reshape(-1, 3) @ A[:3, :3].T, read(q.uv_layers[0].data, "uv", 2).reshape(-1, 2)]), 5), axis=0, return_inverse=True)
+            M.parts.append(["img_" + kind, rows[:, :3], inv.ravel()[T].reshape(-1, 3), rows[:, 3:6], rows[:, 6:]]); C.objects.unlink(o)
+        me = V.web_mesh("web_" + kind, M)
+    return bpy.data.objects.new("web_" + kind, me)
+
+
 def web(kind):
     """The same kinds for the web page, one object per variant."""
     if not V.WEB_EXTRA.get("st_galv"):      # the furniture colours join the shared picture before it is drawn
@@ -331,15 +346,10 @@ def web(kind):
     if kind == "motorcycle": return [[V.web_model("scooter" if k < 7 else "underbone", variant=k if k < 7 else k - 7)] for k in (0, 7, 1, 2, 8, 3, 4, 9, 5, 6, 10)]
     if kind in ("bicycle", "tricycle"): return [[V.web_model(kind, variant=i)] for i in range(2)]
     if (body in V.CARS or body in V.HEAVY) and colour in V.PAINT: return [[V.web_model(body, colour)]]
-    if kind in HAVEN:      # scanned models keep their pictures, with fewer triangles
-        out = _haven(HAVEN[kind][0], HAVEN[kind][1] or (lambda n: True)); most = {"car_covered": 3400, "chair": 420, "cctv": 500, "bin_steel": 700}[kind]; n = sum(len(o.data.polygons) for o in out)
-        C = bpy.context.scene.collection
-        for o in out:      # the export takes meshes as they are, so the reduction is applied here
-            d = o.modifiers.new("fewer", "DECIMATE"); d.ratio = min(1.0, most / max(1, n)); C.objects.link(o); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); C.objects.unlink(o); o.modifiers.clear(); o.data = me
-        return [out]
+    if kind in HAVEN: return [[_scan(kind, {"car_covered": 3400, "chair": 420, "cctv": 500, "bin_steel": 700}[kind])]]
     build_ = {"motorcycle_ridden": [lambda i=i: _rider_bike(i) for i in range(len(RIDERS))]}.get(kind) or FURNITURE.get(kind)
     if not build_: return None
-    out = []; big = {"pole_line": 420, "pole_transformer": 520, "pole_arms": 380, "pole_multi": 560, "pole_short": 330, "pole_mast": 160, "bin_green": 320, "motorcycle_ridden": 2300, "flag_ph": 700, "flag_neu": 700, "lamp_globe": 170, "lamp_twin": 260, "lamp_double": 330, "lamp_curved": 260}
+    out = []; big = {"pole_line": 700, "pole_transformer": 760, "pole_arms": 530, "pole_multi": 790, "pole_short": 420, "pole_mast": 160, "bin_green": 380, "motorcycle_ridden": 2300, "flag_ph": 700, "flag_neu": 700, "lamp_globe": 170, "lamp_twin": 260, "lamp_double": 330, "lamp_curved": 260}
     for i, f in enumerate(build_):
         name = f"web_{kind}{i}"; me = bpy.data.meshes.get(name)
         if me is None:
@@ -392,7 +402,7 @@ BIKES = [(68.6, 50.0, 0), (57.0, 28.2, 90), (84.7, 35.9, 20), (86.0, 36.1, 8), (
 LAMPS = [("lamp_single", 28.0, 28.9, 0), ("lamp_single", 26.4, 51.0, 0), ("lamp_single", 24.8, 73.0, 0)] + [("lamp_double", x, z, 0) for x, z in ((43.5, 30.4), (42.4, 51.0), (41.1, 73.0), (59.6, 29.0), (58.9, 51.0), (56.6, 70.5))] + [("lamp_double", -0.7, z, 0) for z in (62.6, 86.8, 109.8, 132.8, 155.6)] \
     + [("lamp_globe", x, z, 0) for x, z in ((-3.5, 46.1), (-5.6, 37.8), (5.7, 42.6), (3.2, 36.4))] + [("lamp_twin", x, 10.95, 0) for x in (-11.0, -26.0, 13.0, 31.0, 49.0, 67.0, 85.0, 103.0)] + [("lamp_curved", x, z, a) for x, z, a in ((-176.6, 159.8, 122), (-168.9, 159.3, 122), (-147.8, 158.6, 122), (-197.9, 158.9, 138), (-206.7, 158.9, 138), (-199.0, 165.6, 60))] \
     + [("lamp_single", -223.1, -207.8, 180), ("lamp_single", -240.7, -220.5, 180), ("lamp_double", -259.5, -225.1, 0)] + [("lamp_globe", x, 193.45, 0) for x in (-77.0, -67.0, -57.0, -47.0, -37.0)] + [("lamp_globe", x, 192.6, 0) for x in (26.9, 38.9, 51.8, 64.8, 76.2)]
-AVENUE = [(-304.0, 188.3), (-272.0, 188.0), (-241.0, 187.8), (-197.0, 187.4), (-176.0, 187.2), (-143.0, 186.9), (-113.0, 186.6), (-80.0, 186.4), (-45.8, 186.0), (20.6, 183.7), (47.3, 184.0), (82.0, 184.6), (116.0, 184.4), (150.0, 184.2)]
+AVENUE = [(-304.0, 188.3), (-272.0, 188.0), (-241.0, 187.8), (-193.0, 185.8), (-143.0, 186.9), (-113.0, 186.6), (-80.0, 186.4), (-45.8, 186.0), (20.6, 183.7), (47.3, 184.0), (82.0, 184.6), (116.0, 184.4), (150.0, 184.2)]
 SOUTH = [(-94.0, 202.3), (-8.0, 202.6), (78.0, 201.4)]
 LANE = [("pole_short", -219.6, 134.0), ("pole_multi", -204.7, 94.0), ("pole_arms", -205.6, 75.2), ("pole_transformer", -204.9, 69.4), ("pole_line", -200.0, 45.0)]
 DROPS = [((20.6, 183.7), (15.5, 4.9, 171.6)), ((47.3, 184.0), (57.0, 6.0, 177.0)), ((-45.8, 186.0), (-41.0, 5.4, 179.5)), ((-80.0, 186.4), (-80.0, 5.2, 183.6)), ((-113.0, 186.6), (-104.5, 4.4, 160.2)), ((-143.0, 186.9), (-144.0, 4.2, 181.2)), ((-204.9, 69.4), (-192.5, 5.2, 57.5)), ((-204.9, 69.4), (-225.0, 7.4, 62.0)), ((-219.6, 134.0), (-230.0, 3.2, 139.0)), ((-204.7, 94.0), (-200.5, 4.7, 97.2)), ((-241.0, 187.8), (-244.6, 4.4, 181.6))]

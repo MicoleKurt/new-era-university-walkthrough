@@ -146,7 +146,7 @@ class Web:
             if nm == "SKIN": lo, hi = TU.reshape(-1, 2).min(0) - .004, TU.reshape(-1, 2).max(0) + .004; side = (hi - lo).max(); TU = (TU - lo) / side
             else: lo, side = np.zeros(2), 1.0
             val, hit = fill(TU, np.concatenate([np.repeat((p.v - E)[T].reshape(-1, 3), 1, 0).reshape(-1, 3, 3), Z[T][:, :, :3]], 2), (size, size)); yy, xx = np.mgrid[0:size, 0:size]; u = lo[0] + (xx + .5) / size * side; v = lo[1] + (1 - (yy + .5) / size) * side; im = Image.fromarray((src * 255).astype(np.uint8)); x0, y0, w = lo[0] * N, (1 - lo[1] - side) * N, side * N; a = unlin(np.asarray(im.transform((size, size), Image.EXTENT, (x0, y0, x0 + w, y0 + w), Image.BICUBIC), float) / 255); pos, oil, lip, sc = val[..., :3], val[..., 3:4], val[..., 4:5], val[..., 5:6]
-            n1, n2 = noise(pos, 190, 1)[..., None], noise(pos, 700, 2, 2)[..., None]; c = a * gain * (1 + n1 * V(.035, .05, .06) + n2 * V(.02, .03, .035)); k = lip * (.30 + .45 * mk); c = c * (1 - k) + lips * k; stub = np.clip(sc * (1 + .5 * noise(pos, 1500, 5, 2)[..., None]), 0, 1); c = c * (1 - stub) + V(.013, .010, .009) * stub
+            n1, n2 = noise(pos, 190, 1)[..., None], noise(pos, 700, 2, 2)[..., None]; c = a * gain * (1 + n1 * V(.035, .05, .06) + n2 * V(.02, .03, .035)); k = lip * (.30 + .45 * mk); c = c * (1 - k) + lips * k; c = c * (1 - .55 * sc) + c.mean(2, keepdims=True) * V(.95, .97, 1.0) * .55 * sc; stub = np.clip(sc * (1 + .5 * noise(pos, 1500, 5, 2)[..., None]), 0, 1); c = c * (1 - stub) + V(.013, .010, .009) * stub
             if nm == "SKIN": c = s.paint_brows(c, T, TU, size)
             c = spread(srgb(c), hit); s.images[nm] = Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8))
             if nm == "SKIN": h = noise(pos, 520, 7, 3) * .00010 + np.abs(noise(pos, 1000, 8, 2)) * .00006 * (1 + oil[..., 0]) + sc[..., 0] * noise(pos, 1300, 9, 1) * .00012; s.images[nm + "_N"] = Image.fromarray(((normals_from(np.where(hit, h, 0), side * 1.35 / size) * .5 + .5) * 255).astype(np.uint8))
@@ -162,7 +162,7 @@ class Web:
     # ---- clothes
     def coarse(s, name):
         """The same garment cut again with long stitches, laid on the fine one."""
-        g = s.D.g[name]; h = .024 / math.sqrt(s.dense)
+        g = s.D.g[name]; h = (.019 if g["kind"] == "shirt" else .024) / math.sqrt(s.dense)
         if g["kind"] == "skirt":
             i = g["info"]; col = i["col"]; n = int(col[-1, 0]) + 1; m = i["cols"] // n; vis = int((col[:m, 1] < 1).sum()); rest_ = m - vis - 1; u_ = [0, vis // 2, vis] if s.dense < .6 else [0, vis // 3, 2 * vis // 3, vis]; k = (rest_ + 1) // 4 if s.c.get("pleat", "box") == "box" else (rest_ + 1) // 2; under = [vis + k, vis + 3 * k] if s.c.get("pleat", "box") == "box" else [vis + k]; cols = np.array([a * m + b for a in range(n) for b in u_ + under]); rows = np.unique(np.r_[np.round(np.linspace(0, i["rows"] - 1, 14 if s.dense < .6 else 24)).astype(int)]); X = (rows[:, None] * i["cols"] + cols[None]); a, b = X.shape; q = np.array([(X[y, x], X[y + 1, x], X[y + 1, (x + 1) % b], X[y, (x + 1) % b]) for y in range(a - 1) for x in range(b)])
             wide = np.array([(.0105 if j % len(u_ + under) < len(u_) - 1 else .0035) * (vis / (len(u_) - 1) if j % len(u_ + under) < len(u_) - 1 else k) for j in range(b)]); U = np.r_[0, np.cumsum(wide)]; uq = np.array([[(U[x], -y0), (U[x], -y1), (U[x + 1], -y1), (U[x + 1], -y0)] for y0, y1 in zip(rows[:-1] * i["long"] / (i["rows"] - 1), rows[1:] * i["long"] / (i["rows"] - 1)) for x in range(b)]); T, _ = tris(q); us, inv = np.unique(T, return_inverse=True); return us, inv.reshape(-1, 3), quad_uv(uq), np.zeros(len(T), int), (us[:, None], np.ones((len(us), 1)))
@@ -262,9 +262,9 @@ class Web:
             x0, x1 = q * lane / lanes, q * (lane + 1) / lanes; w = x1 - x0; n = int((190 if lane < 4 else 95) * (1 if s.F else .8))
             if lane == 7: break
             for k in range(n):
-                u = rng.random(); g = rng.random(); ln = 1 - .32 * rng.random() ** 2.0 - (.25 * abs(u - .5) * 2) * (lane >= 4); wob = rng.normal(0, .035) * (1 if lane < 4 else 2.2); ph = rng.random() * 6; pts = [(x0 + w * (.05 + .90 * np.clip(u + wob * t + .012 * math.sin(ph + t * 7) + (.5 - u) * .22 * t * (lane >= 4), 0, 1)), q * (t * ln)) for t in np.linspace(0, 1, 14)]; c = .018 + .055 * g ** 3 + .02 * rng.random(); d.line(pts, fill=(int(255 * srgb(c * 1.00)), int(255 * srgb(c * .82)), int(255 * srgb(c * .74)), 255), width=int(rng.choice([2, 3, 4])))
+                u = rng.random(); g = rng.random(); ln = 1 - .32 * rng.random() ** 2.0 - (.25 * abs(u - .5) * 2) * (lane >= 4); wob = rng.normal(0, .035) * (1 if lane < 4 else 2.2); ph = rng.random() * 6; pts = [(x0 + w * (.05 + .90 * np.clip(u + wob * t + .012 * math.sin(ph + t * 7) + (.5 - u) * .22 * t * (lane >= 4), 0, 1)), q * (t * ln)) for t in np.linspace(0, 1, 14)]; c = .012 + .034 * g ** 3 + .010 * rng.random(); d.line(pts, fill=(int(255 * srgb(c * 1.00)), int(255 * srgb(c * .82)), int(255 * srgb(c * .74)), 255), width=int(rng.choice([2, 3, 4])))
         x0 = q * 7 / lanes; w = q / lanes
-        for k in range(34 if s.F else 26): u = .03 + .94 * (k + rng.random() * .6) / 34 * (34 / (34 if s.F else 26)); d.line([(x0 + w * u, q), (x0 + w * (u + .012), q * .72), (x0 + w * (u + .03), q * (.36 + .2 * rng.random()))], fill=(9, 7, 6, 255), width=5, joint="curve")
+        for k in range(70 if s.F else 46): u = .02 + .95 * rng.random(); e = (.30 + .34 * rng.random()) * (.55 + .45 * math.sin(math.pi * min(1, u * .8 + .12))); d.line([(x0 + w * (u + .05 * t * (1 if u > .4 else -1) + .03 * t * t), q * (1 - e * t)) for t in np.linspace(0, 1, 6)], fill=(12, 9, 8, 255), width=2)
         im = im.resize((N, N), Image.LANCZOS); al = np.asarray(im, float); rgb, A = al[..., :3], al[..., 3]; f = lambda x: gaussian_filter(x, 5); back = np.stack([f(rgb[..., k] * (A / 255)) for k in range(3)], 2) / np.maximum(f(A / 255), .02)[..., None]; back = np.where(A[..., None] > 200, rgb, np.clip(back, 8, 80)); s.images["HAIR"] = Image.fromarray(np.dstack([back, A]).clip(0, 255).astype(np.uint8), "RGBA")
         def cards(Pt, Nm, width, lane, u=None, shade=None, wgt=None, tilt=0.0):
             n, k = Pt.shape[:2]; t = np.gradient(Pt, axis=1); t /= np.linalg.norm(t, axis=2, keepdims=True) + 1e-9; nn = Nm - (Nm * t).sum(2, keepdims=True) * t; nn /= np.linalg.norm(nn, axis=2, keepdims=True) + 1e-9; sd = np.cross(t, nn); an = tilt * np.ones(n) if np.ndim(tilt) == 0 else tilt; sd = sd * np.cos(an)[:, None, None] + nn * np.sin(an)[:, None, None]; w = np.asarray(width)[:, None, None] * np.ones((n, k, 1)) / 2; v = np.stack([Pt - sd * w, Pt + nn * w * .22, Pt + sd * w], 2).reshape(-1, 3); i = (np.arange(n)[:, None] * k + np.arange(k - 1)[None]).ravel() * 3; Q = np.concatenate([np.stack([i + j, i + j + 1, i + j + 4, i + j + 3], 1) for j in (0, 1)]); u = np.linspace(0, 1, k) if u is None else u; uu = np.stack([np.repeat((lane[:, None, None] + np.array([.02, .5, .98])[None, None]) / lanes, k, 1), np.broadcast_to((1 - u)[None, :, None], (n, k, 3))], 3).reshape(-1, 2); T = np.r_[Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]; sh = np.ones((n, k)) if shade is None else shade; c = np.repeat(sh.reshape(-1), 3)[:, None] * np.ones(3); W = np.zeros((len(v), len(s.bones))); W[:, hd] = 1
@@ -278,7 +278,7 @@ class Web:
         for sd in "lr":                                     # lashes on the strips that the base mesh carries for them
             for w_, up in ((2, True), (1, False)):
                 T, U = L.card(f"helper-{sd}-eyelashes-{w_}", sd); e = m.v[p.B.joints[f"eye.{sd.upper()}____head"]].mean(0); us, inv = np.unique(T, return_inverse=True); x = m.v[us].copy(); lo, hi = U.reshape(-1, 2).min(0), U.reshape(-1, 2).max(0); u = (U - lo) / (hi - lo); r = np.linalg.norm(m.v[T] - e, axis=2); flip = np.corrcoef(u[..., 1].ravel(), r.ravel())[0, 1] > 0; v_ = u[..., 1] if flip else 1 - u[..., 1]
-                if not up: v_ = v_ * .55
+                if not up: v_ = v_ * 1.9
                 s.parts.append(Part("HAIR", x, inv.reshape(-1, 3), np.stack([(7 + .03 + .94 * u[..., 0]) / lanes, v_ * .62], 2), s.lid_w(us), col=np.full((len(x), 3), .6)))
 
     def lid_w(s, us): w = s.body_w(us); return w
@@ -340,7 +340,7 @@ class Web:
 
     def clips(s):
         p, c = s.p, s.c; side = -1 if c["seed"] % 2 else 1; f = s.F; Tw, Tr = (30 if f else 32) / FPS, (21 if f else 22) / FPS; h = P.holds(c); C_ = {"Idle": (standing(p, side, 6.0, c["seed"], hold=h), 6.0, 10, False, (1.2, 4.1)), "Walk": (Walk(p, 1.4, Tw, seed=c["seed"], hold=h).pose, Tw, FPS, f, (.5,))}
-        if s.dense >= .6: C_ |= {"Run": (Run(p, 4.0, Tr, seed=c["seed"]).pose, Tr, FPS, f, ()), "Wave": (P.wave(p, side, 2.5, c["seed"]), 2.5, 15, False, (1.9,))}
+        C_ |= {"Run": (Run(p, 4.0, Tr, seed=c["seed"]).pose, Tr, FPS, f, ()), "Wave": (P.wave(p, side, 2.5, c["seed"]), 2.5, 15, False, (1.9,))}
         out = {}
         for n, (pose, T, rate, sim, lids) in C_.items(): t = time.time(); out[n] = (s.clip(pose, T, rate, sim, lids), rate); s.log(f"  clip {n}: {len(out[n][0])} poses, {time.time() - t:.0f} s")
         return out
@@ -357,7 +357,7 @@ class Web:
 
 
 MATS = {  # roughness, metalness, picture, normal picture, how alpha is used, seen from both sides
-    "SKIN": (.50, 0, "SKIN", "SKIN_N", None, False), "SKIN_BODY": (.54, 0, "SKIN_BODY", None, None, False), "EYES": (.07, 0, "EYES", None, None, False), "HAIR": (.42, 0, "HAIR", None, "MASK", True), "CLOTH": (.86, 0, "CLOTH", "CLOTH_N", None, True), "TRIM": (.72, 0, None, None, None, True), "LEATHER": (.34, 0, None, None, None, True), "CARD": (.25, 0, "CARD", None, None, True)}
+    "SKIN": (.50, 0, "SKIN", "SKIN_N", None, False), "SKIN_BODY": (.54, 0, "SKIN_BODY", None, None, False), "EYES": (.07, 0, "EYES", None, None, False), "HAIR": (.42, 0, "HAIR", None, "MASK", True), "CLOTH": (.86, 0, "CLOTH", "CLOTH_N", None, True), "TRIM": (.72, 0, None, None, None, True), "LEATHER": (.34, 0, None, None, None, True), "CARD": (.25, 0, "CARD", None, None, True), "SKIN_ALL": (.66, 0, "SKIN_ALL", "SKIN_ALL_N", None, True)}
 
 
 def save_image(name, im, q):
@@ -372,7 +372,7 @@ def export(models, path, clips, rest, bones, name):
         if par: e.parent = ar.edit_bones[par]
     bpy.ops.object.mode_set(mode="OBJECT"); made = {}
     def mat(k, pics, tag):
-        key = k + tag
+        key = k if k == "HAIR" else k + tag               # hair of all people shares one picture of strands
         if key in made: return made[key]
         r, me, a, b, al, two = MATS[k]; m = bpy.data.materials.new(key); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes["Principled BSDF"]; bs.inputs["Roughness"].default_value = r; bs.inputs["Metallic"].default_value = me; m.use_backface_culling = not two
         if a: t = nt.nodes.new("ShaderNodeTexImage"); t.image = save_image(key, pics[a], 88); nt.links.new(t.outputs[0], bs.inputs["Base Color"]); (al and nt.links.new(t.outputs[1], bs.inputs["Alpha"]))
@@ -412,8 +412,48 @@ def export(models, path, clips, rest, bones, name):
     t = json.dumps(j, separators=(",", ":")).encode(); t += b" " * (-len(t) % 4); open(path, "wb").write(struct.pack("<III", 0x46546C67, 2, 28 + len(t) + len(rest_)) + struct.pack("<II", len(t), 0x4E4F534A) + t + struct.pack("<II", len(rest_), 0x004E4942) + rest_); print(f"wrote {path} {os.path.getsize(path) / 1e6:.2f} MB", flush=True)
 
 
+# ---- people in the distance
+CROWD = ("f2", "f3", "f4", "m2", "m3", "m5")
+
+
+def thinned(q, n):
+    """Fewer triangles with the same outline: texture seams are kept, weights and normals come from the old surface."""
+    if len(q.T) <= n: return q
+    me = bpy.data.meshes.new("t"); me.from_pydata(q.v.tolist(), [], q.T.tolist()); me.uv_layers.new(name="u").data.foreach_set("uv", q.uv.astype("f4").ravel()); o = bpy.data.objects.new("t", me); bpy.context.scene.collection.objects.link(o); md = o.modifiers.new("d", "DECIMATE"); md.ratio = n / len(q.T); md.use_symmetry = False
+    e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); e.calc_loop_triangles(); v = np.empty(len(e.vertices) * 3); e.vertices.foreach_get("co", v); v = v.reshape(-1, 3); t = np.empty(len(e.loop_triangles) * 3, int); e.loop_triangles.foreach_get("vertices", t); l = np.empty(len(t), int); e.loop_triangles.foreach_get("loops", l); u = np.empty(len(e.loops) * 2); e.uv_layers[0].data.foreach_get("uv", u); bpy.data.objects.remove(o)
+    k, b = K.nearest_on(v, q.v, q.T, .03); mix = lambda a: (a[q.T[k]] * b[:, :, None]).sum(1); return Part(q.mat, v, t.reshape(-1, 3), u.reshape(-1, 2)[l].reshape(-1, 3, 2), mix(q.w), mix(q.n), mix(q.col))
+
+
+def packed(parts, pics, size=1024):
+    """All opaque surfaces of one person in one picture, so that the page draws a person in two calls."""
+    h = size // 2; at = {"SKIN": (0, 0, h), "CLOTH": (h, 0, h), "SKIN_BODY": (0, h, h), "CARD": (h, h, h // 4), "EYES": (h + h // 4, h, h // 4)}; A, N = Image.new("RGB", (size, size), "white"), Image.new("RGB", (size, size), (128, 128, 255)); out = []
+    for k, (x, y, w) in at.items():
+        if k in pics: A.paste(pics[k].convert("RGB").resize((w, w), Image.LANCZOS), (x, y))
+        if k + "_N" in pics: N.paste(pics[k + "_N"].convert("RGB").resize((w, w), Image.LANCZOS), (x, y))
+    for q in parts:
+        if q.mat == "HAIR": out.append(q); continue
+        if q.mat in at: x, y, w = at[q.mat]; uv = np.stack([(x + q.uv[..., 0] * w) / size, 1 - (y + (1 - q.uv[..., 1]) * w) / size], 2)
+        else: uv = np.full(q.uv.shape, .875) * V(1, .25 / .875)
+        out.append(Part("SKIN_ALL", q.v, q.T, uv, q.w, q.n, q.col))
+    return out, {"SKIN_ALL": A, "SKIN_ALL_N": N, "HAIR": pics["HAIR"]}
+
+
+def crowd(path):
+    """Six light people who share one skeleton and its clips: every point is moved by the difference between its joints and the shared ones."""
+    models, ref = [], None
+    for k in CROWD:
+        c = P.CAST[k]; c.update(carry=tuple(x for x in c.get("carry", ()) if x == "backpack"), strap=False); w = Web(k, 1.65, .32, 512).make(); most = dict(SKIN=1500, SKIN_BODY=1100 if w.F else 900, CLOTH=2000, TRIM=700)
+        w.parts = [thinned(q, most.get(q.mat, 10 ** 6)) for q in w.parts]
+        if ref is None: ref = w
+        else:
+            shift = np.array([ref.rest[b][0] - w.rest[b][0] if b in w.rest else np.zeros(3) for b in ref.bones])
+            for q in w.parts: q.w = np.pad(q.w, ((0, 0), (0, len(ref.bones) - q.w.shape[1]))); q.v = q.v + q.w @ shift
+        parts, pics = packed(w.parts, w.images); models.append((f"Crowd_{k}", parts, pics, "_" + k)); w.log(f"  [{k}] {sum(len(q.T) for q in parts)} triangles")
+    export(models, path, ref.clips(), ref.rest, ref.bones, "Crowd"); return models
+
+
 def main(which=()):
     out = os.environ.get("NEU_WEB_OUT", OUT); os.makedirs(out, exist_ok=True)
-    for s in which or ("f", "m"):
-        if s not in ("f", "m"): continue
+    for s in which or ("f", "m", "crowd"):
+        if s == "crowd": crowd(os.path.join(out, "people_crowd.glb")); continue
         w = Web({"f": "f1", "m": "m1"}[s], {"f": 1.62, "m": 1.73}[s]).make(); c = w.clips(); export([("Student_Mesh", w.parts, w.images, "")], os.path.join(out, f"student_{s}.glb"), c, w.rest, w.bones, "Student_" + s.upper())

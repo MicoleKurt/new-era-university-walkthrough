@@ -168,7 +168,7 @@ FLAT = 0.010                   # terrain.shape() cuts faces that bend by more th
 
 
 @lru_cache(None)
-def cells(upper=False, x0=-416, z0=-256, x1=224, z1=224, big=32, small=2, far=False):
+def cells(upper=False, x0=-448, z0=-256, x1=224, z1=224, big=32, small=2, far=False):
     """Squares over which the finished ground is flat within a centimetre, or as small as terrain.shape() leaves alone. All surfaces
     are cut along them. With `far`, 3 cm are enough beyond 150 m from the campus."""
     n = 9; u = np.linspace(0, 1, n); U, V = (q.ravel() for q in np.meshgrid(u, u)); A = np.c_[U, V, np.ones(n * n)]; Q = np.eye(n * n) - A @ np.linalg.pinv(A); done = []; c = np.array([(x, z) for x in range(x0, x1, big) for z in range(z0, z1, big)], float); s = float(big)

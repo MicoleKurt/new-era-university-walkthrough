@@ -624,7 +624,7 @@ def open_walls(K):
             if a > 3.0 and look.SPEC[m]["family"] in solid: walls.append((g, m, k, n, key, r))
     flat = {k: np.array(v) for k, v in flat.items()}; gone = {}
     for g, m, k, n, key, (d, u0, u1, v0, v1) in walls:
-        c = flat[key]; c = c[(c[:, 0] > d + 0.004) & (c[:, 0] < d + 0.175) & (c[:, 1] < u1 - 0.05) & (c[:, 2] > u0 + 0.05) & (c[:, 3] < v1 - 0.05) & (c[:, 4] > v0 + 0.05)]; lines = [v for v in (LOW - 1.2, LOW - 0.5, LOW + 0.22) if v0 + 0.1 < v < v1 - 0.1]
+        c = flat[key]; c = c[(c[:, 0] > d + 0.004) & (c[:, 0] < d + 0.27) & (c[:, 1] < u1 - 0.05) & (c[:, 2] > u0 + 0.05) & (c[:, 3] < v1 - 0.05) & (c[:, 4] > v0 + 0.05)]; lines = [v for v in (LOW - 1.2, LOW - 0.5, LOW + 0.22) if v0 + 0.1 < v < v1 - 0.1]
         if len(c) or lines: gone.setdefault((g, m), {})[k] = (n, d, u0, u1, v0, v1, c, lines)
     for (g, m), cut in gone.items():
         V, F, U, S = K.parts.pop((g, m)); start = np.cumsum([0] + [len(f) for f in F]); K.group = g; keep = K._p(m)

@@ -688,10 +688,10 @@ def along(a, b):
 
 
 def neighbour(K, y):
-    """The cream house whose wall closes the yard on the east. Height, red band, windows and paintings from g1.jpg, outline from the satellite view; its street side is an estimate."""
+    """The cream house whose wall closes the yard on the east. Height, red band, windows and paintings from g1.jpg, outline from the satellite view; its street side is an estimate. The walls reach below the yard because the land falls away here."""
     P1, P2, P3, P4 = (-113.9, 185.5), (-109.8, 179.0), (-109.2, 178.9), (-106.6, 171.2)
     for q in ([P1, P2, (-104.2, 179.0), (-104.2, 185.5)], [P3, P4, (-101.5, 171.2), (-101.5, 178.9)]):
-        g = Polygon(q); K.group = "unlad"; K.prism("nb_wall", g, y, y + 3.86); K.prism("nb_band", g.buffer(0.03, join_style=2).difference(g.buffer(-0.16, join_style=2)), y + 3.84, y + 4.30, bottom=True)
+        g = Polygon(q); K.group = "unlad"; K.prism("nb_wall", g, y - 0.5, y + 3.86); K.prism("nb_band", g.buffer(0.03, join_style=2).difference(g.buffer(-0.16, join_style=2)), y + 3.84, y + 4.30, bottom=True)
         K.flat("nb_roof", g.buffer(-0.16, join_style=2), y + 4.08); block(K, q + q[:1], y, y + 4.0, 0.2)
     def louvre(u0, u1, v0, v1):
         K.box("nb_frame", u0 - 0.03, u1 + 0.03, y + v0 - 0.03, y + v1 + 0.03, 0.0, 0.03, "z"); K.box("nb_wall", u0 - 0.12, u1 + 0.12, y + v1 + 0.08, y + v1 + 0.14, 0.0, 0.15, "z"); n = round((v1 - v0) / 0.105)
@@ -704,7 +704,7 @@ def neighbour(K, y):
     with K.transform(along(P2, P1)):
         louvre(1.95, 2.45, 2.45, 3.27); louvre(4.56, 5.32, 2.45, 3.27)
         # long blue lean-to: its front end is in g1.jpg, its length is on the satellite view
-        a, b = 0.05, 7.05; K.box("sheet_blue", a, b, y, y + 1.0, 0.0, 2.35, "yYz"); K.box("nb_wall", a, b, y + 1.0, y + 2.3, 0.0, 2.27, "yYzZ")
+        a, b = 0.05, 7.05; K.box("sheet_blue", a, b, y - 0.4, y + 1.0, 0.0, 2.35, "yYz"); K.box("nb_wall", a, b, y + 1.0, y + 2.3, 0.0, 2.27, "yYzZ")
         K.poly("unlad_glass", [(a, y + 1.0, 2.22), (b, y + 1.0, 2.22), (b, y + 2.2, 2.22), (a, y + 2.2, 2.22)], (0, 0, 1))
         bars(K, "grille_blue", (a, 2.32), (b, 2.32), y + 1.0, y + 2.15, 0.13, 0.008, (y + 1.02, y + 1.58, y + 2.12))
         for u in (a, a + (b - a) / 3, a + (b - a) * 2 / 3, b): K.box("sheet_blue", u - 0.05, u + 0.05, y + 1.0, y + 2.2, 2.25, 2.36)
@@ -722,7 +722,7 @@ def paint(K, img, u0, u1, y, p0=0.0, p1=1.0, z=0.012):
 
 def boundary(K, D, y):
     """East side of the yard: the neighbour's house, the low wall along the lane to the court, kiosk, shed, tank and generator."""
-    neighbour(K, y); line = [(-106.55, 171.1), (-105.95, 170.0), (-100.0, 160.0), (-95.0, 150.4)]; K.group = "unlad"; wall(K, "nb_wall", line, y, y + 2.45, 0.16)
+    neighbour(K, y); line = [(-106.55, 171.1), (-105.95, 170.0), (-100.0, 160.0), (-95.0, 150.4)]; K.group = "unlad"; wall(K, "nb_wall", line, y - 0.5, y + 2.45, 0.16)
     wall(K, "unlad_kerb", line, y + 2.45, y + 2.53, 0.24); block(K, line, y, y + 2.5, 0.3); K.group = "unlad_d"
     with K.transform(along(line[1], line[0])): paint(K, "mural_pattern", 0.0, 1.25, y, 0.247, 0.567, 0.092)
     with K.transform(along(line[2], line[1])): L = math.dist(line[1], line[2]); paint(K, "mural_pattern", L - 0.96, L, y, 0.0, 0.247, 0.092); paint(K, "mural_pattern2", L - 5.4, L - 1.5, y, z=0.092)
@@ -736,9 +736,9 @@ def boundary(K, D, y):
         for a, b in ((-1.45, -0.03), (0.03, 1.45)): K.box("stall_top", a, b, y + 0.95, y + 1.0, 1.55, 2.0); K.box("unlad_white", a, b, y + 0.08, y + 0.95, 1.86, 1.90); K.box("unlad_white", a + 0.1, b - 0.1, y + 1.45, y + 2.15, -1.92, -1.88)
         col(K, -1.5, 1.5, y, y + 1.0, 1.5, 2.0); col(K, -1.5, 1.5, y, y + 2.2, -1.95, -1.85)
     with K.transform(turned(-104.4, 165.0, 28)):
-        K.box("shed_wall", -1.05, 1.05, y, y + 2.2, -1.45, 1.45, "yY"); slope(K, "nb_roof", [(-1.25, y + 2.20, 1.6), (1.25, y + 2.20, 1.6), (1.25, y + 2.48, -1.6), (-1.25, y + 2.48, -1.6)])
+        K.box("shed_wall", -1.05, 1.05, y - 0.4, y + 2.2, -1.45, 1.45, "yY"); slope(K, "nb_roof", [(-1.25, y + 2.20, 1.6), (1.25, y + 2.20, 1.6), (1.25, y + 2.48, -1.6), (-1.25, y + 2.48, -1.6)])
         K.poly("nb_roof", [(-1.25, y + 2.18, 1.6), (1.25, y + 2.18, 1.6), (1.25, y + 2.46, -1.6), (-1.25, y + 2.46, -1.6)], (0, -1, 0)); K.box("nb_slat", -0.45, 0.40, y, y + 1.95, 1.45, 1.48, "z"); col(K, -1.1, 1.1, y, y + 2.2, -1.5, 1.5)
-    K.cyl("unlad_white", (-103.5, 162.3), 0.60, y + 0.02, y + 1.35, 20, 0.60, False); K.cyl("unlad_white", (-103.5, 162.3), 0.60, y + 1.35, y + 1.50, 20, 0.28)
+    K.cyl("unlad_white", (-103.5, 162.3), 0.60, y - 0.3, y + 1.35, 20, 0.60, False); K.cyl("unlad_white", (-103.5, 162.3), 0.60, y + 1.35, y + 1.50, 20, 0.28)
     K.cyl("nb_frame", (-103.5, 162.3), 0.24, y + 1.50, y + 1.54, 14); col(K, -104.1, -102.9, y, y + 1.4, 161.7, 162.9)
     with K.transform(turned(-110.15, 175.6, 108)):
         K.box("gen_red", -1.1, 1.1, y + 0.45, y + 1.28, -0.45, 0.45); K.box("grill_black", 0.35, 0.95, y + 0.62, y + 1.12, 0.45, 0.455, "z")

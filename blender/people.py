@@ -30,9 +30,9 @@ VERSION = hashlib.sha1(b"".join(open(os.path.join(HERE, f), "rb").read() for f i
 # Faces are mixtures of MakeHuman's morphs chosen by eye for this cast; they follow no real person.
 # race: shares of asian, caucasian and african features. face: further morphs. tone: colour of the cheek in neutral light.
 CAST = {
-    "f1": dict(sex="f", height=1.58, race=(.56, .26, .18), age=25, weight=.46, muscle=.40, tone="#c08a66", hair="long", brow=1, makeup=.45, speed=1.18, seed=1, melanin=.95, note="long straight hair", card=False,
+    "f1": dict(sex="f", height=1.58, race=(.56, .26, .18), age=25, weight=.46, muscle=.40, tone="#b98d70", hair="long", brow=1, makeup=.45, speed=1.18, seed=1, melanin=.95, note="long straight hair", card=False,
                face={"head/head-oval": .55, "head/head-scale-vert-more": .12, "cheek/?-cheek-bones-out": .15, "chin/chin-width-min": .30, "chin/chin-prominent-more": .10, "eyes/?-eye-size-big": .22, "eyes/?-eye-height2-max": .15, "eyes/?-eye-corner2-up": .15, "eyebrows/eyebrows-trans-vert-more": .20, "nose/nose-scale-horiz-decr": .30, "nose/nose-scale-vert-decr": .15, "nose/nose-point-up": .20, "nose/nose-hump-lesshump": .3, "mouth/mouth-lowerlip-volume-inflate": .35, "mouth/mouth-upperlip-volume-inflate": .30, "mouth/mouth-scale-horiz-decr": .10, "mouth/mouth-angles-up": .30, "head/head-age-less": .10, "forehead/forehead-scale-vert-less": .20}),
-    "m1": dict(sex="m", height=1.71, race=(.54, .26, .20), age=25, weight=.40, muscle=.46, tone="#ad7751", hair="crop", brow=4, speed=1.30, seed=2, melanin=.97, note="skin fade, ID card, watch",
+    "m1": dict(sex="m", height=1.71, race=(.54, .26, .20), age=25, weight=.40, muscle=.46, tone="#a57b5e", hair="crop", brow=4, speed=1.30, seed=2, melanin=.97, note="skin fade, ID card, watch",
                face={"chin/chin-jaw-drop-less": .20, "chin/chin-width-max": .10, "chin/chin-prominent-more": .25, "cheek/?-cheek-bones-out": .25, "cheek/?-cheek-volume-deflate": .20, "eyes/?-eye-size-big": .22, "eyebrows/eyebrows-trans-vert-less": .15, "nose/nose-hump-lesshump": .2, "nose/nose-width1-min": .2, "nose/nose-scale-horiz-decr": .22, "nose/nose-scale-vert-decr": .10, "mouth/mouth-angles-up": .30, "mouth/mouth-scale-vert-incr": .10, "head/head-age-less": .25, "head/head-rectangular": .15, "neck/neck-scale-horiz-more": .10}),
     "f2": dict(sex="f", height=1.55, race=(.46, .20, .34), age=25, weight=.58, muscle=.40, tone="#9b6646", hair="shoulder", brow=3, makeup=.25, speed=1.14, seed=3, melanin=.96, card=False, carry=("backpack",), bag="bag_b", strap=True, note="shoulder-length hair, blue backpack",
                face={"head/head-round": .45, "head/head-scale-vert-more": .10, "cheek/?-cheek-volume-inflate": .15, "chin/chin-width-min": .10, "eyes/?-eye-size-big": .20, "eyebrows/eyebrows-angle-down": .15, "nose/nose-width2-max": .20, "nose/nose-scale-vert-decr": .10, "mouth/mouth-scale-horiz-incr": .20, "mouth/mouth-lowerlip-volume-inflate": .30, "mouth/mouth-upperlip-volume-inflate": .30, "mouth/mouth-angles-up": .40, "forehead/forehead-scale-vert-less": .25}),
@@ -55,7 +55,7 @@ SLIM = {"torso/torso-scale-horiz-decr": .22, "measure/measure-shoulder-decrease"
 
 
 def person(kind):
-    c = CAST[kind]; d = dict(c.get("build", SLIM) if c["sex"] == "m" else {}); d.update(c["face"]); d.update({f"expression/units/asian/{k}": w for k, w in c.get("smile", {"mouth-corner-puller": .16}).items()})
+    c = CAST[kind]; d = dict(c.get("build", SLIM) if c["sex"] == "m" else {}); d.update(c["face"]); d.update({f"expression/units/asian/{k}": w for k, w in c.get("smile", {"mouth-corner-puller": .20, "mouth-compression": .16}).items()})
     return Person(c["sex"], c["height"], dict(zip(("asian", "caucasian", "african"), c["race"])), detail=d, age=c["age"], weight=c["weight"], muscle=c["muscle"], prop=c.get("prop", .45), cup=0.0)
 
 
@@ -258,7 +258,7 @@ def caches(want):
     want = [j for j in (want or jobs()) if not os.path.exists(cache(j))]; groups = {}
     for j in want: groups.setdefault(j.split(":")[0], []).append(j)
     if not groups: print("people are ready"); return
-    for f in ("human.json", "targets.bin", "skins/young_asian_female_2k.webp", "skins/young_asian_male_2k.webp"): B.source(f)
+    for f in ("human.json", "targets.bin"): B.source(f)
     run = [[sys.executable, os.path.abspath(__file__), "--make", *g] for g in groups.values()]; n = max(1, int(os.environ.get("NEU_JOBS", os.cpu_count() or 1))); live = []; bad = 0
     if len(run) == 1: make(next(iter(groups.values()))); return
     while run or live:
