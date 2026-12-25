@@ -395,7 +395,7 @@ class Dressed:
 
     def __init__(s, p, garments, extra=None, hair=None, sub=20, log=print):
         """garments: (name, function of Measures, layer, fabric). extra: rest vertices, triangles, bones and weights of solid things that cloth touches, such as shoes. hair: function(self) that adds hanging hair."""
-        s.p, s.log, s.sub = p, log, sub; s.S, T = p.dummy(); s.extra = extra
+        s.p, s.log, s.sub = p, log, sub; s.S, T = p.dummy(); s.extra = extra; s.slab = None          # slab: a seat, as vertices before and after this step and triangles
         if extra is not None: foot = (s.S @ p.part["foot"].astype(float))[T].max(1) > .4; T = np.r_[T[~foot], extra[1] + s.S.shape[0]]
         s.T = T; s.rest = s.body(p.v, None); s.M = Measures(p, s.rest[:s.S.shape[0]], p.dummy()[1]); s.C = Cloth(); s.g = {}
         for name, f, layer, kw in garments:
@@ -419,11 +419,14 @@ class Dressed:
         l = np.linalg.norm(s.C.x[s.C.eE[:, 0]] - s.C.x[s.C.eE[:, 1]], axis=1) / s.C.eL
         if s.log: s.log(f"  {what} {time.time() - t:.1f} s, contacts {s.C.m}, stretch {np.percentile(l, (1, 50, 99, 100)).round(2)}, fastest {np.linalg.norm(s.C.v, axis=1).max():.2f} m/s")
 
-    def rewind(s): s.C.x[:], s.C.v[:] = s.state; s.prev = s.rest
+    def rewind(s): s.C.x[:], s.C.v[:] = s.state; s.prev = s.rest; s.slab = None
 
     def step(s, P, k=1.0, damp=.9985):
         """One sixtieth of a second towards the pose P (k of the way from the rest pose)."""
-        s.G = s.p.rig.fk(P.L if k >= 1 else blend(P.L, k), P.root * k); s.vert = s.p.rig.skin(s.p.v, s.G); b = s.body(s.vert, s.G); s.C.frame(s.prev, b, s.T, sub=s.sub, damp=damp); s.prev = b
+        s.G = s.p.rig.fk(P.L if k >= 1 else blend(P.L, k), P.root * k); s.vert = s.p.rig.skin(s.p.v, s.G); b = s.body(s.vert, s.G); c = s.slab
+        if c is None: s.C.frame(s.prev, b, s.T, sub=s.sub, damp=damp)
+        else: s.C.frame(np.r_[s.prev, c[0]], np.r_[b, c[1]], np.r_[s.T, c[2] + len(b)], sub=s.sub, damp=damp)
+        s.prev = b
 
     def to_pose(s, P, move=66, settle=54):
         t = time.time()

@@ -259,7 +259,7 @@ def algae(F, u0, u1, v0, v1, d, rng):
 
 def eave(F, u0, u1, over=OVER, soffit=True):
     if soffit: F.lay("main_soffit", u0, u1, -0.05, over - 0.09, SOF, -1)
-    F.bar("main_fascia", u0, u1, FA0, FA1, over - 0.10, over); algae(F, u0, u1, FA0, FA1, over, random.Random(int(u0 * 7))); F.inside("main_fascia", u0, u1, FA0 - 0.02, FA0, over - 0.10)
+    F.bar("main_fascia", u0, u1, FA0, FA1, over - 0.10, over); algae(F, u0, u1, FA0, FA1, over, random.Random(int(u0 * 7))); F.quad("main_fascia", u0, u1, SOF, FA0, over - 0.10)
 
 
 # ------------------------------------------------------------------ galleries towards the courts
@@ -407,7 +407,7 @@ def roofs(K):
     envelope(K, m, unary_union([rect(ridge, re, 58.6, -10.1), rect(ridge, -10.2, 58.6, f0), rect(58.5, -7.2, 64.1, f0), rect(58.5, re, 64.7, -32.8)]).difference(holes), [zs(C[3], kf), xs(C[0], -kc), xs(C[2], 0.20), zs(C[1], -kb)], [front, zs(re, kb)])
     for i, (x0, z0, x1, z1) in enumerate(COURTS):
         S = rect(x0 - 1.72, z0 - 1.72, x1 + 1.72, z1 + 1.72).difference(rect(x0 - 0.1, z0 - 0.1, x1 + 0.1, z1 + 0.1)); k = BLOCK[0] if i == 0 else x1; q = BLOCK[1] if i == 0 else z1; K.flat("main_soffit", S.difference(rect(*BLOCK[:4])), SOF, -1)
-        for F, a, b in ((Wall(K, z1, "z"), -k, -x0), (Wall(K, z0, "Z"), x0, x1), (Wall(K, x0, "X"), -z1, -z0), (Wall(K, x1, "x"), z0, q)): F.bar("main_fascia", a, b, FA0, FA1, -0.10, 0.0); algae(F, a, b, FA0, FA1, 0.0, random.Random(int(a * 7))); F.inside("main_fascia", a, b, FA0 - 0.02, FA0, -0.10)
+        for F, a, b in ((Wall(K, z1, "z"), -k, -x0), (Wall(K, z0, "Z"), x0, x1), (Wall(K, x0, "X"), -z1, -z0), (Wall(K, x1, "x"), z0, q)): F.bar("main_fascia", a, b, FA0, FA1, -0.10, 0.0); algae(F, a, b, FA0, FA1, 0.0, random.Random(int(a * 7))); F.quad("main_fascia", a, b, SOF, FA0, -0.10)
     F = Wall(K, 0, "Z"); eave(F, -63.10, -10.46); eave(F, 10.46, 63.55); eave(Wall(K, B_WEST, "z"), -6.4, 63.4, 1.70); eave(Wall(K, B_EAST, "z"), -64.5, -10.8, 1.70)
     r = e + kh * (0.25 - A[2])                                                  # gable of the hall over the entrance terrace
     for x0, y0, x1, y1 in ((A[2], e, 0.25, r), (0.25, r, B[0], e)): K.poly("main_wall", [(x0, 13.1, -10.38), (x1, 13.1, -10.38), (x1, y1, -10.38), (x0, y0, -10.38)], (0, 0, 1))
@@ -572,7 +572,7 @@ def pavilion(K, P, sides, top, seed, roof):
     K.flat("main_slab", rect(x0 - 0.45, z0 - 0.45, x1 + 0.45, z1 + 0.45).difference(core), -1.35); deck(K, rect(x0 - 0.5, z0 - 0.5, x1 + 0.5, z1 + 0.5), -1.35)
     for f, at, a, b in (("Z", z1 + 0.45, x0 - 0.45, x1 + 0.45), ("z", z0 - 0.45, -x1 - 0.45, -x0 + 0.45), ("x", x0 - 0.45, z0 - 0.45, z1 + 0.45), ("X", x1 + 0.45, -z1 - 0.45, -z0 + 0.45)): Wall(K, at, f).quad("main_slab", a, b, FOOT, -1.35)
     e0, f0, e1, f1 = x0 - 2, z0 - 2, x1 + 2, z1 + 2; K.flat("main_soffit", rect(e0 + 0.1, f0 + 0.1, e1 - 0.1, f1 - 0.1).difference(rect(x0, z0, x1, z1)), soffit, -1)
-    for F, a, b in ((Wall(K, f1, "Z"), e0, e1), (Wall(K, f0, "z"), -e1, -e0), (Wall(K, e0, "x"), f0 + 0.12, f1 - 0.12), (Wall(K, e1, "X"), 0.12 - f1, -0.12 - f0)): F.bar("main_fascia", a, b, soffit + 0.02, top, -0.12, 0.0, "e" if F.f in "xX" else ""); algae(F, a, b, soffit + 0.02, top, 0.0, rng); F.inside("main_fascia", a, b, soffit, soffit + 0.02, -0.12)
+    for F, a, b in ((Wall(K, f1, "Z"), e0, e1), (Wall(K, f0, "z"), -e1, -e0), (Wall(K, e0, "x"), f0 + 0.12, f1 - 0.12), (Wall(K, e1, "X"), 0.12 - f1, -0.12 - f0)): F.bar("main_fascia", a, b, soffit + 0.02, top, -0.12, 0.0, "e" if F.f in "xX" else ""); algae(F, a, b, soffit + 0.02, top, 0.0, rng); F.quad("main_fascia", a, b, soffit, soffit + 0.02, -0.12)
     roof(e0 + 0.1, f0 + 0.1, e1 - 0.1, f1 - 0.1, top - 0.05)
 
 

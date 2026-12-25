@@ -42,6 +42,7 @@ KINDS = {
     "mango_young": (trees.mango, [dict(H=6.2, R=3.1, fork=1.9, trunk=0.12, floor=1.7), dict(H=6.8, R=3.5, fork=2.0, trunk=0.14, floor=1.8)], "mango_bough"),
     # pruned higher, for trees that stand below the road they shade
     "mango_high": (trees.mango, [dict(H=11.2, R=5.2, fork=3.2, trunk=0.25, floor=3.7), dict(H=10.4, R=4.7, fork=3.0, trunk=0.22, floor=3.6)], "mango_bough"),
+    "mango_big_high": (trees.mango, [dict(H=13.2, R=7.8, fork=2.8, trunk=0.40, floor=3.8, low=-0.6), dict(H=12.6, R=7.4, fork=2.4, trunk=0.37, floor=3.7, low=-0.6)], "mango_bough"),
     "narra_high": (trees.narra, [dict(H=10.4, R=4.8, fork=3.2, trunk=0.22, floor=3.6)], "narra_bough"),
     "mahogany_high": (trees.mahogany, [dict(H=9.8, R=3.1, fork=3.3, trunk=0.15, floor=3.4)], "mahogany_bough"),
     "rain_tree": (trees.rain_tree, [dict(), dict(H=11.5, R=8.0, trunk=0.36)], "rain_bough"),
@@ -426,7 +427,7 @@ def _light(kind, i, B):
     fn, opt, boughs = KINDS[kind]; o = opt[i]; rng = np.random.default_rng([sum(map(ord, kind)), i]); again = np.random.default_rng(i + 11); r = lambda *n: [B[k]["rect"] for k in n]; base = kind.split("_")[0]
     crowns = {"mango": (1.35, 1, ("mango_a", "mango_b"), ("mango_t",)), "rain": (2.2, 0.55, ("rain_a",), ("rain_t",)), "narra": (1.6, 1, ("narra_a",), ("narra_t",)), "mahogany": (1.3, 1, ("mahogany_a",), ("mahogany_t",)), "small": (0.68, 1, ("small_a",), ("small_t",)), "airy": (1.15, 1, ("airy_a",), ("airy_a",))}
     if base in crowns and boughs:
-        r0, flat, side, top = crowns[base]; G, at = fn(rng, **o); H = at[:, 3].max(); card = B[side[0]]["w"] * (1.25 if kind == "mango_big" else 1.12); most = {"mango_big": 1000, "rain_tree": 900, "mango_young": 480, "small_tree": 420, "small_tree_high": 420, "airy_tree": 480, "narra_young": 520, "mahogany_young": 480}.get(kind, 820)
+        r0, flat, side, top = crowns[base]; G, at = fn(rng, **o); H = at[:, 3].max(); card = B[side[0]]["w"] * (1.25 if kind.startswith("mango_big") else 1.12); most = {"mango_big": 1000, "mango_big_high": 1000, "rain_tree": 900, "mango_young": 480, "small_tree": 420, "small_tree_high": 420, "airy_tree": 480, "narra_young": 520, "mahogany_young": 480}.get(kind, 820)
         return trees.light_crown(again, G, at, r0, flat, H, (r(*side), r(*top), r(*side)), card, most)
     if base in ("talisay", "mantaly"): G, at = fn(rng, **o); return trees.light_tiers(again, G, at, o.get("r0", 3.2) if base == "talisay" else 1.4, B[base + "_p"]["rect"], r("talisay_a"), B["talisay_a"]["w"] * (0.95 if kind == "talisay" else 1.25), {"talisay": 11, "talisay_big": 18}.get(kind, 0), base != "talisay")
     if kind.startswith("mast"):
@@ -484,10 +485,10 @@ def for_web(instances):
 
 # ------------------------------------------------------------------ placement
 # crown width, height and height of the lowest leaves of each kind as modelled; a listed tree takes the size class nearest to its crown
-SIZE = {"mango": (10.1, 9.9, 2.8), "mango_big": (15.3, 11.8, 3.6), "mango_young": (5.4, 6.4, 2.6), "mango_high": (8.6, 11.5, 4.2), "narra_high": (8.1, 10.9, 4.3), "mahogany_high": (5.7, 10.5, 4.6), "narra": (11.8, 10.6, 3.1), "narra_young": (7.4, 7.6, 2.6), "mahogany": (8.7, 10.8, 3.3), "mahogany_young": (5.8, 7.5, 2.5), "rain_tree": (18.1, 11.7, 6.8), "talisay": (7.3, 7.6, 2.2), "talisay_big": (10.8, 11.8, 4.0),
+SIZE = {"mango": (10.1, 9.9, 2.8), "mango_big": (15.3, 11.8, 3.6), "mango_young": (5.4, 6.4, 2.6), "mango_high": (8.6, 11.5, 4.2), "mango_big_high": (14.4, 13.9, 4.4), "narra_high": (8.1, 10.9, 4.3), "mahogany_high": (5.7, 10.5, 4.6), "narra": (11.8, 10.6, 3.1), "narra_young": (7.4, 7.6, 2.6), "mahogany": (8.7, 10.8, 3.3), "mahogany_young": (5.8, 7.5, 2.5), "rain_tree": (18.1, 11.7, 6.8), "talisay": (7.3, 7.6, 2.2), "talisay_big": (10.8, 11.8, 4.0),
         "small_tree": (3.5, 4.6, 1.6), "small_tree_high": (3.6, 6.1, 2.8), "airy_tree": (6.5, 8.0, 3.0), "mast_young": (0.95, 3.3, 0), "mast_tree": (1.25, 4.6, 0), "palm_royal": (5.7, 9.8, 4.3), "palm_foxtail": (3.7, 7.0, 2.8), "palm_coconut": (7.8, 10.3, 3.4), "palm_triangle": (4.2, 3.1, 1.3), "palm_fan": (2.8, 3.0, 0), "palm_clump": (3.4, 3.0, 0), "bamboo": (3.4, 7.0, 1.2), "banana": (3.0, 3.5, 0)}
 HEADROOM = 3.05           # wanted under the lowest twig over walks, yards and roads; single leaves come 0.4 m lower
-HIGH = {"mango_young": "mango_high", "mango": "mango_high", "mango_big": "mango_high", "narra_young": "narra_high", "narra": "narra_high", "mahogany_young": "mahogany_high", "mahogany": "mahogany_high", "small_tree": "small_tree_high"}
+HIGH = {"mango_young": "mango_high", "mango": "mango_high", "mango_big": "mango_big_high", "narra_young": "narra_high", "narra": "narra_high", "mahogany_young": "mahogany_high", "mahogany": "mahogany_high", "small_tree": "small_tree_high"}
 ORDER = {"mango": ("mango_young", "mango", "mango_big"), "narra": ("narra_young", "narra"), "mahogany": ("mahogany_young", "mahogany"), "talisay": ("talisay", "talisay_big")}
 SOFT = ("lawns", "wild", "beds", "soil", "field")
 

@@ -128,6 +128,11 @@ def strands_f(s, style, G, rng, n=24000, spread=.0034, flyaway=.03):
     f = rng.random(len(P)) < flyaway; W = np.cumsum(rng.normal(0, .0045, (f.sum(), K, 3)), 1) * u[None, :, None]; W[..., 2] = np.abs(W[..., 2]) * .6; o[f] += W; return i, w, o
 
 
+def astray(s, G, a):
+    """Hairs (points around the head joint a, in head axes) that cross the face or hang in front of the throat."""
+    d = G + a - s.E; x, y, z = np.abs(d[..., 0]), d[..., 1], d[..., 2]; return ((x < .050) & (y < .045) & (z < .050) & (z > -.34)).any(1)
+
+
 def mix(G, i, w, o): return (G[i] * w[:, :, None, None]).sum(1) + o
 
 
@@ -142,15 +147,17 @@ def card(n, side):
     B = base(); q = B.q[B.group(n)]; uv = B.uv[B.quv[B.group(n)]]; return np.r_[q[:, [0, 1, 2]], q[:, [0, 2, 3]]], np.r_[uv[:, [0, 1, 2]], uv[:, [0, 2, 3]]]
 
 
-def lashes(p, rng, upper=95, lower=42, long=1.0):
+def lashes(p, rng, upper=95, lower=0, long=1.0, thick=.00011):
+    """Fine upper lashes; the lower ones are so thin that they are left out or only hinted at."""
     P, W = [], []
     for sd in "lr":
         e = p.v[p.B.joints[f"eye.{sd.upper()}____head"]].mean(0)
-        for nm, n, l in ((f"helper-{sd}-eyelashes-2", upper, .0078 * long), (f"helper-{sd}-eyelashes-1", lower, .0042 * long)):
+        for nm, n, l in ((f"helper-{sd}-eyelashes-2", upper, .0078 * long), (f"helper-{sd}-eyelashes-1", lower, .0024)):
+            if not n: continue
             T, _ = card(nm, sd); u = np.unique(T); c = p.v[u]; r = np.linalg.norm(c - e, axis=1); x = c[:, 0] - e[0]; k = np.linspace(x.min() + .0012, x.max() - .0022, 15); root, tip = [], []
             for a in k: w = np.exp(-((x - a) / .0016) ** 2); near = w * (r < np.average(r, weights=w)); far = w * (r > np.average(r, weights=w)); root.append((c * near[:, None]).sum(0) / near.sum()); tip.append((c * far[:, None]).sum(0) / far.sum())
             root, tip = np.array(root), np.array(tip); up = 1 if nm.endswith("2") else -1; t = np.sort(rng.random(n)); a = np.stack([np.interp(t, np.linspace(0, 1, 15), root[:, j]) for j in range(3)], 1); d = np.stack([np.interp(t, np.linspace(0, 1, 15), (tip - root)[:, j]) for j in range(3)], 1); d /= np.linalg.norm(d, axis=1, keepdims=True); sx = np.sign(e[0]); d = d + V(1, 0, 0) * ((t if sx > 0 else 1 - t)[:, None] - .45) * .8 * sx + rng.normal(0, .10, (n, 3)); d /= np.linalg.norm(d, axis=1, keepdims=True)
-            ll = l * (.75 + .4 * rng.random(n)) * (.65 + .5 * np.sin(np.pi * np.clip(t * .9 + .08, 0, 1))); s = np.linspace(0, 1, 5)[None, :, None]; a = a - d * .0010; q = a[:, None] + d[:, None] * ll[:, None, None] * s + V(0, 0, up) * ll[:, None, None] * .42 * s ** 2; P.append(q); W.append(np.full(n, .00016 if up > 0 else .00011))
+            ll = l * (.75 + .4 * rng.random(n)) * (.65 + .5 * np.sin(np.pi * np.clip(t * .9 + .08, 0, 1))); s = np.linspace(0, 1, 5)[None, :, None]; a = a - d * .0010; q = a[:, None] + d[:, None] * ll[:, None, None] * s + V(0, 0, up) * ll[:, None, None] * .42 * s ** 2; P.append(q); W.append(np.full(n, thick if up > 0 else thick * .6))
     P = np.concatenate(P); v, f = strips(P, np.concatenate(W)[:, None, None]); return v, f, np.repeat(np.arange(len(P)) * 10, 10)
 
 
@@ -265,17 +272,19 @@ def blouse_trim(D, T, name="blouse"):
 
 def lanyard(D, T, name, colour="lanyard"):
     """Printed ribbon round the neck with an ID card, resting on the chest."""
-    g = D.g[name]; i = g["info"]; k = 30; low = -.40 if D.p.sex == "m" else -.355; parts = []
+    g = D.g[name]; i = g["info"]; k = 30; low = -.40 if D.p.sex == "m" else -.355; parts = []; x0, n0 = D.state[0][D.C.parts[name]], None; n0 = vnormals(x0, g["T"]); tree = cKDTree(x0[g["panel"] == g["names"].index("collar")])
     for sd, sg in (("L", 1), ("R", -1)):
-        y = np.linspace(-.012, low, k); x = np.interp(y, [low, -i["neck_d"] - .06, -.04, -.012], [.004, .040, .074, .080]) * sg; parts.append(on_pattern(g, f"front_{sd}", np.stack([np.where(np.abs(x) < .0005, .0005 * sg, x), y], 1)))
+        run = lambda y: on_pattern(g, f"front_{sd}", (lambda x: np.stack([np.where(np.abs(x) < .0005, .0005 * sg, x), y], 1))(np.interp(y, [low, -i["neck_d"] - .06, -.04, -.012], [.004, .040, .074, .080]) * sg))
+        y = np.linspace(-.012, low, 160); Tr, W = run(y); q = (x0[Tr] * W[:, :, None]).sum(1) + (n0[Tr] * W[:, :, None]).sum(1) * .004; hid = np.where(tree.query(q)[0] < .0062)[0]; a = y[max(0, hid[-1] - 2)] if len(hid) else y[0]; parts.append(run(np.linspace(a, low, k)))      # nobody sees the part under the collar
+    lift = np.interp(np.arange(k), [0, 2, 6], [.0012, .0022, .0042])[:, None]
     def path(m, j):
         x, n = m.cloth[name], m.normal(name); Tr, W = parts[j]; p = (x[Tr] * W[:, :, None]).sum(1); q = (n[Tr] * W[:, :, None]).sum(1)
         for _ in range(14): p[1:-1] = (p[:-2] + 2 * p[1:-1] + p[2:]) / 4; q[1:-1] = (q[:-2] + 2 * q[1:-1] + q[2:]) / 4
-        q /= np.linalg.norm(q, axis=1, keepdims=True); return p + q * .0075, q
+        q /= np.linalg.norm(q, axis=1, keepdims=True); return p + q * lift, q
     for j in (0, 1): T.add(colour, lambda m, j=j: ribbon(m, *(lambda a: (a[0], .015, .0011, a[1]))(path(m, j))), band_faces(k), np.stack([np.tile([0, .1, .9, 1], k), np.repeat(np.linspace(0, 20, k), 4)], 1))
     v, f = box_mesh(.058, .090, .0022, .004); c, fc = box_mesh(.012, .022, .005, .003)
     def frame_(m): (a, n), (b, _) = path(m, 0), path(m, 1); o = (a[-1] + b[-1]) / 2; y = n_(n[-1] * V(1, 1, .25)); s = n_(np.cross(-y, V(0, 0, 1))); s = s if s[0] > 0 else -s; return o, np.stack([s, -y, V(0, 0, 1)])
-    T.add("card", lambda m: (lambda o, F: o + (v + V(0, -.005, -.066)) @ F)(*frame_(m)), f, np.c_[v[:, 0] / .058 + .5, v[:, 2] / .090 + .5]); T.add("steel", lambda m: (lambda o, F: o + (c + V(0, 0, -.012)) @ F)(*frame_(m)), fc)
+    T.add("card", lambda m: (lambda o, F: o + (v + V(0, -.0045, -.064)) @ F)(*frame_(m)), f, np.c_[v[:, 0] / .058 + .5, v[:, 2] / .090 + .5]); T.add("steel", lambda m: (lambda o, F: o + (c + V(0, 0, -.012)) @ F)(*frame_(m)), fc)
 
 
 def watch(D, T, sd="L"):

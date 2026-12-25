@@ -118,7 +118,7 @@ class Web:
     def bind(s):
         """Arms hanging a little out, legs straight: near every clip, so that skinning has little to do."""
         p = s.p; a = p.rig.bn["foot.L"][0]; Q = Poser(p.rig, (0, 0, p.shoe - .004)); Q.trunk()
-        for sd, sg in (("L", 1), ("R", -1)): Q.leg(sd, (sg * abs(a[0]) * .62, a[1], a[2] + p.shoe), yaw=7); Q.shoulder(sd, up=-3, fwd=1); Q.arm(sd, (sg * .20, -.02, -1), (sg * .10, -.22, -1), pron=8, hand=(4, 2)); Q.fingers(sd, (7, 9, 11, 13))
+        for sd, sg in (("L", 1), ("R", -1)): Q.leg(sd, (sg * abs(a[0]) * .62, a[1], a[2] + p.shoe), yaw=7); Q.shoulder(sd, up=-3, fwd=1); Q.arm(sd, (sg * .20, -.02, -1), (sg * .10, -.22, -1), pron=8, hand=(4, 2)); Q.fingers(sd, (16, 21, 25, 29), close=.95, thumb=(13, 17, 17))
         return Q
 
     # ---- weights
@@ -264,22 +264,36 @@ class Web:
             for k in range(n):
                 u = rng.random(); g = rng.random(); ln = 1 - .32 * rng.random() ** 2.0 - (.25 * abs(u - .5) * 2) * (lane >= 4); wob = rng.normal(0, .035) * (1 if lane < 4 else 2.2); ph = rng.random() * 6; pts = [(x0 + w * (.05 + .90 * np.clip(u + wob * t + .012 * math.sin(ph + t * 7) + (.5 - u) * .22 * t * (lane >= 4), 0, 1)), q * (t * ln)) for t in np.linspace(0, 1, 14)]; c = .012 + .034 * g ** 3 + .010 * rng.random(); d.line(pts, fill=(int(255 * srgb(c * 1.00)), int(255 * srgb(c * .82)), int(255 * srgb(c * .74)), 255), width=int(rng.choice([2, 3, 4])))
         x0 = q * 7 / lanes; w = q / lanes
-        for k in range(70 if s.F else 46): u = .02 + .95 * rng.random(); e = (.30 + .34 * rng.random()) * (.55 + .45 * math.sin(math.pi * min(1, u * .8 + .12))); d.line([(x0 + w * (u + .05 * t * (1 if u > .4 else -1) + .03 * t * t), q * (1 - e * t)) for t in np.linspace(0, 1, 6)], fill=(12, 9, 8, 255), width=2)
+        for k in range(64 if s.F else 40): u = .02 + .95 * rng.random(); e = (.30 + .34 * rng.random()) * (.55 + .45 * math.sin(math.pi * min(1, u * .8 + .12))) * (1 if s.F else .62); d.line([(x0 + w * (u + .05 * t * (1 if u > .4 else -1) + .03 * t * t), q * (1 - e * t)) for t in np.linspace(0, 1, 6)], fill=(20, 14, 12, 255) if s.F else (44, 31, 25, 255), width=1)
         im = im.resize((N, N), Image.LANCZOS); al = np.asarray(im, float); rgb, A = al[..., :3], al[..., 3]; f = lambda x: gaussian_filter(x, 5); back = np.stack([f(rgb[..., k] * (A / 255)) for k in range(3)], 2) / np.maximum(f(A / 255), .02)[..., None]; back = np.where(A[..., None] > 200, rgb, np.clip(back, 8, 80)); s.images["HAIR"] = Image.fromarray(np.dstack([back, A]).clip(0, 255).astype(np.uint8), "RGBA")
-        def cards(Pt, Nm, width, lane, u=None, shade=None, wgt=None, tilt=0.0):
-            n, k = Pt.shape[:2]; t = np.gradient(Pt, axis=1); t /= np.linalg.norm(t, axis=2, keepdims=True) + 1e-9; nn = Nm - (Nm * t).sum(2, keepdims=True) * t; nn /= np.linalg.norm(nn, axis=2, keepdims=True) + 1e-9; sd = np.cross(t, nn); an = tilt * np.ones(n) if np.ndim(tilt) == 0 else tilt; sd = sd * np.cos(an)[:, None, None] + nn * np.sin(an)[:, None, None]; w = np.asarray(width)[:, None, None] * np.ones((n, k, 1)) / 2; v = np.stack([Pt - sd * w, Pt + nn * w * .22, Pt + sd * w], 2).reshape(-1, 3); i = (np.arange(n)[:, None] * k + np.arange(k - 1)[None]).ravel() * 3; Q = np.concatenate([np.stack([i + j, i + j + 1, i + j + 4, i + j + 3], 1) for j in (0, 1)]); u = np.linspace(0, 1, k) if u is None else u; uu = np.stack([np.repeat((lane[:, None, None] + np.array([.02, .5, .98])[None, None]) / lanes, k, 1), np.broadcast_to((1 - u)[None, :, None], (n, k, 3))], 3).reshape(-1, 2); T = np.r_[Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]; sh = np.ones((n, k)) if shade is None else shade; c = np.repeat(sh.reshape(-1), 3)[:, None] * np.ones(3); W = np.zeros((len(v), len(s.bones))); W[:, hd] = 1
-            if wgt is not None: W = np.repeat(wgt.reshape(-1, wgt.shape[-1]), 3, 0)
-            nv = np.repeat((nn * .75 + np.array([0, 0, .25])).reshape(-1, 3), 3, 0); nv /= np.linalg.norm(nv, axis=1, keepdims=True); s.parts.append(Part("HAIR", v, T, uu[T], W, nv, c))
+        def cards(Pt, Nm, width, lane, u=None, shade=None, wgt=None, tilt=0.0, flat=False):
+            """Strips along Pt (n, k, 3) facing Nm; flat ones have two triangles a piece, others bulge in the middle."""
+            n, k = Pt.shape[:2]; t = np.gradient(Pt, axis=1); t /= np.linalg.norm(t, axis=2, keepdims=True) + 1e-9; nn = Nm - (Nm * t).sum(2, keepdims=True) * t; nn /= np.linalg.norm(nn, axis=2, keepdims=True) + 1e-9; sd = np.cross(t, nn); an = tilt * np.ones(n) if np.ndim(tilt) == 0 else tilt; sd = sd * np.cos(an)[:, None, None] + nn * np.sin(an)[:, None, None]; w = np.asarray(width).reshape(n, -1, 1) * np.ones((n, k, 1)) / 2; j = 2 if flat else 3
+            v = np.stack([Pt - sd * w, Pt + sd * w] if flat else [Pt - sd * w, Pt + nn * w * .22, Pt + sd * w], 2).reshape(-1, 3); i = (np.arange(n)[:, None] * k + np.arange(k - 1)[None]).ravel() * j; Q = np.concatenate([np.stack([i + e, i + e + 1, i + e + j + 1, i + e + j], 1) for e in range(j - 1)]); u = np.linspace(0, 1, k) if u is None else u; uu = np.stack([np.repeat((lane[:, None, None] + np.linspace(.02, .98, j)[None, None]) / lanes, k, 1), np.broadcast_to((1 - u)[None, :, None], (n, k, j))], 3).reshape(-1, 2); T = np.r_[Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]; sh = np.ones((n, k)) if shade is None else shade; c = np.repeat(sh.reshape(-1), j)[:, None] * np.ones(3); W = np.zeros((len(v), len(s.bones))); W[:, hd] = 1
+            if wgt is not None: W = np.repeat(wgt.reshape(-1, wgt.shape[-1]), j, 0)
+            nv = np.repeat((nn * .75 + np.array([0, 0, .25])).reshape(-1, 3), j, 0); nv /= np.linalg.norm(nv, axis=1, keepdims=True); s.parts.append(Part("HAIR", v, T, uu[T], W, nv, c))
         if s.F:
-            x = m.x[D.C.parts["hair"]].reshape(*D.hair["shape"], 3); n = len(x); k = x.shape[1]; step = 2 if s.dense >= .6 else 4; idx = np.unique(np.r_[np.arange(0, k, step), k - 1]); b = sc.S @ s.p.v; cen = go(sc.E + V(0, sc.ear[1], 0)); pts = x[:, idx]; axis = np.stack([np.full(pts.shape[:2], cen[0]), np.full(pts.shape[:2], cen[1] + .01), np.minimum(pts[..., 2], cen[2] + .02)], 2); nm = pts - axis; nm /= np.linalg.norm(nm, axis=2, keepdims=True); pick = np.arange(n) if s.dense >= .6 else np.arange(0, n, 5); wg = s.hair_w(pts[pick]); rad = np.linalg.norm(pts - axis, axis=2); lay = ss(.0, 1.0, (rad - rad.min(0)) / (np.ptp(rad, axis=0) + 1e-6)); cards(pts[pick], nm[pick], (.024 if s.dense >= .6 else .050) * (.85 + .3 * rng.random(len(pick))), rng.integers(0, 5, len(pick)).astype(float), shade=.62 + .38 * lay[pick], wgt=wg, tilt=rng.normal(0, .22, len(pick)))
-            if s.dense >= .6: j = pick[rng.random(len(pick)) < .45]; cards(pts[j] + nm[j] * .003, nm[j], np.full(len(j), .012), rng.integers(4, 7, len(j)).astype(float), shade=np.ones((len(j), len(idx))), wgt=s.hair_w(pts[j]), tilt=rng.normal(0, .35, len(j)))
+            # cards are spread like the hairs of the render: each is a mix of the simulated guides around its root
+            st = s.c["hair"]; tie = L.STYLES[st].get("tie"); shp = D.hair["shape"]; X = (m.x[D.C.parts["hair"]].reshape(*shp, 3) - h) @ R; n = int((1250 if tie is None else 420) * (1 if s.dense >= .6 else .26)); sp = [0, .045, .10, .16, .23, .32, .44, .58, .76, 1.0] if s.dense >= .6 else [0, .07, .16, .28, .50, 1.0]
+            def along(A):                                   # points where the hair bends, few where it hangs straight
+                l = np.r_["1,2", np.zeros((len(A), 1)), np.cumsum(np.linalg.norm(np.diff(A, axis=1), axis=2), 1)]; l /= l[:, -1:]; return np.stack([[np.interp(sp, l[k], A[k, :, d]) for d in range(3)] for k in range(len(A))]).transpose(0, 2, 1)
+            if tie is None: i, w, o = L.strands_f(sc, st, D.guides, rng, n, spread=.0050, flyaway=0); A = L.mix(X, i, w, o)
+            else: i = rng.integers(0, shp[0], (n, 2)); w = rng.dirichlet((1, 1), n); A = L.mix(X, i, w, rng.normal(0, .003, (n, 1, 3)) * np.linspace(.3, 1, shp[1])[None, :, None])
+            A = along(A[~L.astray(sc, A, a)]); d = A + a - sc.E - V(0, sc.ear[1], 0); ax = d * V(1, 1, 0) + V(0, 0, 1) * np.maximum(d[..., 2:] - .035, 0) if tie is None else d * V(1, .4, 0) + V(0, .02, 0); nm = ax / (np.linalg.norm(ax, axis=2, keepdims=True) + 1e-9)
+            r_ = np.linalg.norm(ax, axis=2); th = np.arctan2(d[..., 0], d[..., 1]); bn_ = np.clip(((th + np.pi) / (2 * np.pi) * 24).astype(int), 0, 23); deep = np.zeros(r_.shape)
+            for q_ in range(r_.shape[1]):                   # how far below the outermost hair in the same direction
+                for b_ in range(24): e = bn_[:, q_] == b_; deep[e, q_] = (np.percentile(r_[e, q_], 92) - r_[e, q_]) if e.any() else 0
+            low = np.clip(deep, 0, .03) / .03; keep = rng.random(len(A)) > .62 * (np.median(low[:, 2:], 1) > .55); A, nm, low = A[keep], nm[keep], low[keep]; wd = (.0165 if s.dense >= .6 else .034) * (.8 + .4 * rng.random(len(A)))[:, None] * np.interp(sp, [0, .12, .7, 1], [.75, 1, 1, .8])[None]
+            cards(go(A + a), nm @ R.T, wd, rng.integers(0, 6, len(A)).astype(float), u=np.array(sp), shade=(1 - .55 * low) * np.interp(sp, [0, .1, 1], [.75, .95, 1])[None], wgt=s.hair_w(go(A + a)), tilt=rng.normal(0, .16, len(A)), flat=True)
+            if tie is not None:
+                i, w, o = L.strands_f(sc, st, D.guides, rng, int(520 * (1 if s.dense >= .6 else .3)), spread=.0030, flyaway=0); B_ = along(L.mix(D.guides, i, w, o * (1 - np.linspace(0, 1, D.guides.shape[1]) ** 3)[None, :, None])); _, j = sc.tree.query(B_.reshape(-1, 3)); cards(go(B_), sc.N[j].reshape(B_.shape) @ R.T, np.full(len(B_), .0150 if s.dense >= .6 else .028), rng.integers(0, 4, len(B_)).astype(float), u=np.array(sp) * .8, shade=np.full((len(B_), len(sp)), .85), tilt=rng.normal(0, .10, len(B_)), flat=True)
+                v_, f_ = P.tie_ring(sc.E + V(0, tie[0] + .014, tie[1])); wt = np.zeros((len(v_), len(s.bones))); wt[:, hd] = 1; s.parts.append(Part("TRIM", go(v_), np.r_[f_[:, [0, 1, 2]], f_[:, [0, 2, 3]]], None, wt, col=L.lin(S.COLOURS["navy"])))
+            if L.STYLES[st].get("bangs"): B_ = L.bangs_f(sc, L.STYLES[st]["bangs"], rng, 150 if s.dense >= .6 else 40)[:, [0, 2, 4, 6, 9]]; _, j = sc.tree.query(B_.reshape(-1, 3)); cards(go(B_), sc.N[j].reshape(B_.shape) @ R.T, np.full(len(B_), .009 if s.dense >= .6 else .018), rng.integers(4, 7, len(B_)).astype(float), tilt=rng.normal(0, .2, len(B_)), flat=True)
         else:
             cut = L.CUTS[s.c["hair"]]; n = 900 if s.dense >= .6 else 220; st = L.hair_m(sc, s.c["hair"], 9000, 10, rng)[0][0]; i = rng.choice(len(st), min(n, len(st)), replace=False); q_ = st[i][:, [0, 2, 5, 8]]; _, j = sc.tree.query(q_.reshape(-1, 3)); nm = sc.N[j].reshape(q_.shape); q_ = q_ - nm * np.array([.0010, 0, 0, 0])[None, :, None]; ln = np.linalg.norm(q_[:, -1] - q_[:, 0], axis=1); cards(go(q_), nm @ R.T, np.clip(ln * .42, .007, .017) * (.8 + .4 * rng.random(len(i))) * (1 if s.dense >= .6 else 1.9), rng.integers(4, 7, len(i)).astype(float), shade=np.tile([.55, .85, 1, 1], (len(i), 1)), tilt=rng.normal(0, .45, len(i)))
-        for sd in "lr":                                     # lashes on the strips that the base mesh carries for them
-            for w_, up in ((2, True), (1, False)):
-                T, U = L.card(f"helper-{sd}-eyelashes-{w_}", sd); e = m.v[p.B.joints[f"eye.{sd.upper()}____head"]].mean(0); us, inv = np.unique(T, return_inverse=True); x = m.v[us].copy(); lo, hi = U.reshape(-1, 2).min(0), U.reshape(-1, 2).max(0); u = (U - lo) / (hi - lo); r = np.linalg.norm(m.v[T] - e, axis=2); flip = np.corrcoef(u[..., 1].ravel(), r.ravel())[0, 1] > 0; v_ = u[..., 1] if flip else 1 - u[..., 1]
-                if not up: v_ = v_ * 1.9
-                s.parts.append(Part("HAIR", x, inv.reshape(-1, 3), np.stack([(7 + .03 + .94 * u[..., 0]) / lanes, v_ * .62], 2), s.lid_w(us), col=np.full((len(x), 3), .6)))
+        for sd in "lr":                                     # upper lashes on the strips that the base mesh carries for them; lower ones would read as make-up
+            T, U = L.card(f"helper-{sd}-eyelashes-2", sd); e = m.v[p.B.joints[f"eye.{sd.upper()}____head"]].mean(0); us, inv = np.unique(T, return_inverse=True); x = m.v[us].copy(); lo, hi = U.reshape(-1, 2).min(0), U.reshape(-1, 2).max(0); u = (U - lo) / (hi - lo); r = np.linalg.norm(m.v[T] - e, axis=2); v_ = u[..., 1] if np.corrcoef(u[..., 1].ravel(), r.ravel())[0, 1] > 0 else 1 - u[..., 1]
+            s.parts.append(Part("HAIR", x, inv.reshape(-1, 3), np.stack([(7 + .03 + .94 * u[..., 0]) / lanes, v_ * .62], 2), s.lid_w(us), col=np.full((len(x), 3), .8)))
 
     def lid_w(s, us): w = s.body_w(us); return w
     def hair_w(s, pts):
@@ -340,7 +354,7 @@ class Web:
 
     def clips(s):
         p, c = s.p, s.c; side = -1 if c["seed"] % 2 else 1; f = s.F; Tw, Tr = (30 if f else 32) / FPS, (21 if f else 22) / FPS; h = P.holds(c); C_ = {"Idle": (standing(p, side, 6.0, c["seed"], hold=h), 6.0, 10, False, (1.2, 4.1)), "Walk": (Walk(p, 1.4, Tw, seed=c["seed"], hold=h).pose, Tw, FPS, f, (.5,))}
-        if s.dense >= .6: C_ |= {"Run": (Run(p, 4.0, Tr, seed=c["seed"]).pose, Tr, FPS, f, ()), "Wave": (P.wave(p, side, 2.5, c["seed"]), 2.5, 15, False, (1.9,))}
+        C_ |= {"Run": (Run(p, 4.0, Tr, seed=c["seed"]).pose, Tr, FPS, f, ()), "Wave": (P.wave(p, side, 2.5, c["seed"]), 2.5, 15, False, (1.9,))}
         out = {}
         for n, (pose, T, rate, sim, lids) in C_.items(): t = time.time(); out[n] = (s.clip(pose, T, rate, sim, lids), rate); s.log(f"  clip {n}: {len(out[n][0])} poses, {time.time() - t:.0f} s")
         return out
@@ -357,7 +371,7 @@ class Web:
 
 
 MATS = {  # roughness, metalness, picture, normal picture, how alpha is used, seen from both sides
-    "SKIN": (.50, 0, "SKIN", "SKIN_N", None, False), "SKIN_BODY": (.54, 0, "SKIN_BODY", None, None, False), "EYES": (.07, 0, "EYES", None, None, False), "HAIR": (.42, 0, "HAIR", None, "MASK", True), "CLOTH": (.86, 0, "CLOTH", "CLOTH_N", None, True), "TRIM": (.72, 0, None, None, None, True), "LEATHER": (.34, 0, None, None, None, True), "CARD": (.25, 0, "CARD", None, None, True)}
+    "SKIN": (.50, 0, "SKIN", "SKIN_N", None, False), "SKIN_BODY": (.54, 0, "SKIN_BODY", None, None, False), "EYES": (.07, 0, "EYES", None, None, False), "HAIR": (.42, 0, "HAIR", None, "MASK", True), "CLOTH": (.86, 0, "CLOTH", "CLOTH_N", None, True), "TRIM": (.72, 0, None, None, None, True), "LEATHER": (.34, 0, None, None, None, True), "CARD": (.25, 0, "CARD", None, None, True), "SKIN_ALL": (.66, 0, "SKIN_ALL", "SKIN_ALL_N", None, True)}
 
 
 def save_image(name, im, q):
@@ -372,7 +386,7 @@ def export(models, path, clips, rest, bones, name):
         if par: e.parent = ar.edit_bones[par]
     bpy.ops.object.mode_set(mode="OBJECT"); made = {}
     def mat(k, pics, tag):
-        key = k + tag
+        key = k if k == "HAIR" else k + tag               # hair of all people shares one picture of strands
         if key in made: return made[key]
         r, me, a, b, al, two = MATS[k]; m = bpy.data.materials.new(key); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes["Principled BSDF"]; bs.inputs["Roughness"].default_value = r; bs.inputs["Metallic"].default_value = me; m.use_backface_culling = not two
         if a: t = nt.nodes.new("ShaderNodeTexImage"); t.image = save_image(key, pics[a], 88); nt.links.new(t.outputs[0], bs.inputs["Base Color"]); (al and nt.links.new(t.outputs[1], bs.inputs["Alpha"]))
@@ -412,8 +426,48 @@ def export(models, path, clips, rest, bones, name):
     t = json.dumps(j, separators=(",", ":")).encode(); t += b" " * (-len(t) % 4); open(path, "wb").write(struct.pack("<III", 0x46546C67, 2, 28 + len(t) + len(rest_)) + struct.pack("<II", len(t), 0x4E4F534A) + t + struct.pack("<II", len(rest_), 0x004E4942) + rest_); print(f"wrote {path} {os.path.getsize(path) / 1e6:.2f} MB", flush=True)
 
 
+# ---- people in the distance
+CROWD = ("f2", "f3", "f4", "m2", "m3", "m5")
+
+
+def thinned(q, n):
+    """Fewer triangles with the same outline: texture seams are kept, weights and normals come from the old surface."""
+    if len(q.T) <= n: return q
+    me = bpy.data.meshes.new("t"); me.from_pydata(q.v.tolist(), [], q.T.tolist()); me.uv_layers.new(name="u").data.foreach_set("uv", q.uv.astype("f4").ravel()); o = bpy.data.objects.new("t", me); bpy.context.scene.collection.objects.link(o); md = o.modifiers.new("d", "DECIMATE"); md.ratio = n / len(q.T); md.use_symmetry = False
+    e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); e.calc_loop_triangles(); v = np.empty(len(e.vertices) * 3); e.vertices.foreach_get("co", v); v = v.reshape(-1, 3); t = np.empty(len(e.loop_triangles) * 3, int); e.loop_triangles.foreach_get("vertices", t); l = np.empty(len(t), int); e.loop_triangles.foreach_get("loops", l); u = np.empty(len(e.loops) * 2); e.uv_layers[0].data.foreach_get("uv", u); bpy.data.objects.remove(o)
+    k, b = K.nearest_on(v, q.v, q.T, .03); mix = lambda a: (a[q.T[k]] * b[:, :, None]).sum(1); return Part(q.mat, v, t.reshape(-1, 3), u.reshape(-1, 2)[l].reshape(-1, 3, 2), mix(q.w), mix(q.n), mix(q.col))
+
+
+def packed(parts, pics, size=1024):
+    """All opaque surfaces of one person in one picture, so that the page draws a person in two calls."""
+    h = size // 2; at = {"SKIN": (0, 0, h), "CLOTH": (h, 0, h), "SKIN_BODY": (0, h, h), "CARD": (h, h, h // 4), "EYES": (h + h // 4, h, h // 4)}; A, N = Image.new("RGB", (size, size), "white"), Image.new("RGB", (size, size), (128, 128, 255)); out = []
+    for k, (x, y, w) in at.items():
+        if k in pics: A.paste(pics[k].convert("RGB").resize((w, w), Image.LANCZOS), (x, y))
+        if k + "_N" in pics: N.paste(pics[k + "_N"].convert("RGB").resize((w, w), Image.LANCZOS), (x, y))
+    for q in parts:
+        if q.mat == "HAIR": out.append(q); continue
+        if q.mat in at: x, y, w = at[q.mat]; uv = np.stack([(x + q.uv[..., 0] * w) / size, 1 - (y + (1 - q.uv[..., 1]) * w) / size], 2)
+        else: uv = np.full(q.uv.shape, .875) * V(1, .25 / .875)
+        out.append(Part("SKIN_ALL", q.v, q.T, uv, q.w, q.n, q.col))
+    return out, {"SKIN_ALL": A, "SKIN_ALL_N": N, "HAIR": pics["HAIR"]}
+
+
+def crowd(path):
+    """Six light people who share one skeleton and its clips: every point is moved by the difference between its joints and the shared ones."""
+    models, ref = [], None
+    for k in CROWD:
+        c = P.CAST[k]; c.update(carry=tuple(x for x in c.get("carry", ()) if x == "backpack"), strap=False); w = Web(k, 1.65, .32, 512).make(); most = dict(SKIN=1500, SKIN_BODY=1100 if w.F else 900, CLOTH=2000, TRIM=700)
+        w.parts = [thinned(q, most.get(q.mat, 10 ** 6)) for q in w.parts]
+        if ref is None: ref = w
+        else:
+            shift = np.array([ref.rest[b][0] - w.rest[b][0] if b in w.rest else np.zeros(3) for b in ref.bones])
+            for q in w.parts: q.w = np.pad(q.w, ((0, 0), (0, len(ref.bones) - q.w.shape[1]))); q.v = q.v + q.w @ shift
+        parts, pics = packed(w.parts, w.images); models.append((f"Crowd_{k}", parts, pics, "_" + k)); w.log(f"  [{k}] {sum(len(q.T) for q in parts)} triangles")
+    export(models, path, ref.clips(), ref.rest, ref.bones, "Crowd"); return models
+
+
 def main(which=()):
     out = os.environ.get("NEU_WEB_OUT", OUT); os.makedirs(out, exist_ok=True)
-    for s in which or ("f", "m"):
-        if s not in ("f", "m"): continue
+    for s in which or ("f", "m", "crowd"):
+        if s == "crowd": crowd(os.path.join(out, "people_crowd.glb")); continue
         w = Web({"f": "f1", "m": "m1"}[s], {"f": 1.62, "m": 1.73}[s]).make(); c = w.clips(); export([("Student_Mesh", w.parts, w.images, "")], os.path.join(out, f"student_{s}.glb"), c, w.rest, w.bones, "Student_" + s.upper())
