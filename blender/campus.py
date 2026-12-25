@@ -30,11 +30,11 @@ import shot
 ROOT = shot.ROOT
 # light maps and their size in pixels; every module has one, the gym has its own because its light does not follow the day
 MAPS = dict(main=4096, integrated=4096, professional=2048, management=2048, library=2048, lokal=2048, sports=2048, gym=2048, gate=2048, unlad=2048)
-HOST = dict(ground="gate")         # walls, fences and the rotunda of the ground module share the gate's light map
+HOST = dict(ground="gate", field="sports")      # walls, fences and the rotunda of the ground module share the gate's light map, the stage that of the sports buildings
 TILE = 64.0            # metres; parts are cut into tiles so that the browser can skip what is out of view
 DETAIL = 130.0         # fine parts disappear beyond this distance
 # files in the order in which the page loads them; the first one is needed to start walking
-FILES = dict(campus=("ground", "main", "gate", "street"), library=("library",), school=("integrated",), gym=("gym", "sports"), lokal=("lokal", "management"), unlad=("unlad",), professional=("professional",), around=("around",))
+FILES = dict(campus=("ground", "main", "gate", "street"), library=("library",), school=("integrated",), gym=("gym", "sports", "field"), lokal=("lokal", "management"), unlad=("unlad",), professional=("professional",), around=("around",))
 
 
 def centred_uv(uv):

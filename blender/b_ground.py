@@ -43,6 +43,8 @@ for _n, _f, _c, _o in (
     ("g_wall_cream", "stucco", "#dfcdb6", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_cap_cream", "stucco", "#e6d8c4", dict(dirt=0.5, streak=0.5)), ("g_red", "stucco", "#79342a", dict(dirt=0.35, streak=0.35, base=LOW)), ("g_step", "castcrete", "#8f7b70", dict(dirt=0.7, streak=0.4, base=LOW)), ("g_nose", "castcrete", "#b3a294", dict(dirt=0.5)),
     ("g_tile_cream", "castcrete", "#cfc4ae", dict(dirt=0.7, streak=0.6, base=LOW)), ("g_block", "concrete", "#8f8b82", dict(dirt=0.9, streak=0.9, base=LOW)), ("g_steel", "steel", "#a3a5a4", {}), ("g_white_steel", "metal", "#e4e3de", {}), ("g_iron", "metal", "#26272a", {}),
     ("g_lamp", "light", "#ffd9a0", dict(power=3.0)), ("g_door", "wood", "#4a3327", {}), ("g_brown", "stucco", "#c9a184", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_block_cap", "concrete", "#9c978c", dict(dirt=0.8)), ("g_pink", "stucco", "#c9a294", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_pinkbar", "metal", "#c9aa9e", {}),
+    ("g_util", "smooth", "#cfcfca", dict(dirt=0.45, streak=0.6, base=LOW)), ("g_cap_white", "smooth", "#dedfda", dict(dirt=0.5, streak=0.3)), ("g_louvre", "shutter", "#8f959b", dict(dirt=0.4)), ("g_louvre_bar", "metal", "#83898f", dict(dirt=0.3)), ("g_rust", "metal", "#8a4f30", dict(dirt=0.6, rust=0.5)), ("g_wall_sand", "stucco", "#b9a78f", dict(dirt=0.7, streak=0.7, base=LOW)),
+    ("g_sheet_white", "seam", "#dcdfdd", dict(pitch=0.25, dirt=0.6)), ("g_sheet_grey", "seam", "#8d959b", dict(pitch=0.25, dirt=0.7)), ("g_sheet_sand", "seam", "#b5ada0", dict(pitch=0.25, dirt=0.8)), ("g_sheet_brown", "seam", "#7f786f", dict(pitch=0.25, dirt=0.8)), ("g_sheet_blue", "seam", "#4c62a0", dict(pitch=0.25, dirt=0.5)), ("g_sheet_green", "seam", "#5f8f80", dict(pitch=0.25, dirt=0.7)), ("g_sheet_mauve", "seam", "#8a8590", dict(pitch=0.25, dirt=0.6)),
     ("g_base", "wildgrass", "#77785a", {}),
 ): look.define(_n, _f, _c, **_o)
 
@@ -641,6 +643,54 @@ def goal(K):
     K.tube("g_white_steel", (F[0][0], y + 2.0, F[0][1]), (F[1][0], y + 2.0, F[1][1]), r, 7); K.tube("g_white_steel", (B[0][0], y + 0.05, B[0][1]), (B[1][0], y + 0.05, B[1][1]), r * 0.7, 6)
 
 
+def utility_house(K):
+    """Two-storey-high grey house of the pumps and generators north-east of the Professional Schools Building, measured in fac6.jpg and the aerial view."""
+    from kit import Face
+    from parts import turned, wall_with_openings
+    x0, x1, z0, z1, H = 30.35, 41.0, -60.9, -48.75, 7.3; T = turned(-269.5, -164.0, 33.5); K.group = "ground_shed"
+    with K.transform(lambda x, y, z: T(x, y + LOW, z)):
+        W = Face(K, (x0, 0, z0), "x"); L = z1 - z0; doors = ((1.75, 5.2), (7.3, 10.8)); wall_with_openings(K, W, "g_util", 0, L, -0.4, H, [(a, b, 0.45, 4.45) for a, b in doors] + [(2.9, 4.2, 4.92, 5.25)], 0.14)
+        for a, b in doors:
+            m = (a + b) / 2; W.quad("g_louvre", a, b, 0.45, 4.45, -0.12)
+            for u in (a + 0.04, m, b - 0.04): W.box("g_louvre_bar", u - 0.05, u + 0.05, 0.45, 4.45, -0.12, -0.04, "xX")
+            for v in (0.50, 1.62, 3.58, 4.40): W.box("g_louvre_bar", a, b, v - 0.05, v + 0.05, -0.12, -0.045)
+        W.quad("g_louvre", 2.9, 4.2, 4.92, 5.25, -0.12)
+        for f, o, l in (("Z", (x0, 0, z1), x1 - x0), ("X", (x1, 0, z1), L), ("z", (x1, 0, z0), x1 - x0)): Face(K, o, f).quad("g_util", 0, l, -0.4, H)
+        for v, t in ((6.16, 0.16), (1.47, 0.14)):       # mouldings run round the house, the lower one stops at the doors
+            for f, o, l, gaps in (("x", (x0, 0, z0), L, doors if v < 3 else ()), ("Z", (x0, 0, z1), x1 - x0, ()), ("X", (x1, 0, z1), L, ()), ("z", (x1, 0, z0), x1 - x0, ())):
+                q = [0.0, *[c for g in gaps for c in g], l]
+                for a, b in zip(q[::2], q[1::2]): Face(K, o, f).box("g_util", a - (0.05 if a == 0 else 0), b + (0.05 if b == l else 0), v, v + t, 0, 0.05)
+        S_ = Face(K, (x0, 0, z1), "Z"); S_.quad("g_louvre", 6.2, 7.7, 3.4, 4.3, 0.012); S_.box("g_louvre_bar", 6.12, 7.78, 4.3, 4.38, 0, 0.05)       # a vent seen from the field (fair_7.jpg)
+        t = 0.2; K.poly("g_block_cap", [(x0 + t, H - 0.75, z0 + t), (x1 - t, H - 0.75, z0 + t), (x1 - t, H - 0.75, z1 - t), (x0 + t, H - 0.75, z1 - t)], (0, 1, 0))
+        for f, o, l in (("X", (x0 + t, 0, z1), L), ("x", (x1 - t, 0, z0), L), ("Z", (x0, 0, z0 + t), x1 - x0), ("z", (x1, 0, z1 - t), x1 - x0)): Face(K, o, f).quad("g_util", t, l - t, H - 0.75, H)
+        for a, b, c, d in ((x0 - .03, x1 + .03, z0 - .03, z0 + t), (x0 - .03, x1 + .03, z1 - t, z1 + .03), (x0 - .03, x0 + t, z0 + t, z1 - t), (x1 - t, x1 + .03, z0 + t, z1 - t)): K.box("g_cap_white", a, b, H, H + 0.07, c, d)
+        for z in (-52.25, -51.5): K.tube("g_steel", (x0 - 0.24, 5.15, z), (x0 - 0.24, 8.4, z), 0.13, 12); K.tube("g_rust", (x0 - 0.24, 5.15, z), (x0 + 0.02, 5.05, z), 0.12, 10); K.poly("g_iron", [(x0 - 0.24 + 0.13 * math.cos(q), 8.4, z + 0.13 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 13)[:-1]], (0, 1, 0))
+        col(K, x0, x1, -0.3, H, z0, z1)
+
+
+def sheds(K):
+    """Small roofs of the yards, listed in ground.json. Place, size and roof colour come from the aerial view, walls and posts are an estimate."""
+    from parts import slope, turned
+    utility_house(K)
+    for q in data()["sheds"]:
+        (cx, cz), (w, l), e, r = q["c"], q["s"], q["e"], q["r"]; T = turned(cx, cz, q.get("turn", 0)); y = LOW; a, b = w / 2, l / 2; m, k = q["roof"], q["t"]; K.group = "ground_shed"
+        with K.transform(lambda x, v, z: T(x, v + y, z)):
+            if k == "gable":       # ridge along the length
+                slope(K, m, [(a, e, b), (a, e, -b), (0, e + r, -b), (0, e + r, b)]); slope(K, q.get("roof2", m), [(-a, e, -b), (-a, e, b), (0, e + r, b), (0, e + r, -b)])
+                for z, s in ((-b + 0.25, -1), (b - 0.25, 1)): K.poly(q["wall"], [(-a + 0.25, e, z), (a - 0.25, e, z), (0, e + r - 0.06, z)], (0, 0, s))
+            elif k == "lean": slope(K, m, [(a, e, b), (a, e, -b), (-a, e + r, -b), (-a, e + r, b)])
+            elif k == "tent":
+                c = [(-a, -b), (a, -b), (a, b), (-a, b)]
+                for p, n in zip(c, c[1:] + c[:1]): slope(K, m, [(p[0], e, p[1]), (n[0], e, n[1]), (0, e + r, 0)]); K.box("g_louvre_bar", min(p[0], n[0]) - 0.02, max(p[0], n[0]) + 0.02, e - 0.14, e, min(p[1], n[1]) - 0.02, max(p[1], n[1]) + 0.02, "Y")
+            K.poly(q.get("under", "g_louvre_bar"), [(-a, e - 0.02, -b), (a, e - 0.02, -b), (a, e - 0.02, b), (-a, e - 0.02, b)], (0, -1, 0)) if k != "tent" else K.poly("g_louvre_bar", [(-a, e - 0.02, -b), (a, e - 0.02, -b), (a, e - 0.02, b), (-a, e - 0.02, b)], (0, -1, 0))
+            if k == "lean": [K.poly(q["wall"], [(-a + 0.2, e - 0.02, z), (a - 0.2, e - 0.02, z), (a - 0.2, e + r * 0.2 / w, z), (-a + 0.2, e + r - r * 0.2 / w - 0.02, z)], (0, 0, s)) for z, s in ((-b + 0.2, -1), (b - 0.2, 1))]; K.poly(q["wall"], [(-a + 0.2, e - 0.02, -b + 0.2), (-a + 0.2, e - 0.02, b - 0.2), (-a + 0.2, e + r - 0.06, b - 0.2), (-a + 0.2, e + r - 0.06, -b + 0.2)], (-1, 0, 0))
+            shut = q.get("shut", ""); i = 0.25 if k != "tent" else 0.12       # closed sides, the others stand on posts
+            for f, p in (("x", ((-a + i, -b + i), (-a + i, b - i))), ("X", ((a - i, -b + i), (a - i, b - i))), ("z", ((-a + i, -b + i), (a - i, -b + i))), ("Z", ((-a + i, b - i), (a - i, b - i)))):
+                if f in shut: run(K, q["wall"], p, 0.14, -0.3, e - 0.02, solid=True); continue
+                n = max(1, round(math.dist(*p) / 3.4))
+                for j in range(n + 1): u, v = p[0][0] + (p[1][0] - p[0][0]) * j / n, p[0][1] + (p[1][1] - p[0][1]) * j / n; K.cyl("g_steel", (u, v), 0.05, -0.2, e - 0.02, 8, caps=False); col(K, u - 0.08, u + 0.08, 0, 2, v - 0.08, v + 0.08)
+
+
 def surroundings(K):
     """Plain ground under the neighbourhood out to 700 m, and the avenue beyond the traced stretch."""
     E = outlines()["extent"]; out = []; K.group = "ground"
@@ -677,4 +727,4 @@ def _clean(g):
 
 
 def build(K, D):
-    S, feet = surface(K); grime(K, S, feet); markings(K, S); rotunda(K); embankment(K); fences(K); goal(K); surroundings(K); collision(K)
+    S, feet = surface(K); grime(K, S, feet); markings(K, S); rotunda(K); embankment(K); fences(K); goal(K); sheds(K); surroundings(K); collision(K)

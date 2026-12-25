@@ -320,6 +320,7 @@ def hall_lokal(K, D):
         for f, x, z, u1, holes in (("x", sx0, sz0, L, from_west), ("Z", sx0, sz1, w, south), ("X", sx1, sz1, L, []), ("z", sx1, sz0, w, [])):
             W = Wall(K, x, 0, z, f); parts.wall_with_openings(K, W, "ar_render", 0, u1, 0.3, H, [(p, q, max(0.3, c), d) for p, q, c, d in holes], 0.10)
             for p, q in zip([0.0] + [h[1] for h in holes if h[2] == 0], [h[0] for h in holes if h[2] == 0] + [u1]): W.quad("ar_render_foot", p, q, -0.6, 0.3)
+            [(W.quad("ar_render_foot", p, q, -0.6, 0.02), W.box("ar_concrete", p - 0.12, q + 0.12, -0.5, 0.09, 0.0, 0.40, "y")) for p, q, c, _ in holes if c == 0]          # sill and doorstep
             for p, q, c, d in holes:
                 if c: grilled(K, W, p, q, c, d); continue
                 W.quad("ar_door_dark", p, q, 0.02, d, -0.10); [K.poly("ar_render", [W.p(o, 0, 0), W.p(o, 0.3, 0), W.p(o, 0.3, -0.10), W.p(o, 0, -0.10)], (t * W.u[0], 0, t * W.u[1])) for o, t in ((p, 1), (q, -1))]; g = K.group; fine(K); [W.box("ar_frame", *o, -0.10, 0.025, "yz") for o in ((p, p + 0.06, 0, d), (q - 0.06, q, 0, d), (p, q, d - 0.06, d))]; W.box("ar_steel", q - 0.20, q - 0.10, 0.98, 1.02, -0.10, -0.03); K.group = g
@@ -737,9 +738,21 @@ def settle(K):
         if g.startswith("around_") and n in ("house_north", "house_long", "house_rose"): v = np.array(V); v[:, 1] += level[n] - terrain.building(v[:, 0], v[:, 2]); V[:] = [tuple(p) for p in v.tolist()]
 
 
+def tiles(K, side=240.0):
+    """Cuts groups that reach over more than 400 m into squares. The web file stores positions in 65535 steps over its largest mesh: one mesh of 2 km
+    makes steps of 3 cm for every house in the file, and window bars of 5 cm come out twice as wide or vanish."""
+    for g, m in [k for k in K.parts if k[0].startswith("around_") and not k[0].startswith("around_far")]:
+        V, F, U, S = K.parts[g, m]; v = np.array(V)
+        if not len(F) or np.ptp(v[:, [0, 2]], axis=0).max() < 400: continue
+        del K.parts[g, m]; k = 0; name = g.removesuffix("_d"); tail = "_d" if g.endswith("_d") else ""
+        for f, s in zip(F, S):
+            c = v[list(f)].mean(0); out = K.parts.setdefault((f"{name}_{int(c[0] // side)}_{int(c[2] // side)}{tail}", m), ([], [], [], [])); i = len(out[0])
+            out[0].extend(V[j] for j in f); out[1].append(tuple(range(i, i + len(f)))); out[2].extend(U[k : k + len(f)]); out[3].append(s); k += len(f)
+
+
 def build(K, D):
     for n, f in TIER_A.items():
         if ONLY and n not in ONLY: continue
         a = count(K); f(K, D); print(f"  around {n:12s} {count(K) - a:6d} triangles")
     if not ONLY or "town" in ONLY: import around_town; a = count(K); around_town.build(K, D); print(f"  around town         {count(K) - a:6d} triangles")
-    a = count(K); open_walls(K); settle(K); print(f"  around openings      {count(K) - a:+6d} triangles")
+    a = count(K); open_walls(K); settle(K); tiles(K); print(f"  around openings      {count(K) - a:+6d} triangles")

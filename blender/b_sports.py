@@ -1,5 +1,5 @@
 """Sports buildings: the HUNTERS gym in the top storey of the Main Building's west pavilion, the covered court behind it,
-the stage on the open field and the Central Recreation and Fitness Center with the two sheds in front of it.
+and the Central Recreation and Fitness Center with the two sheds in front of it.
 
 Sizes come from photographs whose cameras were solved from the painted court lines (FIBA sizes) and from known roof corners.
 """
@@ -860,6 +860,7 @@ def volleyball(K, D):
             for (p0, q0), (p1, q1) in zip(Q, Q[1:] + Q[:1]): m = B((p0 + p1) / 2, 0, (q0 + q1) / 2); K.poly("gym_black", [B(p0, y0, q0), B(p1, y0, q1), B(p1, y1, q1), B(p0, y1, q0)], (m[0] - a, 0, m[2] - c))
             for y, s in ((y0, -1), (y1, 1)): K.poly("gym_black", [B(p, y, q) for p, q in Q], (0, s, 0))
             K.poly("gym_line", [B(-w + 0.02, y0 + 0.03, d + 0.004), B(w - 0.02, y0 + 0.03, d + 0.004), B(w - 0.02, y1 - 0.03, d + 0.004), B(-w + 0.02, y1 - 0.03, d + 0.004)], (v, 0, u)); col(K, a - 0.3, a + 0.3, 0, 1.6, c - 0.3, c + 0.3)
+    D.put("volleyball", -81.35, -53.02, 0.6, 1.0, g + 0.105)                                                               # spare ball in front of the officials; the page lets the same model fly
     for x, z, w in CHAIRS: D.put("chair", x, z, w, 1.0, g); col(K, x - 0.24, x + 0.24, g, g + 0.75, z - 0.24, z + 0.24)
     for x, z, w in TABLE: D.put("chair", x, z, w, 1.0, g); col(K, x - 0.24, x + 0.24, g, g + 0.75, z - 0.24, z + 0.24)
 
@@ -900,53 +901,6 @@ def goal(K, x, z0, z1):
     s = 1 if x > 0 else -1; b = 0.55
     for z in (z0, z1): K.tube("cc_steel", (x, 2.15, z), (x + s * b, 0.16, z), 0.018, 4); K.tube("cc_steel", (x, 0.16, z), (x + s * b, 0.16, z), 0.018, 4)
     K.tube("cc_steel", (x + s * b, 0.16, z0), (x + s * b, 0.16, z1), 0.018, 4)
-
-
-# ------------------------------------------------------------------ stage on the open field
-for _n, _f, _c, _o in (("stage_tan", "smooth", "#b59c86", dict(dirt=0.75, streak=0.7)), ("stage_wall", "smooth", "#a98b80", dict(dirt=0.45, streak=0.35)), ("stage_front", "stucco", "#bb9a74", dict(dirt=0.45, streak=0.3)), ("stage_floor", "slab", "#8c8379", dict(dirt=0.8)),
-                       ("stage_steel", "metal", "#cdbba2", dict(dirt=0.5, streak=0.4, rust=0.12)), ("stage_under", "corrugated", "#6e5a4c", dict(dirt=0.7, streak=0.0)), ("stage_roof", "corrugated", "#8f9ca0", dict(dirt=0.7)), ("stage_dark", "metal", "#4a3a30", dict(dirt=0.4))):
-    look.define(_n, _f, _c, **_o)
-
-
-def stage(K):
-    """Open-air stage facing north. Front seen in fair_6, the whole of it from afar in the older picture from the Professional Schools Building."""
-    r = B["stage"]["roof"]; X = (r[0] + r[2]) / 2; g = lawn(X, r[1] - 1); W = (r[2] - r[0]) / 2; N, S = r[1], r[3]; H = 0.98; p = 6.28; zf, zb = N + 1.55, S - 0.75; lo, top = 3.60, 3.96
-    with K.transform(lambda a, y, c: (X + a, g + y, c)):
-        K.group = "stage"; pw = 7.35
-        # platform with a tan front, wide steps at both ends
-        K.poly("stage_floor", [(-pw, H, zf), (pw, H, zf), (pw, H, zb), (-pw, H, zb)], (0, 1, 0)); K.poly("stage_front", [(-pw, -0.5, zf), (pw, -0.5, zf), (pw, H, zf), (-pw, H, zf)], (0, 0, -1)); K.box("stage_front", -pw - 0.02, pw + 0.02, H - 0.10, H + 0.015, zf - 0.05, zf + 0.12, "Z", "stage_floor")
-        for s in (-1, 1):
-            n = 5; t = 0.32
-            for i in range(n):
-                a, y = s * (pw + t * i), H - H / n * i; b = s * (pw + t * (i + 1)); y1 = H - H / n * (i + 1); K.poly("stage_floor", [(a, y1, zf + 0.35), (b, y1, zf + 0.35), (b, y1, zb - 1.6), (a, y1, zb - 1.6)], (0, 1, 0)) if i < n - 1 else None; v = y1 if i < n - 1 else -0.4; K.poly("stage_front", [(a, v, zf + 0.35), (a, y, zf + 0.35), (a, y, zb - 1.6), (a, v, zb - 1.6)], (s, 0, 0))
-                if i < n - 1:
-                    for z, q in ((zf + 0.35, -1), (zb - 1.6, 1)): K.poly("stage_front", [(a, -0.4, z), (b, -0.4, z), (b, y1, z), (a, y1, z)], (0, 0, q))
-            for z0, z1 in ((zf, zf + 0.35), (zb - 1.6, zb)): K.poly("stage_front", [(s * pw, -0.4, z0), (s * pw, -0.4, z1), (s * pw, H, z1), (s * pw, H, z0)], (s, 0, 0))
-            gg, K.group = K.group, "COL"; K.poly("none", [(s * pw, H, zf + 0.3), (s * pw, H, zb - 1.6), (s * (pw + t * n), 0, zb - 1.6), (s * (pw + t * n), 0, zf + 0.3)], (0, 1, 0)); K.group = gg
-            # low side walls of the platform, sloping down to the front
-            a0, a1 = s * 6.30, s * 6.45; za, zc = zb - 2.05, zb
-            for a, q in ((a0, -s), (a1, s)): K.poly("stage_wall", [(a, H, zc), (a, H, za), (a, H + 0.72, za), (a, H + 0.92, zc)], (q, 0, 0))
-            K.poly("stage_wall", [(a0, H, za), (a1, H, za), (a1, H + 0.72, za), (a0, H + 0.72, za)], (0, 0, -1)); K.poly("stage_wall", [(a0, H + 0.72, za), (a1, H + 0.72, za), (a1, H + 0.92, zc), (a0, H + 0.92, zc)], (0, 1, 0)); col(K, *sorted((a0, a1)), H, H + 1, za, zc)
-        # back wall up to the roof, plain on the road side
-        K.box("stage_wall", -6.45, 6.45, -0.5, lo + 0.05, zb - 0.02, zb + 0.18, "yY"); K.poly("stage_wall", [(-pw, -0.5, zb), (-6.45, -0.5, zb), (-6.45, H, zb), (-pw, H, zb)], (0, 0, 1)); K.poly("stage_wall", [(6.45, -0.5, zb), (pw, -0.5, zb), (pw, H, zb), (6.45, H, zb)], (0, 0, 1))
-        for a in (-6.3, -3.15, 0.0, 3.15, 6.3): K.box("stage_wall", a - 0.14, a + 0.14, -0.5, lo, zb + 0.18, zb + 0.30, "yYz")
-        # flat roof with a deep fascia
-        K.poly("stage_roof", [(-W, top - 0.02, N), (W, top - 0.02, N), (W, top - 0.10, S), (-W, top - 0.10, S)], (0, 1, 0)); K.poly("stage_under", [(-W + 0.05, lo + 0.16, N + 0.05), (W - 0.05, lo + 0.16, N + 0.05), (W - 0.05, lo + 0.10, S - 0.05), (-W + 0.05, lo + 0.10, S - 0.05)], (0, -1, 0))
-        for a, b, c, d in ((-W, W, N, N + 0.05), (-W, W, S - 0.05, S), (-W, -W + 0.05, N + 0.05, S - 0.05), (W - 0.05, W, N + 0.05, S - 0.05)): K.box("stage_tan", a, b, lo, top + 0.02, c, d)
-        K.group = "stage_d"; m = "stage_steel"
-        for i in range(9): z = N + 0.45 + (S - N - 0.9) * i / 8; K.box("stage_dark", -W + 0.05, W - 0.05, lo + 0.06, lo + 0.15, z - 0.03, z + 0.03, "xXY")
-        for z, st in ((zf - 0.10, m), ((zf + zb) / 2, "stage_dark"), (zb - 0.25, "stage_dark")):                                                    # lattice girders from side to side
-            y1, y0, n = lo + 0.02, lo - 0.42, 24; K.box(st, -p, p, y1 - 0.05, y1, z - 0.03, z + 0.03, "xX"); K.box(st, -p, p, y0, y0 + 0.05, z - 0.03, z + 0.03, "xX")
-            for i in range(n):
-                a, b = -p + 2 * p * i / n, -p + 2 * p * (i + 1) / n; K.tube(st, *(((a, y1 - 0.02, z), (b, y0 + 0.02, z)) if i % 2 else ((a, y0 + 0.02, z), (b, y1 - 0.02, z))), 0.014, 4)
-                if i % 4 == 0: K.tube(st, (a, y0, z), (a, y1, z), 0.014, 4)
-        for a in (-W + 0.7, -3.7, 0.0, 3.7, W - 0.7): K.box("stage_dark", a - 0.04, a + 0.04, lo - 0.02, lo + 0.08, N + 0.05, S - 0.05, "Y")
-        for s in (-1, 1):
-            K.cyl(m, (s * p, zf - 0.10), 0.075, H - 0.1, lo + 0.02, 12, caps=False); K.cyl(m, (s * p, zf - 0.14), 0.13, -0.3, H + 0.06, 12); a = [(s * (p - 1.25 * math.sin(t * math.pi / 2 / 6)), lo - 0.42 - 0.62 * (1 - math.sin(t * math.pi / 2 / 6)), zf - 0.10) for t in range(7)]
-            for u, v in zip(a, a[1:]): K.tube(m, u, v, 0.022, 5)
-            col(K, s * p - 0.14, s * p + 0.14, 0, 3, zf - 0.27, zf); K.cyl("stage_dark", (s * p, zb - 0.25), 0.06, H, lo, 8, caps=False)
-        for a in (-3.0, 3.0): K.box("gym_white", a - 0.6, a + 0.6, lo - 0.06, lo - 0.02, (zf + zb) / 2 + 0.6, (zf + zb) / 2 + 0.72)
-        col(K, -pw, pw, 0, H, zf, zb); col(K, -6.45, 6.45, 0, lo, zb - 0.02, zb + 0.18)
 
 
 # ------------------------------------------------------------------ Central Recreation and Fitness Center
@@ -1217,4 +1171,4 @@ def define_pictures():
 
 def build(K, D):
     define_pictures()
-    gym(K); covered_court(K); volleyball(K, D); stage(K); recreation(K); sheds(K); beds(K, D)
+    gym(K); covered_court(K); volleyball(K, D); recreation(K); sheds(K); beds(K, D)
