@@ -532,6 +532,7 @@ def tower(K):
         for a, b, v0, v1 in ((0, 1.1, lo, hi), (4.5, 6.9, lo, hi), (8.9, long, lo, hi), (1.1, 4.5, lo, lo + 0.9), (1.1, 4.5, lo + 2.6, hi), (6.9, 8.9, lo + 2.5, hi)): C.quad("is_core", a, b, v0, v1)
         for a in (-W, long):
             for b, c, v0, v1 in ((0, 0.7, lo, hi), (W - 0.7, W, lo, hi), (0.7, W - 0.7, lo + 2.3, hi)): C.quad("is_core", a + b, a + c, v0, v1)
+        C.quad("is_dark", -W + 0.7, -0.7, lo, lo + 2.3)                  # the northern doorways stay dark in the photograph
     C.quad("is_core", -W, long + W, 0, lv[1])
     # deck: sloping along the front, level behind; pale edge with a trough
     T0, T1, T2 = off(0.46), off(0.0), off(-0.62); top = lambda c: roof_y(c); tr = lambda c: roof_y(c) + 0.16
@@ -581,8 +582,10 @@ def tower(K):
     # hut on the deck: walls, broad dark eave board, low hipped roof that runs on down to B
     x0, x1, z0, z1, ye = -132.4, -120.4, -53.6, -43.6, BASE + 16.85; zr, h = -48.6, 0.8
     a, b, c, m, d, hi = x0 + 0.9, x1 - 0.9, z0 + 0.8, -45.7, z1 - 0.8, ye - 0.5                                    # its walls stand on the sloping deck
-    for x, sg in ((a, -1), (b, 1)): K.poly("is_wall", [(x, yn - 0.1, c), (x, ys - 0.1, m), (x, hi, m), (x, hi, c)], (sg, 0, 0)); K.poly("is_wall", [(x, ys - 0.1, m), (x, ys - 0.1, d), (x, hi, d), (x, hi, m)], (sg, 0, 0))
-    for z, y0, sg in ((c, yn, -1), (d, ys, 1)): K.poly("is_wall", [(a, y0 - 0.1, z), (b, y0 - 0.1, z), (b, hi, z), (a, hi, z)], (0, 0, sg))
+    front = [(z, BASE + top(k)) for (_, z), k in zip(inner, climb)][4:-4]; low = [(z, float(np.interp(z, *zip(*front))) - 0.1) for z in np.linspace(c, d, 9)]
+    sheet(K, "is_wall", [(a, y, z) for z, y in low], [(a, hi, z) for z, y in low], (-1, 0, 0))
+    K.poly("is_wall", [(b, yn - 0.1, c), (b, ys - 0.1, m), (b, hi, m), (b, hi, c)], (1, 0, 0)); K.poly("is_wall", [(b, ys - 0.1, m), (b, ys - 0.1, d), (b, hi, d), (b, hi, m)], (1, 0, 0))
+    for z, y0, sg in ((c, yn, -1), (d, ys - 0.1, 1)): K.poly("is_wall", [(a, y0, z), (b, y0, z), (b, hi, z), (a, hi, z)], (0, 0, sg))
     K.box("is_fascia", x0, x1, ye - 0.72, ye, z0, z1, "Y")
     slope(K, "roof_white", [(x0, ye, z1), (x1, ye, z1), (x1 - 2.7, ye + h, zr), (x0 + 2.7, ye + h, zr)]); slope(K, "roof_white", [(x1, ye, z0), (x0, ye, z0), (x0 + 2.7, ye + h, zr), (x1 - 2.7, ye + h, zr)])
     slope(K, "roof_white", [(x0, ye, z0), (x0, ye, z1), (x0 + 2.7, ye + h, zr)]); slope(K, "roof_white", [(x1, ye, z1), (x1, ye, z0), (x1 - 2.7, ye + h, zr)])

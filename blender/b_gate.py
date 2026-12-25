@@ -168,7 +168,8 @@ def cladding(w, h, nx, ny, seed, runs=1.0, px=400):
             q *= 1 - k * np.linspace(1, 0, L)[: q.shape[0], None, None]
     a = (np.roll(a, 1, 1) + 2 * a + np.roll(a, -1, 1)) / 4
     if h > 4 and w > 0.5:                                   # pale patch and run high on the side, as in fbgroup_sites.jpg
-        yy, xx = np.mgrid[0:H, 0:W]; yy, xx = yy / H, xx / W; patch = np.exp(-(((xx - 0.42) / 0.11) ** 4 + ((yy - 0.32) / 0.03) ** 4)); run = (abs(xx - 0.45) < 0.07) & (yy > 0.33) & (yy < 0.58)
+        yy, xx = np.mgrid[0:H, 0:W]; yy, xx = yy / H, xx / W; patch = np.exp(-(((xx - 0.42 - 0.03 * np.sin(yy * 90)) / 0.10) ** 2 + ((yy - 0.32) / 0.028) ** 2))
+        run = np.exp(-(((xx - 0.45) / 0.07) ** 2)) * np.clip((yy - 0.31) * 30, 0, 1) * np.clip((0.62 - yy) * 5, 0, 1)
         a *= 1 + 0.17 * patch[..., None] + 0.05 * run[..., None]
     for x in X[1:-1]: a[:, x - 1 : x + 1] *= 0.62; a[:, x + 1 : x + 3] *= 1.05
     for y in Y[1:-1]: a[y - 1 : y + 1] *= 0.62; a[y + 1 : y + 3] *= 1.05

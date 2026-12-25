@@ -99,9 +99,10 @@ STYLES = {  # women: length from the root, parting, how far the front falls forw
 }
 
 
-def guides_f(s, style, rng, n=460, K=24):
-    """Leading hairs combed over the skull from the parting, then hanging. Returns points and how many of each lie on the head."""
-    c = STYLES[style]; P, N = s.roots(6000, rng); i = [0]; d = np.full(len(P), 9.)
+def guides_f(s, style, rng, n=460, K=24, body=None):
+    """Leading hairs combed over the skull from the parting, then hanging. Returns points and how many of each lie on the head.
+    body: vertices and normals of the trunk, so that hair starts on the shoulders and not inside them."""
+    c = STYLES[style]; tree = cKDTree(body[0]) if body is not None else None; P, N = s.roots(6000, rng); i = [0]; d = np.full(len(P), 9.)
     for _ in range(min(n, len(P)) - 1): d = np.minimum(d, ((P - P[i[-1]]) ** 2).sum(1)); i.append(int(d.argmax()))
     P, N = P[i], N[i]; n = len(P); L = np.full(n, c["length"]) * (.97 + .06 * rng.random(n)); tie = c.get("tie"); x = P[:, 0] - s.E[0]; y = P[:, 1] - s.E[1]; sg = np.where(x > c["part"] * ss(.16, .06, y), 1., -1.); th0, _ = s.polar(P); th0 = np.where(np.sign(x) == sg, th0, -th0); drop = np.interp(th0, [-60, 0, 45, 60, 90, 130, 180], [c["front"] - 8, c["front"] - 4, c["front"], c["front"] + 6, max(100, c["front"] + 8), 136, 172]) + rng.normal(0, 3, n)
     G = np.empty((n, K, 3)); G[:, 0] = P; seg = L / (K - 1); on = np.ones(n, int); alive = np.ones(n, bool)
@@ -111,7 +112,10 @@ def guides_f(s, style, rng, n=460, K=24):
         return G, np.full(n, K), None
     for k in range(1, K):
         q = G[:, k - 1]; h, M, _ = s.height(q); d = q - s.E; th = np.degrees(np.arctan2(d[:, 0] * sg, -(d[:, 1] - s.ear[1] + .012))); around = np.stack([-d[:, 1] + s.ear[1] - .012, d[:, 0], 0 * h], 1) * sg[:, None]; around /= np.linalg.norm(around, axis=1, keepdims=True) + 1e-9; w = np.clip((drop - th) / 24, -.6, 1); z = d[:, 2] / s.hh; steep = ss(.95, .1, z)
-        a = around * (w * (1.15 - .75 * steep))[:, None] + V(0, 0, -1) * (.35 + .9 * steep)[:, None]; a = a - (a * M).sum(1, keepdims=True) * M * (alive * 1.0)[:, None]; a /= np.linalg.norm(a, axis=1, keepdims=True) + 1e-9; a = np.where(alive[:, None], a, V(0, 0, -1)); q = q + a * seg[:, None]; h, M, dd = s.height(q); fl = .0035 + .0110 * np.clip(k * seg / .11, 0, 1); q = q + M * np.where(dd < .035, np.maximum(fl - h, 0), 0)[:, None]; G[:, k] = q
+        a = around * (w * (1.15 - .75 * steep))[:, None] + V(0, 0, -1) * (.35 + .9 * steep)[:, None]; a = a - (a * M).sum(1, keepdims=True) * M * (alive * 1.0)[:, None]; a /= np.linalg.norm(a, axis=1, keepdims=True) + 1e-9; a = np.where(alive[:, None], a, V(0, 0, -1)); q = q + a * seg[:, None]; h, M, dd = s.height(q); fl = .0035 + .0110 * np.clip(k * seg / .11, 0, 1); q = q + M * np.where(dd < .035, np.maximum(fl - h, 0), 0)[:, None]
+        if tree is not None:
+            for _ in range(3): d, j = tree.query(q); h = ((q - body[0][j]) * body[1][j]).sum(1); q = q + body[1][j] * np.where((d < .09) & ~alive, np.maximum(.020 - h, 0), 0)[:, None]; e = q - G[:, k - 1]; q = G[:, k - 1] + e / (np.linalg.norm(e, axis=1, keepdims=True) + 1e-9) * seg[:, None]
+        G[:, k] = q
         alive &= ~((z < -.12) | (np.abs(M[:, 2]) < .12) & (z < .15)); on = np.where(alive, k + 1, on)
     if c.get("curl"): u = np.linspace(0, 1, K); tip = ss(.62, 1, u)[None, :, None] ** 1.2 * c["curl"] * .05; ctr = np.r_[s.E[0], s.E[1] + s.ear[1] - .01]; d = ctr - G[:, :, :2]; d /= np.linalg.norm(d, axis=2, keepdims=True) + 1e-9; G[:, :, :2] += d * tip
     return G, on, L

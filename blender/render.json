@@ -1,1 +1,32 @@
-{"assets": false, "web": false, "stills": [], "film": [], "views": [], "extra": [{"name": "film-try", "run": ["film.py", "--shot", "main", "--frames", "0:3", "--no-people"]}, {"name": "film-try2", "run": ["film.py", "--shot", "drone", "--frames", "60:63", "--no-people"]}]}
+{
+ "assets": false,
+ "web": false,
+ "stills": [],
+ "film": [],
+ "views": [],
+ "extra": [
+  {
+   "name": "film-try",
+   "run": [
+    "film.py",
+    "--shot",
+    "main",
+    "--frames",
+    "0:3",
+    "--no-people"
+   ]
+  },
+  {
+   "name": "film-try2",
+   "run": [
+    "film.py",
+    "--shot",
+    "drone",
+    "--frames",
+    "60:63",
+    "--no-people"
+   ]
+  }
+ ],
+ "asked": 1798163745
+}

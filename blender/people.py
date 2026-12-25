@@ -45,12 +45,12 @@ def person(kind):
 
 # ---- hair that hangs
 def long_hair(p, style, rng):
-    s = L.Scalp(p); G, on, _ = L.guides_f(s, style, rng); n, k = G.shape[:2]; tail = L.STYLES[style].get("tie")
+    s = L.Scalp(p); M, T_ = p.dummy(); b = M @ p.v; low = b[:, 2] < s.E[2] - .10; G, on, _ = L.guides_f(s, style, rng, body=(b[low], K.vnormals(b, T_)[low])); n, k = G.shape[:2]; tail = L.STYLES[style].get("tie")
     if tail:                                                # a tied tail hangs from the ribbon, its root ring is held by the head
         T = s.E + V(0, tail[0] + .012, tail[1]); m = 40; a = rng.random(m) * 2 * np.pi; r = .011 * np.sqrt(rng.random(m)); u = np.linspace(0, 1, 18); ln = L.STYLES[style]["length"]; H = np.zeros((m, 18, 3)); fan = 1 + 1.5 * np.sin(np.pi * np.minimum(u * 1.3, 1)); H[:, :, 0] = T[0] + (r * np.cos(a))[:, None] * fan; H[:, :, 2] = T[2] + (r * np.sin(a))[:, None] * (1 - u) + .018 * np.sin(np.pi * np.minimum(u * 3, 1)) - ln * np.maximum(u - .08, 0); H[:, :, 1] = T[1] + .040 * np.sin(np.pi / 2 * np.minimum(u * 5, 1)) + (r * np.sin(a))[:, None] * fan * .6; hang, first = H, np.full(m, 2)
     else: hang, first = G, on
     def add(D):
-        c = D.C; h, q = hang.shape[:2]; o = c.points("hair", hang.reshape(-1, 3), np.stack([np.repeat(np.arange(h) * 9., q), np.tile(np.arange(q) * 9., h)], 1), 0, 9.0, 1.6e-5, .0045); i = o + (np.arange(h)[:, None] * q + np.arange(q - 1)[None]).ravel(); l = np.linalg.norm(hang[:, 1:] - hang[:, :-1], axis=2).ravel(); c.E += [(int(a), int(a) + 1) for a in i]; c.L += l.tolist(); c.Ea += [1e-9] * len(i)
+        c = D.C; h, q = hang.shape[:2]; o = c.points("hair", hang.reshape(-1, 3), np.stack([np.repeat(np.arange(h) * 9., q), np.tile(np.arange(q) * 9., h)], 1), 0, 9.0, 4e-6, .0045); i = o + (np.arange(h)[:, None] * q + np.arange(q - 1)[None]).ravel(); l = np.linalg.norm(hang[:, 1:] - hang[:, :-1], axis=2).ravel(); c.E += [(int(a), int(a) + 1) for a in i]; c.L += l.tolist(); c.Ea += [1e-9] * len(i)
         for a in range(h):
             for b in range(max(0, first[a] - 2), q - 2): c.link(o + a * q + b, o + a * q + b + 2, np.linalg.norm(hang[a, b + 2] - hang[a, b]), 1.2e-3)
         for b in range(4, q, 2):                            # neighbours drift apart only slowly, so the hair moves in sheets
