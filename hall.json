@@ -1,0 +1,1 @@
+{"id": "hall", "camera": {"position": [0.7, -85.71, -11.0], "target": [0.0, -89.15, -29.05]}, "render": {"front": "stills/hall_front.webp", "around": "stills/hall_around.webp", "tan": [1.07237, 0.60321], "k": 0.9}}
