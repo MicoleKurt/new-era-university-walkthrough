@@ -317,7 +317,7 @@ def wood(G, mat, pos, par, r, col=(1, 1, 1), flare=0.35, tile=1.0, rng=None, thi
         R[-1] *= 0.6; bump = None
         if run[0] == 0 and flare:
             ph, k = rng.random(4) * TAU, rng.integers(4, 7); h = P[:, 2] - P[0, 2]
-            bump = lambda th, i: 1 + (flare * np.exp(-h[i] / 0.28)) * (0.75 + 0.45 * np.cos(k * th + ph[0]) + 0.2 * np.cos((k + 2) * th + ph[1])) + 0.05 * np.cos(2 * th + ph[2] + h[i] * 0.7) + 0.035 * np.cos(5 * th + ph[3] - h[i] * 0.5)
+            bump = lambda th, i: 1 + (flare * np.exp(-h[i] / 0.34)) * (0.85 + 0.45 * np.cos(k * th + ph[0]) + 0.2 * np.cos((k + 2) * th + ph[1])) + 2.6 * flare * np.exp(-h[i] / 0.10) * np.clip(np.cos(k * th + ph[0]), 0, 1) ** 2 + 0.05 * np.cos(2 * th + ph[2] + h[i] * 0.7) + 0.035 * np.cos(5 * th + ph[3] - h[i] * 0.5)
         G.tube(mat, P, R, seg, col, tile=tile, bump=bump, v0=rng.random())
 
 
@@ -354,10 +354,10 @@ def lumps(rng, a, b, zc, up, down, n, size, flat=1.0, low=-0.45, loose=0.13, gap
 
 def masses(rng, R, H, zc, up, down, n, size, low, gaps, flat):
     """Centres and radii of the bunches of a crown that has several heads, one for every big limb, with air between them."""
-    m = int(np.clip(round(3.2 + R * 0.62 + rng.uniform(-1, 1)), 4, 10)); i = np.arange(m); q = np.sqrt((i + 0.35) / m); a = i * 2.39996 + rng.random() * TAU + rng.normal(0, 0.28, m); r = R * rng.uniform(0.33, 0.50, m) * (1.08 - 0.20 * q); d = np.maximum(0, (R - r)) * q * rng.uniform(0.82, 1.08, m)
+    m = int(np.clip(round(2.3 + R * 0.40 + rng.uniform(-0.8, 0.8)), 3, 7)); i = np.arange(m); q = np.sqrt((i + 0.35) / m); a = i * 2.39996 + rng.random() * TAU + rng.normal(0, 0.28, m); r = R * rng.uniform(0.42, 0.60, m) * (1.06 - 0.20 * q); d = np.maximum(0, (R - r)) * q * rng.uniform(0.82, 1.08, m)
     top = zc + up * (1 - 0.62 * q**2) * rng.uniform(0.86, 1.03, m); z = H * top - r * 0.78; M = np.stack([np.cos(a) * d, np.sin(a) * d, np.maximum(z, H * (zc - 0.6 * down))], 1); f = np.array([1, 1, 0.74 * flat ** 0.5])
     skirt = rng.random(m) < 0.75; S = M[skirt] * [1.03, 1.03, 1] - UP * (H * down * rng.uniform(0.55, 1.0, int(skirt.sum())))[:, None]; M, r = np.vstack([M, S]), np.append(r, r[skirt] * rng.uniform(0.62, 0.85, int(skirt.sum())))      # a lower storey hangs under most heads
-    k = rng.choice(len(M), n * 26, p=r**2 / (r**2).sum()); D = unit(rng.normal(0, 1, (len(k), 3))); P = M[k] + D * f * (r[k] * rng.uniform(0.84, 1.0, len(k)))[:, None]; c = M.mean(0); deep = np.zeros(len(P))
+    k = rng.choice(len(M), n * 26, p=r**2 / (r**2).sum()); D = unit(rng.normal(0, 1, (len(k), 3))); P = M[k] + D * f * (r[k] * rng.uniform(0.92, 1.0, len(k)))[:, None]; c = M.mean(0); deep = np.zeros(len(P))
     for b, w in zip(M, r): deep = np.maximum(deep, 1 - np.linalg.norm((P - b) / f, axis=1) / w)
     s = (size[0] + (size[1] - size[0]) * rng.random(len(P)) ** 1.5) * rng.uniform(0.68, 0.92, len(P)); go = (deep < 0.12) & (P[:, 2] > H * (zc - down) * 0.95) & ((D @ [0, 0, 1] > low) | (rng.random(len(P)) < 0.12)) & (((P - c) * D).sum(1) > -0.35 * r[k]); P, s = P[go], s[go]
     lo, hi = 0.25, 1.6
@@ -427,7 +427,7 @@ def blend(a, b, t):
 
 
 def crown_tree(rng, bark, H, R, fork, trunk, full, size, r0, zc=0.48, up=0.52, down=0.27, low=-0.65, tilt=(0.35, 0.95), first=(1.2, 2.6), count=(2, 5), step=0.3, gaps=0.06, loose=0.12, flat=1.0, floor=1.4, lean=(0.05, 0.2),
-               tile=0.8, tip=0.021, flare=0.35, wander=0.20, lift=0.05, start=2, bare=0.0):
+               tile=0.8, tip=0.021, flare=0.35, wander=0.20, lift=0.05, start=2, bare=0.0, pale=False):
     """Trunk and limbs up to the foot of every bough, and the list of boughs: which one, where, turn, tilt, size, mirrored.
     `full` says how many times the boughs cover the skin of the crown; nothing hangs lower than `floor`, as on pruned campus trees."""
     u = H * (up + down * 0.5); skin = TAU * R * (R + u) * 0.5 * (1 - low) * 0.95; n = int(full * skin / (math.pi * (0.5 * (size[0] + size[1])) ** 2))
@@ -439,7 +439,7 @@ def crown_tree(rng, bark, H, R, fork, trunk, full, size, r0, zc=0.48, up=0.52, d
     for j in range(len(pos) - 1, 0, -1): used[par[j]] |= used[j]          # limbs that carry nothing are cut off, as on any pruned tree
     new = np.cumsum(used) - 1; pos, par = pos[used], np.append(0, new[par[1:]])[used]; r = pipe(par, tip, trunk); wood(G, bark, pos, par, r, rng=rng, tile=tile, flare=flare)
     el = np.arcsin(np.clip(out[:, 2], -1, 1)); cls = np.abs(el[:, None] - np.array(RISE)[None]).argmin(1); az = np.arctan2(out[:, 1], out[:, 0]) + rng.normal(0, 0.35, len(C)) + np.where(cls == 0, rng.random(len(C)) * TAU, 0)
-    which = cls * 3 + rng.integers(0, 3, len(C)); odd = rng.random(len(C)); side = unit(rng.normal(0, 1, 3) * [1, 1, 0.6]); near = (C - C.mean(0)) @ side / R + 0.30 * np.sin(C @ rng.normal(0, 2.6 / R, 3) + rng.random() * 6); edge = rng.uniform(0.05, 0.40) if rng.random() < 0.36 else 9.0;          # one tree in three has a pale side
+    which = cls * 3 + rng.integers(0, 3, len(C)); odd = rng.random(len(C)); side = unit(rng.normal(0, 1, 3) * [1, 1, 0.6]); near = (C - C.mean(0)) @ side / R + 0.30 * np.sin(C @ rng.normal(0, 2.6 / R, 3) + rng.random() * 6); edge = rng.uniform(0.05, 0.40) if rng.random() < 0.30 or pale else 9.0;          # one tree in three has a pale side
     which = np.where(odd < 0.022 + 0.34 * bare, 9, np.where(odd < 0.21 + 0.62 * bare, 10, np.where((near > edge) & (odd > 0.25), 11, which)))      # dead, thin and freshly flushed boughs
     return G, np.stack([which, *C.T, az, rng.normal(0, 0.09, len(C)), np.clip(s / r0, 0.62, 1.45), rng.integers(0, 2, len(C))], 1)
 
@@ -455,16 +455,16 @@ def bough(rng, i, bark, r, density, leaf, sub=5, share=(0.46, 0.62), flat=1.0, i
     leaf(G, rng, P, unit(d * 0.35 + N * 0.38 + UP * up + rng.normal(0, noise, P.shape)), N, K, sub); MOOD = {}; return G
 
 
-def mango(rng, H=9.4, R=5.5, fork=2.0, trunk=0.25, full=1.65, floor=2.3, low=-0.74):
+def mango(rng, H=9.4, R=5.5, fork=2.0, trunk=0.25, full=1.65, floor=2.3, low=-0.74, pale=False):
     """Dense dome of drooping lance-shaped leaves, bunched in stars at the twig ends."""
-    return crown_tree(rng, "bark_mango", H, R, fork, trunk, full, (0.95, 1.75), 1.35, low=low, floor=floor)
+    return crown_tree(rng, "bark_mango", H, R, fork, trunk, full, (0.95, 1.75), 1.35, low=low, floor=floor, pale=pale)
 
 
 def mango_bough(rng, i=0):
     def leaf(G, rng, P, ax, N, K, m):
         p, a, nn, age, j = rosettes(rng, P, ax, rng.integers(8, 20, len(P)), (0.35, 1.75), 0.11); a = unit(a - UP * (0.15 + 0.75 * age * rng.uniform(0.5, 1.4, len(p)))[:, None] + rng.normal(0, 0.10, a.shape)); k = len(p); f = flush(rng, K, m, 0.08, 0.13, 0.06)[j] * (1 - 0.6 * age); col = aged(rng, jitter(rng, blend("#45602c", "#8c9c42", f), k, 0.14, 0.06), j, 0.12)
         if MOOD.get("fresh"): red = rng.random(len(P))[j] < 0.05; col[red] = jitter(rng, lin("#6a4c38"), int(red.sum()), 0.2, 0.1)          # shoots of the last days hang limp and copper-coloured
-        L = rng.uniform(0.13, 0.23, k) * np.exp(rng.normal(0, 0.24, len(P)))[j].clip(0.55, 1.5); G.leaves(LEAF, p, a, nn, L, L * rng.uniform(0.19, 0.27, k), rng.choice(CELL["long"], k), col, "lance", rng.uniform(0.3, 1.1, k), rng.uniform(0.15, 0.55, k), 0.3 + 1.1 * age)
+        L = rng.uniform(0.115, 0.200, k) * np.exp(rng.normal(0, 0.24, len(P)))[j].clip(0.55, 1.5); G.leaves(LEAF, p, a, nn, L, L * rng.uniform(0.19, 0.27, k), rng.choice(CELL["long"], k), col, "lance", rng.uniform(0.3, 1.1, k), rng.uniform(0.15, 0.55, k), 0.3 + 1.1 * age)
     return bough(rng, i, "bark_mango", 1.35, 14, leaf)
 
 
