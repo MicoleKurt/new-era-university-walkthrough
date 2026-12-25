@@ -30,9 +30,9 @@ VERSION = hashlib.sha1(b"".join(open(os.path.join(HERE, f), "rb").read() for f i
 # Faces are mixtures of MakeHuman's morphs chosen by eye for this cast; they follow no real person.
 # race: shares of asian, caucasian and african features. face: further morphs. tone: colour of the cheek in neutral light.
 CAST = {
-    "f1": dict(sex="f", height=1.58, race=(.56, .26, .18), age=23, weight=.46, muscle=.40, tone="#c08a66", hair="long", brow=1, makeup=.45, speed=1.18, seed=1, melanin=.95, note="long straight hair, ID card",
-               face={"head/head-oval": .45, "cheek/?-cheek-volume-inflate": .20, "chin/chin-width-min": .30, "chin/chin-height-min": .15, "eyes/?-eye-size-big": .42, "eyes/?-eye-height2-max": .25, "eyes/?-eye-corner2-up": .15, "eyebrows/eyebrows-trans-vert-more": .20, "nose/nose-scale-horiz-decr": .30, "nose/nose-scale-vert-decr": .15, "nose/nose-point-up": .20, "nose/nose-hump-lesshump": .3, "mouth/mouth-lowerlip-volume-inflate": .35, "mouth/mouth-upperlip-volume-inflate": .30, "mouth/mouth-scale-horiz-decr": .10, "mouth/mouth-angles-up": .35, "head/head-age-less": .35, "forehead/forehead-scale-vert-less": .15}),
-    "m1": dict(sex="m", height=1.71, race=(.54, .26, .20), age=23, weight=.40, muscle=.46, tone="#ad7751", hair="crop", brow=4, speed=1.30, seed=2, melanin=.97, note="skin fade, ID card, watch",
+    "f1": dict(sex="f", height=1.58, race=(.56, .26, .18), age=25, weight=.46, muscle=.40, tone="#c08a66", hair="long", brow=1, makeup=.45, speed=1.18, seed=1, melanin=.95, note="long straight hair", card=False,
+               face={"head/head-oval": .55, "head/head-scale-vert-more": .12, "cheek/?-cheek-bones-out": .15, "chin/chin-width-min": .30, "chin/chin-prominent-more": .10, "eyes/?-eye-size-big": .22, "eyes/?-eye-height2-max": .15, "eyes/?-eye-corner2-up": .15, "eyebrows/eyebrows-trans-vert-more": .20, "nose/nose-scale-horiz-decr": .30, "nose/nose-scale-vert-decr": .15, "nose/nose-point-up": .20, "nose/nose-hump-lesshump": .3, "mouth/mouth-lowerlip-volume-inflate": .35, "mouth/mouth-upperlip-volume-inflate": .30, "mouth/mouth-scale-horiz-decr": .10, "mouth/mouth-angles-up": .30, "head/head-age-less": .10, "forehead/forehead-scale-vert-less": .20}),
+    "m1": dict(sex="m", height=1.71, race=(.54, .26, .20), age=25, weight=.40, muscle=.46, tone="#ad7751", hair="crop", brow=4, speed=1.30, seed=2, melanin=.97, note="skin fade, ID card, watch",
                face={"chin/chin-jaw-drop-less": .20, "chin/chin-width-max": .10, "chin/chin-prominent-more": .25, "cheek/?-cheek-bones-out": .25, "cheek/?-cheek-volume-deflate": .20, "eyes/?-eye-size-big": .22, "eyebrows/eyebrows-trans-vert-less": .15, "nose/nose-hump-lesshump": .2, "nose/nose-width1-min": .2, "nose/nose-scale-horiz-decr": .22, "nose/nose-scale-vert-decr": .10, "mouth/mouth-angles-up": .30, "mouth/mouth-scale-vert-incr": .10, "head/head-age-less": .25, "head/head-rectangular": .15, "neck/neck-scale-horiz-more": .10}),
 }
 SLIM = {"torso/torso-scale-horiz-decr": .22, "measure/measure-shoulder-decrease": .25}
@@ -45,12 +45,12 @@ def person(kind):
 
 # ---- hair that hangs
 def long_hair(p, style, rng):
-    s = L.Scalp(p); G, on, _ = L.guides_f(s, style, rng); n, k = G.shape[:2]; tail = L.STYLES[style].get("tie")
+    s = L.Scalp(p); M, T_ = p.dummy(); b = M @ p.v; low = b[:, 2] < s.E[2] - .10; G, on, _ = L.guides_f(s, style, rng, body=(b[low], K.vnormals(b, T_)[low])); n, k = G.shape[:2]; tail = L.STYLES[style].get("tie")
     if tail:                                                # a tied tail hangs from the ribbon, its root ring is held by the head
         T = s.E + V(0, tail[0] + .012, tail[1]); m = 40; a = rng.random(m) * 2 * np.pi; r = .011 * np.sqrt(rng.random(m)); u = np.linspace(0, 1, 18); ln = L.STYLES[style]["length"]; H = np.zeros((m, 18, 3)); fan = 1 + 1.5 * np.sin(np.pi * np.minimum(u * 1.3, 1)); H[:, :, 0] = T[0] + (r * np.cos(a))[:, None] * fan; H[:, :, 2] = T[2] + (r * np.sin(a))[:, None] * (1 - u) + .018 * np.sin(np.pi * np.minimum(u * 3, 1)) - ln * np.maximum(u - .08, 0); H[:, :, 1] = T[1] + .040 * np.sin(np.pi / 2 * np.minimum(u * 5, 1)) + (r * np.sin(a))[:, None] * fan * .6; hang, first = H, np.full(m, 2)
     else: hang, first = G, on
     def add(D):
-        c = D.C; h, q = hang.shape[:2]; o = c.points("hair", hang.reshape(-1, 3), np.stack([np.repeat(np.arange(h) * 9., q), np.tile(np.arange(q) * 9., h)], 1), 0, 9.0, 1.6e-5, .0045); i = o + (np.arange(h)[:, None] * q + np.arange(q - 1)[None]).ravel(); l = np.linalg.norm(hang[:, 1:] - hang[:, :-1], axis=2).ravel(); c.E += [(int(a), int(a) + 1) for a in i]; c.L += l.tolist(); c.Ea += [1e-9] * len(i)
+        c = D.C; h, q = hang.shape[:2]; o = c.points("hair", hang.reshape(-1, 3), np.stack([np.repeat(np.arange(h) * 9., q), np.tile(np.arange(q) * 9., h)], 1), 0, 9.0, 4e-6, .0045); i = o + (np.arange(h)[:, None] * q + np.arange(q - 1)[None]).ravel(); l = np.linalg.norm(hang[:, 1:] - hang[:, :-1], axis=2).ravel(); c.E += [(int(a), int(a) + 1) for a in i]; c.L += l.tolist(); c.Ea += [1e-9] * len(i)
         for a in range(h):
             for b in range(max(0, first[a] - 2), q - 2): c.link(o + a * q + b, o + a * q + b + 2, np.linalg.norm(hang[a, b + 2] - hang[a, b]), 1.2e-3)
         for b in range(4, q, 2):                            # neighbours drift apart only slowly, so the hair moves in sheets
@@ -114,7 +114,7 @@ class Moment:
 def dress(kind, log=print):
     """Person with uniform, shoes and hanging hair, sewn in the rest pose."""
     c = CAST[kind]; p = person(kind); F = c["sex"] == "f"; rng = np.random.default_rng(c["seed"]); t = time.time()
-    if F: fl = L.flats_f(p); p.shoe = .0095; shoes = fl[:6]; hide = fl[6]; G = [("skirt", partial(K.skirt, pleats=c.get("pleats", 8), kind=c.get("pleat", "box")), 0, {}), ("blouse", partial(K.shirt, collar="flat", long=.44 + .02 * (c["height"] - 1.5) * 10, sleeve=.265, collar_h=.064, neck_d=.072, slit=.02, ease=.15, flare=.010, sleeve_w=.72), 1, {})]
+    if F: fl = L.flats_f(p); p.shoe = .0095; shoes = fl[:6]; hide = fl[6]; G = [("skirt", partial(K.skirt, pleats=c.get("pleats", 8), kind=c.get("pleat", "box")), 0, {}), ("blouse", partial(K.shirt, collar="flat", long=.44 + .02 * (c["height"] - 1.5) * 10, sleeve=.265, collar_h=.064, neck_d=.072, slit=.02, ease=.15, flare=.010, sleeve_w=.66), 1, {})]
     else: shoes = L.shoes_m(p); p.shoe = max(.012, -shoes[0][:, 2].min()); hide = None; G = [("trousers", K.trousers, 0, {}), ("shirt", partial(K.shirt, long=.415 * c["height"] - .005), 1, {})]
     v, q, uv, uq, wi, ww = shoes; tq = np.r_[q[:, [0, 1, 2]], q[:, [0, 2, 3]]]; tq = tq[(tq[:, 0] != tq[:, 1]) & (tq[:, 1] != tq[:, 2]) & (tq[:, 0] != tq[:, 2])]; hair = None
     if F: sc, Gd, hang, hair = long_hair(p, c["hair"], rng)

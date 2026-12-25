@@ -19,8 +19,8 @@ ONLY = [n for n in os.environ.get("NEU_AROUND", "").split(",") if n]        # bu
 
 for _n, _f, _c, _o in (
     ("ar_white", "stucco", "#e8e2d9", dict(dirt=0.45, streak=0.5)), ("ar_white_old", "stucco", "#d9d5cb", dict(dirt=0.8, streak=0.8)), ("ar_blush", "stucco", "#d6c3b4", dict(dirt=0.5, streak=0.45)), ("ar_tan", "stucco", "#cdb995", dict(dirt=0.5, streak=0.5)),
-    ("ar_terra", "granite", "#9b6b53", dict(keep=0.04, m=2.6, rough=(0.35, 0.7), dirt=0.4, streak=0.35)), ("ar_terra_dark", "smooth", "#7d4433", {}), ("ar_stone", "stucco", "#aaa59b", dict(dirt=0.6, streak=0.5)),
-    ("ar_gold", "tile", "#8a7230", dict(m=1.1, keep=0.04, rough=(0.22, 0.5), dirt=0.5, streak=0.6)), ("ar_gold_top", "tile", "#6e4a3a", dict(m=1.1, keep=0.04, dirt=0.4)),
+    ("ar_terra", "granite", "#a0694f", dict(keep=0.04, m=2.6, rough=(0.35, 0.7), dirt=0.4, streak=0.35)), ("ar_terra_dark", "smooth", "#7d4433", {}), ("ar_stone", "stucco", "#aaa59b", dict(dirt=0.6, streak=0.5)),
+    ("ar_gold", "tile", "#927331", dict(m=1.1, keep=0.04, rough=(0.22, 0.5), dirt=0.5, streak=0.6)), ("ar_gold_top", "tile", "#6e4a3a", dict(m=1.1, keep=0.04, dirt=0.4)),
     ("ar_glass", "glass", "#14352f", {}), ("ar_glass_grey", "glass", "#1b2226", {}), ("ar_screen", "glass", "#4b626c", {}), ("ar_frame", "metal", "#dcdad4", {}), ("ar_dark", "metal", "#24262a", {}), ("ar_letters", "metal", "#2b2a2b", {}),
     ("ar_roof_pale", "seam", "#cfcdc6", dict(pitch=0.45, dirt=0.6)), ("ar_roof_grey", "seam", "#8d8a88", dict(pitch=0.5, dirt=0.7)), ("ar_roof_teal", "seam", "#4f7a75", dict(pitch=0.45)), ("ar_deck", "concrete", "#a39d92", dict(dirt=0.8)), ("ar_porch", "smooth", "#bfa99a", dict(dirt=0.5)),
     ("ar_step", "castcrete", "#b79f84", {}), ("ar_step_dark", "granite", "#5b4238", {}), ("ar_door", "smooth", "#7e2f28", {}), ("ar_pool", "clear", "#2f6f70", {}), ("ar_steel", "metal", "#c9ccd0", {}), ("ar_concrete", "concrete", "#aaa59c", dict(dirt=0.9, streak=0.9)),
@@ -306,7 +306,8 @@ def water_tower(K, D):
         for i in range(n):
             j = (i + 1) % n
             for y, s in ((19.75, 1), (19.69, -1)): K.poly("ar_steel", [(p[i][0], y, p[i][1]), (q[i][0], y, q[i][1]), (q[j][0], y, q[j][1]), (p[j][0], y, p[j][1])], (0, s, 0))
-        g = K.group; fine(K); parts.rail(K, "ar_steel", [(a, 19.75, c) for a, c in q[::2] + q[:1]], 1.0, 0.022, 1, 4)
+        g = K.group; fine(K); o = [np.array([a, 19.75, c]) for a, c in q[::2]]; up = np.array([0, 1.0, 0])
+        for a, c in zip(o, o[1:] + o[:1]): K.tube("ar_steel", a, a + up, 0.022, 4); [K.tube("ar_steel", a + up * v, c + up * v, 0.018, 4) for v in (0.5, 1.0)]
         # words run round the tank
         for word, mid in (("NEW ERA", math.radians(35)), ("NEW ERA", math.radians(155)), ("NEW ERA", math.radians(275))):
             for i, ch in enumerate(word):
@@ -500,7 +501,7 @@ def dorm_4(K, D):
         for f, x, z in (("Z", -L, W2), ("z", L, -W2)):
             F = Wall(K, x, 0, z, f)
             for a, c in ((0.8, 20.6), (33.8, 53.6)):
-                rows(K, F, a, c, 4, 0, 3.4, 3.3, 2.5, 1.45, 0.95, 4, 2, ac=0.12, rnd=rnd); [F.box("ar_white", u - 0.22, u + 0.22, 0, H, 0, 0.35, "yY") for u in np.arange(a, c + 0.1, 3.3)]
+                rows(K, F, a, c, 4, 0, 3.4, 3.3, 2.5, 1.45, 0.95, 4, 2, ac=0.12, rnd=rnd); [F.box("ar_white", u - 0.22, u + 0.22, -1.2, H, 0, 0.35, "yY") for u in np.arange(a, c + 0.1, 3.3)]
             # middle bay with its own gable and a tall arched window
             F.box("ar_white", 21.4, 33.0, -1.2, H, 0, 1.6, "yz"); F.poly("ar_white", [(21.4, H), (33.0, H), (27.2, H + 2.6)], 1.6); s = 1 if f == "Z" else -1
             K.poly("ar_roof_green", [F.p(21.0, H - 0.15, 1.9), F.p(27.2, H + 2.75, 1.9), F.p(27.2, H + 2.75, -8.0)], (0, 1, 0)); K.poly("ar_roof_green", [F.p(33.4, H - 0.15, 1.9), F.p(27.2, H + 2.75, 1.9), F.p(27.2, H + 2.75, -8.0)], (0, 1, 0))

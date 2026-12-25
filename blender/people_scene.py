@@ -48,7 +48,7 @@ class Nodes:
         for k, v in (put or {}).items():
             i = next(q for q in n.inputs if q.identifier == k) if isinstance(k, str) and kind == "Mix" else n.inputs[k]
             if isinstance(v, bpy.types.NodeSocket): s.t.links.new(v, i)
-            else: i.default_value = v
+            else: i.default_value = v[:3] if i.type == "VECTOR" and hasattr(v, "__len__") else v
         return next(q for q in n.outputs if q.identifier == out) if isinstance(out, str) and kind == "Mix" else n.outputs[out]
     def math(s, op, a, b=0.0, c=None): return s("Math", put={0: a, 1: b, **({2: c} if c is not None else {})}, operation=op)
     def mix(s, f, a, b): return s("Mix", "Result_Color", {"Factor_Float": f, "A_Color": a, "B_Color": b}, data_type="RGBA")

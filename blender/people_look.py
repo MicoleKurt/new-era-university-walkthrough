@@ -99,9 +99,10 @@ STYLES = {  # women: length from the root, parting, how far the front falls forw
 }
 
 
-def guides_f(s, style, rng, n=460, K=24):
-    """Leading hairs combed over the skull from the parting, then hanging. Returns points and how many of each lie on the head."""
-    c = STYLES[style]; P, N = s.roots(6000, rng); i = [0]; d = np.full(len(P), 9.)
+def guides_f(s, style, rng, n=460, K=24, body=None):
+    """Leading hairs combed over the skull from the parting, then hanging. Returns points and how many of each lie on the head.
+    body: vertices and normals of the trunk, so that hair starts on the shoulders and not inside them."""
+    c = STYLES[style]; tree = cKDTree(body[0]) if body is not None else None; P, N = s.roots(6000, rng); i = [0]; d = np.full(len(P), 9.)
     for _ in range(min(n, len(P)) - 1): d = np.minimum(d, ((P - P[i[-1]]) ** 2).sum(1)); i.append(int(d.argmax()))
     P, N = P[i], N[i]; n = len(P); L = np.full(n, c["length"]) * (.97 + .06 * rng.random(n)); tie = c.get("tie"); x = P[:, 0] - s.E[0]; y = P[:, 1] - s.E[1]; sg = np.where(x > c["part"] * ss(.16, .06, y), 1., -1.); th0, _ = s.polar(P); th0 = np.where(np.sign(x) == sg, th0, -th0); drop = np.interp(th0, [-60, 0, 45, 60, 90, 130, 180], [c["front"] - 8, c["front"] - 4, c["front"], c["front"] + 6, max(100, c["front"] + 8), 136, 172]) + rng.normal(0, 3, n)
     G = np.empty((n, K, 3)); G[:, 0] = P; seg = L / (K - 1); on = np.ones(n, int); alive = np.ones(n, bool)
@@ -111,7 +112,10 @@ def guides_f(s, style, rng, n=460, K=24):
         return G, np.full(n, K), None
     for k in range(1, K):
         q = G[:, k - 1]; h, M, _ = s.height(q); d = q - s.E; th = np.degrees(np.arctan2(d[:, 0] * sg, -(d[:, 1] - s.ear[1] + .012))); around = np.stack([-d[:, 1] + s.ear[1] - .012, d[:, 0], 0 * h], 1) * sg[:, None]; around /= np.linalg.norm(around, axis=1, keepdims=True) + 1e-9; w = np.clip((drop - th) / 24, -.6, 1); z = d[:, 2] / s.hh; steep = ss(.95, .1, z)
-        a = around * (w * (1.15 - .75 * steep))[:, None] + V(0, 0, -1) * (.35 + .9 * steep)[:, None]; a = a - (a * M).sum(1, keepdims=True) * M * (alive * 1.0)[:, None]; a /= np.linalg.norm(a, axis=1, keepdims=True) + 1e-9; a = np.where(alive[:, None], a, V(0, 0, -1)); q = q + a * seg[:, None]; h, M, dd = s.height(q); fl = .0035 + .0110 * np.clip(k * seg / .11, 0, 1); q = q + M * np.where(dd < .035, np.maximum(fl - h, 0), 0)[:, None]; G[:, k] = q
+        a = around * (w * (1.15 - .75 * steep))[:, None] + V(0, 0, -1) * (.35 + .9 * steep)[:, None]; a = a - (a * M).sum(1, keepdims=True) * M * (alive * 1.0)[:, None]; a /= np.linalg.norm(a, axis=1, keepdims=True) + 1e-9; a = np.where(alive[:, None], a, V(0, 0, -1)); q = q + a * seg[:, None]; h, M, dd = s.height(q); fl = .0035 + .0110 * np.clip(k * seg / .11, 0, 1); q = q + M * np.where(dd < .035, np.maximum(fl - h, 0), 0)[:, None]
+        if tree is not None:
+            for _ in range(3): d, j = tree.query(q); h = ((q - body[0][j]) * body[1][j]).sum(1); q = q + body[1][j] * np.where((d < .09) & ~alive, np.maximum(.020 - h, 0), 0)[:, None]; e = q - G[:, k - 1]; q = G[:, k - 1] + e / (np.linalg.norm(e, axis=1, keepdims=True) + 1e-9) * seg[:, None]
+        G[:, k] = q
         alive &= ~((z < -.12) | (np.abs(M[:, 2]) < .12) & (z < .15)); on = np.where(alive, k + 1, on)
     if c.get("curl"): u = np.linspace(0, 1, K); tip = ss(.62, 1, u)[None, :, None] ** 1.2 * c["curl"] * .05; ctr = np.r_[s.E[0], s.E[1] + s.ear[1] - .01]; d = ctr - G[:, :, :2]; d /= np.linalg.norm(d, axis=2, keepdims=True) + 1e-9; G[:, :, :2] += d * tip
     return G, on, L
@@ -184,8 +188,8 @@ def flats_f(p, thick=.0016, sole=.008):
         c = p.v[p.part["foot"] & (np.sign(p.v[:, 0]) == sg)]; c = c[c[:, 2] < .062]; y0, y1 = c[:, 1].max(), c[:, 1].min(); Lf = y0 - y1; m = 56; st = np.linspace(0, 1, 15); prof = []
         for t in st: k_ = np.abs((y0 - c[:, 1]) / Lf - t) < .05; x = c[k_][:, 0]; prof.append((x.min(), x.max(), c[k_][:, 2].max()))
         prof = np.array(prof); ang = np.linspace(0, 2 * np.pi, m, endpoint=False); tt = .5 - .5 * np.cos(ang); side = np.where(ang < np.pi, 1, -1); end = np.sqrt(np.clip(1 - (2 * np.clip(tt, 0, 1) - 1) ** 6, 0, 1)); a, b, h = (np.interp(tt, st, prof[:, j]) for j in range(3)); mid = (a + b) / 2; hw = (b - a) / 2 + thick; mid = np.convolve(np.r_[mid[-3:], mid, mid[:3]], np.ones(7) / 7, "valid"); hw = np.convolve(np.r_[hw[-2:], hw, hw[:2]], np.ones(5) / 5, "valid"); y = y0 + .004 - tt * (Lf + .011)
-        low = np.stack([mid + side * hw * end * .97, y, np.full(m, .0)], 1); vamp = .74; tv = np.minimum(tt, vamp); q = tt > vamp; top_z = np.interp(tt, [0, .06, .22, .5, vamp, 1], [.052, .048, .034, .030, .036, .036]); top = np.stack([np.interp(tv, tt[:m // 2], mid[:m // 2]) + side * np.interp(tv, tt[:m // 2 + 1], (hw * end)[:m // 2 + 1]) * np.where(q, np.clip(1 - (tt - vamp) / (1 - vamp), 0, 1) ** .55, 1) * .93, y0 + .003 - tv * (Lf + .011) - np.where(q, 0, 0), top_z + np.where(q, .020 * (1 - np.abs(side * np.clip(1 - (tt - vamp) / (1 - vamp), 0, 1) ** .55) ** 2), 0)], 1)
-        u = np.linspace(0, 1, 11)[:, None, None]; bow = low[None] * (1 - u) + top[None] * u; H = (top[:, 2] - low[:, 2])[None, :, None]; bow = bow + (low - low.mean(0))[None] * V(1, .6, 0) * (np.sin(np.pi * u ** .8) * .085); zz = np.sin(u * np.pi / 2) ** .85; bow[:, :, 2] = (low[None, :, 2:] + H * zz)[:, :, 0] + 0; near = q[None, :, None] * np.sin(np.pi * u) * .010; bow[:, :, 2:] += near
+        low = np.stack([mid + side * hw * end * .97, y, np.full(m, .0)], 1); vamp = .74; tv = np.minimum(tt, vamp); q = tt > vamp; top_z = np.interp(tt, [0, .06, .22, .5, vamp, 1], [.052, .048, .034, .030, .036, .036]); top = np.stack([np.interp(tv, tt[:m // 2], mid[:m // 2]) + side * np.interp(tv, tt[:m // 2 + 1], (hw * end)[:m // 2 + 1]) * np.where(q, np.clip(1 - (tt - vamp) / (1 - vamp), 0, 1) ** .55, 1) * .93, y0 + .003 - tv * (Lf + .011) - np.where(q, 0, 0), top_z + np.where(q, .012 * (1 - np.abs(side * np.clip(1 - (tt - vamp) / (1 - vamp), 0, 1) ** .55) ** 2), 0)], 1)
+        u = np.linspace(0, 1, 11)[:, None, None]; bow = low[None] * (1 - u) + top[None] * u; H = (top[:, 2] - low[:, 2])[None, :, None]; bow = bow + (low - low.mean(0))[None] * V(1, .6, 0) * (np.sin(np.pi * u ** .8) * .085); toe = .021 * np.sqrt(np.clip(1 - (1 - np.minimum(u / .30, 1)) ** 2, 0, 1)) + (H - .021) * ss(.08, 1, u); bow[:, :, 2] = np.where(q[None], toe[:, :, 0], (H * np.sin(u * np.pi / 2) ** .85)[:, :, 0])
         inn = top + (mid.mean() - top[:, :1]) * V(.06, 0, 0); rows = np.concatenate([(low * V(1, 1, 0) + V(0, 0, -sole))[None], (low + V(0, 0, -.0012))[None], bow, (top + V(0, 0, -.010) + (np.c_[mid, y, 0 * y] - top) * V(.05, .02, 0))[None]]); rows[:, :, 2] += .0005; n = len(rows); i = np.arange((n - 1) * m).reshape(n - 1, m); j = np.roll(i, -1, 1); f = np.stack([i, j, j + m, i + m], 2).reshape(-1, 4); v = rows.reshape(-1, 3); ctr = np.array([[mid.mean(), y.mean(), -sole + .0005]]); cap = np.stack([np.arange(m), np.roll(np.arange(m), -1), np.full(m, len(v)), np.full(m, len(v))], 1)
         if sg < 0: f = f[:, ::-1]
         v = np.r_[v, ctr]; f = np.r_[f, cap[:, [1, 0, 2, 3]] if sg > 0 else cap]; t = ss(r.bn["toe1-1.L"][0][1] + .012, r.bn["toe1-1.L"][0][1] - .030, v[:, 1]); parts.append((v, f + o, np.stack([np.full(len(v), k[f"foot.{sd}"]), np.full(len(v), k[f"toe1-1.{sd}"])], 1), np.stack([1 - t, t], 1), np.repeat(np.arange(n), m)[:len(v) - 1])); o += len(v)
@@ -251,11 +255,11 @@ def polo_trim(D, T, name="shirt"):
 
 def blouse_trim(D, T, name="blouse"):
     """Necktie with its knot, and the front fly."""
-    g = D.g[name]; i = g["info"]; top, bot = -i["neck_d"] - .010, -i["long"] - .012; k = 34; ys = np.linspace(top - .018, bot, k); w = np.interp(ys, [bot, bot + .038, bot + .040, top], [.0, .036, .036, .017]); w = np.maximum(w, .0006); u = np.linspace(-1, 1, 9); X, Y = u[None] * w[:, None], np.repeat(ys[:, None], 9, 1); P = np.stack([X.ravel(), Y.ravel()], 1); L = P[:, 0] >= 0; T0 = np.zeros((len(P), 3), int); W0 = np.zeros((len(P), 3))
+    g = D.g[name]; i = g["info"]; top, bot = -i["neck_d"] - .010, -i["long"] - .004; k = 34; ys = np.linspace(top - .016, bot, k); w = np.interp(ys, [bot, bot + .034, bot + .036, top], [.0, .033, .033, .0125]); w = np.maximum(w, .0006); u = np.linspace(-1, 1, 9); X, Y = u[None] * w[:, None], np.repeat(ys[:, None], 9, 1); P = np.stack([X.ravel(), Y.ravel()], 1); L = P[:, 0] >= 0; T0 = np.zeros((len(P), 3), int); W0 = np.zeros((len(P), 3))
     for pan, m in (("front_L", L), ("front_R", ~L)): T0[m], W0[m] = on_pattern(g, pan, np.c_[P[m, 0], np.maximum(P[m, 1], -i["long"] + .001)])
     below = np.minimum(P[:, 1] + i["long"] - .001, 0); at0, f, _ = patch(g, name, (T0, W0), X, Y, .0062, soft=10, rim=True); T.add("tie", lambda m: at0(m) + np.c_[0 * below, 0 * below, below], f, P)
-    a = np.linspace(0, 2 * np.pi, 14, endpoint=False); prof = [(.0068, .014), (.0125, .011), (.0135, .004), (.0115, -.006), (.0088, -.012), (.0060, -.014)]; v = np.array([(r * math.cos(t), -.0085 * r / .0135 * math.sin(t) - .002, z) for r, z in prof for t in a]); q = np.arange((len(prof) - 1) * 14).reshape(-1, 14); j = np.roll(q, -1, 1); fk = np.stack([q, q + 14, j + 14, j], 2).reshape(-1, 4); Tk, Wk = on_pattern(g, "front_L", np.array([[.001, top - .008]]))
-    def knot(m): x, n = m.cloth[name], m.normal(name); c = (x[Tk] * Wk[:, :, None]).sum(1)[0]; z = n_((n[Tk] * Wk[:, :, None]).sum(1)[0] * V(1, 1, .4)); s = n_(np.cross(V(0, 0, 1), -z)); return c + z * .009 + v @ np.stack([s, -z, np.cross(s, -z) * -1 if np.cross(s, -z)[2] < 0 else np.cross(s, -z)])
+    a = np.linspace(0, 2 * np.pi, 14, endpoint=False); prof = [(.0068, .014), (.0125, .011), (.0135, .004), (.0115, -.006), (.0088, -.012), (.0060, -.014)]; v = np.array([(r * math.cos(t), -.0085 * r / .0135 * math.sin(t) - .002, z) for r, z in prof for t in a]); q = np.arange((len(prof) - 1) * 14).reshape(-1, 14); j = np.roll(q, -1, 1); fk = np.stack([q, q + 14, j + 14, j], 2).reshape(-1, 4); Tk, Wk = on_pattern(g, "front_L", np.array([[.001, top - .012]]))
+    def knot(m): x, n = m.cloth[name], m.normal(name); c = (x[Tk] * Wk[:, :, None]).sum(1)[0]; z = n_((n[Tk] * Wk[:, :, None]).sum(1)[0] * V(1, 1, .4)); s = n_(np.cross(V(0, 0, 1), -z)); return c + z * .011 + v @ np.stack([s, -z, np.cross(s, -z) * -1 if np.cross(s, -z)[2] < 0 else np.cross(s, -z)])
     T.add("tie", knot, fk, v[:, [0, 2]])
 
 
@@ -271,7 +275,7 @@ def lanyard(D, T, name, colour="lanyard"):
     for j in (0, 1): T.add(colour, lambda m, j=j: ribbon(m, *(lambda a: (a[0], .015, .0011, a[1]))(path(m, j))), band_faces(k), np.stack([np.tile([0, .1, .9, 1], k), np.repeat(np.linspace(0, 20, k), 4)], 1))
     v, f = box_mesh(.058, .090, .0022, .004); c, fc = box_mesh(.012, .022, .005, .003)
     def frame_(m): (a, n), (b, _) = path(m, 0), path(m, 1); o = (a[-1] + b[-1]) / 2; y = n_(n[-1] * V(1, 1, .25)); s = n_(np.cross(-y, V(0, 0, 1))); s = s if s[0] > 0 else -s; return o, np.stack([s, -y, V(0, 0, 1)])
-    T.add("card", lambda m: (lambda o, F: o + (v + V(0, -.002, -.066)) @ F)(*frame_(m)), f, np.c_[v[:, 0] / .058 + .5, v[:, 2] / .090 + .5]); T.add("steel", lambda m: (lambda o, F: o + (c + V(0, 0, -.012)) @ F)(*frame_(m)), fc)
+    T.add("card", lambda m: (lambda o, F: o + (v + V(0, .006, -.066)) @ F)(*frame_(m)), f, np.c_[v[:, 0] / .058 + .5, v[:, 2] / .090 + .5]); T.add("steel", lambda m: (lambda o, F: o + (c + V(0, 0, -.012)) @ F)(*frame_(m)), fc)
 
 
 def watch(D, T, sd="L"):

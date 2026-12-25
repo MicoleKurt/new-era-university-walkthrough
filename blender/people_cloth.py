@@ -4,6 +4,7 @@ Garments are cut as flat panels in metres from measurements of the wearer, sewn 
 shape it was cut in. Blender's own cloth keeps one rest shape per vertex, which a seam between two flat panels cannot have, and it is
 some twenty times slower on one core.
 """
+import importlib
 import math
 import os
 import subprocess
@@ -13,15 +14,16 @@ import time
 import numpy as np
 import shapely
 from scipy.spatial import ConvexHull, Delaunay, cKDTree
+from functools import partial
 
 import assets
 from people_body import Poser, V, blend, rot
 
 try: from numba import njit
-except ImportError:
-    LIB = os.path.join(assets.DIR, "pylib"); sys.path.append(LIB)
-    try: from numba import njit
-    except ImportError: subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", LIB, "--no-deps", "numba", "llvmlite"], check=True); from numba import njit
+except ImportError:                                         # not in requirements.txt: only people.py needs it
+    LIB = os.path.join(assets.DIR, "pylib"); os.makedirs(LIB, exist_ok=True); sys.path.append(LIB)
+    if not os.path.exists(os.path.join(LIB, "numba")): subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", LIB, "--no-deps", "numba", "llvmlite"], check=True)
+    importlib.invalidate_caches(); from numba import njit
 
 F = dict(fastmath=True, cache=True)
 A = lambda *a: np.array(a, float)
@@ -285,6 +287,13 @@ def torso_place(M, back, lift=.02):
     f.quarter = l[-1]; f.k = 1.0; return f
 
 
+def again(f):
+    """Lets a garment be cut a second time with other stitches: g["again"](h)."""
+    def cut(M, **kw): g = f(M, **kw); g["again"] = lambda h: f(M, **{**kw, "h": h}); return g
+    return cut
+
+
+@again
 def shirt(M, ease=.15, long=.70, sleeve=.235, sleeve_w=.70, hem_w=.93, neck_d=.080, slit=.085, drop=.004, collar="polo", collar_h=.070, neck_w=None, flare=0.0, waist_in=0.0, h=.0075):
     """Short-sleeved top: two fronts that meet in the middle, a back, two sleeves, and a collar that is polo (folded over), or flat with round points."""
     q = (M.chest + ease) / 4; sw = M.sh[0] + .026 + drop; nw = neck_w or (.082 if M.sex == "m" else .078); sdf, sdb = .046, .040; ad = .205 + (q - .23) * .55 + (M.hps - M.sh[2] - .06) * .5; N, S, Sb, U, H = A(nw, 0), A(sw, -sdf), A(sw, -sdb), A(q, -ad), A(q + flare, -long); side = seg(U, A(q - waist_in, -(ad + long) / 2), H) if waist_in else seg(U, H); nb = .021
@@ -310,7 +319,7 @@ def shirt(M, ease=.15, long=.70, sleeve=.235, sleeve_w=.70, hem_w=.93, neck_d=.0
         p = flat(p); u = np.clip(p[:, 0], -Ln / 2, Ln / 2); b = np.stack([np.interp(u, sb, base[:, k]) for k in range(3)], 1); r = b[:, :2] - cen; r /= np.linalg.norm(r, axis=1, keepdims=True) + 1e-9; f = fold(u); up = np.minimum(p[:, 1], f); dn = np.maximum(p[:, 1] - f, 0); X = np.c_[b[:, :2] + r * np.where(dn > 0, .006 + lean * dn, 0)[:, None], b[:, 2] + up - dn * np.sqrt(1 - lean * lean)]; X[:, 0] += (p[:, 0] - u) * .8; return X, np.c_[r, np.where(dn > 0, .3, 0)]
     hc = collar_h
     if collar == "polo": tip = A(Ln / 2 + .010, hc); outer = bez(tip, A(Ln / 2 * .55, hc - .004), A(Ln / 2 * .2, hc - .006), A(0, hc - .006)); ends = seg(A(Ln / 2, 0), tip)
-    else: wd = Ln / 2 + .012; ends = bez(A(Ln / 2, 0), A(Ln / 2 + .012, .006), A(wd + .006, hc * .40), A(wd - .004, hc * .70)); outer = np.r_[bez(ends[-1], A(wd - .012, hc * 1.02), A(Ln / 2 * .80, hc + .002), A(Ln / 2 * .5, hc)), [A(0, hc)]]
+    else: wd = Ln / 2 - .006; ends = bez(A(Ln / 2 - .002, 0), A(wd + .002, .010), A(wd + .004, hc * .45), A(wd - .010, hc * .76)); outer = np.r_[bez(ends[-1], A(wd - .022, hc * 1.03), A(Ln / 2 * .78, hc + .002), A(Ln / 2 * .5, hc)), [A(0, hc)]]; ends[0] = A(Ln / 2, 0)
     fine = lambda c: np.vstack([resample(c, max(2, int(length(c) / .004)))]); P.append(Panel("collar", [(n, bend(fine(c))) for n, c in (("neck_R", seg(A(-Ln / 2, 0), A(-lb / 2, 0))), ("neck_B", seg(A(-lb / 2, 0), A(lb / 2, 0))), ("neck_L", seg(A(lb / 2, 0), A(Ln / 2, 0))), ("end_L", ends), ("outer", np.r_[outer, m(outer)[1:]]), ("end_R", m(ends)))], cplace)); Z += [(("collar", "neck_B"), ("back", "neck"), False), (("collar", "neck_L"), ("front_L", "neck"), True), (("collar", "neck_R"), ("front_R", "neck"), True)]
     g = sew(P, Z, h); g.update(kind="shirt", links=[], info=dict(q=q, ad=ad, sw=sw, nw=nw, neck_d=neck_d, long=long, slit=slit, sleeve=sleeve, cap=ch, sW=sW, hW=hW, Ln=Ln, hc=hc, collar=collar)); n, nt = len(g["x"]), len(g["T"]); g["layer"] = np.zeros(n); g["tl"] = np.zeros(nt); g["flip"] = np.zeros(nt, bool)
     c = g["names"].index("collar"); k = g["panel"] == c; ct = g["tp"] == c; cu = flat(g["uv"]); u, v_ = cu.T; f = fold(u); g["layer"][k & (v_ > f + .002)] = .5; cr = flat(g["rest"]).mean(1); tu = np.where(ct, cr[:, 0], g["rest"][:, :, 0].mean(1)); up = ct & (cr[:, 1] > fold(cr[:, 0])); g["tl"][up] = .5; g["flip"][ct & ~up] = True; g["fall"] = up
@@ -323,6 +332,7 @@ def shirt(M, ease=.15, long=.70, sleeve=.235, sleeve_w=.70, hem_w=.93, neck_d=.0
     nm = np.array(g["names"])[g["tp"]]; y = g["rest"][:, :, 1].mean(1); body = np.char.startswith(nm, "front") | (nm == "back"); sl = np.char.startswith(nm, "sleeve"); g["stiff"] = np.where(ct, 32., 1.) * np.where(body & (y < -long + .022) | sl & (y < -sleeve + .025), 4., 1.) * np.where(np.char.startswith(nm, "front") & (np.abs(tu) < .016), 5., 1.); return g
 
 
+@again
 def trousers(M, rise=.205, ease_hip=.055, knee=.415, hem=.345, hem_z=.030, waist_ease=.004, h=.009):
     """Two legs, each a front and a back panel, pressed down the middle; the waist is as long as the body is round where it sits."""
     zc = M.crotch - .012; zw = zc + rise; Wp = M.girth(zw) + waist_ease; hq = (max(M.hip, M.girth(zw - .10)) + ease_hip) / 4; fe, be = M.hip * .050, M.hip * .098; Li = zc - hem_z; H0, K0, F0 = (M.J[n][0] for n in ("upperleg01.L", "lowerleg01.L", "foot.L")); top = H0 + (K0 - H0) * (H0[2] - zc) / (H0[2] - K0[2]); ky = -(top[2] - K0[2]) * .96
@@ -365,7 +375,7 @@ def skirt(M, pleats=8, depth=.040, below=.105, kind="box", flare=.14, stitched=.
     st = np.array(st); turn = [j for j in range(m) if np.sign(segm[j - 1] or 1) != np.sign(segm[j] or 1)]; links = [(i * m + (j - 1) % m, i * m + (j + 1) % m, .0035, 3e-4 if ys[i] > stitched else 1e-5) for i in range(rows) for j in turn]
     x = X.reshape(-1, 3); lay = np.tile(col[:, 3], rows); sewn = np.repeat(ys, m) < stitched; o = np.where((lay == 0) & sewn)[0]; u = np.where((lay > 0) & sewn)[0]; dd, ii = cKDTree(x[o]).query(x[u]); links += [(a, o[b], c, 1e-5) for a, b, c in zip(u, ii, dd) if c < .02]; T, rest = np.array(T), np.array(rest)
     return dict(x=x, T=T, rest=rest, cuv=np.array(cuv), tp=np.zeros(len(T), int), panel=np.round(lay * 2).astype(int), uv=np.c_[np.tile(U[:-1], rows), -np.repeat(ys, m)], layer=-lay * .1, tl=-np.abs(st) * .1, flip=st < 0, edges={("skirt", "waist"): np.arange(m), ("skirt", "hem"): np.arange(m) + (rows - 1) * m}, names=["skirt"], links=links, stiff=np.where(rest[:, :, 1].mean(1) < -long + .03, 3., 1.),
-                outline={"skirt": {"hem": seg(A(0, -long), A(U[-1], -long)), "waist": seg(A(0, 0), A(U[-1], 0))}}, seams=[], h=h, info=dict(rows=rows, cols=m, long=long, zw=zw, turn=turn), kind="skirt")
+                outline={"skirt": {"hem": seg(A(0, -long), A(U[-1], -long)), "waist": seg(A(0, 0), A(U[-1], 0))}}, seams=[], h=h, info=dict(rows=rows, cols=m, long=long, zw=zw, turn=turn, col=col), kind="skirt")
 
 
 FABRIC = dict(shirt=dict(rho=.13, bend=0.9e-5, thick=.0045), trousers=dict(rho=.24, bend=2.0e-5), skirt=dict(rho=.21, bend=2.0e-5))
@@ -388,7 +398,7 @@ class Dressed:
             if w: s.C.pin(np.unique(np.concatenate(w)) + g["o"], s.rest, s.T, .0035)
         if s.hair: s.hair["pin"](s)
         t = time.time(); fold = next((n for n, g in s.g.items() if g["kind"] == "skirt"), None)          # until the seams have closed, only the pleats keep apart
-        for f in range(50): s.C.frame(s.rest, s.rest, s.T, sub=sub, g=(0, 0, -9.81 * min(1, f / 15)), damp=.990, selfc=bool(fold) or f > 10, only=fold if f <= 10 else None)
+        for f in range(int(os.environ.get("NEU_SEW", 50))): s.C.frame(s.rest, s.rest, s.T, sub=sub, g=(0, 0, -9.81 * min(1, f / 15)), damp=.990, selfc=bool(fold) or f > 10, only=fold if f <= 10 else None)
         s.say("sewn", t); s.prev = s.rest; s.vert = p.v; s.G = p.rig.fk({}); s.state = (s.C.x.copy(), s.C.v.copy())
 
     def body(s, v, G):
