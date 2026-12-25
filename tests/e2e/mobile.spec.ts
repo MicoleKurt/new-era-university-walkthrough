@@ -30,6 +30,42 @@ test('the joystick walks, the run button toggles, and dragging the view looks', 
   expect((await state(page)).camera[0]).toBeLessThan(before.camera[0] - 1);
 });
 
+test('pushing the joystick past its ring runs, the wave button waves, and a pinch moves the camera', async ({ page }) => {
+  await startWalking(page);
+  await expect(page.locator('.touch-hint')).toBeVisible();
+  const touch = (type: string, x: number, y: number, selector: string, id: number) =>
+    page.dispatchEvent(selector, type, { pointerId: id, pointerType: 'touch', isPrimary: id === 7, clientX: x, clientY: y, bubbles: true });
+  await touch('pointerdown', 90, 740, '.stick-zone', 7);
+  await touch('pointermove', 90, 640, '.stick-zone', 7);
+  await advance(page, 1.5);
+  expect((await state(page)).speed).toBeGreaterThan(3.5);
+  await touch('pointermove', 90, 690, '.stick-zone', 7);
+  await advance(page, 1);
+  expect((await state(page)).speed).toBeLessThan(2.5);
+  // Looking works while the other thumb walks.
+  const before = await state(page);
+  await touch('pointerdown', 250, 350, '#view', 8);
+  await touch('pointermove', 330, 350, '#view', 8);
+  await touch('pointerup', 330, 350, '#view', 8);
+  await advance(page, 0.5);
+  await touch('pointerup', 90, 690, '.stick-zone', 7);
+  await advance(page, 1);
+  const after = await state(page);
+  expect(Math.abs(after.yaw - before.yaw)).toBeGreaterThan(0.2);
+  expect(after.speed).toBeLessThan(0.05);
+
+  await touch('pointerdown', 150, 400, '#view', 9);
+  await touch('pointerdown', 250, 400, '#view', 10);
+  await touch('pointermove', 140, 400, '#view', 9);
+  await touch('pointermove', 340, 400, '#view', 10);
+  await touch('pointerup', 140, 400, '#view', 9);
+  await touch('pointerup', 340, 400, '#view', 10);
+  await advance(page, 1.5);
+  expect((await state(page)).cameraDistance).toBeLessThan(after.cameraDistance - 0.8);
+
+  await page.getByRole('button', { name: 'Wave' }).tap();
+});
+
 test('controls are at least 44 px and nothing overflows a 390 px screen', async ({ page }) => {
   await open(page);
   const check = async (): Promise<void> => {

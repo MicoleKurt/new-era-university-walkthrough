@@ -9,7 +9,7 @@ import { StopPanel } from './stop-panel';
 
 const MINIMAP_RADIUS = 62;
 
-export interface UiActions extends Pick<HudActions, 'onTime' | 'onPrompt' | 'onRunToggle'> {
+export interface UiActions extends Pick<HudActions, 'onTime' | 'onPrompt' | 'onRunToggle' | 'onWave'> {
   mapState: () => MapState;
   onCharacter: (id: CharacterId) => void;
   onWalk: () => void;
