@@ -53,7 +53,7 @@ def index():
     """Writes the names of everything that can be rendered."""
     import bpy  # must come first, it provides the modules that bake.py needs
     import bake, campus, film, places
-    data = dict(stills=[s["id"] for s in places.stops()], film={n: int(s["seconds"] * film.FPS) for n, s in film.shots().items()}, light=[*campus.MAPS, "ground", *bake.CHUNKS])
+    data = dict(stills=[*(s["id"] for s in places.stops()), "hall"], film={n: int(s["seconds"] * film.FPS) for n, s in film.shots().items()}, light=[*campus.MAPS, "ground", *bake.CHUNKS])
     json.dump(data, open(os.path.join(HERE, "farm_index.json"), "w"), indent=1)
 
 
