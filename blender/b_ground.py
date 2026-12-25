@@ -27,16 +27,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CONC = dict(tex="gravel_concrete_03", m=2.1, keep=0.1, var=0.8, rough=(0.75, 1.0), relief=3.0, streak=0, dirt=0.45)
 OLD = dict(tex="concrete_floor_02", m=2.0, keep=0.1, var=0.7, rough=(0.7, 1.0), relief=2.5, streak=0, dirt=0.5)
 FINE = dict(tex="concrete_floor_worn_001", m=3.0, keep=0.2, var=1.0, rough=(0.7, 0.98), relief=2.0, streak=0, dirt=0.45)
+TAR = dict(tex="clean_asphalt", m=2.1, keep=0.3, var=0.9, relief=4.0)      # the cracks of other scans would repeat every few metres
 STONES = dict(tex="brick_pavement", m=2.0, keep=0.12, var=0.65)
 for _n, _f, _c, _o in (
     ("g_road_a", "concrete", "#a19c92", CONC), ("g_road_b", "concrete", "#9a958b", CONC), ("g_road_c", "concrete", "#a9a499", CONC), ("g_road_d", "concrete", "#948f85", CONC), ("g_drive_brown", "concrete", "#82786a", dict(OLD, dirt=0.7)),
     ("g_old_a", "concrete", "#7e7a72", OLD), ("g_old_b", "concrete", "#76726a", OLD), ("g_old_c", "concrete", "#868279", OLD), ("g_lot_a", "concrete", "#8f8b82", OLD), ("g_lot_b", "concrete", "#858178", OLD), ("g_lot_c", "concrete", "#97938a", CONC),
     ("g_walk", "concrete", "#a8a399", FINE), ("g_walk_old", "concrete", "#918c82", dict(OLD, dirt=0.4)), ("g_path", "concrete", "#8c8172", OLD), ("g_apron", "concrete", "#9b978f", FINE), ("g_gutter", "concrete", "#b4ad9d", FINE), ("g_kerb", "concrete", "#c6bfb0", dict(FINE, dirt=0.6)),
     ("g_kerb_white", "paint", "#dedad0", dict(wear=0.45)), ("g_kerb_yellow", "paint", "#dca226", dict(wear=0.35)), ("g_kerb_black", "paint", "#23221f", dict(wear=0.25)),
-    ("g_asphalt", "asphalt", "#6b6c69", dict(dirt=0.3, var=0.8)), ("g_asphalt_dark", "asphalt", "#62635f", dict(dirt=0.4, var=0.8)), ("g_asphalt_old", "asphalt", "#73726d", dict(dirt=0.5, var=0.8)), ("g_gravel", "soil", "#747772", dict(tex="asphalt_04", m=4.0, keep=0.2, var=0.8, rough=(0.8, 1.0), relief=6.0)),
+    ("g_asphalt", "asphalt", "#6b6c69", dict(TAR, dirt=0.3)), ("g_asphalt_dark", "asphalt", "#62635f", dict(TAR, dirt=0.4)), ("g_asphalt_old", "asphalt", "#73726d", dict(TAR, dirt=0.5)), ("g_gravel", "soil", "#747772", dict(tex="asphalt_04", m=4.0, keep=0.2, var=0.8, rough=(0.8, 1.0), relief=6.0)),
     # zigzag stones of 11 x 22 cm, nearly even in tone (roam_1.jpg, neu_header.jpg)
     ("g_paver", "pavers", "#7a7169", dict(STONES)), ("g_paver_dark", "pavers", "#6b645e", dict(STONES)), ("g_paver_brown", "pavers", "#8b8072", dict(STONES)), ("g_paver_walk", "pavers", "#786c65", dict(STONES)), ("g_paver_pale", "pavers", "#a59c8b", dict(STONES)), ("g_brick", "brickpave", "#a07866", dict(keep=0.3, var=0.8)),
-    ("g_grime", "concrete", "#6a6456", OLD), ("g_moss", "soil", "#5a5c33", dict(m=1.4)), ("g_oil", "concrete", "#625d54", OLD), ("g_oil_b", "concrete", "#7a756c", OLD), ("g_joint", "plain", "#5b564c", {}), ("g_crack", "plain", "#24211d", {}),
+    ("g_grime", "concrete", "#6a6456", OLD), ("g_moss", "soil", "#6a6a4a", dict(m=1.4)), ("g_oil", "concrete", "#625d54", OLD), ("g_oil_b", "concrete", "#7a756c", OLD), ("g_joint", "plain", "#5b564c", {}), ("g_crack", "plain", "#24211d", {}),
     ("g_white", "paint", "#d9d6cc", dict(wear=0.6)), ("g_white_old", "paint", "#c4c1b7", dict(wear=0.9)), ("g_yellow", "paint", "#dfa32a", dict(wear=0.5)), ("g_yellow_old", "paint", "#c9a257", dict(wear=0.9)),
     ("g_grass", "lawn", "#6d7a3c", {}), ("g_field", "lawn", "#74803f", dict(m=2.6)), ("g_field_dry", "lawn", "#8f8454", dict(m=2.6)), ("g_wild", "wildgrass", "#6f7a45", {}), ("g_soil", "soil", "#7d6a50", {}), ("g_soil_dark", "soil", "#5d4c3a", {}), ("g_verge", "wildgrass", "#827a60", {}), ("g_dust", "soil", "#8f7f66", {}),
     ("g_wall_cream", "stucco", "#dfcdb6", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_cap_cream", "stucco", "#e6d8c4", dict(dirt=0.5, streak=0.5)), ("g_red", "stucco", "#79342a", dict(dirt=0.35, streak=0.35, base=LOW)), ("g_step", "castcrete", "#8f7b70", dict(dirt=0.7, streak=0.4, base=LOW)), ("g_nose", "castcrete", "#b3a294", dict(dirt=0.5)),
@@ -428,13 +429,13 @@ def grime(K, S, feet, rnd=random.Random(12)):
     K.group = "ground_d"; W = outlines()["walkable"]; shapely.prepare(W); items, wide, dark = [], [], []
     for a, b, n in feet:
         if not shapely.contains_xy(W, *((a + b) / 2)): continue
-        l = float(np.linalg.norm(b - a)); u = (b - a) / l; s = rnd.uniform(0, 1.2)
-        while s < l - 0.3:
-            e = min(l, s + rnd.uniform(0.5, 2.4)); k = max(3, int((e - s) / 0.5)); t = "g_moss" if rnd.random() < 0.55 else "g_grime"; w = [0.0] + [rnd.uniform(0.015, 0.04 + 0.06 * rnd.random()) for _ in range(k - 1)] + [0.0]; P0 = [a + u * (s + (e - s) * i / k) for i in range(k + 1)]
+        l = float(np.linalg.norm(b - a)); u = (b - a) / l; s = rnd.uniform(0, 1.6)
+        while s < l - 0.25:
+            e = min(l, s + rnd.uniform(0.3, 1.5)); k = max(3, int((e - s) / 0.17)); t = "g_moss" if rnd.random() < 0.55 else "g_grime"; W1 = rnd.uniform(0.018, 0.055); w = [0.0] + [W1 * rnd.uniform(0.25, 1.0) for _ in range(k - 1)] + [0.0]; P0 = [a + u * (s + (e - s) * i / k) for i in range(k + 1)]
             for i in range(k):
                 q = [P0[i], P0[i + 1]] + ([P0[i + 1] + n * w[i + 1]] if w[i + 1] else []) + ([P0[i] + n * w[i]] if w[i] else [])
                 if len(q) > 2: items.append((t, q))
-            s = e + rnd.uniform(0.6, 4.5)
+            s = e + rnd.uniform(0.8, 6.0)
     for x, z, a, w in data()["bays"]:
         if x < -240 or rnd.random() < 0.62: continue
         a = math.radians(a); d = rnd.uniform(0.4, 1.2); x, z = x + math.cos(a) * d, z + math.sin(a) * d

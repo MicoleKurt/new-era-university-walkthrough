@@ -38,7 +38,7 @@ for _n, _f, _c, _o in (
     ("is_globe", "plastic", "#eeeae0", dict(dirt=0.2)), ("is_walkroof", "seam", "#7f9b94", dict(pitch=0.22, dirt=0.7)), ("is_purlin", "metal", "#a8a294", dict(dirt=0.6, rust=0.15)), ("is_liner", "metal", "#c6c4b8", dict(dirt=0.5)), ("is_post", "metal", "#d8d4c8", dict(dirt=0.6, rust=0.1)), ("is_barge_white", "metal", "#dcd8ce", dict(dirt=0.6)),
     ("is_greyroof", "corrugated", "#97968f", dict(dirt=0.9)), ("is_soffit_pale", "smooth", "#cfc6b5", dict(dirt=0.4)), ("lamp_off", "plastic", "#e8e8e2", {}), ("is_bench", "wood", "#3a2f28", {}),
     ("is_mint", "metal", "#8ccab2", dict(dirt=0.6, streak=0.5, rust=0.12)), ("is_roofgrey", "metal", "#77746c", dict(dirt=1.0, rust=0.25)), ("is_roofred", "metal", "#6e4540", dict(dirt=0.9, rust=0.2)), ("is_redroof", "seam", "#75423b", dict(pitch=0.25, dirt=0.7)), ("is_whiteroof", "seam", "#dedace", dict(pitch=0.3, dirt=0.6)),
-    ("is_shutter", "shutter", "#b9bab4", dict(dirt=0.6)), ("is_shutter_b", "shutter", "#5f8f86", dict(dirt=0.6)), ("is_tile", "tile", "#d8d4c6", dict(m=0.75)), ("is_counter", "terrazzo", "#a9a59b", {}), ("is_steel", "steel", "#c3c5c4", {}), 
+    ("is_shutter", "shutter", "#b9bab4", dict(dirt=0.6)), ("is_shutter_red", "metal", "#a63f30", dict(dirt=0.4)), ("is_shutter_b", "shutter", "#5f8f86", dict(dirt=0.6)), ("is_tile", "tile", "#d8d4c6", dict(m=0.75)), ("is_counter", "terrazzo", "#a9a59b", {}), ("is_steel", "steel", "#c3c5c4", {}), 
     ("is_tarp_blue", "fabric", "#3b6fa3", dict(dirt=0.5)), ("is_tarp_white", "fabric", "#d9d6cb", dict(dirt=0.5)), ("is_sheet", "plastic", "#b9beb7", dict(dirt=0.8)), ("is_cloth_red", "fabric", "#a83a35", {}), ("is_cloth_blue", "fabric", "#3f6f9c", {}),
     ("is_chair_white", "plastic", "#e4e1d8", dict(dirt=0.4)), ("is_chair_red", "plastic", "#a8322c", dict(dirt=0.3)), ("is_chair_blue", "plastic", "#2f5f9a", dict(dirt=0.3)), ("is_crate", "plastic", "#c98a2b", dict(dirt=0.5)), ("is_food", "plastic", "#7c4a2a", {}), ("is_food_b", "plastic", "#5f7a3a", {}), ("is_bin", "plastic", "#2f6f45", dict(dirt=0.6)), ("is_tank", "metal", "#8aa6b8", dict(dirt=0.5, rust=0.2)), ("is_wire", "steel", "#a9acac", {}), ("is_pipe_rail", "metal", "#b4b6b2", dict(dirt=0.5, rust=0.2)),
     ("is_boardframe", "metal", "#5b4a3a", dict(dirt=0.4)), ("is_gate", "metal", "#d9d5c9", dict(rust=0.15, dirt=0.5)), ("is_grille", "metal", "#c9c4b6", dict(rust=0.2, dirt=0.5)), ("is_cable", "metal", "#23221f", {}),
@@ -554,6 +554,9 @@ def tower(K):
         if k < 3: F.bar("is_trim", a + EDGE - 0.02, b - EDGE + 0.02, vL, vL + 0.13, 0, OUT_LEDGE)
     low = lambda F, a, b, v0, vL, k: rect_storey(F, a, b, v0, vL, random.Random(k), "louvre" if k else "clear", "is_frame_pale", None)
     facade(F, us, 4, ["open"] * 4, ["is_frame_pale"] * 4, 0, seed=77, beams=False, special={(0, 0): low, (1, 0): entrance, (2, 0): entrance, (3, 0): low, (1, 1): no, (1, 2): no, (1, 3): no})
+    with fine(K):                                                       # red shutters inside two windows and a blue sheet on the foot wall, both in fac8.jpg
+        for k in (1, 2): v = FIRST + STOREY * k; F.box("is_shutter_red", 1.68, us[1] - EDGE - FIN, v - 2.23, v - 0.33, -0.26, -0.22)
+        H = Wall(K, (w, BASE, -47.1), "x"); H.quad3("is_tarp_blue", [(0.0, 0.40, 0.05), (0.85, 0.34, 0.07), (0.92, 1.05, 0.03), (0.08, 1.12, 0.03)]); H.quad3("is_tarp_blue", [(0.78, 0.34, 0.072), (1.12, 0.52, 0.09), (1.05, 0.98, 0.04), (0.9, 1.05, 0.032)])
     B = Wall(K, (e - 0.3, BASE, n), "x")                                # the same wall from inside, seen through the ramp
     for i, (a, b) in enumerate(zip(us, us[1:])):
         p, q = (s - n) - b, (s - n) - a; u0, u1 = p + EDGE + FIN, q - EDGE - FIN; v = lv[1]
@@ -577,7 +580,10 @@ def tower(K):
                     for i in range(4): v = y + 1.03 + 1.24 * i / 3; H.bar("is_frame_pale", 0.35, t - 0.35, v - 0.02, v + 0.02, -0.09, -0.06, "e")
     # hut on the deck: walls, broad dark eave board, low hipped roof that runs on down to B
     x0, x1, z0, z1, ye = -132.4, -120.4, -53.6, -43.6, BASE + 16.85; zr, h = -48.6, 0.8
-    K.box("is_wall", x0 + 0.9, x1 - 0.9, yn, ye - 0.5, z0 + 0.8, z1 - 0.8, "yY"); K.box("is_fascia", x0, x1, ye - 0.72, ye, z0, z1, "Y")
+    a, b, c, m, d, hi = x0 + 0.9, x1 - 0.9, z0 + 0.8, -45.7, z1 - 0.8, ye - 0.5                                    # its walls stand on the sloping deck
+    for x, sg in ((a, -1), (b, 1)): K.poly("is_wall", [(x, yn - 0.1, c), (x, ys - 0.1, m), (x, hi, m), (x, hi, c)], (sg, 0, 0)); K.poly("is_wall", [(x, ys - 0.1, m), (x, ys - 0.1, d), (x, hi, d), (x, hi, m)], (sg, 0, 0))
+    for z, y0, sg in ((c, yn, -1), (d, ys, 1)): K.poly("is_wall", [(a, y0 - 0.1, z), (b, y0 - 0.1, z), (b, hi, z), (a, hi, z)], (0, 0, sg))
+    K.box("is_fascia", x0, x1, ye - 0.72, ye, z0, z1, "Y")
     slope(K, "roof_white", [(x0, ye, z1), (x1, ye, z1), (x1 - 2.7, ye + h, zr), (x0 + 2.7, ye + h, zr)]); slope(K, "roof_white", [(x1, ye, z0), (x0, ye, z0), (x0 + 2.7, ye + h, zr), (x1 - 2.7, ye + h, zr)])
     slope(K, "roof_white", [(x0, ye, z0), (x0, ye, z1), (x0 + 2.7, ye + h, zr)]); slope(K, "roof_white", [(x1, ye, z1), (x1, ye, z0), (x1 - 2.7, ye + h, zr)])
     for g in ((x0, z0, x0 + 2.7), (x0, z1, x0 + 2.7), (x1, z0, x1 - 2.7), (x1, z1, x1 - 2.7)): ribbon(K, [(g[0], ye, g[1]), (g[2], ye + h, zr)], 0.22)

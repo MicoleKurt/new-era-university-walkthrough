@@ -360,11 +360,34 @@ def _photograph(only=()):
     json.dump(book, open(f, "w"))
 
 
+def _owner(card):
+    """The kind whose brightness decides the tone of a photograph."""
+    if card.startswith(("skin_", "sprig_")): return {"green": "ball_green", "broad": "dome_green", "gold": "ball_gold", "red": "ball_red", "purple": "hedge_purple", "pale": "dome_pale"}[card.split("_")[1]]
+    if card in SHEETS["palms"][2]: return "banana" if card == "banana" else "palm_" + card.split("_")[0]
+    base = card.rsplit("_", 1)[0]; return {"flowers": "bougainvillea", "rain": "rain_tree", "small": "small_tree", "airy": "airy_tree", "mast": "mast_tree", "leaves": "croton"}.get(base, base)
+
+
+# mean brightness of the detailed plants divided by that of the light ones, red, green and blue, measured under the render sky
+TONE = {}
+
+
 def cards():
-    """The photographs' places and sizes; takes them first if they are missing."""
+    """The photographs' places and sizes. Takes them first if they are missing, then tones them so that light and detailed plants match."""
+    from PIL import Image
     f = os.path.join(trees.CACHE, "cards.json")
     if not os.path.exists(f): import subprocess; subprocess.run([sys.executable, os.path.abspath(__file__), "photographs"], check=True)
-    return json.load(open(f))
+    B = json.load(open(f)); key = hashlib.md5(repr(sorted(TONE.items())).encode()).hexdigest()[:8]
+    for sheet, (_, _, cells) in SHEETS.items():
+        src, out = os.path.join(trees.CACHE, f"cards_{sheet}.png"), os.path.join(trees.CACHE, f"toned_{sheet}.png"); mark = out + "." + key
+        if os.path.exists(out) and os.path.exists(mark) and os.path.getmtime(mark) >= os.path.getmtime(src): continue
+        a = np.asarray(Image.open(src).convert("RGBA"), np.float32) / 255; n = a.shape[0]; a = a.copy()
+        for c in cells:
+            u0, v0, u1, v1 = B[c]["rect"]; x0, x1, y0, y1 = (int(round(v)) for v in (u0 * n, u1 * n, (1 - v1) * n, (1 - v0) * n)); k = np.clip(TONE.get(_owner(c), (1, 1, 1)), 0.45, 2.2)
+            if c != "leaves": a[y0:y1, x0:x1, :3] = np.clip(trees._srgb(trees._lin(a[y0:y1, x0:x1, :3]) * k), 0, 1)
+        for q in os.listdir(trees.CACHE):
+            if q.startswith(f"toned_{sheet}.png."): os.remove(os.path.join(trees.CACHE, q))
+        Image.fromarray((a * 255 + 0.5).astype(np.uint8), "RGBA").save(out); open(mark, "w").close()
+    return B
 
 
 def web_material(name):
@@ -373,7 +396,7 @@ def web_material(name):
     m = bpy.data.materials.get(name)
     if m: return m
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]; vc = nt.nodes.new("ShaderNodeVertexColor"); vc.layer_name = "tint"; mix = nt.nodes.new("ShaderNodeMix"); mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"; mix.inputs["Factor"].default_value = 1; A = [q for q in mix.inputs if q.type == "RGBA"]
-    path = os.path.join(trees.CACHE, "cards_" + name[5:] + ".png") if name.startswith("LEAF_") else {"BARK_dark": lambda: _small(assets.texture("bark_brown_02")["diff"], 512), "BARK_grey": lambda: _small(assets.texture("japanese_zelkova_bark")["diff"], 512), "PALM_trunk": lambda: _small(assets.texture("palm_tree_bark")["diff"], 512)}.get(name, lambda: None)()
+    path = os.path.join(trees.CACHE, "toned_" + name[5:] + ".png") if name.startswith("LEAF_") else {"BARK_dark": lambda: _small(assets.texture("bark_brown_02")["diff"], 512), "BARK_grey": lambda: _small(assets.texture("japanese_zelkova_bark")["diff"], 512), "PALM_trunk": lambda: _small(assets.texture("palm_tree_bark")["diff"], 512)}.get(name, lambda: None)()
     if path: t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(path, check_existing=True); nt.links.new(t.outputs[0], A[0])
     else: A[0].default_value = (1, 1, 1, 1)
     nt.links.new(vc.outputs[0], A[1]); nt.links.new([q for q in mix.outputs if q.type == "RGBA"][0], b.inputs["Base Color"]); b.inputs["Roughness"].default_value = 0.85 if not name.startswith("LEAF_") else 0.7; b.inputs["Specular IOR Level"].default_value = 0.2; m.use_backface_culling = not name.startswith("LEAF_")
