@@ -437,15 +437,15 @@ class Site:
     """Where a trunk may stand: on soft ground if there is some within reach, never on a road or in a building."""
 
     def __init__(self):
+        from shapely.geometry import Polygon
         from shapely.ops import unary_union
-        self.walls = _walls().buffer(0.7)
+        self.walls = _walls().buffer(0.7); self.clear = unary_union([Polygon(p) for p in plan().get("clear", ())])
         try:
             import b_ground
             o = b_ground.outlines(); self.names = {}
             for a in b_ground.areas(): self.names[a["n"]] = a["g"]
-            self.soft = unary_union([o[k] for k in SOFT if k in o]).buffer(-0.12).difference(self.walls); self.hard = unary_union([o[k] for k in ("roads", "lots") if k in o]).buffer(0.3).union(self.walls); self.paved = unary_union([o[k] for k in ("walks", "yards") if k in o])
+            self.soft = unary_union([o[k] for k in SOFT if k in o]).buffer(-0.12).difference(self.walls).difference(self.clear); self.hard = unary_union([o[k] for k in ("roads", "lots") if k in o]).buffer(0.3).union(self.walls); self.paved = unary_union([o[k] for k in ("walks", "yards") if k in o])
         except ImportError:
-            from shapely.geometry import Polygon
             self.names, self.soft, self.hard, self.paved = {}, Polygon(), self.walls, Polygon()
 
     def stand(self, x, z, reach):

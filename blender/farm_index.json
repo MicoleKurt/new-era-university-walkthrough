@@ -1,1 +1,49 @@
-{"stills": [], "film": {}, "light": []}
+{
+ "stills": [
+  "gate",
+  "rotunda",
+  "main",
+  "courtyard",
+  "gym",
+  "covered-court",
+  "school",
+  "field",
+  "professional",
+  "recreation",
+  "lokal",
+  "management",
+  "unlad",
+  "library",
+  "barn"
+ ],
+ "film": {
+  "gate": 120,
+  "covered-walk": 120,
+  "rotunda": 144,
+  "main": 144,
+  "school": 120,
+  "professional": 120,
+  "lokal": 144,
+  "management": 120,
+  "drone": 168
+ },
+ "light": [
+  "main",
+  "integrated",
+  "professional",
+  "management",
+  "library",
+  "lokal",
+  "sports",
+  "gym",
+  "gate",
+  "unlad",
+  "ground",
+  "small-0",
+  "small-1",
+  "small-2",
+  "small-3",
+  "small-4",
+  "small-5"
+ ]
+}

@@ -3,9 +3,11 @@
     python blender/farm.py plan                 # prints the job list made from render.json
     python blender/farm.py assets               # fetches scans and builds caches that every job needs
     python blender/farm.py run '{"name": ...}'  # does one job, results go to renders/farm
+    python blender/farm.py web DIR              # builds the files of the web page with the light traced by other jobs
     python blender/farm.py collect DIR          # sorts finished parts, joins the film
 
-render.json: {"views": ["--mods|all|--cam|name x y z tx ty tz fov|--slopes"], "stills": ["main", ...] or "all", "stills_spp": 64, "film": ["gate", ...] or "all", "film_spp": 28, "chunk": 36, "light": ["main", ...] or "all"}
+render.json: {"views": ["--mods|all|--cam|name x y z tx ty tz fov|--slopes"], "stills": ["main", ...] or "all", "stills_spp": 64, "film": ["gate", ...] or "all", "film_spp": 28, "chunk": 36,
+              "web": true, "light_quality": 1.0, "light_scale": 1.0}
 """
 import glob
 import json
@@ -24,7 +26,7 @@ def plan():
     want = json.load(open(os.path.join(HERE, "render.json"))); jobs = [dict(name=f"view-{i}", run=["shot.py", *v.split("|"), "--out", OUT]) for i, v in enumerate(want.get("views", []))]
     pick = lambda key, names: names if want.get(key) == "all" else [n for n in names if n in (want.get(key) or [])]
     index = json.load(open(os.path.join(HERE, "farm_index.json")))      # names are kept here, so that planning needs no Blender
-    for g in pick("light", index["light"]): jobs.append(dict(name=f"light-{g}", run=["campus.py", "--trace", g, "--raw", OUT]))
+    if want.get("web"): jobs += [dict(name=f"light-{g}", run=["campus.py", "--trace", g, "--raw", os.path.join(OUT, "light"), *fineness(want)]) for g in index["light"]]
     for s in pick("stills", index["stills"]): jobs.append(dict(name=f"still-{s}", run=["stills.py", "--stops", s, "--spp", str(want.get("stills_spp", 64)), "--out", OUT]))
     step = want.get("chunk", 36)
     for s in pick("film", list(index["film"])):
@@ -32,8 +34,20 @@ def plan():
     return jobs
 
 
+def fineness(want):
+    return ["--quality", str(want.get("light_quality", 1.0)), "--scale", str(want.get("light_scale", 1.0))]
+
+
+def web(parts):
+    raw = os.path.join(OUT, "light"); os.makedirs(raw, exist_ok=True)
+    for f in glob.glob(os.path.join(parts, "**", "light", "*.*"), recursive=True): shutil.copy(f, raw)
+    subprocess.run([sys.executable, os.path.join(HERE, "campus.py"), "--raw", raw, *fineness(json.load(open(os.path.join(HERE, "render.json"))))], check=True); shutil.rmtree(raw)
+    for d in ("models", "light", "data"): shutil.copytree(os.path.join(ROOT, "public", d), os.path.join(OUT, "web", d), dirs_exist_ok=True)
+
+
 def index():
     """Writes the names of everything that can be rendered."""
+    import bpy  # must come first, it provides the modules that bake.py needs
     import bake, campus, film, places
     data = dict(stills=[s["id"] for s in places.stops()], film={n: s["seconds"] * film.FPS for n, s in film.shots().items()}, light=[*campus.MAPS, "ground", *bake.CHUNKS])
     json.dump(data, open(os.path.join(HERE, "farm_index.json"), "w"), indent=1)
@@ -48,7 +62,8 @@ def assets():
 def collect(parts):
     os.makedirs(OUT, exist_ok=True)
     for f in glob.glob(os.path.join(parts, "**", "*.*"), recursive=True):
-        if os.path.isfile(f): shutil.copy(f, OUT)
+        if os.path.isfile(f) and "/web/" not in f and "/light/" not in f: shutil.copy(f, OUT)
+    for d in glob.glob(os.path.join(parts, "**", "web"), recursive=True): shutil.copytree(d, os.path.join(OUT, "web"), dirs_exist_ok=True)
     frames = sorted(glob.glob(os.path.join(OUT, "*_[0-9][0-9][0-9][0-9].jpg"))); order = list(json.load(open(os.path.join(HERE, "farm_index.json")))["film"])
     if frames:
         rows = [f for s in order for f in frames if os.path.basename(f).rsplit("_", 1)[0] == s]; lst = os.path.join(OUT, "frames.txt")
@@ -63,8 +78,9 @@ def collect(parts):
 
 if __name__ == "__main__":
     what = sys.argv[1]
-    if what == "plan": print("jobs=" + json.dumps(plan(), separators=(",", ":")))
+    if what == "plan": print("jobs=" + json.dumps(plan(), separators=(",", ":"))); print("web=" + str(bool(json.load(open(os.path.join(HERE, "render.json"))).get("web"))).lower())
     elif what == "index": index()
     elif what == "assets": assets()
     elif what == "run": job = json.loads(sys.argv[2]); os.makedirs(OUT, exist_ok=True); subprocess.run([sys.executable, os.path.join(HERE, job["run"][0]), *job["run"][1:]], check=True)
+    elif what == "web": web(sys.argv[2])
     elif what == "collect": collect(sys.argv[2])

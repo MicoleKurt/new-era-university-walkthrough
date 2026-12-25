@@ -89,7 +89,14 @@ def above(s, y): return s.intersection(box(-50, y, 50, 60))
 
 
 class Wall(Face):
-    """A wall frame (u along, v up, d outwards) that takes shapely shapes."""
+    """A wall frame (u along, v up, d outwards) that takes shapely shapes. Faces to leave out of a box are named in the frame's own axes:
+    Z front, z back, X and x the ends at high and low u, Y top, y bottom."""
+    AXES = {"Z": "XxZz", "z": "xXzZ", "X": "zZXx", "x": "ZzxX"}
+
+    def __init__(self, kit, origin, facing):
+        super().__init__(kit, origin, facing); self.names = dict(zip("XxZz", self.AXES[facing]), Y="Y", y="y")
+
+    def box(self, mat, u0, u1, v0, v1, d0, d1, skip="", top=None): super().box(mat, u0, u1, v0, v1, d0, d1, "".join(self.names[c] for c in skip), top)
 
     def plate(self, mat, shape, d, back=None, side=None, keep=None, skip_foot=True):
         """The shape at depth d with edges running back to `back`. Depths may be functions of (u, v)."""
@@ -248,7 +255,7 @@ def facade(K):
         K.poly("lokal_eave", [(s * 5.51, 5.17, 0), (s * 5.937, 5.17, 0), (s * 5.937, 5.17, -0.04), (s * 5.51, 5.17, -0.04)], (0, -1, 0))
         shaft = lambda u, v: abs(u) > 5.56 or v > 5.16         # only the outer edges of the pilaster can be seen
         up = box(5.3, 4.43, 5.937, 5.17).difference(face); lo = box(5.576, 0, 5.937, 4.38); band = box(5.5, 4.38, 5.955, 4.43).difference(lip)
-        for g, d0, m in ((up, -0.04, "lokal_cream"), (lo, -0.055, "lokal_cream"), (band, -0.015, "lokal_white")): f.plate(m, g if s > 0 else flip(g), d0, WALL if m == "lokal_cream" else -0.06, keep=(lambda u, v: abs(u) > 5.93) if m == "lokal_cream" else None)
+        for g, d0, m in ((up, -0.04, "lokal_cream"), (lo, -0.055, "lokal_cream"), (band, -0.015, "lokal_white")): f.plate(m, g if s > 0 else flip(g), d0, WALL, keep=lambda u, v: abs(u) > 5.93 or (m == "lokal_white" and 4.40 != v))
         # cove between the eave and the wall
         C = [(0.449, -0.10, 5.510, 2.14), (0.50, -0.33, 5.470, 2.05), (0.64, -0.50, 5.360, 1.88), (0.70, WALL, 5.300, 1.80)]
         L = [[(xv, 0.0)] + fillet((xv, 0), (xv, rake_y(xv, t)), (0, rake_y(0, t)), r, 9) + [(0, rake_y(0, t))] for t, _, xv, r in C]
@@ -308,7 +315,7 @@ def door(K, f):
     surround = box(-0.985, 0.0, 0.985, 3.30).difference(box(-0.85, -1, 0.85, 2.60)).difference(box(-0.85, 2.73, 0.85, 3.27)); f.plate("lokal_cream", surround, BAY, BAY - 0.12, keep=lambda u, v: abs(u) < 0.98 and v < 3.28)
     f.quad("lokal_brown", -0.85, 0.85, 2.73, 3.27, BAY - 0.12); z = BAY - 0.12
     for s in (1, -1):         # two panelled leaves: arched flutes over a row of crosses, plain panels below
-        c = s * 0.425; f.quad("lokal_door", min(0, s * 0.85) + 0.004, max(0, s * 0.85) - 0.004, 0.38, 2.60, z); K.group = "lokal_d"; g = lambda q, d: f.plate("lokal_door", move(q, c), z + d, z)
+        c = s * 0.425; f.quad("lokal_door", min(0, s * 0.85), max(0, s * 0.85), 0.38, 2.60, z); K.group = "lokal_d"; g = lambda q, d: f.plate("lokal_door", move(q, c), z + d, z)
         for y0, y1, w in ((2.42, 2.46, 0.30), (0.50, 0.54, 0.30)): f.box("lokal_door", c - w, c + w, y0, y1, z, z + 0.012, "z")
         for x in (-0.20, 0.0, 0.20):
             o = slot(0.085, 2.36, 1.66, 4); g(move(o.difference(o.buffer(-0.018, join_style=2)), x), 0.014); o = box(-0.085, 0.60, 0.085, 1.24); g(move(o.difference(o.buffer(-0.018, join_style=2)), x), 0.014)
@@ -381,11 +388,12 @@ def joint_pier(K, s):
     x0, x1, z = 5.937, TX - 0.75, WALL; f = frame(K); K.group = "lokal"; cuts = [4.68 - 0.405 * i for i in range(12)]
     cop = Polygon([(x0, 5.0), (x1 + 0.05, 5.0), (x1 + 0.05, 5.13), (6.365, 5.13), (6.20, 5.345), (6.035, 5.13), (x0, 5.13)]); kite = Polygon([(6.20, 5.165), (6.035, 5.0), (6.105, 4.90), (6.165, 4.735), (6.235, 4.735), (6.295, 4.90), (6.365, 5.0)])
     face = box(x0, 0, x1, 5.0).difference(unary_union([box(0, y - 0.007, 9, y + 0.007) for y in cuts])); m = (lambda g: g) if s > 0 else flip
-    f.plate("lokal_tan", m(face), z); f.quad("lokal_joint", s * x0, s * x1, 0, 5.0, z - 0.012); f.plate("lokal_cream", m(cop), z + 0.07, -1.02, side="lokal_cream", keep=lambda u, v: abs(u) > x0 + 0.01)
+    f.plate("lokal_tan", m(face), z); f.quad("lokal_joint", s * x0, s * x1, 0, 5.0, z - 0.012); f.plate("lokal_cream", m(cop), z + 0.07, -1.0, keep=lambda u, v: abs(u) > x0 + 0.01)
     side = frame(K, s * x1, 0, "X" if s > 0 else "x")       # u runs towards the back on the right-hand side and towards the street on the left
     for y0, y1 in zip([-0.007] + [c for c in sorted(cuts)], sorted(cuts) + [5.0]): side.k.poly("lokal_tan", [(s * x1, y0 + 0.007, z), (s * x1, y1 - 0.007, z), (s * x1, y1 - 0.007, -1.0), (s * x1, y0 + 0.007, -1.0)], (s, 0, 0))
+    xj = s * (x1 - 0.012); K.poly("lokal_joint", [(xj, 0, z), (xj, 5.0, z), (xj, 5.0, -1.0), (xj, 0, -1.0)], (s, 0, 0))
     K.group = "lokal_d"; f.plate("lokal_white", m(kite), z + 0.10, z); K.group = "lokal"
-    K.poly("lokal_cream", [(s * 5.35, 0, -1.0), (s * x1, 0, -1.0), (s * x1, 5.13, -1.0), (s * 5.937, 5.13, -1.0), (s * 5.937, EY, -1.0), (s * 5.35, EY, -1.0)], (0, 0, -1))
+    b = frame(K, 0, -1.0, "z"); g = unary_union([box(SIDE, 0, x1 + 0.05, 5.13), box(SIDE, 5, x0, EY), Polygon([(6.365, 5.13), (6.20, 5.345), (6.035, 5.13)])]); b.plate("lokal_cream", flip(g) if s > 0 else g, 0.0)
 
 
 # ------------------------------------------------------------------ hall behind the front
@@ -417,7 +425,7 @@ def hall(K):
         e = (s * 5.47, ROOF - SLOPE * 5.47); q = [(e[0], e[1], -1.0), (e[0], e[1], back), (0, ROOF, back), (0, ROOF, -1.0)]; parts.slope(K, "lokal_roof", q if s < 0 else [q[1], q[0], q[3], q[2]])
         K.poly("lokal_roof", [(0, ROOF + 0.035, -1.0), (0, ROOF + 0.035, back), (s * 0.24, ROOF + 0.035 - 0.24 * SLOPE, back), (s * 0.24, ROOF + 0.035 - 0.24 * SLOPE, -1.0)], (s * 0.5, 1, 0))
         # back of the front parapet and the rear parapet
-        for z, n in ((-1.0, -1), (back, 1)): K.poly("lokal_cream", [(s * 5.35, ROOF - SLOPE * 5.35, z), (0, ROOF, z), (0, rake_y(0) if n < 0 else 10.50, z), (s * (EX if n < 0 else 5.26), EY if n < 0 else 6.11, z)], (0, 0, n))
+        for z, n in ((-1.0, -1), (back, 1)): K.poly("lokal_cream", [(s * 5.35, ROOF - SLOPE * 5.35, z), (0, ROOF, z), (0, rake_y(0) if n < 0 else 10.52, z), (s * (EX if n < 0 else 5.35), EY if n < 0 else 6.11, z)], (0, 0, n))
         K.group = "lokal_d"
         for i, p in enumerate(PIERS):
             u = U(p); f.box("lokal_cream", u - 0.13, u + 0.13, 0.42, 3.80, 0, 0.045, "zyY"); prof = [(0, 4.5), (0.43, 4.5), (0.43, 4.43), (0.33, 4.34), (0.25, 4.20), (0.24, 4.08), (0, 4.08)]
@@ -427,7 +435,7 @@ def hall(K):
             if i < 6 and not (west_door and i == 4): c = U(p - 1.5); f.plate("lokal_white", Polygon([(c - 0.025, 3.02), (c + 0.025, 3.02), (c + 0.065, 3.74), (c - 0.065, 3.74)]), 0.05, 0.0)
         K.group = "lokal"
     # rear gable. No photo shows this side below the parapet: plain wall with corner piers, coping and downpipes
-    f = frame(K, 0, REAR, "z"); out = mirrored([(5.85, 0.0), (5.85, 6.11), (5.26, 6.11)], (0, 10.50)); f.plate("lokal_tan", out.difference(unary_union([box(5.35, -1, 6, 7), box(-6, -1, -5.35, 7)])), 0.0)
+    f = frame(K, 0, REAR, "z"); out = mirrored([(5.85, 0.0), (5.85, 6.11), (5.35, 6.11)], (0, 10.52)); f.plate("lokal_tan", out.difference(unary_union([box(5.35, -1, 6, 7), box(-6, -1, -5.35, 7)])), 0.0)
     for s in (1, -1):
         f.box("lokal_cream", s * 5.35, s * 5.85, 0, 6.11, -0.45, 0.06, "y"); K.poly("lokal_cream", [(s * 5.35, 6.11, REAR + 0.45), (s * 5.35, 6.11, REAR - 0.09), (0, 10.52, REAR - 0.09), (0, 10.52, REAR + 0.45)], (s * 0.6, 1, 0))
         K.poly("lokal_cream", [(s * 5.35, 6.11, REAR - 0.09), (0, 10.52, REAR - 0.09), (0, 10.30, REAR - 0.09), (s * 5.35, 5.89, REAR - 0.09)], (0, 0, -1)); K.poly("lokal_cream", [(s * 5.35, 5.89, REAR - 0.09), (0, 10.30, REAR - 0.09), (0, 10.30, REAR), (s * 5.35, 5.89, REAR)], (-s * 0.6, -1, 0))
@@ -584,8 +592,8 @@ def lamp_post(K, x, z, yaw=0.0):
 def shelter(K, x, z):
     """Open waiting shed: pyramid roof of cream sheet over a deep tan fascia, four posts on a raised concrete floor, benches."""
     h, y0, y1 = 2.08, 2.87, 3.40; K.group = "lokal"
-    for a, b in ((1, 0), (0, 1), (-1, 0), (0, -1)): e = h + 0.09; p = [(x + e * a - t * e * b, y1 + 0.02, z + e * b + t * e * a) for t in (-1, 1)]; parts.slope(K, "lokal_roof", [*p, (x, 4.25, z)]); K.poly("lokal_eave", [(x + h * a - h * b, y0, z + h * b + h * a), (x + h * a + h * b, y0, z + h * b - h * a), (x + h * a + h * b, y1, z + h * b - h * a), (x + h * a - h * b, y1, z + h * b + h * a)], (a, 0, b))
-    K.poly("lokal_cream", [(x - h, y0 + 0.03, z - h), (x + h, y0 + 0.03, z - h), (x + h, y0 + 0.03, z + h), (x - h, y0 + 0.03, z + h)], (0, -1, 0)); K.box("lokal_floor", x - 2.05, x + 2.05, 0, 0.14, z - 2.05, z + 2.05, "y")
+    for a, b in ((1, 0), (0, 1), (-1, 0), (0, -1)): e = h + 0.09; p = [(x + e * a - t * e * b, y1, z + e * b + t * e * a) for t in (-1, 1)]; parts.slope(K, "lokal_roof", [*p, (x, 4.25, z)]); K.poly("lokal_eave", [(x + h * a - h * b, y0, z + h * b + h * a), (x + h * a + h * b, y0, z + h * b - h * a), (x + h * a + h * b, y1, z + h * b - h * a), (x + h * a - h * b, y1, z + h * b + h * a)], (a, 0, b))
+    e = h + 0.09; K.flat("lokal_cream", box(x - e, z - e, x + e, z + e).difference(box(x - h, z - h, x + h, z + h)), y1, -1); K.poly("lokal_cream", [(x - h, y0 + 0.03, z - h), (x + h, y0 + 0.03, z - h), (x + h, y0 + 0.03, z + h), (x - h, y0 + 0.03, z + h)], (0, -1, 0)); K.box("lokal_floor", x - 2.05, x + 2.05, 0, 0.14, z - 2.05, z + 2.05, "y")
     for a in (1, -1):
         for b in (1, -1):
             px, pz = x + a * 1.82, z + b * 1.82; K.group = "lokal"; K.box("lokal_cream", px - 0.09, px + 0.09, 0.14, y0 + 0.03, pz - 0.09, pz + 0.09, "yY"); K.group = "lokal_d"; K.box("lokal_iron", px - 0.10, px + 0.10, 0.14, 0.34, pz - 0.10, pz + 0.10, "y")
@@ -614,7 +622,7 @@ def annexes(K):
     y = lambda x: e + (r - e) * (1 - abs(x - xc) / ((x1 - x0) / 2))
     for z, s, d in ((z1 - i, 1, "Z"), (z0 + i, -1, "z")):
         K.poly("lokal_tan", [(x0 + i, 0, z), (x1 - i, 0, z), (x1 - i, y(x1 - i) - 0.08, z), (xc, r - 0.08, z), (x0 + i, y(x0 + i) - 0.08, z)], (0, 0, s))
-        for a, b in ((x0, xc), (xc, x1)): ze = z1 if s > 0 else z0; K.poly("lokal_eave", [(a, y(a) - 0.24, ze + s * 0.004), (b, y(b) - 0.24, ze + s * 0.004), (b, y(b) + 0.01, ze + s * 0.004), (a, y(a) + 0.01, ze + s * 0.004)], (0, 0, s))
+        for a, b in ((x0, xc), (xc, x1)): ze = z1 if s > 0 else z0; K.poly("lokal_eave", [(a, y(a) - 0.24, ze), (b, y(b) - 0.24, ze), (b, y(b), ze), (a, y(a), ze)], (0, 0, s))
     fw, fe, fs = frame(K, x0 + i, 0, "x"), frame(K, x1 - i, 0, "X"), frame(K, 0, z1 - i, "Z"); fw.quad("lokal_tan", z0 + i, z1 - i, 0, e - 0.02); fe.quad("lokal_tan", -(z1 - i), -(z0 + i), 0, e - 0.02)
     for u in (z0 + 2.2, z0 + 5.2, z0 + 11.0): jalousie(K, fw, u, 1.05, 2.45)
     for u in (17.8, 20.8, 23.8, 26.8): jalousie(K, fe, u, 1.05, 2.45)

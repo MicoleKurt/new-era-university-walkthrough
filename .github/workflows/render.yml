@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
+      web: ${{ steps.plan.outputs.web }}
     steps:
       - uses: actions/checkout@v5
       - id: plan
@@ -69,8 +70,35 @@ jobs:
           path: renders/farm
           retention-days: 3
 
+  web:
+    needs: [plan, render]
+    if: ${{ !cancelled() && needs.plan.outputs.web == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/blender
+      - uses: actions/cache/restore@v4
+        with:
+          path: blender/.assets
+          key: assets-${{ hashFiles('blender/look.py', 'blender/assets.py', 'blender/people.py', 'blender/b_*.py', 'blender/trees.py') }}
+          restore-keys: assets-
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: light-*
+          path: parts
+      - run: |
+          curl -sfL --retry 3 -o gltfpack.zip https://github.com/zeux/meshoptimizer/releases/download/v1.3/gltfpack-ubuntu.zip
+          unzip -q gltfpack.zip && chmod +x gltfpack
+          GLTFPACK="$PWD/gltfpack" python blender/farm.py web parts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: renders/farm
+          retention-days: 3
+
   collect:
-    needs: render
+    needs: [render, web]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
