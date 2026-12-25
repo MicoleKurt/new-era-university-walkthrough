@@ -30,7 +30,7 @@ for n, f, c, o in (
     ("unlad_glass", "glass", "#121a1c", {}), ("unlad_frost", "plastic", "#9ca39f", {}),
     ("unlad_floor", "tile", "#c9c4ba", {}), ("unlad_kerb", "concrete", "#b5b1a8", {}), ("unlad_shutter", "shutter", "#b9bcbb", {}), ("unlad_box", "metal", "#6f757a", {}), ("unlad_back", "metal", "#9aa0a6", dict(rust=0.15)),
     ("utc_white", "metal", "#dcdbd3", dict(dirt=0.8, streak=0.9, rust=0.12)), ("utc_green", "metal", "#0f5f49", dict(dirt=0.4)), ("utc_blue", "metal", "#2350b4", dict(dirt=0.8, streak=0.7, rust=0.05)),
-    ("tent_top", "fabric", "#f1ebdd", dict(dirt=0.5, streak=0.6)), ("tent_seam", "fabric", "#bdb5a4", dict(dirt=0.6)), ("tent_grime", "fabric", "#9d9585", dict(dirt=0.6)), ("utc_rust", "metal", "#7d4a2c", {}), ("utc_scratch", "metal", "#1d2c55", {}), ("leaf_dry", "plastic", "#7a5a34", {}), ("tent_peach", "fabric", "#f6e6d2", dict(dirt=0.25)), ("tent_blue", "fabric", "#1c3f9c", dict(dirt=0.3)), ("tent_pole", "metal", "#c9ccc8", dict(rust=0.15, dirt=0.6)),
+    ("tent_top", "fabric", "#f1ebdd", dict(dirt=0.5, streak=0.6)), ("tent_seam", "fabric", "#bdb5a4", dict(dirt=0.6)), ("hall_steel", "metal", "#a9a89c", dict(dirt=0.5, rust=0.08)), ("hall_under", "metal", "#5b6a78", dict(dirt=0.4)), ("hall_post", "metal", "#d8cba6", dict(rust=0.45, dirt=0.9)), ("hall_pipe", "metal", "#7f7a70", dict(rust=0.25, dirt=0.7)), ("tent_grime", "fabric", "#9d9585", dict(dirt=0.6)), ("utc_rust", "metal", "#7d4a2c", {}), ("utc_scratch", "metal", "#1d2c55", {}), ("leaf_dry", "plastic", "#7a5a34", {}), ("tent_peach", "fabric", "#f6e6d2", dict(dirt=0.25)), ("tent_blue", "fabric", "#1c3f9c", dict(dirt=0.3)), ("tent_pole", "metal", "#c9ccc8", dict(rust=0.15, dirt=0.6)),
     ("pallet_a", "wood", "#a9805a", dict(keep=0.35, dirt=0.4)), ("pallet_b", "wood", "#8f6c4e", dict(keep=0.35, dirt=0.4)), ("pallet_c", "wood", "#b3a796", dict(keep=0.25, dirt=0.5)), ("stall_top", "wood", "#cfc4b2", dict(keep=0.3)),
     ("barricade", "metal", "#dcd8c9", dict(rust=0.22, dirt=0.7)), ("mono_white", "plastic", "#e9e9e6", {}), ("mono_blue", "plastic", "#23509f", {}), ("mono_green", "plastic", "#1f7a4a", {}), ("table_top", "plastic", "#d8d3c8", {}),
     ("gen_red", "metal", "#b8242a", dict(dirt=0.5)), ("cooler_blue", "plastic", "#234a9c", {}), ("drum_green", "plastic", "#0f7a56", {}), ("cooler_dark", "plastic", "#14306b", {}),
@@ -470,12 +470,17 @@ def signbox(K, F, u, v, image, w=2.55, h=0.79, d=0.16):
     for q in ((a, b, v, v + t), (a, b, v + h - t, v + h), (a, a + t, v + t, v + h - t), (b - t, b, v + t, v + h - t)): bx(F, "unlad_case", *q, d - 0.01, d + 0.004, "b")
 
 
-def court_side(K, facing, origin, L, y):
-    """Wall towards the court. No photograph shows it, so it is only a plain cream wall with the shallow pillars, down pipes and power boxes that the walls of this place have in the videos of 2021."""
-    F = Face(K, (origin[0], y, origin[1]), facing); n = max(1, round(L / 3.9)); K.group = "unlad"; F.quad("unlad_wall", 0, L, 0, HIGH)
-    for i in range(n + 1): u = min(max(L * i / n, 0.13), L - 0.13); bx(F, "unlad_wall", u - 0.13, u + 0.13, 0, HIGH - 0.40, 0, 0.09, "byY")
-    K.group = "unlad_d"
-    for i in range(1, n, 3): u = L * i / n; c = F.p(u + 0.22, 0, 0.05); K.cyl("unlad_soffit", (c[0], c[2]), 0.04, y, y + HIGH - 0.42, 8, caps=False); bx(F, "unlad_box", u + 0.55, u + 0.80, 1.55, 1.92, 0, 0.11, "b"); bx(F, "unlad_soffit", u + 0.66, u + 0.69, 1.92, HIGH - 0.42, 0, 0.03, "byY")
+def open_wing(K, facing, origin, L, depth, y, step=2.8, posts=None):
+    """Side of the court: an open shed on cream posts, light steel trusses under dark sheets, tubes on thin rods, as in the picture of October 2025. Step and height of the posts are measured in it. u runs along the court's edge; `posts` gives their places where stalls stand between them."""
+    F = Face(K, (origin[0], y, origin[1]), facing); U_ = posts or [L * i / max(1, round(L / step)) for i in range(max(1, round(L / step)) + 1)]; n = len(U_) - 1; low = lambda d: HIGH + (EAVE - HIGH) * d / (depth + 0.35) - 0.09; K.group = "unlad_d"; s_ = 0.62
+    for i in range(n + 1):
+        u = min(max(U_[i], 0.12), L - 0.12); bx(F, "unlad_wall", u - 0.09, u + 0.09, -0.3, low(s_), -s_ - 0.09, -s_ + 0.09, "yY"); c = F.p(u, 0, -s_); col(K, c[0] - 0.12, c[0] + 0.12, y, y + 2.2, c[2] - 0.12, c[2] + 0.12)
+        beam(K, "unlad_wall", F.p(u, 3.12, -s_ + 0.05), F.p(u, 3.80, 0.02), 0.09, 0.09); beam(K, "hall_steel", F.p(u, low(0.05), -0.05), F.p(u, low(depth), -depth), 0.05, 0.06); beam(K, "hall_steel", F.p(u, 3.20, -s_), F.p(u, 3.20, -depth), 0.05, 0.05); q = np.linspace(s_ + 0.1, depth - 0.1, 7)
+        for k, (a, b) in enumerate(zip(q, q[1:])): beam(K, "hall_steel", F.p(u, 3.2 if k % 2 else low(a) - 0.02, -a), F.p(u, low(b) - 0.02 if k % 2 else 3.2, -b), 0.022, 0.022)
+    for d in np.linspace(0.5, depth - 0.3, 6): beam(K, "hall_steel", F.p(0, low(d) + 0.035, -d), F.p(L, low(d) + 0.035, -d), 0.05, 0.07)
+    for i in range(n):
+        u = (U_[i] + U_[i + 1]) / 2; d = depth * 0.42; a, b = F.p(u - 0.6, 2.55, -d), F.p(u + 0.6, 2.55, -d); beam(K, "unlad_white", a, b, 0.09, 0.05, True); beam(K, "utc_tube", (a[0], a[1] - 0.04, a[2]), (b[0], b[1] - 0.04, b[2]), 0.035, 0.03)
+        for t in (-0.45, 0.45): p = F.p(u + t, 0, -d); K.tube("iron_black", (p[0], y + 2.57, p[2]), (p[0], y + low(d), p[2]), 0.004, 3)
     K.group = "unlad"
 
 
@@ -494,9 +499,10 @@ def building(K, y):
     K.poly("unlad_wall", [(x1 + 0.09, e - 0.05, zw + 0.05), (sw[0] + 0.09, e - 0.05, sw[1] + 0.05), (x1 + 0.09, h, zw + 0.05)], (0.8, 0, 0.5))
     beam(K, "unlad_blue", (x1 + 0.12, e - 0.07, zw + 0.1), (sw[0] + 0.12, e - 0.07, sw[1] + 0.1), 0.06, 0.18); block(K, out, y, y + 3.4, 0.3); block(K, [(x1, zw), (XR, ZS)], y, y + 3.4, 0.3)
     # court fronts
-    court_side(K, "X", (x1, zw), zw - zn, y); court_side(K, "Z", (x1, zn), e0 - x1, y); court_side(K, "x", (e0, zn), ze - zn, y)
+    open_wing(K, "X", (x1, zw), zw - zn, x1 - x0, y); open_wing(K, "Z", (x1, zn), e0 - x1, zn - z0, y, posts=[0.0] + [x - x1 for x in (-101.69, -98.93, -96.03)] + [e0 - x1]); open_wing(K, "x", (e0, zn), ze - zn, e1 - e0, y, posts=[z - zn for z in (117.5, 119.42, 122.85, 124.86, 129.75, 132.35, 135.75, 138.7, 141.6, 144.5, 147.2, ze)]); g = 0.05
+    for q in ([(x0 - 0.35, e, z0 - 0.35), (x0 - 0.35, e, 159.3), (x1, h, zw), (x1, h, zn)], [(e1 + 0.35, e, z0 - 0.35), (x0 - 0.35, e, z0 - 0.35), (x1, h, zn), (e0, h, zn)], [(e1 + 0.35, e, se[1] + 0.1), (e1 + 0.35, e, z0 - 0.35), (e0, h, zn), (e0, h, ze)], [(x0 - 0.35, e, 159.3), (sw[0], e + 0.05, sw[1]), (x1, h, zw)]): K.poly("hall_under", [(a, b - g, c) for a, b, c in q], (0, -1, 0))
+    wall(K, "unlad_wall", [(x0, 160.15), (-106.1, 160.15)], y, h - 0.4, 0.14); block(K, [(x0, 160.15), (-106.1, 160.15)], y, y + 3, 0.2)
     fascia(K, [(e0 - 0.02, ze), (e0 - 0.02, zn + 0.02), (x1 + 0.02, zn + 0.02), (x1 + 0.02, zw)][::-1], h - 0.44, 0.44)
-    block(K, [(x1, zw), (x1, zn), (e0, zn), (e0, ze)], y, y + 3.5, 0.16)
     link(K, y); front(K, y)
 
 
@@ -698,8 +704,8 @@ def tent(K, x0, x1, z0, z1, y, eave=2.35, peak=1.15, long=None, mat="tent_top", 
 
 def tents(K, D, y):
     # court: two rows of peaked tents with a long one on the west side, a wide low one at the way in
-    for a, b in ((120.3, 124.0), (124.0, 127.7), (127.7, 131.3), (131.3, 135.0), (135.0, 138.6), (138.6, 142.3)): tent(K, -98.75, -95.25, a, b, y, 2.45, 1.0)
-    tent(K, -102.75, -98.95, 120.2, 123.8, y, 2.45, 1.0); tent(K, -103.55, -98.95, 123.9, 138.3, y, 2.55, 0.75, long="z"); tent(K, -102.75, -98.95, 138.5, 142.3, y, 2.45, 1.0)
+    for a, b in ((120.3, 124.0), (124.0, 127.7), (127.7, 131.3), (131.3, 135.0), (135.0, 138.6), (138.6, 142.3)): tent(K, -98.75, -95.25, a, b, y, 2.85, 1.0, legs=())
+    tent(K, -102.75, -98.95, 120.2, 123.8, y, 2.85, 1.0, legs=()); tent(K, -103.55, -98.95, 123.9, 138.3, y, 2.95, 0.75, long="z", legs=()); tent(K, -102.75, -98.95, 138.5, 142.3, y, 2.85, 1.0, legs=())
     tent(K, -103.45, -95.1, 144.3, 148.7, y, 2.7, 0.55, long="x", mat="tent_peach"); K.poly("tent_top", [(-102.8, y + 2.9, 117.95), (-99.7, y + 2.9, 117.95), (-99.7, y + 2.75, 119.3), (-102.8, y + 2.75, 119.3)], (0, 1, 0))
     for x, z, a, b, h, k in ((-98.5, 152.15, 2.2, 2.43, 2.45, 1.2), (-99.95, 156.05, 1.48, 1.40, 2.3, 0.8)):
         with K.transform(turned(x, z, 26)): tent(K, -a, a, -b, b, y, h, k)
@@ -944,15 +950,9 @@ def ring_wheel(K, x, y, z, r, n=14):
 
 
 def court(K, D, y, rng):
-    """Furniture of the court. An estimate: only the tents are known, from above. It has the same stalls, tables, lamps and cables as the front yard in g1.jpg, and nothing else."""
-    for z, p in ((122.15, 1), (125.85, 0), (133.15, 0), (136.80, 1)): stall(K, -97.0, z, 90, y, rng, 1.5, poster=bool(p))
-    for x, z, d in ((-101.1, 122.0, 90), (-101.3, 127.2, 88), (-101.3, 131.2, 92), (-101.3, 135.2, 90), (-101.1, 140.4, 90), (-101.3, 146.4, 4), (-97.6, 146.6, -3)): table(K, D, x, z, d, y, rng)
-    for a, b, h in (((-103.4, 131.0), (-98.9, 124.1), 2.45), ((-98.8, 138.5), (-95.4, 131.5), 2.38), ((-95.4, 127.6), (-103.4, 131.0), 2.42)):
-        q = [(a[0] + (b[0] - a[0]) * t, y + h - 0.7 * t * (1 - t), a[1] + (b[1] - a[1]) * t) for t in np.linspace(0, 1, 7)]; [K.tube("iron_black", u, v, 0.006, 3) for u, v in zip(q, q[1:])]
+    """Lamp strings of the front yard. The stalls and tables of the court are in b_unlad_in.hall."""
     K.group = "unlad_d"
-    for a, b, h in (((-103.4, 124.2), (-98.9, 130.6), 2.35), ((-98.9, 130.6), (-103.4, 137.9), 2.35), ((-98.7, 120.6), (-95.4, 127.5), 2.3), ((-95.4, 127.5), (-98.7, 134.8), 2.3),
-            ((-98.7, 134.8), (-95.4, 142.0), 2.3), ((-132.3, 169.2), (-124.0, 173.9), 2.4), ((-124.0, 173.9), (-115.5, 169.2), 2.4), ((-123.4, 174.8), (-117.6, 176.4), 2.3)):
-        strand(K, a, b, y + h)
+    for a, b, h in (((-132.3, 169.2), (-124.0, 173.9), 2.4), ((-124.0, 173.9), (-115.5, 169.2), 2.4), ((-123.4, 174.8), (-117.6, 176.4), 2.3)): strand(K, a, b, y + h)
 
 
 def strand(K, a, b, h, sag=0.28, n=11):
