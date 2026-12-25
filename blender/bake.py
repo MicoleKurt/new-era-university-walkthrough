@@ -100,7 +100,10 @@ def plain_material(name, color, alpha=1.0):
 
 def glowing(name, spec):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); e = nt.nodes.new("ShaderNodeEmission")
-    e.inputs[0].default_value = look.lin(spec["color"]); e.inputs[1].default_value = spec.get("power", 1.0); o = nt.nodes.new("ShaderNodeOutputMaterial"); nt.links.new(e.outputs[0], o.inputs[0])
+    e.inputs[0].default_value = look.lin(spec["color"]); e.inputs[1].default_value = spec.get("power", 1.0); o = nt.nodes.new("ShaderNodeOutputMaterial")
+    # By day a lamp shows the light that falls on its glass, so it needs a surface as well.
+    d = nt.nodes.new("ShaderNodeBsdfDiffuse"); d.inputs[0].default_value = look.lin(spec["color"]); both = nt.nodes.new("ShaderNodeAddShader")
+    nt.links.new(d.outputs[0], both.inputs[0]); nt.links.new(e.outputs[0], both.inputs[1]); nt.links.new(both.outputs[0], o.inputs[0])
     return m
 
 
@@ -141,7 +144,7 @@ def trace(target, samples, direct=False, indirect=False, color=False):
 PLAIN = ("image", "light", "glass", "mirror", "clear", "fabric")       # families without wear
 
 
-def wear(j, img, samples, read):
+def wear(j, img, samples, read, above=False):
     """Brightness of the full, weathered material relative to its plain colour. `j` carries the stand-ins from traced()."""
     flat = {}
     for slot in j.material_slots:
@@ -151,8 +154,12 @@ def wear(j, img, samples, read):
             slot.material = look.cycles(name); slot.material.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0
             flat[slot.slot_index] = float(np.dot(look.lin(spec["color"])[:3], (0.2126, 0.7152, 0.0722)))
         t = slot.material.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; slot.material.node_tree.nodes.active = t
-    trace("IMAGE_TEXTURES", samples, color=True)
-    return read() @ np.array([0.2126, 0.7152, 0.0722], np.float32), flat
+    trace("IMAGE_TEXTURES", samples, color=True); grey = np.array([0.2126, 0.7152, 0.0722], np.float32); full = read() @ grey
+    if not above: return full, flat
+    # A narrow road marking shares its texels with the road. The plain colours are traced with the same rays, so that both agree at its edge.
+    for slot in j.material_slots:
+        slot.material = plain_material("w_plain", (flat[slot.slot_index],) * 3); t = slot.material.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; slot.material.node_tree.nodes.active = t
+    trace("IMAGE_TEXTURES", samples, color=True); return full, read() @ grey
 
 
 def smooth(a, rects, rounds):
@@ -192,14 +199,6 @@ def fill_hidden(light, seen, rects):
                 for c in range(3): L[..., c][k] = gaussian_filter(L0[..., c], sigma, mode="nearest")[k] / share[k]
                 s[k] = gaussian_filter(s0, sigma, mode="nearest")[k] / share[k]; todo &= ~k
             if not todo.any(): break
-
-
-def paint(j, slots, flat, side):
-    """Plain colour of every texel of a map seen from above."""
-    im = Image.new("F", (side, side), 0.5); d = ImageDraw.Draw(im); me = j.data; uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers["Light"].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2) * side
-    s = np.empty(len(me.polygons), np.int32); n = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("loop_start", s); me.polygons.foreach_get("loop_total", n)
-    for a, k, i in zip(s, n, slots): d.polygon([tuple(p) for p in uv[a : a + k]], fill=flat[int(i)], outline=flat[int(i)])
-    return np.asarray(im, np.float32)
 
 
 encode = lambda light: np.sqrt(np.clip(light / SCALE, 0, 1))
@@ -308,10 +307,10 @@ class Baker:
             for o in group:
                 for c in corners(o.data)[4] @ toward: (x, y), (w, h) = rects[0][k], rects[1][k]; facing[y : y + h, x : x + w] = c; k += 1
         seen = np.where(facing > 0.04, np.clip(direct / np.maximum(facing * power / math.pi, 1e-4), 0, 1), 0)
-        if not above: fill_hidden(light, seen, rects)
+        fill_hidden(light, seen, ([(0, 0)], [(side, side)]) if above else rects)
         light = smooth(light, rects, 2 if above else 3); seen = smooth(seen, rects, 1)
-        t = time.time(); tone, flat = wear(j, img, self.spp(16), read); base = np.full((side, side), 0.5, np.float32); slots = np.empty(len(j.data.polygons), np.int32); j.data.polygons.foreach_get("material_index", slots)
-        if above: base = paint(j, slots, flat, side)
+        t = time.time(); tone, flat = wear(j, img, self.spp(16), read, above); base = np.full((side, side), 0.5, np.float32); slots = np.empty(len(j.data.polygons), np.int32); j.data.polygons.foreach_get("material_index", slots)
+        if above: base = np.maximum(flat, 1e-3)
         else:
             for i, ((x, y), (w, h)) in zip(slots, zip(*rects)): base[y : y + h, x : x + w] = flat[int(i)]
         tone = np.where(tone > 1e-4, np.clip(tone / base, 0.06, 1.98), 1.0); print(f"  wear in {time.time() - t:.0f} s, mean {tone.mean():.2f}", flush=True)
