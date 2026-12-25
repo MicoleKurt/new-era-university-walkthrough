@@ -120,12 +120,16 @@ const LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin
   // The lamps of a room are in its traced light already. Its real-time lamps are there for the people.
   .replace(POINT_LIGHT, `${POINT_LIGHT}\n#ifdef BAKE_FIXED\ndirectLight.color *= uBakeSky;\n#endif`);
 const IRRADIANCE = 'irradiance += getIBLIrradiance( geometryNormal );';
+// The clear coat of a car mirrors as much sky as the place sees, like all other surfaces. Else cars beside a wall look half blue.
+const COAT = 'clearcoatRadiance += getIBLRadiance( geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness );';
+const coatIn = (share: string): string => `clearcoatRadiance += getIBLRadiance( geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness ) * clamp( ${share}, 0.0, 1.0 );`;
 const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
   // Traced light replaces the sky's even glow. Reflections fade in the same places.
   fixed: ShaderChunk.lights_fragment_maps
     .replace('irradiance += lightMapIrradiance;', '')
     .replace(IRRADIANCE, 'irradiance += bakeLight.rgb * uBakeTint * PI;')
-    .replace('radiance += iblRadiance;', 'radiance += mix( bakeLight.rgb * 0.2, iblRadiance * clamp( dot( bakeLight.rgb, vec3( 0.6 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) + 0.12, 0.0, 1.0 ), uBakeSky );'),
+    .replace('radiance += iblRadiance;', 'radiance += mix( bakeLight.rgb * 0.2, iblRadiance * clamp( dot( bakeLight.rgb, vec3( 0.6 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) + 0.12, 0.0, 1.0 ), uBakeSky );')
+    .replace(COAT, coatIn('dot( bakeLight.rgb, vec3( 0.6 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) + 0.12')),
   // Things that move or stand in a crowd keep the direction of the sky's light and take only its strength from the ground.
   moving: ShaderChunk.lights_fragment_maps.replace(
     IRRADIANCE,
@@ -138,7 +142,10 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
     float bakeSide = 1.0 - max( inverseTransformDirection( geometryNormal, viewMatrix ).y, 0.0 );
     bakeShare *= mix( 1.0, bakeUpright / bakeFloor, uBakePerson * bakeSide );
     irradiance += getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) );`,
-).replace('radiance += iblRadiance;', '// Under a roof there is no sky to mirror, or dark cars turn pale there.\n    radiance += iblRadiance * clamp( bakeFloor * 1.2 + 0.1, 0.0, 1.0 );'),
+)
+    // Under a roof there is no sky to mirror, or dark cars turn pale there.
+    .replace('radiance += iblRadiance;', 'radiance += iblRadiance * clamp( bakeFloor * 1.2 + 0.1, 0.0, 1.0 );')
+    .replace(COAT, coatIn('bakeFloor * 1.2 + 0.1')),
 };
 
 function patch(material: Material, mode: Mode, extra: Record<string, { value: unknown }>): void {
