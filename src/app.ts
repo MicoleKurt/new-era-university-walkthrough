@@ -72,6 +72,8 @@ export class App {
   private readonly sound: Soundscape;
   private soundOn = load('sound', true, isBoolean);
   private volume = load('volume', 0.6, isVolume);
+  private musicOn = load('music', true, isBoolean);
+  private musicVolume = load('music-volume', 0.4, isVolume);
   /** Parts of the campus are still on their way. */
   private arriving = false;
   private readonly auto: AutoQuality;
@@ -120,6 +122,7 @@ export class App {
     this.scene.add(this.events.root);
     this.sound = new Soundscape(assets.base, data);
     this.sound.setVolume(this.soundOn ? this.volume : 0);
+    this.sound.setMusic(this.musicOn ? this.musicVolume : 0);
     this.characterId = load('character', 'student_f', isOneOf('student_f', 'student_m'));
     this.stage = new CharacterStage(assets.characters, this.spawn, data.spawn.yaw, this.campus.collision, this.characterId);
     this.scene.add(this.stage.root);
@@ -837,7 +840,7 @@ export class App {
 
   private syncSettings(): void {
     this.ui.settings.set(
-      { time: this.environment.time, quality: this.quality, alwaysRun: this.input.runToggle, pointerLock: this.input.pointerLock, sound: this.soundOn, volume: this.volume },
+      { time: this.environment.time, quality: this.quality, alwaysRun: this.input.runToggle, pointerLock: this.input.pointerLock, sound: this.soundOn, volume: this.volume, music: this.musicOn, musicVolume: this.musicVolume },
       this.tuning.level,
     );
   }
@@ -866,6 +869,16 @@ export class App {
         this.volume = volume;
         save('volume', volume);
         if (this.soundOn) this.sound.setVolume(volume);
+      },
+      onMusic: (on) => {
+        this.musicOn = on;
+        save('music', on);
+        this.sound.setMusic(on ? this.musicVolume : 0);
+      },
+      onMusicVolume: (volume) => {
+        this.musicVolume = volume;
+        save('music-volume', volume);
+        if (this.musicOn) this.sound.setMusic(volume);
       },
       onAlwaysRun: (on) => this.setAlwaysRun(on),
       onRunToggle: () => this.setAlwaysRun(!this.input.runToggle),

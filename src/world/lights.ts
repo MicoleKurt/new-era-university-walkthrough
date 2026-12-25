@@ -92,11 +92,11 @@ export class LightPool {
 
 export type LightSource = Source;
 
-/** The `count` sources nearest to `p`, without sorting the whole list. */
+/** The `count` sources that matter most at `p`: near ones, with the reach of each taken into account. Does not sort the whole list. */
 function nearest(sources: Source[], p: Vector3, count: number): Source[] {
   const best: { source: Source; d: number }[] = [];
   for (const source of sources) {
-    const d = source.position.distanceToSquared(p);
+    const d = source.position.distanceToSquared(p) / source.distance ** 2;
     if (best.length === count && d >= best[count - 1].d) continue;
     let i = best.length;
     while (i > 0 && best[i - 1].d > d) i--;

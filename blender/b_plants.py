@@ -667,7 +667,9 @@ SOLID = {"ball_green": 0.42, "dome_green": 0.30, "dome_pale": 0.12, "palm_triang
 def build(K, D):
     import parts
     from shapely.geometry import Point, Polygon, box
-    P, S = plan(), Site(); blocks = _walls(True); rng = np.random.default_rng(1975); lost = []; gone = np.array(P.get("gone") or [[1e6, 1e6]]); free = lambda x, z: S.free.contains(Point(x, z)) or ((gone - (x, z)) ** 2).sum(1).min() < 0.09      # `gone`: spots found to run into walls
+    P, S = plan(), Site(); blocks = _walls(True); rng = np.random.default_rng(1975); lost = []; gone = np.array(P.get("gone") or [[1e6, 1e6]]); import traffic; from shapely import LineString, prepare, union_all
+    lanes = union_all([LineString(r["p"]).buffer(1.7) for r in traffic.routes().values()]); prepare(lanes)          # a car is 0.9 m wide to each side of its line
+    free = lambda x, z: S.free.contains(Point(x, z)) or lanes.contains(Point(x, z)) or ((gone - (x, z)) ** 2).sum(1).min() < 0.09      # `gone`: spots found to run into walls
     try: from b_ground import level
     except ImportError: from site_plan import ground as level
     turn = lambda: rng.uniform(-math.pi, math.pi)

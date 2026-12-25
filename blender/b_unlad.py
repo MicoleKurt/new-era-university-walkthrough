@@ -25,7 +25,7 @@ F_BLACK = "/usr/share/fonts/opentype/inter/Inter-Black.otf"
 U = P.BUILDINGS["unlad"]
 
 for n, f, c, o in (
-    ("unlad_roof", "seam", "#b9c0dc", dict(pitch=0.5, dirt=0.45)), ("unlad_wall", "stucco", "#ede5d2", dict(dirt=0.35, streak=0.22)), ("unlad_grey", "smooth", "#8f8a86", {}), ("unlad_blue", "metal", "#2f6c9c", dict(dirt=0.5, streak=0.6)),
+    ("unlad_roof", "seam", "#b9c0dc", dict(pitch=0.5, dirt=0.45)), ("unlad_wall", "stucco", "#ede5d2", dict(dirt=0.25, streak=0.18)), ("unlad_grey", "smooth", "#8f8a86", {}), ("unlad_blue", "metal", "#2f6c9c", dict(dirt=0.5, streak=0.6)),
     ("unlad_sign", "metal", "#2b429b", dict(dirt=0.25, streak=0.35)), ("unlad_white", "plastic", "#f3f3f0", dict(dirt=0.2)), ("unlad_soffit", "smooth", "#cfccc4", dict(dirt=0.35)),
     ("unlad_glass", "glass", "#121a1c", {}), ("unlad_frost", "plastic", "#9ca39f", {}),
     ("unlad_floor", "tile", "#c9c4ba", {}), ("unlad_kerb", "concrete", "#b5b1a8", {}), ("unlad_shutter", "shutter", "#b9bcbb", {}), ("unlad_box", "metal", "#6f757a", {}), ("unlad_back", "metal", "#9aa0a6", dict(rust=0.15)),

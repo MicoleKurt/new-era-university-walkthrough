@@ -72,7 +72,7 @@ Light is the radiance of a white wall, stored as the square root of light / `sca
   "map": {"bounds":[minX,minZ,maxX,maxZ],"areas":[{"kind":"lawn"|"road"|"walk"|"lot","polygon","holes"}],"buildings":[{"name","polygon"}],"paths":[...]},
   "light": {"maps":{"group":"file"},"bounds":[minX,minZ,maxX,maxZ],"scale","indoor":["group"]},
   "traffic": {"model","kinds":{"sedan":{"size":[length,width,height,front axle,rear axle,half track,wheel radius],"share","pull","pace","paint":[["#a9adb0",metallic,weight]]}},
-              "routes":[{"id","points":[[x,y,z,metres per second],...],"every":seconds,"beside":"id","line":-1|1,"who":["sedan"],
+              "routes":[{"id","points":[[x,y,z,metres per second[,rise towards the left, metres per metre]],...],"every":seconds,"beside":"id","line":-1|1,"who":["sedan"],
                          "stops":[{"at":metres,"share","wait":[seconds,seconds],"who","aside":metres}],"give":[{"at":metres,"to":"id","span":[metres,metres],"way":metres}]}]},
   "detail": {"group": metres}, "later": [{"model","maps":["group"]}], "film": "film/campus.mp4" }
 ```

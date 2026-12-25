@@ -29,7 +29,7 @@ import shot
 
 ROOT = shot.ROOT
 # light maps and their size in pixels; every module has one, the gym has its own because its light does not follow the day
-MAPS = dict(main=4096, integrated=4096, professional=2048, management=2048, library=3072, lokal=2048, sports=3072, gym=2048, gate=2048, unlad=3072)
+MAPS = dict(main=4096, integrated=4096, professional=2048, management=3072, library=3072, lokal=2048, sports=3072, gym=2048, gate=2048, unlad=3072, entrance_in=2048)
 HOST = dict(ground="gate", field="sports")      # walls, fences and the rotunda of the ground module share the gate's light map, the stage that of the sports buildings
 TILE = 64.0            # metres; parts are cut into tiles so that the browser can skip what is out of view
 DETAIL = 130.0         # fine parts disappear beyond this distance
@@ -199,7 +199,7 @@ def main():
     for o in seen:          # panes stay when the small parts of a building are left out in the distance, or its windows would be holes
         g, *tile = o["group"].split("@")
         if g.endswith("_d") and look.SPEC.get(o["surface"], {}).get("family") in ("glass", "mirror"): o["group"] = "@".join([g[:-2] + "_pane", *tile]); K.owner.setdefault(g[:-2] + "_pane", K.owner[g])
-    data["detail"] = {g: 45.0 if g in ("unlad_in_d", "library_in_d", "management_in_d", "rec_in_d") else DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
+    data["detail"] = {g: 45.0 if g in ("unlad_in_d", "library_in_d", "management_in_d", "rec_in_d", "entrance_in_d") else DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
     solid = [o for o in objs if o["group"] == "COL"]; t = time.time(); seen = merge(seen); print("merged in", round(time.time() - t), "s into", len(seen), "meshes", flush=True); data["later"] = []
     for o in seen + solid: recentre(o)
     export(solid, "collision", exact=True); data["models"].append(dict(url="models/collision.glb", position=[0, 0, 0], yaw=0))

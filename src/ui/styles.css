@@ -735,6 +735,9 @@ kbd {
   flex-wrap: wrap;
   gap: 4px 28px;
 }
+.sound-field .check {
+  min-width: 100px;
+}
 .volume {
   flex: 1 1 200px;
   display: flex;

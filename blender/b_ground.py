@@ -41,9 +41,9 @@ for _n, _f, _c, _o in (
     ("g_grime", "concrete", "#6a6456", OLD), ("g_moss", "soil", "#6a6a4a", dict(m=1.4)), ("g_oil", "concrete", "#625d54", OLD), ("g_oil_b", "concrete", "#7a756c", OLD), ("g_joint", "plain", "#5b564c", {}), ("g_tar", "asphalt", "#5a5750", dict(TAR, dirt=0.2)), ("g_crack", "plain", "#24211d", {}),
     ("g_white", "paint", "#d9d6cc", dict(wear=0.6)), ("g_white_old", "paint", "#c4c1b7", dict(wear=0.9)), ("g_yellow", "paint", "#dfa32a", dict(wear=0.5)), ("g_yellow_old", "paint", "#c9a257", dict(wear=0.9)),
     ("g_grass", "lawn", "#6d7a3c", {}), ("g_field", "lawn", "#6c7d3a", dict(m=2.6, keep=0.25, var=0.7)), ("g_field_dry", "lawn", "#8f8454", dict(m=2.6)), ("g_grass_worn", "lawn", "#83824a", {}), ("g_wild", "wildgrass", "#6f7a45", {}), ("g_soil", "soil", "#7d6a50", {}), ("g_soil_dark", "soil", "#5d4c3a", {}), ("g_verge", "wildgrass", "#827a60", {}), ("g_dust", "soil", "#8f7f66", {}),
-    ("g_wall_cream", "stucco", "#dfcdb6", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_cap_cream", "stucco", "#e6d8c4", dict(dirt=0.5, streak=0.5)), ("g_red", "stucco", "#79342a", dict(dirt=0.35, streak=0.35, base=LOW)), ("g_step", "castcrete", "#8f7b70", dict(dirt=0.7, streak=0.4, base=LOW)), ("g_nose", "castcrete", "#b3a294", dict(dirt=0.5)),
+    ("g_wall_cream", "stucco", "#dcc4a9", dict(dirt=0.28, streak=0.22, base=LOW)), ("g_cap_cream", "stucco", "#e2cdb6", dict(dirt=0.28, streak=0.22)), ("g_red", "stucco", "#a24a34", dict(dirt=0.15, streak=0.12, base=LOW)), ("g_step", "castcrete", "#98928e", dict(dirt=0.45, streak=0.25, base=LOW)), ("g_nose", "castcrete", "#b3a294", dict(dirt=0.5)),
     ("g_tile_cream", "castcrete", "#cfc4ae", dict(dirt=0.7, streak=0.6, base=LOW)), ("g_block", "concrete", "#8f8b82", dict(dirt=0.9, streak=0.9, base=LOW)), ("g_steel", "steel", "#a3a5a4", {}), ("g_white_steel", "metal", "#e4e3de", {}), ("g_wire", "metal", "#7d8181", dict(dirt=0)), ("g_iron", "metal", "#26272a", {}),
-    ("g_lamp", "light", "#ffd9a0", dict(power=3.0)), ("g_door", "wood", "#4a3327", {}), ("g_brown", "stucco", "#c9a184", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_block_cap", "concrete", "#9c978c", dict(dirt=0.8)), ("g_pink", "stucco", "#c9a294", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_pinkbar", "metal", "#c9aa9e", {}),
+    ("g_lamp", "light", "#ffd9a0", dict(power=3.0)), ("g_door", "wood", "#4a3327", {}), ("g_brown", "stucco", "#c9a184", dict(dirt=0.30, streak=0.25, base=LOW)), ("g_block_cap", "concrete", "#9c978c", dict(dirt=0.8)), ("g_pink", "stucco", "#c9a294", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_pinkbar", "metal", "#c9aa9e", {}),
     ("g_util", "smooth", "#e2e2de", dict(dirt=0.45, streak=0.65, base=LOW)), ("g_pipe_white", "metal", "#dcddda", dict(dirt=0.35)), ("g_cap_white", "smooth", "#dedfda", dict(dirt=0.5, streak=0.3)), ("g_louvre", "shutter", "#8f959b", dict(dirt=0.4)), ("g_louvre_bar", "metal", "#83898f", dict(dirt=0.3)), ("g_rust", "metal", "#8a4f30", dict(dirt=0.6, rust=0.5)), ("g_wall_sand", "stucco", "#b9a78f", dict(dirt=0.7, streak=0.7, base=LOW)),
     ("g_sheet_white", "seam", "#dcdfdd", dict(pitch=0.25, dirt=0.6)), ("g_sheet_grey", "seam", "#8d959b", dict(pitch=0.25, dirt=0.7)), ("g_sheet_sand", "seam", "#b5ada0", dict(pitch=0.25, dirt=0.8)), ("g_sheet_brown", "seam", "#7f786f", dict(pitch=0.25, dirt=0.8)), ("g_sheet_blue", "seam", "#4c62a0", dict(pitch=0.25, dirt=0.5)), ("g_sheet_green", "seam", "#5f8f80", dict(pitch=0.25, dirt=0.7)), ("g_sheet_mauve", "seam", "#8a8590", dict(pitch=0.25, dirt=0.6)),
     # tones of single places, measured in the aerial view against the drive: median, tan walk of the avenue, embankment road, staff car park, yards, bare lot
@@ -606,27 +606,29 @@ def embankment(K):
         K.poly("g_walk_old", [(i0, d0, z0 + 0.24), (i1, d0, z0 + 0.24), (i1, d0, z1 - 0.24), (i0, d0, z1 - 0.24)], (0, 1, 0)); K.cyl("g_walk", ((a + b) / 2, 22.6), 0.42, d0, d0 + 0.44, 16, 0.30)
         K.box("g_cap_cream", a + 0.02, b - 0.02, t, c0, z0 - 0.012, z0, "yYZ"); K.box("g_red", a + 0.28, b - 0.28, t + 0.17, c0 - 0.16, z0 - 0.02, z0 - 0.012, "yYZxX"); col(K, a, b, f - 0.2, y1, z0, z1)
     w, y1, z0, z1 = BOXW, 1.0, 21.1, 24.3; c0 = y1 - 0.30; o, sp, ar = 2.12, 0.30, 0.42                                      # cream box between the flights, open to the rotunda
-    # inside, measured in 2019_front_1946.jpg: back wall 2.9 m behind the front, door x 1.06..1.75 with its top at -0.31 (also in bar2025.jpg), short sloping rails, floor lower than the sill (three steps are an estimate)
-    zi, fl, d0, d1, dt = 21.42, f - 0.44, 1.02, 1.80, -0.31
+    # inside: open at the back over its whole width since the client's word of December 2026 and bar2025.jpg, where students queue into it. 2019_front_1946.jpg still shows a wall with a door there, and short sloping rails.
+    # Four steps down to the floor of the way under the upper road (b_main.underpass) are an estimate that gives 2.3 m of head room there
+    zi, fl, ns, tr, lid = 21.42, f - 0.64, 4, 0.36, -0.25
     arch = [(o * math.cos(u) if 0 < u < math.pi else math.copysign(o, math.cos(u)), sp + (ar - sp) * math.sin(u)) for u in np.linspace(0, math.pi, 13)]
     K.box("g_cap_cream", -w - 0.03, w + 0.03, c0, y1, z0 - 0.03, z1 + 0.03, "y")
     for p, q in zip(arch, arch[1:]): K.poly("g_wall_cream", [(p[0], p[1], z1), (q[0], q[1], z1), (q[0], c0, z1), (p[0], c0, z1)], (0, 0, 1)); K.poly("g_wall_cream", [(p[0], p[1], z1), (q[0], q[1], z1), (q[0], q[1], z1 - 0.3), (p[0], p[1], z1 - 0.3)], (0, -1, 0))
     for s in (-1, 1):
-        x0, x1 = sorted((o * s, w * s)); K.poly("g_wall_cream", [(x0, f, z1), (x1, f, z1), (x1, c0, z1), (x0, c0, z1)], (0, 0, 1)); K.poly("g_brown", [(o * s, f - 0.46, z1), (o * s, f - 0.46, zi), (o * s, ar, zi), (o * s, ar, z1 - 0.3), (o * s, sp, z1)], (-s, 0, 0))
+        x0, x1 = sorted((o * s, w * s)); K.poly("g_wall_cream", [(x0, f, z1), (x1, f, z1), (x1, c0, z1), (x0, c0, z1)], (0, 0, 1)); K.poly("g_wall_cream", [(o * s, fl - 0.02, z1), (o * s, fl - 0.02, zi), (o * s, ar, zi), (o * s, ar, z1 - 0.3), (o * s, sp, z1)], (-s, 0, 0))
         # side towards the flight: red between a cream post in front and cream above
         K.poly("g_red", [(w * s, f, z1 - 0.34), (w * s, f + rise * 1.2, z1 - 0.34), (w * s, c0, z1 - 0.34), (w * s, c0, zt - 0.4), (w * s, t, zt - 0.4)], (s, 0, 0)); K.poly("g_wall_cream", [(w * s, f, z1), (w * s, f, z1 - 0.34), (w * s, c0, z1 - 0.34), (w * s, c0, z1)], (s, 0, 0)); K.poly("g_wall_cream", [(w * s, t, z0), (w * s, t, zt - 0.4), (w * s, c0, zt - 0.4), (w * s, c0, z0)], (s, 0, 0))
-    for a, b, lo in ((-o, d0, fl), (d0, d1, dt), (d1, o, fl)): K.poly("g_brown", [(a, lo, zi), (b, lo, zi), (b, ar, zi), (a, ar, zi)], (0, 0, 1))
+    K.poly("g_wall_cream", [(-o, lid, zi), (o, lid, zi), (o, ar, zi), (-o, ar, zi)], (0, 0, 1))
     K.poly("g_wall_cream", [(-o, ar, zi), (o, ar, zi), (o, ar, z1 - 0.3), (-o, ar, z1 - 0.3)], (0, -1, 0)); K.poly("g_walk_old", [(-w, f, z1 - 0.12), (w, f, z1 - 0.12), (w, f, zf), (-w, f, zf)], (0, 1, 0))
-    for i in range(3):
-        y, z = f - i * (f - fl) / 3, z1 - 0.12 - 0.30 * i; b = z - 0.30 if i < 2 else zi; e = y - (f - fl) / 3; K.poly("g_step", [(-o, e, z), (o, e, z), (o, y, z), (-o, y, z)], (0, 0, -1)); K.poly("g_step" if i < 2 else "g_walk_old", [(-o, e, b), (o, e, b), (o, e, z), (-o, e, z)], (0, 1, 0))
-    for a, b in ((d0 - 0.05, d0), (d1, d1 + 0.05)): K.box("g_door", a, b, fl, dt + 0.05, zi, zi + 0.03, "yz")
-    K.box("g_door", d0, d1, dt, dt + 0.05, zi, zi + 0.03, "xXz")
+    for i in range(ns):
+        y, z = f - i * (f - fl) / ns, z1 - 0.12 - tr * i; b = z - tr if i < ns - 1 else zi; e = y - (f - fl) / ns; K.poly("g_step", [(-o, e, z), (o, e, z), (o, y, z), (-o, y, z)], (0, 0, -1)); K.poly("g_step" if i < ns - 1 else "g_walk_old", [(-o, e, b), (o, e, b), (o, e, z), (-o, e, z)], (0, 1, 0))
+        K.box("g_nose", -o, o, y - 0.03, y + 0.002, z - 0.018, z + 0.05, "yxXZ")
     for s in (-1, 1):
         K.poly("g_cap_cream", [(w * s, f, z1), (w * s, f, zf + 0.02), (w * s, f + 0.17, zf + 0.02), (w * s, f + 0.24, z1)], (-s, 0, 0))                    # back of the stair string beside the post
-        r = s * (o - 0.07); A, C = (r, -1.02, z1 - 0.38), (r, -1.42, z1 - 1.16); E = [(r, A[1], A[2] + 0.14), A, C, (r, C[1], C[2] - 0.14)]; [K.tube("g_dark" if "g_dark" in look.SPEC else "g_door", p, q, 0.022, 7) for p, q in zip(E, E[1:])]
+        r = s * (o - 0.07); A, C = (r, f + 0.90, z1 - 0.14), (r, fl + 0.90, z1 - 1.24); E = [(r, A[1], A[2] + 0.14), A, C, (r, C[1], C[2] - 0.14)]; [K.tube("g_dark" if "g_dark" in look.SPEC else "g_door", p, q, 0.022, 7) for p, q in zip(E, E[1:])]
         for p in (A, C): K.tube("g_door", p, (s * o, p[1] - 0.05, p[2]), 0.011, 5)
-    K.poly("g_wall_cream", [(-w, t, z0), (w, t, z0), (w, c0, z0), (-w, c0, z0)], (0, 0, -1)); K.poly("g_red", [(-w + 0.35, t + 0.12, z0 - 0.01), (w - 0.35, t + 0.12, z0 - 0.01), (w - 0.35, c0 - 0.10, z0 - 0.01), (-w + 0.35, c0 - 0.10, z0 - 0.01)], (0, 0, -1)); [col(K, *v) for v in ((-w, -o, f - 0.7, y1, z0, z1), (o, w, f - 0.7, y1, z0, z1), (-o, d0, f - 0.7, y1, z0, zi), (d1, o, f - 0.7, y1, z0, zi), (d0, d1, 0.02, y1, z0, zi))]
-    g, K.group = K.group, "COL"; K.poly("none", [(-o, f, z1 - 0.1), (o, f, z1 - 0.1), (o, f, zf + 0.1), (-o, f, zf + 0.1)], (0, 1, 0)); K.poly("none", [(-o, fl, z1 - 1.0), (o, fl, z1 - 1.0), (o, f, z1 - 0.1), (-o, f, z1 - 0.1)], (0, 1, 0)); K.poly("none", [(-o, fl, zi - 0.1), (o, fl, zi - 0.1), (o, fl, z1 - 1.0), (-o, fl, z1 - 1.0)], (0, 1, 0)); K.group = g
+    K.poly("g_wall_cream", [(-w, t, z0), (w, t, z0), (w, c0, z0), (-w, c0, z0)], (0, 0, -1)); K.poly("g_red", [(-w + 0.35, t + 0.12, z0 - 0.01), (w - 0.35, t + 0.12, z0 - 0.01), (w - 0.35, c0 - 0.10, z0 - 0.01), (-w + 0.35, c0 - 0.10, z0 - 0.01)], (0, 0, -1)); [col(K, *v) for v in ((-w, -o, f - 0.9, y1, z0, z1), (o, w, f - 0.9, y1, z0, z1), (-o, o, lid + 0.02, y1, z0, zi))]
+    g, K.group = K.group, "COL"; za, zb = z1 - 0.02, z1 - 0.24 - tr * (ns - 1)
+    for (ya, p), (yb, q) in (((f, zf + 0.1), (f, za)), ((f, za), (fl, zb)), ((fl, zb), (fl, zi - 0.1))): K.poly("none", [(-o, ya, p), (o, ya, p), (o, yb, q), (-o, yb, q)], (0, 1, 0))
+    K.group = g
     for cx, cz in PED:       # stepped pedestals with an arm to the wall; the eastern one carries the directory board
         b0 = P.lower(cx, cz) + KERB; y = b0
         for r, h in ((1.18, 0.20), (0.90, 0.19), (0.62, 0.17)):

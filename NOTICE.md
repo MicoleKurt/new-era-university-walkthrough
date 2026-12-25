@@ -15,7 +15,7 @@ Satellite pictures and photographs were used only to look at and measure from. N
 
 ## Sounds
 
-The files in `public/sound` are cut, layered, filtered and levelled from the recordings below, all found on [Wikimedia Commons](https://commons.wikimedia.org). Sounds not listed are made by calculation: birds, leaves, street, ventilation, steps, ball, whistle, shoes that squeak, horns, engines, tyres, the voice in the loudspeakers (nobody's voice, no words) and the clapping.
+The files in `public/sound` are cut, layered, filtered and levelled from the recordings below, all found on [Wikimedia Commons](https://commons.wikimedia.org). Sounds not listed here or below are made by calculation: birds, leaves, street, ventilation, steps, ball, whistle, shoes that squeak, horns, engines, tyres, the voice in the loudspeakers (nobody's voice, no words) and the clapping.
 
 | File | Recording | Author | Licence |
 |---|---|---|---|
@@ -24,6 +24,13 @@ The files in `public/sound` are cut, layered, filtered and levelled from the rec
 | `sizzle.mp3` | [Frying fries](https://commons.wikimedia.org/wiki/File:Frying_fries_going_in_and_out_of_oil.ogg), [Oil boiling](https://commons.wikimedia.org/wiki/File:Oil_boiling.ogg) | ezwa, pdsounds.org | Public domain |
 | `plates.mp3` | [Cutlery on table](https://commons.wikimedia.org/wiki/File:Cutlery_on_table.ogg), [Kitchen tidy up](https://commons.wikimedia.org/wiki/File:Kitchen_tidy_up.ogg) | thore; starlite, pdsounds.org | Public domain |
 | `night.mp3` | [Country night noise](https://commons.wikimedia.org/wiki/File:Country_night_noise.ogg), a village in Taiwan | hc, pdsounds.org | Public domain |
+
+The music, `music-1.mp3` to `music-3.mp3`, consists of three pieces composed for this walkthrough and calculated from recordings of single notes. The notes were tuned, softened and given an echo. The soft strings in `music-3.mp3` are made by calculation.
+
+| File | Notes from | Author | Licence |
+|---|---|---|---|
+| `music-1.mp3`, `music-2.mp3`, `music-3.mp3` | [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3), from the package [@audio-samples/piano-velocity8](https://www.npmjs.com/package/@audio-samples/piano-velocity8) | Alexander Holm | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| `music-2.mp3` | Nylon guitar of [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments), from the package [tonejs-instrument-guitar-nylon-wav](https://www.npmjs.com/package/tonejs-instrument-guitar-nylon-wav) | Nicholas P. Brosowsky | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 
 ## Code and fonts
 

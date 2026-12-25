@@ -37,3 +37,6 @@ export const SHOTS: Record<ShotName, { file: string; at: [number, number][] }> =
   bulbul: { file: 'bulbul.mp3', at: [[0.2, 1.2956], [1.5756, 1.5777], [3.2334, 1.3583]] },
   dove: { file: 'dove.mp3', at: [[0.2, 1.3245], [1.6045, 2.0312]] },
 };
+
+/** Pieces of music, in the order in which they follow each other. */
+export const MUSIC = ['music-1.mp3', 'music-2.mp3', 'music-3.mp3'] as const;

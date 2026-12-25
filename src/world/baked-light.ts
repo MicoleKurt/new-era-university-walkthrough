@@ -58,11 +58,11 @@ const FRAGMENT_PARS: Record<Mode, string> = {
     #define BAKE_SUN_MAP
     uniform sampler2D uBakeSunMap;
     vec4 bakeTexel;
-    vec4 bakedLight() { return vec4( bakeTexel.rgb * bakeTexel.rgb * uBakeScale, texture2D( uBakeSunMap, vLightMapUv ).r ); }`,
+    vec4 bakedLight() { return vec4( bakeSeen( bakeTexel.rgb * bakeTexel.rgb * uBakeScale ), texture2D( uBakeSunMap, vLightMapUv ).r ); }`,
   vertex: /* glsl */ `
     #define BAKE_FIXED
     varying vec4 vLight;
-    vec4 bakedLight() { return vec4( vLight.rgb * vLight.rgb * uBakeScale, vLight.a ); }`,
+    vec4 bakedLight() { return vec4( bakeSeen( vLight.rgb * vLight.rgb * uBakeScale ), vLight.a ); }`,
   ground: /* glsl */ `
     varying vec2 vGroundUv;
     uniform sampler2D uBakeGround;
@@ -75,11 +75,18 @@ const FRAGMENT_PARS: Record<Mode, string> = {
     }`,
 };
 const COMMON = /* glsl */ `
+#define BAKE_DIM 0.085
 uniform vec3 uBakeTint;
 uniform vec3 uBakeOpen;
 uniform float uBakeSun;
 uniform float uBakeScale;
 uniform float uBakeSky;
+// Deep under a roof the traced light falls to one or two hundredths of the open sky, and a screen shows that as black, while eyes
+// get used to it. A few hundredths more there, fading out where there is light enough.
+vec3 bakeSeen( vec3 light ) {
+  float share = dot( light, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) );
+  return light + uBakeOpen * BAKE_DIM * exp( - 9.0 * share );
+}
 `;
 
 // Dirt is brown, so what darkens a surface also warms it.

@@ -19,7 +19,7 @@ export interface TrafficKind {
 export interface TrafficRoute {
   id: string;
   /** x, y, z and the speed that the place allows, in m/s. */
-  points: [number, number, number, number][];
+  points: [number, number, number, number, number?][];
   /** Mean seconds between two vehicles. */
   every: number;
   /** The lane next to it, and on which side the line between them is: 1 right, -1 left. */
@@ -68,6 +68,8 @@ interface Road {
   y: Float32Array;
   z: Float32Array;
   v: Float32Array;
+  /** How much the road rises towards the driver's left, metres per metre. */
+  tilt: Float32Array;
   spec: TrafficRoute;
   beside: Road | null;
   line: number;
@@ -81,7 +83,7 @@ function road(spec: TrafficRoute): Road {
   const starts = points.map((p, i) => (i === 0 ? 0 : (total += Math.hypot(p[0] - points[i - 1][0], p[2] - points[i - 1][2]))));
   const n = Math.floor(total) + 1;
   const out: Road = {
-    id: spec.id, n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), v: new Float32Array(n), spec, beside: null, line: spec.line ?? 0, give: [], due: 0,
+    id: spec.id, n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), v: new Float32Array(n), tilt: new Float32Array(n), spec, beside: null, line: spec.line ?? 0, give: [], due: 0,
   };
   let i = 0;
   for (let s = 0; s < n; s++) {
@@ -92,6 +94,7 @@ function road(spec: TrafficRoute): Road {
     out.y[s] = a[1] + (b[1] - a[1]) * t;
     out.z[s] = a[2] + (b[2] - a[2]) * t;
     out.v[s] = a[3] + (b[3] - a[3]) * t;
+    out.tilt[s] = (a[4] ?? 0) * (1 - t) + (b[4] ?? 0) * t;
   }
   return out;
 }
@@ -108,6 +111,7 @@ export class Vehicle {
   z = 0;
   yaw = 0;
   climb = 0;
+  roll = 0;
   steer = 0;
   /** Seconds it has been standing, and seconds until its driver thinks of changing lanes. */
   idle = 0;
@@ -156,6 +160,7 @@ export class Vehicle {
     this.y = B.y + (A.y - B.y) * t;
     this.z = B.z + (A.z - B.z) * t;
     this.climb = Math.atan2(A.y - B.y, base);
+    this.roll = Math.atan(B.tilt + (A.tilt - B.tilt) * t);
     this.steer = Math.atan2(Math.sin(A.yaw - this.yaw), Math.cos(A.yaw - this.yaw));
     const s = Math.sin(this.yaw);
     const c = Math.cos(this.yaw);
@@ -173,9 +178,10 @@ interface Spot {
   y: number;
   z: number;
   yaw: number;
+  tilt: number;
 }
-const A: Spot = { x: 0, y: 0, z: 0, yaw: 0 };
-const B: Spot = { x: 0, y: 0, z: 0, yaw: 0 };
+const A: Spot = { x: 0, y: 0, z: 0, yaw: 0, tilt: 0 };
+const B: Spot = { x: 0, y: 0, z: 0, yaw: 0, tilt: 0 };
 
 /** A place on a road, moved to the right by `side`. */
 function spot(r: Road, at: number, side: number, out: Spot): void {
@@ -188,7 +194,8 @@ function spot(r: Road, at: number, side: number, out: Spot): void {
   u /= n;
   w /= n;
   out.x = r.x[i] + (r.x[i + 1] - r.x[i]) * f - w * side;
-  out.y = r.y[i] + (r.y[i + 1] - r.y[i]) * f;
+  out.tilt = r.tilt[i] + (r.tilt[i + 1] - r.tilt[i]) * f;
+  out.y = r.y[i] + (r.y[i + 1] - r.y[i]) * f - out.tilt * side;
   out.z = r.z[i] + (r.z[i + 1] - r.z[i]) * f + u * side;
   out.yaw = Math.atan2(u, w);
 }
@@ -630,7 +637,7 @@ export class Traffic {
       if (!look) continue;
       const near = distance < FULL * this.detail + c.length;
       const [, , height, front, rear, track, radius] = c.kind.size;
-      STAND.compose(P.set(c.x, c.y, c.z), Q.setFromEuler(E.set(-c.climb, c.yaw, 0, 'YXZ')), ONE);
+      STAND.compose(P.set(c.x, c.y, c.z), Q.setFromEuler(E.set(-c.climb, c.yaw, c.roll, 'YXZ')), ONE);
       // The body moves on its springs above the wheels.
       const shake = c.v > 1 ? Math.sin(this.clock * 23 + c.pace * 900) * 0.0016 * Math.min(1, c.v / 8) : 0;
       BODY.compose(P.set(0, shake, 0), Q.setFromEuler(E.set(c.nod, 0, c.lean, 'YXZ')), ONE);
@@ -796,7 +803,7 @@ export function readTraffic(raw: unknown): TrafficData | null {
   const fine =
     typeof t.model === 'string' && typeof t.kinds === 'object' && Array.isArray(t.routes) &&
     Object.values(t.kinds).every((k) => numbers(k.size, 7) && [k.share, k.pull, k.pace].every(Number.isFinite) && Array.isArray(k.paint) && k.paint.length > 0) &&
-    t.routes.every((r) => typeof r.id === 'string' && Number.isFinite(r.every) && Array.isArray(r.points) && r.points.length > 1 && r.points.every((p) => numbers(p, 4)));
+    t.routes.every((r) => typeof r.id === 'string' && Number.isFinite(r.every) && Array.isArray(r.points) && r.points.length > 1 && r.points.every((p) => numbers(p, p?.length === 5 ? 5 : 4)));
   if (!fine) console.warn('campus.json: "traffic" is damaged, so the streets stay empty.');
   return fine ? (t as TrafficData) : null;
 }

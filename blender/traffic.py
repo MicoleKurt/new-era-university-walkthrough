@@ -113,6 +113,13 @@ def heights(p):
     y = np.array([P.ground(x, z) if x > -420 else P.LOW for x, z in p]) + np.asarray(terrain.ground(p[:, 0], p[:, 1]), float); return gaussian_filter1d(y, 1.2, mode="nearest")
 
 
+def tilt(p):
+    """How much the road rises towards the driver's left, metres per metre. Near walls and gates the land eases to their level, up to 0.19 across a lane, and wheels would sink in on one side."""
+    import terrain
+    d = np.gradient(gaussian_filter1d(p, 1.5, axis=0, mode="nearest"), axis=0); d /= np.hypot(*d.T)[:, None] + 1e-9; w = 0.75; l = np.stack([d[:, 1], -d[:, 0]], 1) * w          # to the left of (x, z) lies (z, -x)
+    h = lambda q: np.asarray(terrain.ground(q[:, 0], q[:, 1]), float); return gaussian_filter1d(np.clip((h(p + l) - h(p - l)) / (2 * w), -0.25, 0.25), 0.8, mode="nearest")
+
+
 def speeds(p, name):
     """What the place allows, in m/s: slower in bends, with the time it takes to slow down before them."""
     d = np.gradient(gaussian_filter1d(p, 1.5, axis=0, mode="nearest"), axis=0); a = np.unwrap(np.arctan2(d[:, 0], d[:, 1])); bend = np.abs(np.gradient(a)) / STEP; street = np.abs(p[:, 1] - np.interp(p[:, 0], *zip(*_C))) < 7.0
@@ -356,15 +363,15 @@ def data():
     from shapely.geometry import LineString
     S = shapes(); out = []
     for r in routes().values():
-        q = np.column_stack([r["p"][:, 0], r["y"], r["p"][:, 1], r["v"] * 1.6]); keep = [0]; i = 0      # as few points as describe the path to 2 cm and the speed to 0.05 m/s
+        lean = tilt(r["p"]); q = np.column_stack([r["p"][:, 0], r["y"], r["p"][:, 1], r["v"] * 1.6, lean]); keep = [0]; i = 0      # as few points as describe the path to 2 cm and the speed to 0.05 m/s
         while i < len(q) - 1:
             j = min(i + 40, len(q) - 1)
             while j > i + 1:
                 t = np.linspace(0, 1, j - i + 1)[:, None]
-                if np.abs(q[i] + (q[j] - q[i]) * t - q[i : j + 1]).max() < 0.025: break
+                if np.abs(q[i] + (q[j] - q[i]) * t - q[i : j + 1]).max() < 0.025 and np.abs(q[i, 1] + (q[j, 1] - q[i, 1]) * t[:, 0] - q[i : j + 1, 1]).max() < 0.012: break
                 j = i + max(1, (j - i) * 2 // 3)
             keep.append(j); i = j
-        p = [[round(float(a), 2) for a in (x, y, z)] + [round(float(v), 2)] for (x, z), y, v in ((r["p"][i], r["y"][i], r["v"][i]) for i in keep)]
+        p = [[round(float(a), 2) for a in (x, y, z)] + [round(float(v), 2)] + ([round(float(c), 3)] if abs(c) >= 0.004 else []) for (x, z), y, v, c in ((r["p"][i], r["y"][i], r["v"][i], lean[i]) for i in keep)]
         out.append({k: v for k, v in dict(id=r["id"], points=p, every=r["every"], beside=r["beside"], line=r["line"], who=list(r["who"] or []), stops=[dict(at=s["at"], share=s["share"], wait=list(s["wait"]), who=list(s["who"] or []), aside=s["aside"]) for s in r["stops"]], give=[dict(at=y["at"], to=y["to"], span=list(y["span"]), way=y["way"]) for y in r["yield"]]).items() if v})
     from vehicles import PAINT
     kinds = {k: dict(size=[round(v, 3) for v in S[k]], share=c["share"], pull=c["pull"], pace=c["pace"], paint=[[*PAINT[n], w] for n, w in c["paint"]]) for k, c in KINDS.items()}

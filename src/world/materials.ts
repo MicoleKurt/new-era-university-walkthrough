@@ -74,12 +74,18 @@ export class MaterialLibrary {
     if (isFoliage(m)) dressFoliage(m);
     if (!isStandard(m)) return;
     this.detail.apply(m);
+    if (m.name.startsWith('paint')) {
+      // Lines on the road lie 3 mm above it, which is less than the depth buffer tells apart from far away.
+      m.polygonOffset = true;
+      m.polygonOffsetFactor = -1;
+      m.polygonOffsetUnits = -4;
+    }
     for (const map of [m.map, m.normalMap, m.roughnessMap]) if (map) map.anisotropy = anisotropy;
 
     if (m.name.startsWith('LAMP_')) {
       if (m.emissive.getHex() === 0) m.emissive.copy(WARM);
       const base = Math.max(1, m.emissiveIntensity) * LAMP_GAIN;
-      if (indoor || /^LAMP_(utc|library|management|recreation)_/.test(m.name)) m.emissiveIntensity = base; // Rooms that visitors can enter keep their lights on by day.
+      if (indoor || /^LAMP_(utc|library|management|recreation|entrance)_/.test(m.name)) m.emissiveIntensity = base; // Rooms that visitors can enter keep their lights on by day.
       else this.lamps.set(m, base);
     } else if (m.name.startsWith('GLASS_')) {
       const physical = m as MeshPhysicalMaterial;

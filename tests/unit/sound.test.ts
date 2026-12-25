@@ -2,7 +2,8 @@ import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clickShift } from '../../src/sound/bank';
-import { LOOPS, SHOTS } from '../../src/sound/clips';
+import { LOOPS, MUSIC, SHOTS } from '../../src/sound/clips';
+import { besideSpeaker, musicGain } from '../../src/sound/music';
 import { companies, crowns, due, gather, Ground, nearestOn, programme } from '../../src/sound/places';
 import { type Listener, Soundscape } from '../../src/sound/soundscape';
 import type { CampusData, CampusEvent, EventPerson, Vec2 } from '../../src/types';
@@ -73,8 +74,12 @@ describe('the recordings', () => {
     expect(files.filter((f) => !existsSync(join(folder, f)))).toEqual([]);
     expect(files.reduce((sum, f) => sum + statSync(join(folder, f)).size, 0)).toBeLessThan(3e6);
   });
+  it('include music of at most 5 MB', () => {
+    expect(MUSIC.filter((f) => !existsSync(join(folder, f)))).toEqual([]);
+    expect(MUSIC.reduce((sum, f) => sum + statSync(join(folder, f)).size, 0)).toBeLessThan(5e6);
+  });
   it('have silent stand-ins on the test campus, where every missing file would fail a test', () => {
-    expect(files.filter((f) => !existsSync(join(import.meta.dirname, '../fixtures/public/sound', f)))).toEqual([]);
+    expect([...files, ...MUSIC].filter((f) => !existsSync(join(import.meta.dirname, '../fixtures/public/sound', f)))).toEqual([]);
   });
   it('have several variants of everything that repeats', () => {
     for (const name of ['concrete', 'paver', 'tile', 'grass', 'serve', 'dig', 'set'] as const) expect(SHOTS[name].at.length).toBeGreaterThanOrEqual(4);
@@ -91,6 +96,8 @@ class Param {
   value = 0;
   setValueAtTime(v: number) { this.value = v; }
   setTargetAtTime(v: number) { this.value = v; }
+  linearRampToValueAtTime(v: number) { this.value = v; }
+  cancelScheduledValues(): void {}
 }
 class Node {
   gain = new Param(); frequency = new Param(); pan = new Param(); playbackRate = new Param(); threshold = new Param(); ratio = new Param(); attack = new Param(); release = new Param();
@@ -101,6 +108,19 @@ class Node {
   start(...when: number[]): void { this.when = when; started.push(this); }
   stop(): void { this.stopped = true; }
 }
+/** A stand-in for an audio element, which plays 100 seconds. */
+class Player {
+  preload = ''; currentTime = 0; duration = 100; ended = false; error: unknown = null; paused = true; output = new Node();
+  private file = '';
+  constructor() { players.push(this); }
+  get src(): string { return this.file; }
+  set src(file: string) { [this.file, this.currentTime] = [file, 0]; }
+  load(): void {}
+  play(): Promise<void> { this.paused = false; return Promise.resolve(); }
+  pause(): void { this.paused = true; }
+  removeAttribute(): void { this.src = ''; }
+}
+let players: Player[] = [];
 let started: Node[] = [];
 let contexts: FakeContext[] = [];
 class FakeContext {
@@ -108,6 +128,7 @@ class FakeContext {
   listener = { positionX: new Param(), positionY: new Param(), positionZ: new Param(), forwardX: new Param(), forwardY: new Param(), forwardZ: new Param() };
   constructor() { contexts.push(this); }
   createGain = () => new Node(); createBiquadFilter = () => new Node(); createPanner = () => new Node(); createStereoPanner = () => new Node(); createConvolver = () => new Node();
+  createMediaElementSource = (player: Player) => ({ connect: (to: Node) => (player.output = to) });
   createDynamicsCompressor = () => new Node(); createBufferSource = () => new Node();
   createBuffer = (_: number, length: number, sampleRate: number) => { const d = [new Float32Array(length), new Float32Array(length)]; return { length, sampleRate, getChannelData: (i: number) => d[i] }; };
   decodeAudioData = (bytes: ArrayBuffer) => Promise.resolve({ file: new TextDecoder().decode(bytes), length: 8000, sampleRate: 8000, getChannelData: () => new Float32Array(8000) });
@@ -124,12 +145,13 @@ describe('Soundscape', () => {
   const here: Listener = { position: { x: 5, y: 0, z: 5 }, yaw: 0, speed: 0, grounded: true, night: 0, inside: null };
   let sound: Soundscape;
   beforeEach(() => {
-    [started, contexts] = [[], []];
+    [started, contexts, players] = [[], [], []];
     fetched.length = 0;
     page.hidden = false;
     vi.stubGlobal('window', new EventTarget());
     vi.stubGlobal('document', page);
     vi.stubGlobal('AudioContext', FakeContext);
+    vi.stubGlobal('Audio', Player);
     vi.stubGlobal('fetch', (url: string) => {
       fetched.push(url);
       return Promise.resolve(new Response(url.split('/').pop()));
@@ -201,6 +223,86 @@ describe('Soundscape', () => {
     expect(context.state).toBe('suspended');
     sound.setVolume(0.5);
     expect(context.state).toBe('running');
+  });
+
+  describe('music', () => {
+    const on = (): Player[] => players.filter((p) => !p.paused);
+    const piece = (p: Player): number => MUSIC.findIndex((f) => p.src === `./sound/${f}`);
+    const at = (time: number, listener: Partial<Listener> = {}): void => {
+      contexts[0].currentTime = time;
+      for (let i = 0; i < 20; i++) sound.update(0.016, { ...here, ...listener });
+    };
+
+    it('begins with the walk and not before', () => {
+      sound.setMusic(0.4);
+      expect(players).toHaveLength(0);
+      click();
+      expect(on()).toEqual([]);
+      sound.update(0.016, here);
+      expect(on()).toHaveLength(1);
+      expect(piece(on()[0])).toBeGreaterThanOrEqual(0);
+    });
+
+    it('lets one piece become the next, and then leaves the campus alone for a while', () => {
+      sound.setMusic(0.4);
+      click();
+      at(1);
+      const [first] = on();
+      first.currentTime = 95;
+      at(96);
+      at(96.1);
+      const second = players.find((p) => p !== first) as Player;
+      expect(second.paused).toBe(false);
+      expect(piece(second)).toBe((piece(first) + 1) % MUSIC.length);
+      expect([first.output.gain.value, second.output.gain.value]).toEqual([0, 1]);
+      second.currentTime = 95;
+      const last = first.src;
+      at(190);
+      at(200);
+      expect(second.output.gain.value).toBe(0);
+      expect(first.src).toBe(last);
+      at(260);
+      expect(piece(first)).toBe((piece(second) + 1) % MUSIC.length);
+    });
+
+    it('rests in a hidden tab, and does not need the sound of the campus', () => {
+      sound.setVolume(0);
+      sound.setMusic(0.4);
+      click();
+      at(1);
+      const [player] = on();
+      expect(fetched).toEqual([]);
+      page.hidden = true;
+      page.dispatchEvent(new Event('visibilitychange'));
+      expect([player.paused, contexts[0].state]).toEqual([true, 'suspended']);
+      page.hidden = false;
+      page.dispatchEvent(new Event('visibilitychange'));
+      expect([player.paused, contexts[0].state]).toEqual([false, 'running']);
+      sound.setMusic(0);
+      expect([player.paused, contexts[0].state]).toEqual([true, 'suspended']);
+      sound.setMusic(0.6);
+      expect(player.paused).toBe(false);
+    });
+
+    it('tries another piece later when one does not play', async () => {
+      vi.stubGlobal('Audio', class extends Player { override play(): Promise<void> { return Promise.reject(new Error('missing')); } });
+      sound.setMusic(0.4);
+      click();
+      at(1);
+      await settle();
+      const tried = players.map((p) => p.src);
+      at(5);
+      expect(players.map((p) => p.src)).toEqual(tried);
+      at(30);
+      expect(players.map((p) => p.src)).not.toEqual(tried);
+    });
+
+    it('is quiet at the usual setting and steps back for a loudspeaker', () => {
+      expect(musicGain(0)).toBe(0);
+      expect(20 * Math.log10(musicGain(0.4))).toBeLessThan(-12);
+      expect([besideSpeaker(0), besideSpeaker(45), besideSpeaker(Infinity)]).toEqual([0.25, 1, 1]);
+      expect(besideSpeaker(30)).toBeLessThan(besideSpeaker(40));
+    });
   });
 
   it('never throws, whatever the browser refuses', async () => {

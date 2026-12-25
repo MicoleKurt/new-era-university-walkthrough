@@ -1,6 +1,7 @@
 import type { CampusData, Vec3 } from '../types';
 import { Bank, type Clip } from './bank';
 import type { LoopName, ShotName } from './clips';
+import { besideSpeaker, Music } from './music';
 import { AVENUE, companies, type Company, crowns, type Cue, due, type Footing, Ground, nearestOn, type Programme, programme, type RoomName } from './places';
 import { randomFrom } from './random';
 
@@ -111,6 +112,10 @@ export class Soundscape {
   private context: AudioContext | null = null;
   private bank: Bank | null = null;
   private volume = 0.6;
+  private music: Music | null = null;
+  private musicVolume = 0;
+  private musicPlan = 0;
+  private musicRoom = 1;
   private broken = false;
   /** The visitor has clicked or pressed a key. */
   private touched = false;
@@ -164,12 +169,20 @@ export class Soundscape {
     document.addEventListener('visibilitychange', () => this.follow(), { signal });
   }
 
-  /** Loudness from 0 to 1. At 0 nothing runs. */
+  /** Loudness of the campus from 0 to 1. At 0 only the music may run. */
   setVolume(volume: number): void {
     this.volume = clamp(volume, 0, 1);
     if (this.touched && !this.context) this.wake();
     if (!this.context) return;
     this.master.gain.setTargetAtTime(loudness(this.volume), this.context.currentTime, 0.05);
+    this.follow();
+  }
+
+  /** Loudness of the music from 0 to 1. It does not depend on that of the campus. At 0 none is loaded. */
+  setMusic(volume: number): void {
+    this.musicVolume = clamp(volume, 0, 1);
+    if (this.touched) this.wake();
+    this.music?.setVolume(this.musicVolume);
     this.follow();
   }
 
@@ -185,6 +198,7 @@ export class Soundscape {
   }
 
   update(dt: number, listener: Listener): void {
+    this.accompany(dt, listener);
     if (!this.running || !this.bank) return;
     void this.bank.load();
     try {
@@ -200,6 +214,8 @@ export class Soundscape {
   dispose(): void {
     this.abort.abort();
     this.bank?.dispose();
+    this.music?.dispose();
+    this.music = null;
     for (const voice of [...this.people.values(), ...this.engines.values()]) voice.source.stop();
     this.people.clear();
     this.engines.clear();
@@ -215,7 +231,7 @@ export class Soundscape {
   /** Called from a click or a key, the only moment at which browsers allow sound to begin. */
   private wake(): void {
     this.touched = true;
-    if (this.broken || this.volume === 0) return;
+    if (this.broken || (this.volume === 0 && this.musicVolume === 0)) return;
     if (!this.context) {
       try {
         const context = new AudioContext({ latencyHint: 'interactive' });
@@ -227,14 +243,36 @@ export class Soundscape {
         return;
       }
     }
+    if (!this.music && this.musicVolume > 0) {
+      try {
+        this.music = new Music(this.base, this.context, Math.random);
+        this.music.setVolume(this.musicVolume);
+      } catch {
+        this.musicVolume = 0; // The campus is heard all the same.
+      }
+    }
     this.follow();
+  }
+
+  /** The music starts with the walk or the tour, and steps back for loudspeakers and in University Hall. */
+  private accompany(dt: number, { position: { x, y, z }, inside }: Listener): void {
+    if (!this.music || this.broken || this.context?.state !== 'running') return;
+    this.musicPlan -= dt;
+    if (this.musicPlan <= 0) {
+      this.musicPlan = PLAN_SECONDS;
+      const speakers = this.volume > 0 ? this.companies.filter((c) => c.kind === 'speaker') : [];
+      const closest = Math.min(Infinity, ...speakers.map(({ at }) => distance({ x, y: y + EAR, z }, ...at)));
+      this.musicRoom = this.ground.room(x, y, z, inside) === 'hall' ? besideSpeaker(0) : besideSpeaker(closest);
+    }
+    this.music.update(this.musicRoom);
   }
 
   /** Runs while it can be heard, and rests in a hidden tab. */
   private follow(): void {
     const { context } = this;
     if (!context || this.broken || context.state === 'closed') return;
-    const wanted = !document.hidden && this.volume > 0;
+    const wanted = !document.hidden && (this.volume > 0 || this.musicVolume > 0);
+    this.music?.rest(document.hidden || this.musicVolume === 0);
     if (wanted && context.state !== 'running') void context.resume().catch(() => undefined);
     if (!wanted && context.state === 'running') void context.suspend().catch(() => undefined);
   }

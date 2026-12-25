@@ -396,6 +396,8 @@ def gym_seats(K):
     for s in (-1, 1): K.poly("gym_conc", [(s * 0.69, 0, -9.98), (s * 0.69, 0, -10.2), (s * 0.69, 0.35, -10.2), (s * 0.69, 0.175, -9.98)], (s, 0, 0))
     for s in (-1, 1): K.box("gym_pad", *sorted((s * 0.60, s * 0.76)), 0.02, 1.47, -10.42, -10.08, "y")
     col(K, -E, -0.69, 0, 1.45, -10.35, -10.2); col(K, 0.69, E, 0, 1.45, -10.35, -10.2); col(K, -10.85, 10.85, 2.5, 2.8, -SEATS, -14.75)
+    for a0, a1 in ((-E, -0.69), (0.69, E)):                                                                              # rows full of seats: solid, so that nobody drops through them to the floor below; the last step is free
+        for i, f in enumerate(hgt[:6]): col(K, a0, a1, 0, f + (1.2 if i < 5 else 0), -edge[i + 1], -edge[i])
     K.group = "gym_d"
     for i in range(5):
         for s in (-1, 1):
@@ -432,6 +434,7 @@ def gym_loge(K, s):
     for x, n in ((r0, 1), (r1, -1)): K.poly("gym_room", [(x, 0, -9.1), (x, 0, -12.6), (x, 2.7, -12.6), (x, 2.7, -9.1)], (n, 0, 0))
     K.poly("gym_room", [(r0, 0, -9.1), (d0, 0, -9.1), (d0, 2.7, -9.1), (r0, 2.7, -9.1)], (0, 0, -1)); K.poly("gym_room", [(d1, 0, -9.1), (r1, 0, -9.1), (r1, 2.7, -9.1), (d1, 2.7, -9.1)], (0, 0, -1)); K.poly("gym_room", [(d0, 2.2, -9.1), (d1, 2.2, -9.1), (d1, 2.7, -9.1), (d0, 2.7, -9.1)], (0, 0, -1))
     K.box("gym_dim", s * 12.4 - 0.6, s * 12.4 + 0.6, 2.60, 2.64, -11.1, -10.95, "Y")
+    if s > 0: K.box("gym_door", 12.10, 13.0, 0, 2.1, -12.6, -12.555, "z"); K.box("gym_frame", 12.02, 13.08, 2.1, 2.18, -12.6, -12.54, "z"); [K.box("gym_frame", *q_, 0, 2.1, -12.6, -12.54, "z") for q_ in ((12.02, 12.10), (13.0, 13.08))]          # to the corridor of the 4th floor, see the portals in places.py
     # balcony floor with its kerb, corner column, beams
     K.poly("gym_tread", [(s * I, 3.5, -8.9), (s * O, 3.5, -8.9), (s * O, 3.5, -SEATS), (s * I, 3.5, -SEATS)], (0, 1, 0)); K.box("gym_wall", *q(I + 0.3, O), 3.5, 3.6, -9.02, -8.9, "y"); K.box("gym_wall", *q(I, I + 0.12), 3.5, 3.6, -15.0, -9.3, "y")
     K.box("gym_frame", *q(I - 0.12, I + 0.38), 0, 7.9, -9.32, -8.86, "yY"); K.box("gym_frame", *q(I, I + 0.22), 6.62, 7.15, -SEATS, -9.32); K.box("gym_frame", *q(I + 0.38, O), 6.55, 7.15, -9.18, -8.92); K.box("gym_frame", *q(I, I + 0.14), 5.98, 6.05, -15.0, -9.32)
@@ -476,7 +479,7 @@ def gym_balcony(K):
             K.poly("gym_frame", [P(p, v0, 0), P(q, v0, 0), P(q, v0, -th), P(p, v0, -th)], (0, 1, 0)); K.poly("gym_frame", [P(p, v1, 0), P(q, v1, 0), P(q, v1, -th), P(p, v1, -th)], (0, -1, 0))
             for w, s in ((p, 1), (q, -1)): K.poly("gym_frame", [P(w, v0, 0), P(w, v1, 0), P(w, v1, -th), P(w, v0, -th)], (e[0] * s, 0, e[1] * s))
         g, K.group = K.group, "COL"; K.poly("none", [P(0, u, 0), P(L, u, 0), P(L, t + 0.2, 0), P(0, t + 0.2, 0)], (n[0], 0, n[1])); K.poly("none", [P(0, f, -th), P(L, f, -th), P(L, t + 0.2, -th), P(0, t + 0.2, -th)], (-n[0], 0, -n[1])); K.group = g
-    for x, s in ((-13.3, -1), (13.3, 1)): K.box("gym_frame", *sorted((x, x - s * 0.12)), u, t, S_, BALC, "yz")
+    for x, s in ((-13.3, -1), (13.3, 1)): K.box("gym_frame", *sorted((x, x - s * 0.12)), u, t, S_, BALC, "yz"); col(K, *sorted((x, x - s * 0.12)), u, t + 0.2, S_, BALC)
     for c in PIERS_D[1:5]:                                                                                                  # cantilevers that taper towards the edge
         w = 0.15; k = C + 0.15 if abs(c) < 6 else S_ + 0.15; p = [(k, u), (BALC, u), (BALC, u - 0.55), (k, u - 0.16)]
         for s in (-1, 1): K.poly("gym_wall", [(c + s * w, y, z) for z, y in p], (s, 0, 0))
@@ -902,8 +905,9 @@ def volleyball(K, D):
             for y, s in ((y0, -1), (y1, 1)): K.poly("gym_black", [B(p, y, q) for p, q in Q], (0, s, 0))
             K.poly("gym_line", [B(-w + 0.02, y0 + 0.03, d + 0.004), B(w - 0.02, y0 + 0.03, d + 0.004), B(w - 0.02, y1 - 0.03, d + 0.004), B(-w + 0.02, y1 - 0.03, d + 0.004)], (v, 0, u)); col(K, a - 0.3, a + 0.3, 0, 1.6, c - 0.3, c + 0.3)
     D.put("volleyball", -81.35, -53.02, 0.6, 1.0, g + 0.105)                                                               # spare ball in front of the officials; the page lets the same model fly
-    for x, z, w in CHAIRS: D.put("chair_white", x, z, w, 1.0, g); col(K, x - 0.24, x + 0.24, g, g + 0.75, z - 0.24, z + 0.24)
-    for x, z, w in TABLE: D.put("chair_white", x, z, w, 1.0, g); col(K, x - 0.24, x + 0.24, g, g + 0.75, z - 0.24, z + 0.24)
+    import terrain; flat = lambda x, z: g + float(terrain.building(x, z)[0]) - terrain.lift(x, z)                     # the court is level, but copies are lifted with the slope of the ground beside it
+    for x, z, w in CHAIRS: D.put("chair_white", x, z, w, 1.0, flat(x, z)); col(K, x - 0.24, x + 0.24, g, g + 0.75, z - 0.24, z + 0.24)
+    for x, z, w in TABLE: D.put("chair_white", x, z, w, 1.0, flat(x, z)); col(K, x - 0.24, x + 0.24, g, g + 0.75, z - 0.24, z + 0.24)
 
 
 def big_fan(K, x, y, z):
@@ -948,7 +952,7 @@ def goal(K, x, z0, z1):
 for _n, _f, _c, _o in (
     ("rec_cream", "metal", "#e4dcbc", dict(dirt=0.16, streak=0.14)), ("rec_grey", "metal", "#b9bab1", dict(dirt=0.16, streak=0.14)), ("rec_white", "metal", "#d4d6db", dict(dirt=0.16, streak=0.14)), ("rec_pale", "metal", "#dddcd9", dict(dirt=0.16, streak=0.14)),
     ("rec_frame", "metal", "#c6c8cb", dict(dirt=0.25, streak=0.3)), ("rec_joint", "metal", "#8f918f", dict(dirt=0.2, streak=0)), ("rec_groove", "metal", "#3c3d38", dict(dirt=0.2, streak=0)), ("rec_cap", "metal", "#e9e9e6", dict(dirt=0.3)), ("rec_fascia", "metal", "#868a8d", dict(dirt=0.3, streak=0.3)),
-    ("rec_base", "smooth", "#eceeef", dict(dirt=0.16, streak=0.10)), ("rec_side", "smooth", "#cfd0cd", dict(dirt=0.5, streak=0.6)), ("rec_soffit", "metal", "#64655f", dict(dirt=0.2, streak=0)), ("rec_roof", "seam", "#6b8479", dict(pitch=0.45, dirt=0.35)), ("rec_win", "metal", "#3d474c", dict(dirt=0.1, streak=0)),
+    ("rec_base", "smooth", "#eceeef", dict(dirt=0.16, streak=0.10)), ("rec_side", "smooth", "#cfd0cd", dict(dirt=0.30, streak=0.30)), ("rec_soffit", "metal", "#64655f", dict(dirt=0.2, streak=0)), ("rec_roof", "seam", "#6b8479", dict(pitch=0.45, dirt=0.35)), ("rec_win", "metal", "#3d474c", dict(dirt=0.1, streak=0)),
     ("rec_glass", "mirror", "#bfd9e2", {}), ("rec_letters", "metal", "#1c1d20", dict(dirt=0.1, streak=0)), ("rec_sink", "steel", "#aeb1b2", dict(dirt=0.3)), ("rec_dark", "metal", "#15171a", dict(dirt=0.1, streak=0)), ("rec_kerb", "paint", "#d8ab3a", dict(wear=0.45)), ("rec_block", "stucco", "#cdc0a4", dict(dirt=1.0, streak=0.4)), ("rec_block_b", "stucco", "#b9ad95", dict(dirt=1.0, streak=0.5)), ("rec_rubber", "plastic", "#1a1a1b", dict(dirt=0.45, streak=0)), ("rec_spot", "light", "#e9ebe6", dict(power=0.7)),
     ("shed_floor", "slab", "#b4afa4", dict(dirt=0.3)), ("shed_green", "seam", "#1f7064", dict(pitch=0.30, dirt=0.35)), ("shed_gutter", "metal", "#1c4a40", dict(dirt=0.4)), ("shed_under", "smooth", "#cfccc2", dict(dirt=0.45, streak=0)), ("shed_post", "metal", "#d9d6cc", dict(dirt=0.5, streak=0.4, rust=0.15)), ("shed_cream", "seam", "#d8c9ab", dict(pitch=0.32, dirt=0.35)), ("shed_red", "metal", "#73392c", dict(dirt=0.5, rust=0.2)),
     ("shed_board", "wood", "#a59484", dict(dirt=0.3, keep=0.35)), ("shed_batten", "wood", "#6a5a4e", dict(dirt=0.3, keep=0.35)), ("shed_pale", "smooth", "#bdb1a1", dict(dirt=0.35)), ("rec_blue", "metal", "#2f6fa8", dict(dirt=0.1, streak=0)), ("shed_wall", "smooth", "#c9b99d", dict(dirt=0.7, streak=0.6)), ("shed_panel", "metal", "#dcdcd6", dict(dirt=0.6, streak=0.5)), ("event_tent", "fabric", "#eceae6", dict(dirt=0.45, streak=0.35)), ("event_skirt", "fabric", "#cfd1d3", dict(dirt=0.8, streak=0.7)),
