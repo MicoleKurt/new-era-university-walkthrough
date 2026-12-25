@@ -139,7 +139,7 @@ def walkers():
 
     party(F, 3, 0.62, 0.1, 0.45); party(M, 6, -0.62, 0.15, 0.3); party(F, 8, 0.6, 0.0, 0.7); party(F, 7, 0.65, -0.1, 0.5)
     # After class: groups come out of the building, down the front steps and along the upper road, as in the photographs of 2026.
-    way = [(1.3, 5.2), (1.3, 13.2), (-3.0, 16.0), (-20.0, 16.3), (-62.0, 16.0), (-90.0, 16.2), (-60.0, 17.2), (-18.0, 17.6), (1.6, 16.6), (2.6, 13.2), (2.6, 5.2)]
+    way = [(1.3, 5.2), (1.3, 13.0), (-3.0, 15.0), (-20.0, 14.7), (-62.0, 14.4), (-90.0, 14.5), (-60.0, 15.6), (-18.0, 15.8), (1.6, 15.4), (2.6, 13.0), (2.6, 5.2)]
     steps = lambda x, z: 0.0 if z >= 11.8 or abs(x) > 6.2 else 1.05 * (11.8 - z) / 0.85 if z > 10.95 else 1.05 if z > 9.8 else 1.05 + 0.87 * (9.8 - z) / 0.9 if z > 8.9 else 1.92
     path = [at(x, steps(x, z), z) for x, z in LineString(way).segmentize(0.8).coords]; L = LineString(way).length
     for start, friends in ((0.02 * L, ((F, 0.62, 0.1), (M, -0.66, 0.25))), (0.14 * L, ((F, 0.6, 0.0),)), (0.31 * L, ((M, 0.64, 0.15), (F, 0.1, 0.95))), (0.55 * L, ((F, -0.62, 0.1),)), (0.9 * L, ((M, 0.6, 0.2),))):

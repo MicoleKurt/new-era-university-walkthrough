@@ -198,6 +198,11 @@ def meter(x):
     return float((np.log2(np.clip(x @ LUMA, 0.004, 1.6)) * _weights(*x.shape[:2])).sum())
 
 
+def white(x):
+    """Brightness of the brightest patch of the picture, as in src/render/meter.ts."""
+    l = np.minimum(x @ LUMA, 12); h, w = l.shape; return float(_size(l, 24, 14, Image.BOX).max())
+
+
 def cast(x):
     """How blue the light of the picture is, in stops between red and blue. Warm pictures count as neutral, because grass and lamps would lose their colour."""
     r, b = (np.log2((x[..., i] + 0.004) / (x[..., 1] + 0.004)) for i in (0, 2)); return float(np.clip((np.clip((b - r) / 2, -1, 1) * _weights(*x.shape[:2])).sum(), 0, 0.6))
@@ -207,11 +212,14 @@ def develop(x, ev=0.0, sat=0.92, warm=0.0, vignette=0.04, glare=0.01, shade=0.22
     """From linear light to the picture of a phone: half automatic exposure and white balance, a trace of stray light in the lens, areas in the
     shade lifted and bright sky held back without flattening what is in them, and a curve on which sunlit white really gets white. src/render/grade.ts
     does the same, so change both."""
-    h, w = x.shape[:2]; blue = 0.35 * cast(x); x = x * 2 ** (0.6 * (KEY - meter(x)) + ev - 0.12) * np.array([2 ** blue, 1, 2 ** -blue], np.float32)
+    h, w = x.shape[:2]; blue = 0.35 * cast(x); gain = 2 ** (0.6 * (KEY - meter(x)) + ev - 0.12); top = white(x) * gain; x = x * gain * np.array([2 ** blue, 1, 2 ** -blue], np.float32)
     x = np.maximum(np.minimum(x, 12) @ FILTERS.T, 0); x = x * (1 - glare) + (_blur(x, w / 160) * 0.4 + _blur(x, w / 40) * 0.35 + _blur(x, w / 10) * 0.25) * glare
     l = np.log2(np.maximum(x @ LUMA, 1e-4)); b = _areas(l); lift = shade * 4.5 * np.tanh(np.maximum(-1.2 - b, 0) / 4.5) - bright * np.maximum(b + 1.2, 0)
     x = x * (2 ** (lift + (detail - 1) * (l - b)))[..., None]; x = np.where(x < 0.42, x, 0.42 + 0.58 * (1 - np.exp((0.42 - x) / 0.58)))
     c = np.where(x <= 0.0031308, 12.92 * x, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - 0.055); y = (c @ LUMA)[..., None]; c = np.clip(y + (c - y) * sat, 0, 1); c = c + (c * c * (3 - 2 * c) - c) * contrast
+    # Every picture gets its white: if even the brightest patch stays grey, what is bright moves up. Dark and middle tones stay.
+    t = top * 2 ** (-bright * max(np.log2(max(top, 1e-4)) + 1.2, 0)); t = t if t < 0.42 else 0.42 + 0.58 * (1 - math.exp((0.42 - t) / 0.58)); t = 1.055 * max(t, 1e-6) ** (1 / 2.4) - 0.055; t = t * t * (3 - 2 * t)
+    k = np.clip(((c @ LUMA)[..., None] - 0.55) / 0.4, 0, 1); a = np.clip(1 - 0.035 / max(1 - t, 0.035), 0, 0.7) if t > 0.6 else 0.0; c = 1 - (1 - c) * (1 - a * k * k * (3 - 2 * k))
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); r2 = (((xx + 0.5) / w - 0.5) ** 2 + (((yy + 0.5) / h - 0.5) * h / w) ** 2) / 0.33
     return np.clip(c * np.array([1 + warm, 1, 1 - warm], np.float32) * (1 - vignette * r2)[..., None], 0, 1).astype(np.float32), r2
 

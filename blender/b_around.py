@@ -22,7 +22,7 @@ ONLY = [n for n in os.environ.get("NEU_AROUND", "").split(",") if n]        # bu
 
 for _n, _f, _c, _o in (
     ("ar_white", "stucco", "#e8e2d9", dict(dirt=0.45, streak=0.5)), ("ar_white_old", "stucco", "#d9d5cb", dict(dirt=0.8, streak=0.8)), ("ar_blush", "stucco", "#d6c3b4", dict(dirt=0.5, streak=0.45)), ("ar_tan", "stucco", "#cdb995", dict(dirt=0.5, streak=0.5)),
-    ("ar_terra", "granite", "#b0704f", dict(keep=0.04, m=2.6, rough=(0.35, 0.7), dirt=0.4, streak=0.35)), ("ar_terra_dark", "smooth", "#7d4433", {}), ("ar_stone", "stucco", "#aaa59b", dict(dirt=0.6, streak=0.5)), ("ar_end_wall", "smooth", "#e9dfc9", dict(dirt=0.35, streak=0.30)), ("ar_attic", "stucco", "#d3ccbf", dict(dirt=0.6, streak=0.6)), ("ar_house_roof", "corrugated", "#73777a", dict(dirt=0.9)),
+    ("ar_joint", "plain", "#8a5a43", {}), ("ar_terra", "granite", "#c08663", dict(keep=0.04, m=2.6, rough=(0.35, 0.7), dirt=0.4, streak=0.35)), ("ar_terra_dark", "smooth", "#7d4433", {}), ("ar_stone", "stucco", "#aaa59b", dict(dirt=0.6, streak=0.5)), ("ar_end_wall", "smooth", "#e9dfc9", dict(dirt=0.35, streak=0.30)), ("ar_attic", "stucco", "#d3ccbf", dict(dirt=0.6, streak=0.6)), ("ar_house_roof", "corrugated", "#73777a", dict(dirt=0.9)),
     ("ar_gold", "tile", "#c9ac86", dict(m=1.1, keep=0.04, rough=(0.30, 0.55), dirt=0.5, streak=0.6)), ("ar_glass_teal", "glass", "#17555e", {}), ("ar_fence", "stucco", "#e0ccb2", dict(dirt=0.7, streak=0.6)), ("ar_picket", "metal", "#4a4039", dict(dirt=0.4)), ("ar_gold_top", "tile", "#8d6a55", dict(m=1.1, keep=0.04, dirt=0.4)),
     ("ar_glass", "glass", "#14352f", {}), ("ar_glass_grey", "glass", "#1b2226", {}), ("ar_screen", "glass", "#4b626c", {}), ("ar_frame", "metal", "#dcdad4", {}), ("ar_dark", "metal", "#24262a", {}), ("ar_letters", "metal", "#2b2a2b", {}),
     ("ar_roof_pale", "seam", "#cfcdc6", dict(pitch=0.45, dirt=0.6)), ("ar_roof_grey", "seam", "#8d8a88", dict(pitch=0.5, dirt=0.7)), ("ar_roof_teal", "seam", "#4f7a75", dict(pitch=0.45)), ("ar_deck", "concrete", "#a39d92", dict(dirt=0.8)), ("ar_porch", "smooth", "#bfa99a", dict(dirt=0.5)),
@@ -123,9 +123,15 @@ def stair_tower(K, x, z0, z1, side):
     bands = ((22.75, 23.17), (18.67, 19.2), (14.41, 14.99), (10.22, 10.86), (5.7, 6.36), (0.0, 1.5)); K.box("ar_terra", min(x, x + side * d), max(x, x + side * d), 0, T, z0, z1, "y", "ar_deck")
     K.box("ar_terra_dark", min(x - side * 0.2, x + side * (d + 0.12)), max(x - side * 0.2, x + side * (d + 0.12)), T - 0.05, T + 0.16, z0 - 0.12, z1 + 0.12)
     for v0, v1 in bands:
-        for a, b in ((0, 1.05), (L - 1.05, L)): F.quad("ar_stone", a, b, v0, v1, 0.02)
+        for a, b in ((0, 1.05), (L - 1.05, L)): F.quad("ar_attic", a, b, v0, v1, 0.02)
         for z, f in ((z1, "Z"), (z0, "z")):
-            S = Wall(K, min(x, x + side * d) if f == "Z" else max(x, x + side * d), 0, z, f); S.quad("ar_stone", 0, d, v0, v1, 0.02)
+            S = Wall(K, min(x, x + side * d) if f == "Z" else max(x, x + side * d), 0, z, f); S.quad("ar_attic", 0, d, v0, v1, 0.02)
+    g = K.group; fine(K); edges = [T] + [q for r in bands for q in r[::-1]]          # two joints between every pair of bands, on the sides and beside the glass strip (street_sfm_video_3.jpg)
+    for hi, lo in zip(edges[::2], edges[1::2]):
+        for v in (lo + (hi - lo) / 3, lo + (hi - lo) * 2 / 3):
+            for a, b in ((0, c - 3.86), (c + 3.86, L)): F.quad("ar_joint", a, b, v - 0.012, v + 0.012, 0.012)
+            for z, f in ((z1, "Z"), (z0, "z")): Wall(K, min(x, x + side * d) if f == "Z" else max(x, x + side * d), 0, z, f).quad("ar_joint", 0, d, v - 0.012, v + 0.012, 0.012)
+    K.group = g
     # the strip: grey side walls, white frame, green glass
     slab(F, "ar_stone", c - 3.85, c + 3.85, 2.4, 25.0, 0, 0.25, True); slab(F, "ar_white", c - 3.1, c + 3.1, 3.0, 24.7, 0.2, 0.42, True); pane(K, F, c - 2.02, c + 2.02, 4.1, 23.95, 4, 14, "ar_glass", d=0.44, bar=0.06, edge=0.10)
     slab(F, "ar_white", c - 4.4, c + 4.4, 24.75, 25.35, 0, 0.95, True); slab(F, "ar_white", c - 4.0, c + 4.0, 2.55, 2.8, 0, 1.9, True)

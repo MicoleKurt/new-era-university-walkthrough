@@ -21,8 +21,8 @@ from kit import Face
 from parts import col, turned, wall_with_openings
 
 for n, f, c, o in (
-    ("somin_wall", "plastic", "#eceeec", dict(dirt=0.05, rough=(0.28, 0.40))), ("somin_ceiling", "smooth", "#f0f0ee", dict(dirt=0.05, streak=0.0)), ("somin_white", "plastic", "#ecebe7", dict(dirt=0.05)), ("somin_hall", "smooth", "#e3e4e7", dict(dirt=0.08, streak=0.0)),
-    ("somin_floor", "plastic", "#e4e0d6", dict(dirt=0.08, rough=(0.05, 0.12))), ("somin_joint", "plastic", "#bdb8ad", {}), ("somin_grid", "plastic", "#a9adb0", {}), ("somin_tile", "smooth", "#dfe1e2", dict(dirt=0.05, streak=0.0)), ("somin_skirt", "plastic", "#33383a", dict(dirt=0.1)), ("somin_brown", "plastic", "#3b2c26", dict(dirt=0.1)),
+    ("somin_wall", "plastic", "#eceeec", dict(dirt=0.05, rough=(0.28, 0.40))), ("somin_ceiling", "plastic", "#f0f0ee", dict(dirt=0.02, rough=(0.70, 0.85))), ("somin_white", "plastic", "#ecebe7", dict(dirt=0.05)), ("somin_hall", "plastic", "#e3e4e7", dict(dirt=0.04, rough=(0.60, 0.75))),
+    ("somin_floor", "plastic", "#e4e0d6", dict(dirt=0.08, rough=(0.05, 0.12))), ("somin_joint", "plastic", "#bdb8ad", {}), ("somin_grid", "plastic", "#a9adb0", {}), ("somin_tile", "plastic", "#dfe1e2", dict(dirt=0.03, rough=(0.75, 0.90))), ("somin_skirt", "plastic", "#33383a", dict(dirt=0.1)), ("somin_brown", "plastic", "#3b2c26", dict(dirt=0.1)),
     ("somin_door", "metal", "#8d9291", dict(dirt=0.1)), ("somin_frame", "metal", "#767b7b", dict(dirt=0.1)), ("somin_steel", "steel", "#c3c6c7", {}), ("somin_slit", "glass", "#1b2022", {}), ("somin_beige", "plastic", "#b5a48c", dict(dirt=0.08)), ("somin_taupe", "metal", "#85796b", {}),
     ("somin_glass", "clear", "#a9d6c2", {}), ("somin_clear", "clear", "#e4eeee", {}), ("somin_line", "metal", "#1c2b26", {}), ("somin_carpet", "fabric", "#5f7d80", dict(dirt=0.15, streak=0.0)), ("somin_black", "plastic", "#17181b", dict(rough=(0.25, 0.45))), ("somin_screen", "glass", "#0b0d12", {}),
     ("somin_chair", "plastic", "#e9e7df", dict(rough=(0.3, 0.45))), ("somin_wood", "plastic", "#7a4427", dict(rough=(0.3, 0.45))), ("somin_red", "plastic", "#a5262b", {}), ("somin_sign", "plastic", "#2c3d63", {}), ("somin_leaf", "plastic", "#466d34", {}), ("somin_leaf2", "plastic", "#6c7a3c", {}), ("somin_soil", "soil", "#5a4636", {}),
@@ -116,8 +116,8 @@ def plant(K, x, z, y, seed):
 def lobby(K):
     y = F1; K.group = "management_in"; W, E, S = Face(K, (LW, 0, ZS), "X"), Face(K, (LE, 0, CS), "x"), Face(K, (LE, 0, ZS), "z"); D, L = ZS - CS, LE - LW
     level(K, "somin_ceiling", LW, LE, CS, ZS, LOBBY, -1); K.poly("somin_ceiling", [(LW, C1, CS), (LE, C1, CS), (LE, LOBBY, CS), (LW, LOBBY, CS)], (0, 0, 1)); E.quad("somin_wall", 0, D, y, LOBBY)
-    wall_with_openings(K, W, "somin_wall", 0, D, y, LOBBY, [(ZS - 147.08, ZS - 146.00, y, y + 2.12)], 0.17, "somin_taupe"); wall_with_openings(K, S, "somin_wall", 0, L, y, LOBBY, [(LE - b, LE - a, y, 3.15) for a, b in ((-171.42, -165.47), (-164.55, -158.60))], 0.23, "somin_wall")
-    tiles(K); K.group = "management_in_d"
+    wall_with_openings(K, W, "somin_wall", 0, D, y - 0.03, LOBBY, [(ZS - 147.08, ZS - 146.00, y - 0.03, y + 2.12)], 0.17, "somin_taupe"); wall_with_openings(K, S, "somin_wall", 0, L, y - 0.03, LOBBY, [(LE - b, LE - a, y - 0.03, 3.15) for a, b in ((-171.42, -165.47), (-164.55, -158.60))], 0.23, "somin_wall")
+    tiles(K); K.group = "management_in_d"          # openings down to the floor start 3 cm below it, so that their sill does not lie in the floor
     # beige door in the west wall, strips of light over the ceiling and down that wall
     a, b = ZS - 147.08, ZS - 146.00; W.quad("somin_beige", a + 0.16, b, y, y + 2.03, -0.165); W.quad("somin_taupe", a, a + 0.16, y, y + 2.12, -0.166); W.quad("somin_taupe", a + 0.16, b, y + 2.03, y + 2.12, -0.166); bar(K, W, "somin_steel", b - 0.18, b - 0.07, y + 0.98, y + 1.0, -0.165, -0.11, "fudlr")
     for v0, v1 in ((0.15, 0.95), (1.10, 1.90)): bar(K, W, "somin_beige", a + 0.32, b - 0.14, y + v0, y + v1, -0.165, -0.158, "fudlr")
@@ -210,7 +210,7 @@ def ends(K):
     for z0, z1, n in ((CN, m - 0.98, 1), (m + 0.98, CS, -1)):          # the last two metres in the east are narrower, 1.96 m
         q = z1 if n > 0 else z0; K.poly("somin_wall", [(r, y, z0), (r, y, z1), (r, C1, z1), (r, C1, z0)], (-1, 0, 0)); K.poly("somin_wall", [(r, y, q), (XE, y, q), (XE, C1, q), (r, C1, q)], (0, 0, n)); col(K, r, XE, y - 0.2, y + 3, z0, z1)
     E, W = Face(K, (XE, 0, CN), "x"), Face(K, (XW, 0, CS), "X"); L = CS - CN; doors = ((E, 137.08 - CN, 138.58 - CN, 2.45, 2), (W, 0.30, 2.68, 2.75, 4))
-    for F, a, b, t, _ in doors: wall_with_openings(K, F, "somin_wall", 0, L, y, C1, [(a, b, y, t)], 0.09, "somin_white")
+    for F, a, b, t, _ in doors: wall_with_openings(K, F, "somin_wall", 0, L, y - 0.03, C1, [(a, b, y - 0.03, t)], 0.09, "somin_white")
     K.group = "management_in_d"; [K.box("somin_beige", XW + 0.02, XW + 1.12, y + 0.01, 2.72, z, z + 0.04, "y") for z in (CN + 0.26, CS - 0.30)]
     for F, a, b, t, n in doors:
         for i in range(n + 1): c = a + (b - a) * i / n; bar(K, F, "somin_white", c - 0.03, c + 0.03, y, t, -0.09, -0.04, "flr")
