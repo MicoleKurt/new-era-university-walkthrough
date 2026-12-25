@@ -1,16 +1,16 @@
 {
  "morning": {
-  "azimuthInPicture": 214.3,
-  "elevation": 47.88,
+  "azimuthInPicture": 215.84,
+  "elevation": 37.86,
   "sun": [
-   3.487,
-   3.516,
-   3.207
+   2.636,
+   2.5,
+   2.246
   ],
   "sky": [
-   1.268,
-   1.548,
-   2.266
+   1.292,
+   1.444,
+   1.713
   ],
   "haze": [
    0.6,
@@ -21,9 +21,10 @@
    0.38,
    0.56,
    0.84,
-   0.22
+   0.08
   ],
-  "k": 2.12006
+  "scan": "kloofendal_38d_partly_cloudy_puresky",
+  "k": 3.29187
  },
  "golden": {
   "azimuthInPicture": 220.3,

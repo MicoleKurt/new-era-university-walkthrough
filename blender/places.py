@@ -71,7 +71,7 @@ def stops():
         stop("library", "NEU Library", "University library since 2024", "The building housed the Iglesia ni Cristo Library until it was turned over to New Era University in 2024.",
              at(79, 0, 47), 10, at(71.8, 1.75, 50), at(84, 7.5, 51), FB + "fact-45-in-2024-the-building-that-once-housed-the-iglesia-ni-cristo-library-was/747001731005685/"),
         stop("barn", "The Barn Studio", "East of the library", "The curved roof belongs to a studio on the edge of the campus, next to the radio station DZEM.",
-             at(129.5, 0, 44), 9, at(129.4, 1.65, 51.5), at(139, 3.6, 29), "https://www.openstreetmap.org/way/170831320"),
+             at(129.5, 0, 44), 9, at(124.5, 1.9, 53.5), at(141, 4.4, 33), "https://www.openstreetmap.org/way/170831320"),
     ]
 
 
