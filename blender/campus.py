@@ -199,7 +199,7 @@ def main():
     for o in seen:          # panes stay when the small parts of a building are left out in the distance, or its windows would be holes
         g, *tile = o["group"].split("@")
         if g.endswith("_d") and look.SPEC.get(o["surface"], {}).get("family") in ("glass", "mirror"): o["group"] = "@".join([g[:-2] + "_pane", *tile]); K.owner.setdefault(g[:-2] + "_pane", K.owner[g])
-    data["detail"] = {g: 45.0 if g in ("unlad_in_d", "library_in_d") else DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
+    data["detail"] = {g: 45.0 if g in ("unlad_in_d", "library_in_d", "management_in_d", "recreation_in_d") else DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
     solid = [o for o in objs if o["group"] == "COL"]; t = time.time(); seen = merge(seen); print("merged in", round(time.time() - t), "s into", len(seen), "meshes", flush=True); data["later"] = []
     for o in seen + solid: recentre(o)
     export(solid, "collision", exact=True); data["models"].append(dict(url="models/collision.glb", position=[0, 0, 0], yaw=0))

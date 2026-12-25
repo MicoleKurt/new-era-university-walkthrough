@@ -19,12 +19,12 @@ from kit import Face
 from parts import col, turned, wall_with_openings
 
 for n, f, c, o in (
-    ("libin_wall", "smooth", "#f1efea", dict(dirt=0.08, streak=0.0)), ("libin_white", "plastic", "#eeece6", dict(dirt=0.06)), ("libin_ceiling", "smooth", "#f0f0ee", dict(dirt=0.05, streak=0.0)), ("libin_cream", "smooth", "#e9dfcb", dict(dirt=0.08, streak=0.0)),
-    ("libin_floor", "plastic", "#ecebe8", dict(dirt=0.12, rough=(0.06, 0.14))), ("libin_joint", "plastic", "#b9b8b3", {}), ("libin_floor2", "plastic", "#cfcabf", dict(dirt=0.15)), ("libin_step", "plastic", "#e4e2dc", dict(dirt=0.12)), ("libin_skirt", "plastic", "#4a4640", dict(dirt=0.1)),
+    ("libin_wall", "plastic", "#f3f3f1", dict(dirt=0.02, rough=(0.55, 0.70))), ("libin_white", "plastic", "#eeece6", dict(dirt=0.06)), ("libin_ceiling", "plastic", "#f3f4f4", dict(dirt=0.02, rough=(0.70, 0.85))), ("libin_cream", "plastic", "#ebe2cf", dict(dirt=0.02, rough=(0.70, 0.85))),
+    ("libin_floor", "plastic", "#eeeeed", dict(dirt=0.05, rough=(0.06, 0.14))), ("libin_joint", "plastic", "#b9b8b3", {}), ("libin_floor2", "plastic", "#cfcabf", dict(dirt=0.15)), ("libin_step", "plastic", "#e4e2dc", dict(dirt=0.12)), ("libin_skirt", "plastic", "#4a4640", dict(dirt=0.1)),
     ("libin_frost", "plastic", "#bccbc9", dict(dirt=0.05, rough=(0.15, 0.25))), ("libin_edge", "plastic", "#5f8580", {}), ("libin_steel", "steel", "#c3c6c7", {}), ("libin_glass", "clear", "#dfeae8", {}), ("libin_frame", "metal", "#c9cccd", {}), ("libin_back", "plastic", "#cfc6b4", dict(dirt=0.1)),
     ("libin_olive", "smooth", "#8a7a34", dict(dirt=0.1, streak=0.0)), ("libin_dark", "metal", "#26272a", {}), ("libin_leather", "plastic", "#1b1c1f", dict(dirt=0.1)), ("libin_sofa", "fabric", "#8d8b86", dict(dirt=0.1, streak=0.0)),
     ("libin_blue", "plastic", "#1f3f7c", dict(rough=(0.1, 0.25))), ("libin_terra", "plastic", "#a5492c", dict(rough=(0.1, 0.25))), ("libin_soil", "soil", "#5a4636", {}), ("libin_leaf", "plastic", "#4b7a34", {}), ("libin_flower", "plastic", "#e3b92c", {}), ("libin_screen", "glass", "#0b0d10", {}),
-    ("library_glow", "light", "#fff0d8", dict(power=3.0)), ("library_spot", "light", "#ffffff", dict(power=40.0)), ("library_panel", "light", "#ffffff", dict(power=14.0)),
+    ("library_glow", "light", "#ffe0a2", dict(power=1.9)), ("library_spot", "light", "#f3f7ff", dict(power=85.0)), ("library_panel", "light", "#f3f7ff", dict(power=26.0)),
 ): look.define(n, f, c, **o)
 
 F0, SLAB, UP, TOP = 1.42, 5.05, 5.50, 8.95                      # ground floor, underside and top of the galleries, ceiling
@@ -39,7 +39,7 @@ DOOR = (54.89, 56.78)                                            # the open pair
 # ------------------------------------------------------------------ pictures
 def spines(w, h, seed):
     """One shelf board of equal volumes: long runs of one colour, as in both pictures, now and then a gap."""
-    r = np.random.default_rng(seed); im = Image.new("RGB", (w, h), "#b9ad98"); d = ImageDraw.Draw(im); tone = ("#2b3c72", "#26315c", "#6d2430", "#7b2a2c", "#5b3226", "#744431", "#2c2a2e", "#8fb6cf", "#6f9fbd", "#d98579", "#5c3f78", "#33518f", "#8a3b2c", "#a9b9b4", "#d9d4c8", "#3d5c57", "#7d2f3f"); x = 0
+    r = np.random.default_rng(seed); im = Image.new("RGB", (w, h), "#b9ad98"); d = ImageDraw.Draw(im); tone = ("#3a2523", "#452a24", "#33211f", "#4f3329", "#5b3a2c", "#232c52", "#2b3867", "#1e2747", "#33518f", "#3f1c24", "#5a2329", "#2a282c", "#39305c", "#5f8fae", "#8fb0c4", "#c9c4b6", "#2f4a48"); x = 0
     for y in range(h): k = 0.45 + 0.55 * min(1, y / (h * 0.42)); d.line([(0, y), (w, y)], fill=tuple(int(v * k) for v in (190, 178, 154)))      # shade under the board above
     while x < w:
         run = int(r.uniform(0.10, 0.42) * w); c = np.array(Image.new("RGB", (1, 1), tone[r.integers(len(tone))]).getpixel((0, 0)), float); t = int(r.uniform(5, 13)); top = int(h * r.uniform(0.10, 0.34)); label = r.random(); e = min(w, x + run)
@@ -54,7 +54,7 @@ def spines(w, h, seed):
 def blind():
     """Roller blind of alternating open and closed bands."""
     im = Image.new("RGB", (64, 512)); d = ImageDraw.Draw(im); n = 14
-    for i in range(n): a, b = 512 * i / n, 512 * (i + 1) / n; d.rectangle([0, a, 64, a + (b - a) * 0.55], fill="#a39a8b"); d.rectangle([0, a + (b - a) * 0.55, 64, b], fill="#d2c9b8")
+    for i in range(n): a, b = 512 * i / n, 512 * (i + 1) / n; d.rectangle([0, a, 64, a + (b - a) * 0.55], fill="#b9b1a3"); d.rectangle([0, a + (b - a) * 0.55, 64, b], fill="#e3dccd")
     return im.filter(ImageFilter.GaussianBlur(2))
 
 
@@ -107,7 +107,7 @@ def shell(K):
     # end wall of the hall: two piers, a drip edge, a sunk field with five blinds
     for a, b in ((47.61, 48.30), (58.00, 58.69)): K.box("libin_wall", XB - 0.18, XB, UP, TOP, a, b, "yYX")
     K.box("libin_wall", XB - 0.10, XB, 8.38, TOP, 48.30, 58.00, "YXzZ"); K.group = "library_in_d"
-    for i in range(5): a = 48.68 + 1.788 * i; shot_of(E, "blind", a - ZA + 0.02, a - ZA + 1.768, 5.75, 7.62, -0.03); E.box("libin_white", a - ZA + 0.02, a - ZA + 1.768, 7.55, 7.62, -0.03, 0.02, "Y")
+    for i in range(5): a = 48.68 + 1.788 * i; shot_of(E, "blind", a - ZA, a - ZA + 1.788, 5.75, 7.62, -0.015); E.box("libin_white", a - ZA + 0.02, a - ZA + 1.768, 7.55, 7.62, -0.03, 0.02, "Y")
     for x in np.arange(XA + 0.8, XB, 0.8): level(K, "libin_joint", x - 0.0015, x + 0.0015, ZC - FRONT, ZC + FRONT, F0 + 0.004)       # joints of the glossy tiles
     for i in range(-7, 8): z = ZC + 0.8 * i; level(K, "libin_joint", XA, 118.5, z - 0.0015, z + 0.0015, F0 + 0.0045)
     K.group = "COL"
