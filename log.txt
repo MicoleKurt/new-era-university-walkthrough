@@ -1,0 +1,18 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+low 390x844 started after 7652 ms
+complete after 11365 ms
+morning_low_rotunda.png {"calls":643,"triangles":1539107,"geometries":447,"textures":766,"programs":77}
+morning_low_main.png {"calls":535,"triangles":1420066,"geometries":470,"textures":802,"programs":77}
+morning_low_utc-hall.png {"calls":620,"triangles":1530061,"geometries":610,"textures":999,"programs":77}
+morning_low_covered-court.png {"calls":467,"triangles":1340250,"geometries":631,"textures":1036,"programs":78}
+textures [["storage 4x4 f8814",[274,4384]],["storage 1x1 f8236",[214,214]],["storage 2x2 f8236",[60,240]],["storage 16x16 f8814",[58,14848]],["storage 20x20 f8814",[40,16000]],["storage 8x8 f8814",[37,2368]],["storage 1024x1024 f8e8d",[33,34603008]],["storage 3x3 f8236",[27,243]],["storage 1024x1024 f8c43",[27,28311552]],["storage 512x512 f8e8c",[26,6815744]],["storage 1024x1024 f8e8c",[25,26214400]],["image 256x256 f881a",[24,1572864]],["storage 512x512 f8058",[21,5505024]],["storage 12x12 f8814",[16,2304]],["storage 5x5 f8236",[11,275]],["storage 4x4 f8236",[10,160]],["storage 2048x2048 f8e8d",[10,41943040]],["storage 1536x1536 f8058",[8,18874368]],["storage 768x768 f8229",[8,4718592]],["image 1x1 f1908",[7,7]],["storage 7x7 f8236",[6,294]],["storage 512x512 f8c43",[6,1572864]],["storage 6x6 f8236",[5,180]],["storage 10x10 f8236",[5,500]],["storage 8x8 f8236",[4,256]]]
+memory MB 624
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+medium 390x844 started after 7205 ms
+complete after 11500 ms
+morning_medium_rotunda.png {"calls":859,"triangles":2657020,"geometries":542,"textures":863,"programs":78}
+morning_medium_main.png {"calls":656,"triangles":2230066,"geometries":568,"textures":882,"programs":79}
+morning_medium_utc-hall.png {"calls":862,"triangles":3113308,"geometries":726,"textures":1101,"programs":79}
+morning_medium_covered-court.png {"calls":692,"triangles":2414104,"geometries":740,"textures":1138,"programs":80}
+textures [["storage 4x4 f8814",[304,4864]],["storage 1x1 f8236",[238,238]],["storage 20x20 f8814",[77,30800]],["storage 2x2 f8236",[66,264]],["storage 16x16 f8814",[62,15872]],["storage 8x8 f8814",[37,2368]],["storage 1024x1024 f8e8d",[33,34603008]],["storage 3x3 f8236",[27,243]],["storage 1024x1024 f8c43",[27,28311552]],["storage 512x512 f8e8c",[26,6815744]],["storage 1024x1024 f8e8c",[25,26214400]],["image 256x256 f881a",[24,1572864]],["storage 512x512 f8058",[21,5505024]],["storage 12x12 f8814",[16,2304]],["storage 5x5 f8236",[11,275]],["storage 4x4 f8236",[10,160]],["storage 2048x2048 f8e8d",[10,41943040]],["storage 1536x1536 f8058",[8,18874368]],["storage 768x768 f8229",[8,4718592]],["image 1x1 f1908",[7,7]],["storage 7x7 f8236",[6,294]],["storage 512x512 f8c43",[6,1572864]],["storage 6x6 f8236",[5,180]],["storage 512x512 f8e8d",[5,1310720]],["storage 10x10 f8236",[5,500]]]
+memory MB 624
