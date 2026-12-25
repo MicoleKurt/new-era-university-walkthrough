@@ -193,9 +193,9 @@ class Person:
         if not hasattr(s, "_c"): q = s.q[~np.array([k.startswith(("finger", "toe", "wrist", "metacarpal", "lowerarm02")) for k in s.dom])[s.q].any(1)]; S, Q = catmull(q, len(s.v)); use = np.unique(Q); mp = -np.ones(S.shape[0], int); mp[use] = np.arange(len(use)); Q = mp[Q]; s._c = (S[use].tocsr(), np.r_[Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
         return s._c
 
-    def shown(s, arm_from, neck_low=.115, leg_top=None, half=.080):
+    def shown(s, arm_from, neck_low=.115, leg_top=None, half=.104):
         """Faces of skin that a dressed person shows, chosen in the rest pose: head and neck with the open collar, arms from `arm_from` metres below the shoulder joint, hands, and lower legs below height leg_top."""
-        v, z0, y0 = s.v, s.rig.bn["neck01"][0][2], s.rig.bn["neck01"][0][1]; keep = s.part["head"] | s.part["neck"] | s.part["hand"]; keep |= (np.abs(v[:, 0]) < half) & ~s.part["arm"] & ((v[:, 2] > z0 - .02) | (v[:, 2] > z0 - neck_low) & (v[:, 1] < y0 + .05))
+        v, z0, y0 = s.v, s.rig.bn["neck01"][0][2], s.rig.bn["neck01"][0][1]; keep = s.part["head"] | s.part["neck"] | s.part["hand"]; keep |= (np.abs(v[:, 0]) < half) & ~s.part["arm"] & ((v[:, 2] > z0 - .032) | (v[:, 2] > z0 - neck_low) & (v[:, 1] < y0 + .05))
         for sd in "LR": a, b = s.rig.bn[f"upperarm01.{sd}"][0], s.rig.bn[f"lowerarm01.{sd}"][0]; keep |= s.part["arm"] & (v[:, 0] * a[0] > 0) & ((v - a) @ ((b - a) / np.linalg.norm(b - a)) > arm_from)
         if leg_top is not None: keep |= (s.part["leg"] | s.part["foot"]) & (v[:, 2] < leg_top)
         return np.where(keep[s.q].all(1))[0]

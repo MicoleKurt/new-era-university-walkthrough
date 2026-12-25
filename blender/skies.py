@@ -23,6 +23,7 @@ W, H = 6144, 3072
 
 # The day sky was scanned in clear air. Metro Manila is hazier, so the band above the horizon is brighter and milky.
 HAZE = dict(morning=[0.6, 0.655, 0.735])
+VEIL = dict(morning=[0.38, 0.56, 0.84, 0.22])      # colour and share of the bright humid air in front of the whole sky, sun included
 
 def load(name):
     img = bpy.data.images.load(assets.hdri(name, "8k" if "48d" in name else "4k")); w, h = img.size
@@ -52,10 +53,12 @@ def main():
         around = np.median(a[ring], 0); sun = np.maximum(a - around, 0) * disc[..., None]
         E = (sun * dom[..., None]).sum((0, 1))                                   # sunlight on a surface facing it
         sky = np.where(disc[..., None], np.minimum(a, around * 1.5), a)
+        if t in VEIL: v, far = VEIL[t][3], np.array(VEIL[t][:3], np.float32); a, sky, E = a * (1 - v) + far * v, sky * (1 - v) + far * v, E * (1 - v)
         up = np.sin(e2).clip(0); Esky = (sky * (up * dom)[..., None]).sum((0, 1))   # skylight on level ground
         info[t] = dict(azimuthInPicture=round(math.degrees(a0), 2), elevation=round(math.degrees(e0), 2), sun=[round(float(v), 3) for v in E], sky=[round(float(v), 3) for v in Esky])
         low = (el > math.radians(0.3)) & (el < math.radians(5)); info[t]["haze"] = [round(float(v), 4) for v in np.median(a[low].reshape(-1, 3), 0)]
         if t in HAZE: info[t]["haze"] = HAZE[t]
+        if t in VEIL: info[t]["veil"] = VEIL[t]
         k = 0.9 / max(float(np.percentile(lum[: h // 2], FIT[t])), 1e-6)            # brings the middle of the sky to a comfortable code value
         info[t]["k"] = round(k, 5)
         top = a[: int(h * 0.56)]; c = 1 - np.exp(-top * k); c = np.clip(c, 0, 1) ** (1 / 2.2)

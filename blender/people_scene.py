@@ -25,7 +25,9 @@ def skin_picture(sex):
         B = base(); im = Image.open(io.BytesIO(fetch(f"{SKINS}skins/young_asian_{'female' if sex == 'f' else 'male'}_2k.webp"))).convert("RGB"); W = im.width; dom = np.array([B.wn[i].split("____")[0] for i in B.wi[np.arange(len(B.v)), B.ww.argmax(1)]]); ok = ~np.array([d.startswith(("spine", "root", "pelvis", "breast", "upperleg", "clavicle", "shoulder", "upperarm01")) for d in dom]); y = B.v[:, 1]; ok |= y > B.v[B.joints["neck01____head"]].mean(0)[1] - .9
         q = B.q[B.m == 0]; uv = B.uv[B.quv[B.m == 0]]; keep = ok[q].all(1); m = Image.new("L", im.size, 0); d = ImageDraw.Draw(m)
         for t in uv[keep]: d.polygon([(float(u) * W, (1 - float(v)) * W) for u, v in t], fill=255)
-        a = np.asarray(im, np.float32); m = np.asarray(m.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(3)), np.float32)[..., None] / 255; tone = np.median(a[(m[..., 0] > .9)], 0); im = Image.fromarray((a * m + tone * (1 - m)).astype(np.uint8)); tmp = f"{path}.{os.getpid()}.png"; im.save(tmp); os.replace(tmp, path)
+        g = Image.new("L", im.size, 255); d = ImageDraw.Draw(g); y = B.v[:, 1]; h = (y[q].mean(1) - y[B.body].min()) / np.ptp(y[B.body])          # the feet of the original are paler than the legs, which shows as a ring above the shoe
+        for t, z in zip(uv[keep & (h < .10)], h[keep & (h < .10)]): d.polygon([(float(u) * W, (1 - float(v)) * W) for u, v in t], fill=int(255 * (.885 + .115 * ss(.045, .090, z))))
+        a = np.asarray(im, np.float32) * np.asarray(g.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(4)), np.float32)[..., None] / 255; m = np.asarray(m.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(3)), np.float32)[..., None] / 255; tone = np.median(a[(m[..., 0] > .9)], 0); im = Image.fromarray((a * m + tone * (1 - m)).astype(np.uint8)); tmp = f"{path}.{os.getpid()}.png"; im.save(tmp); os.replace(tmp, path)
     return path
 
 
@@ -99,12 +101,12 @@ def eye_material(name, inner="#5a3a22", outer="#3a2416"):
     """Iris with radial fibres, round pupil of four millimetres, dark rim; the white is shaded towards the lids and has fine veins."""
     n = Nodes(name); x = n("SeparateXYZ", put={0: n("UVMap")}).node; a, turn = x.outputs[0], x.outputs[1]; an = n.math("MULTIPLY", turn, 2 * math.pi); cs, sn = n("Math", put={0: an}, operation="COSINE"), n("Math", put={0: an}, operation="SINE"); g = n("NewGeometry", 0)
     fib = n.noise(n("CombineXYZ", put={0: n.math("MULTIPLY", cs, 3.2), 1: n.math("MULTIPLY", sn, 3.2), 2: n.math("MULTIPLY", a, 5.0)}), 9.0, 5, .72); broad = n.noise(n("CombineXYZ", put={0: cs, 1: sn, 2: n.math("MULTIPLY", a, 9.0)}), 3.0, 2); i0, o0 = rgba(lin(inner)), rgba(lin(outer))
-    ir = n.mix(n.ramp(a, .070, .125), n.mul(i0, (1.5, 1.4, 1.3)), n.mul(o0, (1.5, 1.4, 1.3))); ir = n.mix(n.ramp(fib, .34, .66), n.mul(ir, (.42, .40, .38)), n.mul(ir, (1.75, 1.70, 1.60))); ir = n.mix(n.ramp(broad, .3, .7), n.mul(ir, (.85, .82, .80)), n.mul(ir, (1.12, 1.12, 1.1))); ir = n.mix(n.ramp(a, .128, .156), ir, (.006, .004, .004, 1)); ir = n.mix(n.ramp(a, .0565, .0525), ir, (.0006, .0006, .0006, 1))
+    ir = n.mix(n.ramp(a, .070, .125), n.mul(i0, (.62, .60, .58)), n.mul(o0, (.70, .68, .66))); ir = n.mix(n.ramp(fib, .34, .66), n.mul(ir, (.45, .43, .41)), n.mul(ir, (1.65, 1.60, 1.50))); ir = n.mix(n.ramp(broad, .3, .7), n.mul(ir, (.85, .82, .80)), n.mul(ir, (1.12, 1.12, 1.1))); ir = n.mix(n.ramp(a, .128, .156), ir, (.006, .004, .004, 1)); ir = n.mix(n.ramp(a, .0565, .0525), ir, (.0006, .0006, .0006, 1))
     vein = n.math("MULTIPLY", n.ramp(n.noise(g, 420, 6, .7, 2.0), .56, .72), n.ramp(a, .22, .42)); sc = n.mix(n.math("MULTIPLY", vein, .30), (.62, .585, .560, 1), (.50, .22, .18, 1)); sc = n.mix(n.ramp(a, .24, .46), sc, (.44, .34, .315, 1)); lid = n.math("MULTIPLY", n.ramp(n.math("MULTIPLY", sn, a), .055, .20), .55); sc = n.mix(lid, sc, n.mul(sc, (.40, .36, .36))); ir = n.mix(n.math("MULTIPLY", n.ramp(sn, .1, .95), .45), ir, n.mul(ir, (.35, .33, .33))); c = n.mix(n.ramp(a, .152, .168), ir, sc)
     return n.end(n("BsdfPrincipled", put={"Base Color": c, "Roughness": .45, "Specular IOR Level": .1, "Subsurface Weight": .1, "Subsurface Radius": (1.0, .5, .3), "Subsurface Scale": .001}))
 
 
-def cornea_material(name, veil=.62):
+def cornea_material(name, veil=.90):
     """Tear film and cornea: light passes straight through, sun and sky mirror in it. The mirror is held back a little, or a bright sky would hide a dark iris."""
     n = Nodes(name); f = n.math("MULTIPLY", n("Fresnel", put={"IOR": 1.376}), veil); return n.end(n("MixShader", put={0: f, 1: n("BsdfTransparent"), 2: n("BsdfAnisotropic", put={"Roughness": .015})}))
 

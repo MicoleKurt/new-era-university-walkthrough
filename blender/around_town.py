@@ -106,6 +106,11 @@ class Town:
         L = math.hypot(a[0] - b[0], a[1] - b[1]); d = ((a[0] - b[0]) / L, (a[1] - b[1]) / L); n = (-d[1], d[0]); p = lambda t, v, o: (b[0] + d[0] * t + n[0] * o, v, b[1] + d[1] * t + n[1] * o)
         self.face("ar_openings", [p(u - w / 2, v0, out + tilt), p(u + w / 2, v0, out + tilt), p(u + w / 2, v1, out), p(u - w / 2, v1, out)], art.uv("openings", k), detail, both=tilt != 0)
 
+    def edges(self, a, b, u, w, v0, v1, out):
+        """Closes the sides and the bottom of a sign that hangs in front of a wall."""
+        L = math.hypot(a[0] - b[0], a[1] - b[1]); d = ((a[0] - b[0]) / L, (a[1] - b[1]) / L); n = (-d[1], d[0]); p = lambda t, v, o: (b[0] + d[0] * t + n[0] * o, v, b[1] + d[1] * t + n[1] * o); l, r = u - w / 2, u + w / 2; uv = self.plain(1)
+        for q in ([p(l, v0, 0), p(l, v0, out), p(l, v1, out), p(l, v1, 0)], [p(r, v0, out), p(r, v0, 0), p(r, v1, 0), p(r, v1, out)], [p(l, v0, 0), p(r, v0, 0), p(r, v0, out), p(l, v0, out)]): self.face("ar_openings", q, uv)
+
     # ---- houses
     def house(self, poly, h, lod, hidden, away, dist, lane=None, roof=None, kind=None, walls=None, shop=None, storeys=None, front=None):
         """`hidden` gives, for every edge, the height up to which a neighbour covers it, `away` the direction out from the campus."""
@@ -130,16 +135,18 @@ class Town:
             ta, tb = top(*a), top(*b); foot = float(self.low[i]) - 0.12, float(self.low[(i + 1) % n]) - 0.12; ground = (foot[0] + foot[1]) / 2 + 0.12
             if lod == 2 and big: u, v = max(1, round(l / 3.2)) / 8, max(1, round(H / 3.1)) / 8; self.face(face_, [(b[0], foot[1], b[1]), (a[0], foot[0], a[1]), (a[0], ta, a[1]), (b[0], tb, b[1])], [(0, 0), (u, 0), (u, v), (0, v)]); continue
             if lod == 2: self.wall(ks[0], a, b, foot if cover <= 0 else cover, H, ta, tb, 0.0); continue
+            plain = lod == 1 and dist > 150                       # one piece of wall over all floors
+            if plain: self.wall(ks[0], a, b, foot if cover <= 0 else cover, H, ta, tb, 0.0)
             for j in range(s):
                 v0, v1 = H * j / s, H * (j + 1) / s
                 if v1 <= cover + 0.05: continue
-                lo = -0.1 if j == 0 and cover <= 0 else max(v0, cover); self.wall(ks[j], a, b, foot if j == 0 and cover <= 0 else lo, v1, ta if j == s - 1 else None, tb if j == s - 1 else None, 0.0 if j == 0 else (lo - v0) / (v1 - v0) * 0.9)
+                lo = -0.1 if j == 0 and cover <= 0 else max(v0, cover); plain or self.wall(ks[j], a, b, foot if j == 0 and cover <= 0 else lo, v1, ta if j == s - 1 else None, tb if j == s - 1 else None, 0.0 if j == 0 else (lo - v0) / (v1 - v0) * 0.9)
                 if l < 1.7 or lo > v0 + 0.6 or (lod and back > 0.1): continue
-                step = 3.4 if big else r.uniform(2.2, 3.1) if lod == 0 else r.uniform(2.9, 4.2); c_ = max(1, int(l / step)); fh = v1 - v0
+                step = 3.4 if big else r.uniform(2.2, 3.1) if lod == 0 else r.uniform(2.9, 4.2) if dist < 160 else r.uniform(3.8, 5.4); c_ = max(1, int(l / step)); fh = v1 - v0
                 for t in range(c_):
                     u = l * (t + 0.5) / c_ + (0 if big else r.uniform(-0.25, 0.25))
                     if j == 0 and i == door and t == c_ // 2:
-                        if shop is not None and l > 2.6: n_ = self.shops.get(shop, 0); self.shops[shop] = n_ + 1; self.opening(40 + FRONT[shop][n_ % len(FRONT[shop])], a, b, u, min(l - 0.4, 2.7), ground + 0.02, ground + 2.32, 0.05); self.opening(48 + shop, a, b, min(max(u, min(l, 3.6) / 2), l - min(l, 3.6) / 2), min(l, 3.6), ground + 2.45, ground + 3.25, 0.12)
+                        if shop is not None and l > 2.6: n_ = self.shops.get(shop, 0); self.shops[shop] = n_ + 1; self.opening(40 + FRONT[shop][n_ % len(FRONT[shop])], a, b, u, min(l - 0.4, 2.7), ground + 0.02, ground + 2.32, 0.05); self.opening(48 + shop, a, b, min(max(u, min(l, 3.6) / 2), l - min(l, 3.6) / 2), min(l, 3.6), ground + 2.45, ground + 3.25, 0.12); self.edges(a, b, min(max(u, min(l, 3.6) / 2), l - min(l, 3.6) / 2), min(l, 3.6), ground + 2.45, ground + 3.25, 0.12)
                         elif r.random() < 0.12 and l > 3: self.opening(int(r.choice([40, 43, 46])), a, b, u, 2.4, ground, ground + 2.3, 0.05)
                         else: self.opening(32 + int(r.integers(8)), a, b, u, 0.95, ground, ground + 2.05, 0.05)
                         continue
@@ -187,7 +194,7 @@ class Town:
 
 # ------------------------------------------------------------------ what is known house by house
 # centre of the building -> settings, read off the satellite view and photographs
-KNOWN = [((34.5, -223), dict(roof=9, kind="gable", walls=[6], storeys=1)), ((146, -121), dict(roof=9, kind="hip", walls=[29], storeys=2)), ((140, -142), dict(roof=5, kind="gable", walls=[24])), ((132, -157), dict(roof=5, kind="gable", walls=[24])), ((148, -160), dict(roof=6, kind="shed")), ((123, -172), dict(kind="deck", roof=13, walls=[29])),
+KNOWN = [((-239.1, -269.7), dict(kind="deck", roof=13, walls=[29], storeys=5)), ((34.5, -223), dict(roof=9, kind="gable", walls=[6], storeys=1)), ((146, -121), dict(roof=9, kind="hip", walls=[29], storeys=2)), ((140, -142), dict(roof=5, kind="gable", walls=[24])), ((132, -157), dict(roof=5, kind="gable", walls=[24])), ((148, -160), dict(roof=6, kind="shed")), ((123, -172), dict(kind="deck", roof=13, walls=[29])),
          ((-51, -88), dict(roof=9, kind="gable")), ((-60, -87), dict(roof=9, kind="shed")), ((6, -104), dict(roof=10, kind="gable")), ((-6, -86), dict(roof=12, kind="shed")), ((-10, -86), dict(roof=12, kind="shed")), ((-33, -86), dict(roof=7, kind="gable")), ((12, -134), dict(roof=11, kind="hip")), ((-76, -113), dict(roof=9, kind="hip")), ((-76, -106), dict(roof=11, kind="shed")), ((-68, -98), dict(roof=6, kind="shed")),
          ((-34, -204), dict(roof=11, kind="hip")), ((-26, -207), dict(roof=7, kind="shed")), ((-34, -143), dict(roof=9, kind="gable")), ((37, -121), dict(roof=12, kind="deck")), ((84, -103), dict(kind="deck", roof=13, walls=[13])), ((101, -84), dict(roof=5, kind="shed")), ((102, -98), dict(roof=11, kind="hip")), ((130, -181), dict(roof=10, kind="gable")), ((104, -205), dict(kind="deck", roof=13)), ((97, -193), dict(roof=5, kind="gable")), ((101, -181), dict(roof=7, kind="gable"))]
 # pictures of the shop fronts, by sign: open stalls for the two sari-sari stores, a glass case for the bakery, roller shutters for the rest
@@ -226,7 +233,7 @@ def houses(T, walkable):
     spot, own = [], []
     for i, p in enumerate(poly):
         q = np.array(p.exterior.coords)[:, :2]; a, b = q[:-1], q[1:]; e = b - a; l = np.hypot(*e.T)[:, None] + 1e-9; n = np.c_[e[:, 1], -e[:, 0]] / l; far = dist[i] > MID
-        for t in (0.5,) if far else (0.03, 0.26, 0.5, 0.74, 0.97): spot.append(a + e * t + n * (0.45 if far else 0.3)); own += [(i, k, t) for k in range(len(a))]
+        for t in (0.5,) if far else (0.01, 0.26, 0.5, 0.74, 0.99) if dist[i] < NEAR else (0.03, 0.26, 0.5, 0.74, 0.97): spot.append(a + e * t + n * (0.45 if far else 0.3)); own += [(i, k, t) for k in range(len(a))]
     at_ = {o: 0.0 for o in own}; cover = {}
     for a, b in zip(*tree.query(shapely.points(np.concatenate(spot)), predicate="within")):
         o = own[a]
@@ -236,7 +243,7 @@ def houses(T, walkable):
     for i, p in enumerate(poly):
         n = len(p.exterior.coords) - 1; s = dict(known.get(i, {})); lod = 0 if dist[i] < NEAR else 1 if dist[i] < MID else 2; count[lod] += 1
         if i >= first: q = SHOPS[i - first]; s = dict(roof=q[5], kind=q[6], walls=[q[7]], shop=q[8]); lod = 0
-        T.low = low[at[i] : at[i + 1]] - middle[i]; T.house(p, float(high[i]), lod, [cover.get((i, k), 0.0) for k in range(n)], out[i], float(dist[i]), lanes, **s)
+        T.low = low[at[i] : at[i + 1]] - middle[i]; T.rng = np.random.default_rng([1975, i]); T.house(p, float(high[i]), lod, [cover.get((i, k), 0.0) for k in range(n)], out[i], float(dist[i]), lanes, **s)
     for x0, z0, x1, z1, h, *_ in SHOPS:                                     # people walk past these on the sidewalk
         if z1 > 181: parts.col(T.K, x0, x1, LOW - 0.5, LOW + h, z0, z1)
     print("  around houses", dict(zip(("near", "mid", "far"), count))); return poly, tree, lanes, d

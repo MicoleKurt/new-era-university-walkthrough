@@ -261,7 +261,7 @@ def hall_lokal(K, D):
         for u in (4.0, 11.5, 19.0, 26.2): W.quad("ar_shutter", u - 2.2, u + 2.2, 0, 4.2, 0.04); slab(W, "ar_clad_trim", u - 2.4, u + 2.4, 4.2, 4.5, 0, 0.14, True)
         parts.slope(K, "ar_shed_cream", [(x0 + 1, 3.6, z1 + 3.4), (x1 - 1, 3.6, z1 + 3.4), (x1 - 1, 4.6, z1 + 0.06), (x0 + 1, 4.6, z1 + 0.06)]); K.poly("ar_clad_trim", [(x0 + 1, 3.55, z1 + 3.4), (x1 - 1, 3.55, z1 + 3.4), (x1 - 1, 4.55, z1 + 0.06), (x0 + 1, 4.55, z1 + 0.06)], (0, -1, 0)); [K.cyl("ar_clad_trim", (x, z1 + 3.2), 0.06, 0, 3.6, 8, caps=False) for x in np.linspace(x0 + 1.2, x1 - 1.2, 6)]
         # annex and the low strip next to the chapel
-        ax0, az0, ax1, az1 = b["annex"]; K.box("ar_clad", x1, ax1, -0.6, 7.6, az0, az1, "yYx"); parts.slope(K, "ar_roof_mauve", [(ax1 + 0.3, 7.5, az1 + 0.2), (ax1 + 0.3, 7.5, az0 - 0.2), (x1, 8.6, az0 - 0.2), (x1, 8.6, az1 + 0.2)]); K.poly("ar_roof_mauve", [(ax1 + 0.3, 7.44, az1 + 0.2), (ax1 + 0.3, 7.44, az0 - 0.2), (x1, 8.54, az0 - 0.2), (x1, 8.54, az1 + 0.2)], (0, -1, 0))
+        ax0, az0, ax1, az1 = b["annex"]; K.box("ar_clad", x1, ax1, -0.6, 7.6, az0, az1, "yYx"); parts.slope(K, "ar_roof_mauve", [(ax1 + 0.3, 7.5, az1 + 0.2), (ax1 + 0.3, 7.5, az0 - 0.2), (x1, 8.6, az0 - 0.2), (x1, 8.6, az1 + 0.2)]); K.poly("ar_roof_mauve", [(ax1 + 0.3, 7.44, az1 + 0.2), (ax1 + 0.3, 7.44, az0 - 0.2), (x1, 8.54, az0 - 0.2), (x1, 8.54, az1 + 0.2)], (0, -1, 0)); K.poly("ar_roof_mauve", [(ax1 + 0.3, 7.44, az0 - 0.2), (ax1 + 0.3, 7.44, az1 + 0.2), (ax1 + 0.3, 7.5, az1 + 0.2), (ax1 + 0.3, 7.5, az0 - 0.2)], (1, 0, 0)); [K.poly("ar_roof_mauve", [(ax1 + 0.3, 7.44, z), (x1, 8.54, z), (x1, 8.6, z), (ax1 + 0.3, 7.5, z)], (0, 0, s)) for z, s in ((az0 - 0.2, -1), (az1 + 0.2, 1))]
         for z, s in ((az0, -1), (az1, 1)): K.poly("ar_clad", [(x1, 7.6, z), (ax1, 7.6, z), (x1, 8.55, z)], (0, 0, s))
         W = Wall(K, x1, 0, az1, "Z"); W.quad("ar_shutter", 2, 6, 0, 3.6, 0.04); pane(K, W, 8, 10, 1.2, 2.4, 2, 1, "ar_glass_grey", d=0.03)
         sx0, sz0, sx1, sz1 = b["strip"]; K.box("ar_white_old", sx0, sx1, -0.6, 3.0, sz0, sz1, "y", "ar_deck"); W = Wall(K, sx0, 0, sz0, "x"); [pane(K, W, u, u + 1.6, 1.0, 2.2, 2, 1, "ar_glass_grey", d=0.03) for u in (2, 6, 12)]; W = Wall(K, sx0, 0, sz1, "Z"); W.quad("ar_door", 1.6, 2.6, 0, 2.1, 0.03)
@@ -390,7 +390,7 @@ def dish(K, x, y, z, r, yaw, tilt):
     for p, q in zip(A, A[1:]):
         for i in range(n):
             j = (i + 1) % n
-            for s in (1, -1): f = [p[i], q[i], q[j], p[j]] if q is not A[1] else [p[0], q[i], q[j]]; K.poly("ar_white", f, d * s, smooth=True)
+            for s in (1, -1): f = [w + d * (0 if s > 0 else -0.02) for w in ([p[i], q[i], q[j], p[j]] if q is not A[1] else [p[0], q[i], q[j]])]; K.poly("ar_white", f, d * s, smooth=True)
     K.tube("ar_steel", (x, y, z), c, 0.09, 6); [K.tube("ar_steel", c + d * 0.32 * r + (u * math.cos(k) + v * math.sin(k)) * r, c + d * r * 0.95, 0.025, 4) for k in (0.5, 2.6, 4.7)]
 
 
