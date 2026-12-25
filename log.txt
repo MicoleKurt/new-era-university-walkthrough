@@ -1,0 +1,14 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+medium 1280x720 started after 5145 ms
+complete after 9459 ms
+morning_medium_professional.png {"calls":669,"triangles":1673850,"geometries":678,"textures":1056,"programs":77}
+morning_medium_recreation.png {"calls":491,"triangles":1153242,"geometries":696,"textures":1082,"programs":81}
+morning_medium_lokal.png {"calls":758,"triangles":2476534,"geometries":771,"textures":1212,"programs":81}
+morning_medium_management.png {"calls":932,"triangles":2715748,"geometries":830,"textures":1270,"programs":82}
+morning_medium_management-lobby.png {"calls":731,"triangles":1752320,"geometries":830,"textures":1270,"programs":82}
+morning_medium_management-corridor.png {"calls":865,"triangles":2867959,"geometries":897,"textures":1386,"programs":82}
+morning_medium_management-hall.png {"calls":877,"triangles":2635758,"geometries":897,"textures":1386,"programs":82}
+morning_medium_unlad.png {"calls":894,"triangles":3036730,"geometries":921,"textures":1390,"programs":82}
+morning_medium_utc-hall.png {"calls":914,"triangles":3067537,"geometries":943,"textures":1399,"programs":82}
+textures [["storage 4x4 f8814",[455,7280]],["storage 1x1 f8236",[363,363]],["storage 2x2 f8236",[92,368]],["storage 1024x1024 f8e8d",[49,51380224]],["storage 8x8 f8814",[38,2432]],["storage 512x512 f8e8c",[33,8650752]],["storage 20x20 f8814",[30,12000]],["storage 3x3 f8236",[28,252]],["storage 1024x1024 f8e8c",[25,26214400]],["image 256x256 f881a",[24,1572864]],["storage 1024x1024 f8c43",[24,25165824]],["storage 512x512 f8058",[18,4718592]],["storage 12x12 f8814",[16,2304]],["storage 16x16 f8814",[14,3584]],["storage 2048x2048 f8e8d",[11,46137344]],["storage 5x5 f8236",[10,250]],["storage 4x4 f8236",[10,160]],["storage 512x512 f8c43",[8,2097152]],["image 1x1 f1908",[7,7]],["storage 7x7 f8236",[6,294]],["storage 6x6 f8236",[6,216]],["storage 512x512 f8e8d",[6,1572864]],["storage 1536x1536 f8058",[5,11796480]],["storage 768x768 f8229",[5,2949120]],["storage 10x10 f8236",[5,500]]]
+memory MB 662
