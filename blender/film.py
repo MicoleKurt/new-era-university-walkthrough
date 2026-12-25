@@ -30,19 +30,20 @@ def shots():
 
     A camera key is time 0..1, x, height above the ground, z and the point it looks at (x, height, z). Heights with an "=" key
     are absolute, for rooms and drone views. People are (kind, clip, phase, x, z, facing): walkers go on along their facing.
+    `rides` are vehicles of the campus that set off, as kind, x, z and metres per second. `without` leaves out the ones in the way.
     """
     N, S, E, W = math.pi, 0.0, math.pi / 2, -math.pi / 2
     return {
         "gate": dict(seconds=4.5, fov=74, keys=[(0, 10.0, 1.62, 189.5, -2.0, 3.6, 170), (1, 8.0, 1.62, 183.5, 0.5, 3.2, 164)], people=[("f1", "Walk", 0.1, 13.6, 181.5, N), ("m2", "Walk", 0.5, 12.2, 172, S), ("f3", "Talk", 0.0, 17.6, 178, W), ("m1", "Talk", 0.4, 16.6, 178.4, E)]),
-        "covered-walk": dict(seconds=4, fov=70, ev=0.6, keys=[(0, 9.5, 1.62, 113, 9.9, 1.9, 90), (1, 9.4, 1.62, 107.5, 10.3, 2.0, 80)], people=[("f2", "Walk", 0.0, 9.1, 105.5, N), ("f4", "Walk", 0.45, 9.9, 105, N), ("m3", "Walk", 0.2, 12.5, 90, S), ("m1", "Walk", 0.7, 12.9, 80, S)]),
+        "covered-walk": dict(seconds=4, fov=70, ev=0.3, keys=[(0, 9.5, 1.62, 113, 9.9, 1.9, 90), (1, 9.4, 1.62, 107.5, 10.3, 2.0, 80)], people=[("f2", "Walk", 0.0, 9.1, 105.5, N), ("f4", "Walk", 0.45, 9.9, 105, N), ("m3", "Walk", 0.2, 12.5, 90, S), ("m1", "Walk", 0.7, 12.9, 80, S)]),
         "rotunda": dict(seconds=4.5, fov=72, keys=[(0, 8.6, 1.62, 61.5, -1.6, 4.6, 28), (1, 5.4, 1.62, 56.8, -1.6, 7.4, 12)], people=[("m2", "Walk", 0.3, -3.5, 24.5, E), ("f1", "Walk", 0.6, 7.0, 24.4, W), ("f5", "Walk", 0.1, -9.6, 52, N)]),
         "main": dict(seconds=5, fov=74, keys=[(0, -13.5, 1.62, 19.8, 0, 5.2, 0), (1, -7.5, 1.62, 17.6, 1.5, 8.6, -1)], people=[("f3", "Walk", 0.2, -3.0, 13.6, E), ("m4", "Walk", 0.55, 6.5, 13.0, W), ("f2", "Talk", 0.0, 4.6, 14.6, W), ("m1", "Talk", 0.5, 3.6, 14.4, E)]),
-        "gym": dict(seconds=4, fov=80, absolute=True, keys=[(0, -83.2, 13.9, -28.6, -71, 10.2, -18), (1, -82.6, 13.7, -24.6, -69, 10.2, -20)], people=[]),
-        "school": dict(seconds=4.5, fov=74, ev=0.6, keys=[(0, -212.0, 1.62, -48.2, -160, 5.6, -48.2), (1, -206.0, 1.62, -48.0, -150, 6.2, -48.2)], people=[("f4", "Talk", 0.1, -196, -46.4, E), ("f1", "Talk", 0.6, -195.0, -46.6, W), ("m2", "Walk", 0.3, -186, -52, W)]),
-        "professional": dict(seconds=4, fov=74, ev=0.5, keys=[(0, -241.0, 1.62, -217.3, -257, 7.4, -190), (1, -242.5, 1.62, -214.4, -257, 8.6, -190)], people=[("m3", "Walk", 0.0, -250.5, -211.0, W), ("f2", "Walk", 0.4, -249.0, -209.8, E)]),
+        "gym": dict(seconds=4, fov=80, absolute=True, keys=[(0, -83.0, 13.95, -27.4, -71, 10.2, -17), (1, -82.8, 13.85, -23.6, -69, 10.2, -19)], people=[]),
+        "school": dict(seconds=4.5, fov=74, ev=0.3, keys=[(0, -212.0, 1.62, -48.2, -160, 5.6, -48.2), (1, -206.0, 1.62, -48.0, -150, 6.2, -48.2)], people=[("f4", "Talk", 0.1, -196, -46.4, E), ("f1", "Talk", 0.6, -195.0, -46.6, W), ("m2", "Walk", 0.3, -186, -52, W)]),
+        "professional": dict(seconds=4, fov=74, ev=0.25, keys=[(0, -241.0, 1.62, -217.3, -257, 7.4, -190), (1, -242.5, 1.62, -214.4, -257, 8.6, -190)], people=[("m3", "Walk", 0.0, -250.5, -211.0, W), ("f2", "Walk", 0.4, -249.0, -209.8, E)]),
         "lokal": dict(seconds=5, fov=60, keys=[(0, -200.5, 1.62, 90.5, -185, 5.0, 66), (1, -193.5, 1.62, 86.5, -184.4, 6.6, 64)], people=[("f5", "Walk", 0.25, -192, 80.8, E), ("m4", "Walk", 0.75, -193.2, 81.4, E)]),
         "management": dict(seconds=4, fov=74, keys=[(0, -162.4, 1.62, 177.4, -167, 7.6, 149), (1, -163.4, 1.62, 172.0, -168, 9.0, 148)], people=[("f1", "Walk", 0.5, -156, 155.5, W), ("m2", "Talk", 0.0, -165, 157, E), ("f3", "Talk", 0.5, -163.9, 157.2, W)]),
-        "drone": dict(seconds=5.5, fov=66, absolute=True, keys=[(0, -14, 14, 152, -1, 3, 30), (1, -6, 33, 100, 0, 4, -8)], people=[]),
+        "drone": dict(seconds=5.5, fov=66, absolute=True, steady=True, keys=[(0, -14, 14, 152, -1, 3, 30), (1, -6, 33, 100, 0, 4, -8)], people=[]),
     }
 
 
@@ -61,7 +62,7 @@ def pose(s, t, seconds, seed):
     k = s["keys"]; e = ease(t); i = max(0, min(len(k) - 2, sum(q[0] <= e for q in k) - 1)); a, b = k[i], k[i + 1]; w = (e - a[0]) / (b[0] - a[0]); v = [p + (q - p) * w for p, q in zip(a[1:], b[1:])]
     lift = (lambda x, z: 0.0) if s.get("absolute") else lambda x, z: shot_floor(x, z)
     eye = Vector((v[0], -v[2], v[1] + lift(v[0], v[2]))); at = Vector((v[3], -v[5], v[4] + (0 if s.get("absolute") else lift(a[4], a[6]) * (1 - w) + lift(b[4], b[6]) * w)))
-    if s.get("absolute"): return eye, (at - eye).to_track_quat("-Z", "Y").to_euler()
+    if s.get("steady"): return eye, (at - eye).to_track_quat("-Z", "Y").to_euler()
     h = handheld(t * seconds, seed); step = math.sin(2 * math.pi * 1.85 * t * seconds)
     eye += Vector((h[0], h[1], h[2] + 0.010 * abs(step))); r = (at - eye).to_track_quat("-Z", "Y").to_euler(); return eye, Euler((r.x + h[3], r.y + h[4] + 0.0012 * step, r.z + h[5]))
 
@@ -80,6 +81,16 @@ def sway(first, last):
         for n in range(first - 1, last + 2, 2):
             t = n / FPS; k = 0.0045 * (math.sin(6.28 * f * t + p[0]) + 0.35 * math.sin(6.28 * g * t + p[1]))
             o.rotation_euler[0], o.rotation_euler[1] = k, k * 0.6; o.keyframe_insert("rotation_euler", index=0, frame=n); o.keyframe_insert("rotation_euler", index=1, frame=n)
+
+
+def traffic(s, first, last):
+    """Sets off the `rides` of a shot and removes what is in the way of its camera."""
+    def find(kind, x, z): return min((o for o in bpy.data.objects if o.instance_type == "COLLECTION" and o.name.split(".")[0] == kind), key=lambda o: math.hypot(o.location.x - x, -o.location.y - z))
+    for kind, x, z in s.get("without", ()): bpy.data.objects.remove(find(kind, x, z))
+    for kind, x, z, speed in s.get("rides", ()):
+        o = find(kind, x, z); ahead = o.matrix_basis.to_3x3() @ Vector((0, -1, 0)); start = o.location.copy(); lift = start.z - shot_floor(x, z)
+        for n in range(first - 1, last + 2):
+            q = start + Vector((ahead.x, ahead.y, 0)).normalized() * speed * n / FPS; q.z = shot_floor(q.x, -q.y) + lift; o.location = q; o.keyframe_insert("location", frame=n)
 
 
 def crowd(s, first, last):
@@ -103,7 +114,7 @@ def main():
     w, h = map(int, a.size.split("x")); shot.engine(w, h, a.spp, int(os.environ.get("NEU_THREADS", 0)), 0.35 + s.get("ev", 0)); shot.sky(152.0); shot.air(); S = bpy.context.scene; S.render.fps = FPS
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = SHUTTER; S.render.motion_blur_position = "CENTER"; S.frame_start, S.frame_end = first, last
     if not a.no_people: crowd(s, first, last)
-    sway(first, last)
+    sway(first, last); traffic(s, first, last)
     cam = shot.camera(a.shot, 0, 2, 0, 0, 2, -10, s["fov"]); cam.rotation_mode = "XYZ"; S.camera = cam; os.makedirs(a.out, exist_ok=True)
     for n in range(first - 1, last + 2):
         cam.location, cam.rotation_euler = pose(s, n / max(1, total - 1), s["seconds"], seed); cam.keyframe_insert("location", frame=n); cam.keyframe_insert("rotation_euler", frame=n)
