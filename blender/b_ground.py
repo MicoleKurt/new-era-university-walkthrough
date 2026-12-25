@@ -123,7 +123,7 @@ def outlines():
     out["extent"] = unary_union([a["g"] for a in A]).buffer(0.4, join_style=2).buffer(-0.4, join_style=2)
     ok = [a["g"] for a in A if not a["n"].startswith(CLOSED)] + [Polygon(q) for q in data()["open"]]
     w = unary_union(ok).buffer(1.6, join_style=2).buffer(-1.6, join_style=2); w = max(getattr(w, "geoms", [w]), key=lambda g: g.area)
-    w = Polygon(w.exterior).intersection(box(-345, -300, 165, 300)).difference(unary_union([Polygon(q) for q in data()["shut"]]))
+    w = Polygon(w.exterior).intersection(unary_union([box(-345, -300, 165, 300), Polygon([(145, -82), (158.7, -79.3), (158.8, -71.6), (163.4, -45), (166.3, -27), (169.0, 0), (170.75, 13), (170.75, 28.5), (156.35, 28.5), (150, 28.4)])])).difference(unary_union([Polygon(q) for q in data()["shut"]]))
     w = max(getattr(w, "geoms", [w]), key=lambda g: g.area).simplify(0.15).intersection(unary_union([a["g"] for a in A]).buffer(-0.06, join_style=2))      # never beyond the ground that is built
     w = max(getattr(w, "geoms", [w]), key=lambda g: g.area); out["walkable"] = Polygon(w.exterior, [r for r in w.interiors if Polygon(r).area > 30])      # the wood and the houses in the middle stay a hole
     return out

@@ -107,7 +107,7 @@ def sky(azimuth, elevation=None, strength=1.0, name=SKY, res="8k"):
     return (v - 0.5) * 180
 
 
-def air(density=0.00033, reach=50000.0):
+def air(density=0.00027, reach=50000.0):
     """Distance fades into the haze, by the same rule as the fog of the web page. Uses the depth pass, because blended values at
     the edge of the sky would draw a pale line round everything."""
     S = bpy.context.scene; S.view_layers[0].use_pass_z = True
@@ -149,7 +149,7 @@ def engine(w, h, spp, threads=0, exposure=0.35):
 STOPS = 4.0                      # room above white in the stored pictures
 KEY = -1.9                       # log2 of the average brightness that needs no correction, as in src/render/grade.ts
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
-FILTERS = np.array([[1.07, -0.02, -0.05], [-0.02, 0.90, 0.12], [0.0, 0.0, 1.0]], np.float32)        # colour filters of a phone sensor: skies lean to cyan, greens to olive, neutrals stay
+FILTERS = np.array([[1.07, -0.02, -0.05], [-0.02, 0.92, 0.10], [0.0, 0.0, 1.0]], np.float32)        # colour filters of a phone sensor: skies lean to cyan, greens to olive, neutrals stay
 
 
 def light(png):
@@ -188,13 +188,13 @@ def meter(x):
     p = np.log2(np.clip(x @ LUMA, 0.004, 1.6)); h, w = p.shape; yy, xx = np.mgrid[0:h, 0:w]; k = 0.12 + np.exp(-2.2 * (2.25 * ((xx + 0.5) / w - 0.5) ** 2 + 3.61 * ((yy + 0.5) / h - 0.58) ** 2)); return float((p * k).sum() / k.sum())
 
 
-def develop(x, ev=0.0, sat=1.0, warm=0.0, vignette=0.04, glare=0.015, shade=0.28, bright=0.08, detail=1.15, contrast=0.8):
+def develop(x, ev=0.0, sat=1.0, warm=0.0, vignette=0.04, glare=0.01, shade=0.22, detail=1.2, contrast=1.0):
     """From linear light to the picture of a phone: half automatic exposure, a trace of stray light in the lens, areas in the
     shade lifted without flattening what is in them, and a curve on which sunlit white really gets white. src/render/grade.ts
     does the same, so change both."""
-    h, w = x.shape[:2]; x = x * 2 ** (0.5 * (KEY - meter(x)) + ev + 0.22)
+    h, w = x.shape[:2]; x = x * 2 ** (0.6 * (KEY - meter(x)) + ev - 0.12)
     x = np.maximum(np.minimum(x, 12) @ FILTERS.T, 0); x = x * (1 - glare) + (_blur(x, w / 160) * 0.4 + _blur(x, w / 40) * 0.35 + _blur(x, w / 10) * 0.25) * glare
-    l = np.log2(np.maximum(x @ LUMA, 1e-4)); b = _areas(l); over = b + 1.2; lift = shade * 4.5 * np.tanh(np.maximum(-over, 0) / 4.5) - bright * np.maximum(over, 0)
+    l = np.log2(np.maximum(x @ LUMA, 1e-4)); b = _areas(l); lift = shade * 4.5 * np.tanh(np.maximum(-1.2 - b, 0) / 4.5)
     x = x * (2 ** (lift + (detail - 1) * (l - b)))[..., None]; x = np.where(x < 0.42, x, 0.42 + 0.58 * (1 - np.exp((0.42 - x) / 0.58)))
     c = np.where(x <= 0.0031308, 12.92 * x, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - 0.055); y = (c @ LUMA)[..., None]; c = np.clip(y + (c - y) * sat, 0, 1); c = c + (c * c * (3 - 2 * c) - c) * contrast
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); r2 = (((xx + 0.5) / w - 0.5) ** 2 + (((yy + 0.5) / h - 0.5) * h / w) ** 2) / 0.33

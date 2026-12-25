@@ -660,7 +660,7 @@ def laid(K, y, t, n, rng):
         if n % 2: [K.box("utc_plate", 0.42 - 0.004 * j, 0.60, y + h + j * 0.052, y + h + 0.048 + j * 0.052, -0.09, 0.10, "y") for j in range(1 + n % 3)]
         else: lathe(K, "food_cream", 0.50, 0.03, y + h, ((0.045, 0.0), (0.060, 0.075), (0.063, 0.082), (0.0, 0.084)), 10)
     for i in range(4):
-        q = seat(t, i); chair(K, *q, y, ("mono_white", "mono_white", "mono_blue", "mono_white", "mono_green")[n % 5]); col(K, q[0] - 0.2, q[0] + 0.2, y, y + 0.8, q[1] - 0.2, q[1] + 0.2)
+        q = seat(t, i); chair(K, *q, y, ("mono_white", "mono_white", "mono_blue", "mono_white", "mono_white")[n % 5]); col(K, q[0] - 0.2, q[0] + 0.2, y, y + 0.8, q[1] - 0.2, q[1] + 0.2)
         if i in taken: s_ = -1 if i < 2 else 1; p = T(-0.3 if i % 2 == 0 else 0.3, 0, s_ * 0.225); meal(K, p[0], p[2], y + h, deg + (180 if s_ > 0 else 0), i + n * 3, rng)
     col(K, x - 0.45, x + 0.45, y, y + 0.8, z - 0.45, z + 0.45)
 
