@@ -9,6 +9,7 @@ A module is blender/b_<name>.py with build(K, D). "all" means every module in th
 """
 import argparse
 import importlib
+import json
 import math
 import os
 import sys
@@ -28,6 +29,7 @@ from kit import Kit
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ORDER = ["ground", "main", "integrated", "sports", "professional", "management", "library", "lokal", "unlad", "gate", "around", "plants", "street"]
 SKY = "kloofendal_48d_partly_cloudy_puresky"
+HAZE = json.load(open(os.path.join(ROOT, "public/sky/sky.json")))["morning"]["haze"]        # light of the air near the horizon
 
 
 class Tiles:
@@ -90,9 +92,29 @@ def sky(azimuth, elevation=None, strength=1.0, name=SKY, res="8k"):
     here = 90 - (u - 0.5) * -360                     # azimuth of the sun with no turn
     m = nt.nodes.new("ShaderNodeMapping"); c = nt.nodes.new("ShaderNodeTexCoord")
     m.inputs["Rotation"].default_value = (0, 0, math.radians(azimuth - here))
-    nt.links.new(c.outputs["Generated"], m.inputs[0]); nt.links.new(m.outputs[0], env.inputs[0]); nt.links.new(env.outputs[0], bg.inputs[0])
+    nt.links.new(c.outputs["Generated"], m.inputs[0]); nt.links.new(m.outputs[0], env.inputs[0])
+    # milky air above the horizon, the same curve as in src/world/sky.ts
+    up = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(c.outputs["Generated"], up.inputs[0]); r = nt.nodes.new("ShaderNodeMapRange"); r.interpolation_type = "SMOOTHSTEP"; r.inputs[1].default_value, r.inputs[2].default_value = -0.012, 0.16; nt.links.new(up.outputs[2], r.inputs[0])
+    x = nt.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; A, B = [q for q in x.inputs if q.type == "RGBA"]; A.default_value = (*HAZE, 1); nt.links.new(r.outputs[0], x.inputs[0]); nt.links.new(env.outputs[0], B); nt.links.new([q for q in x.outputs if q.type == "RGBA"][0], bg.inputs[0])
     W.cycles.sampling_method = "MANUAL"; W.cycles.sample_map_resolution = 4096
     return (v - 0.5) * 180
+
+
+def air(density=0.00085, reach=3000.0):
+    """Distance fades into the haze, by the same rule as the fog of the web page."""
+    S = bpy.context.scene; S.view_layers[0].use_pass_mist = True; m = S.world.mist_settings; m.start, m.depth, m.falloff = 0, reach, "LINEAR"
+    g = bpy.data.node_groups.new("air", "CompositorNodeTree"); S.compositing_node_group = g; g.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); n, L = g.nodes, g.links; r = n.new("CompositorNodeRLayers"); r.scene = S
+
+    def calc(op, a, b=None):
+        q = n.new("ShaderNodeMath"); q.operation = op
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)): q.inputs[i].default_value = v
+            elif v is not None: L.new(v, q.inputs[i])
+        return q.outputs[0]
+
+    d = calc("MULTIPLY", r.outputs["Mist"], reach * density); f = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", calc("MULTIPLY", d, d), -1.0))); f = calc("MULTIPLY", f, calc("LESS_THAN", r.outputs["Mist"], 0.999))
+    x = n.new("ShaderNodeMix"); x.data_type = "RGBA"; A, B = [q for q in x.inputs if q.type == "RGBA"]; L.new(f, x.inputs[0]); L.new(r.outputs["Image"], A); B.default_value = (*(0.92 * v for v in HAZE), 1)
+    o = n.new("NodeGroupOutput"); L.new([q for q in x.outputs if q.type == "RGBA"][0], o.inputs[0]); S.render.use_compositing = True; S.render.compositor_device = "CPU"
 
 
 def camera(name, x, y, z, tx, ty, tz, fov, blur=0.0):
@@ -176,7 +198,7 @@ def main():
         K.poly("paving", [(c[3] - 150, y, c[5] - 150), (c[3] + 150, y, c[5] - 150), (c[3] + 150, y, c[5] + 150), (c[3] - 150, y, c[5] + 150)], (0, 1, 0))
     objs = emit(K)
     if not a.no_copies: scatter(D)
-    w, h = map(int, a.size.split("x")); engine(w, h, a.spp, a.threads, a.exposure); sky(float(a.sun.split()[0]))
+    w, h = map(int, a.size.split("x")); engine(w, h, a.spp, a.threads, a.exposure); sky(float(a.sun.split()[0])); air()
     tris = sum(len(q.vertices) - 2 for o in objs for q in o.data.polygons); print("triangles", tris, "scene ready in", round(time.time() - t0, 1), "s", flush=True)
     if a.save: bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a.save), compress=False)
     os.makedirs(a.out, exist_ok=True)

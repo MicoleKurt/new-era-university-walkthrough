@@ -235,6 +235,7 @@ class Baker:
         if os.environ.get("NEU_THREADS"): S.render.threads_mode = "FIXED"; S.render.threads = int(os.environ["NEU_THREADS"])
         self.real = {o.name: list(o.data.materials) for o in self.objs}
         for o in self.objs: m = traced(o.get("surface", "")); o.data.materials.clear(); o.data.materials.append(m)
+        self.occluders = self.occluders() if callable(self.occluders) else self.occluders
         for o in self.occluders: o.hide_render = False
         self.ready = lights(self.root); return self.ready
 

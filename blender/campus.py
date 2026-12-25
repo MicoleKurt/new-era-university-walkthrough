@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
@@ -58,20 +59,45 @@ def cut(K):
     K.parts = out
 
 
+FULL = {}               # name -> material with its textures, for surfaces that several files share
+
+
+def stand_in(surface):
+    """An empty material that carries only the name. The page takes the real one from surfaces.glb, so textures are loaded once."""
+    name = look.shared(surface)[0]
+    if look.SPEC[surface]["family"] in look.OWN: return look.web(surface)
+    if name not in FULL: m = look.web(surface); m.name = "S_" + name; FULL[name] = m; bpy.data.materials.new(name)
+    return bpy.data.materials[name]
+
+
+def surfaces():
+    """One small triangle for every shared material."""
+    out = []
+    for i, (name, m) in enumerate(sorted(FULL.items())):
+        me = bpy.data.meshes.new("S_" + name); me.from_pydata([(i, 0, 0), (i + 1, 0, 0), (i, 1, 0)], [], [(0, 1, 2)]); me.uv_layers.new(name="UVMap"); me.materials.append(m)
+        o = bpy.data.objects.new("S_" + name, me); bpy.context.scene.collection.objects.link(o); out.append(o)
+    return out
+
+
 def merge(objs):
     """Joins the surfaces of a group that share a web material. Their colours go to the vertices, which saves most draw calls."""
     todo, out = {}, []
-    for o in objs:
-        name, tint = look.shared(o["surface"]); me = o.data; n = len(me.loops); c = me.color_attributes.new("Tint", "FLOAT_COLOR", "CORNER"); c.data.foreach_set("color", np.tile(np.array([*tint, 1], np.float32), n)); me.color_attributes.active_color = c
-        k = look.uv_scale(o["surface"])
-        if k != 1: l = me.uv_layers["UVMap"]; a = np.empty(n * 2, np.float32); l.data.foreach_get("uv", a); l.data.foreach_set("uv", a * k)
-        me.materials.clear(); me.materials.append(look.web(o["surface"])); todo.setdefault((o["group"], name), []).append(o)
+    for o in objs: todo.setdefault((o["group"], look.shared(o["surface"])[0]), []).append(o)
+
+    def read(data, field, count, kind): a = np.empty(count, kind); data.foreach_get(field, a); return a
+
     for (group, name), part in todo.items():
-        bpy.ops.object.select_all(action="DESELECT")
-        for o in part: o.hide_set(False); o.select_set(True)
-        bpy.context.view_layer.objects.active = part[0]
-        if len(part) > 1: bpy.ops.object.join()
-        part[0].name = f"{group}_{name}"; part[0].data.name = part[0].name; out.append(part[0])
+        V, L, S, F, U, C, nv, nl = [], [], [], [], {}, [], 0, 0
+        for o in part:
+            me = o.data; v, l, p = len(me.vertices), len(me.loops), len(me.polygons); k = look.uv_scale(o["surface"])
+            V.append(read(me.vertices, "co", v * 3, np.float32)); L.append(read(me.loops, "vertex_index", l, np.int32) + nv); S.append(read(me.polygons, "loop_start", p, np.int32) + nl); F.append(read(me.polygons, "use_smooth", p, bool))
+            for u in me.uv_layers: U.setdefault(u.name, []).append(read(u.data, "uv", l * 2, np.float32) * (k if u.name == "UVMap" else 1))
+            C.append(np.tile(np.array([*look.shared(o["surface"])[1], 1], np.float32), l)); nv += v; nl += l
+        me = bpy.data.meshes.new(f"{group}_{name}"); me.vertices.add(nv); me.vertices.foreach_set("co", np.concatenate(V)); me.loops.add(nl); me.loops.foreach_set("vertex_index", np.concatenate(L)); S = np.concatenate(S); me.polygons.add(len(S)); me.polygons.foreach_set("loop_start", S); me.polygons.foreach_set("use_smooth", np.concatenate(F))
+        for n, a in U.items(): me.uv_layers.new(name=n, do_init=False).data.foreach_set("uv", np.concatenate(a))
+        c = me.color_attributes.new("Tint", "FLOAT_COLOR", "CORNER"); c.data.foreach_set("color", np.concatenate(C)); me.color_attributes.active_color = c; me.update(calc_edges=True); me.materials.append(stand_in(part[0]["surface"]))
+        o = bpy.data.objects.new(me.name, me); o["group"] = group; bpy.context.scene.collection.objects.link(o); out.append(o)
+    for o in objs: old = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(old)
     return out
 
 
@@ -94,23 +120,28 @@ def export(objs, name, textures=1024, exact=False):
 
 
 def props(D):
-    """One node per kind of plant, vehicle and street item, standing at the origin."""
+    """One node per kind of plant, vehicle and street item, standing at the origin. Returns the objects and the final placement."""
     import importlib
-    made = []
-    for kind in sorted(D.instances):
-        got = None
-        for m in ("plants", "street", "people"):
-            try: mod = importlib.import_module("b_" + m)
-            except ModuleNotFoundError: continue
-            if hasattr(mod, "web"): got = mod.web(kind)
-            if got: break
-        if not got: print("no web model for", kind); continue
-        e = bpy.data.objects.new(kind, None); bpy.context.scene.collection.objects.link(e)
-        for o in got:
-            if o.name not in bpy.context.scene.collection.all_objects: bpy.context.scene.collection.objects.link(o)
-            if o.parent is None: o.parent = e
-        made.append(e); made.extend(e.children_recursive)
-    return made
+    mods, made, placed = [], [], {}
+    for m in ("plants", "street"):
+        try: mods.append(importlib.import_module("b_" + m))
+        except ModuleNotFoundError: pass
+    rows = D.instances
+    for m in mods: rows = m.for_web(rows) if hasattr(m, "for_web") else rows
+    for kind in sorted(rows):
+        got = next((g for g in (m.web(kind) for m in mods if hasattr(m, "web")) if g), None)
+        if not got: print("no web model for", kind, len(rows[kind])); continue
+        variants = got if isinstance(got[0], (list, tuple)) else [got]
+        for i, objs in enumerate(variants):
+            name = kind if i == 0 else f"{kind}-{i}"; part = rows[kind][i :: len(variants)]
+            if not part: continue
+            for o in objs: o.name = "part_" + o.name           # the node itself takes the kind's name
+            e = bpy.data.objects.new(name, None); bpy.context.scene.collection.objects.link(e); placed[name] = part
+            for o in objs:
+                if o.name not in bpy.context.scene.collection.all_objects: bpy.context.scene.collection.objects.link(o)
+                if o.parent is None: o.parent = e
+            made.append(e); made.extend(e.children_recursive)
+    return made, placed
 
 
 def arg(name, default):
@@ -137,11 +168,11 @@ def main():
     if "--no-light" not in sys.argv:
         import bake
         k = arg("--scale", 1.0); maps = {g: ([o for o in seen if o["group"] == g], max(1024, int(side * k))) for g, side in MAPS.items()}; flat = [o for o in seen if o["group"].split("@")[0] == "ground"]
-        light = bake.Baker(seen, maps, (flat, max(1024, int(4096 * k))), places.BOUNDS, ROOT, os.path.abspath(arg("--raw", os.path.join(ROOT, "renders/light"))), bake.occluders(D), arg("--quality", 1.0))
+        light = bake.Baker(seen, maps, (flat, max(1024, int(4096 * k))), places.BOUNDS, ROOT, os.path.abspath(arg("--raw", os.path.join(ROOT, "renders/light"))), lambda: bake.occluders(D), arg("--quality", 1.0))
         if arg("--trace", ""): return light.trace(arg("--trace", ""))
         data["light"] = light.apply()
     data["detail"] = {g: DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
-    solid = [o for o in objs if o["group"] == "COL"]; seen = merge(seen); print("merged into", len(seen), "meshes", flush=True); data["later"] = []
+    solid = [o for o in objs if o["group"] == "COL"]; t = time.time(); seen = merge(seen); print("merged in", round(time.time() - t), "s into", len(seen), "meshes", flush=True); data["later"] = []
     for o in seen + solid: recentre(o)
     export(solid, "collision", exact=True); data["models"].append(dict(url="models/collision.glb", position=[0, 0, 0], yaw=0))
     for name, modules in FILES.items():
@@ -151,11 +182,11 @@ def main():
         if name != "campus": data["later"].append(dict(model=f"models/{name}.glb", maps=[m for m in modules if m in data.get("light", {}).get("maps", {})]))
     rest = {o["group"] for o in seen} - {o["group"] for o in seen if any(o["group"].split("@")[0].removesuffix("_d") in m for m in FILES.values())}
     if rest: print("not exported:", rest)
+    export(surfaces(), "surfaces")
     for o in seen + solid: bpy.data.objects.remove(o)
-    made = props(D)
-    if made: export(made, "props")
+    made, data["instances"] = props(D); export(made, "props")
     if os.path.exists(path): keep_renders(json.load(open(path)), data)
-    json.dump(data, open(path, "w"), separators=(",", ":")); print("instances", {k: len(v) for k, v in D.instances.items()})
+    json.dump(data, open(path, "w"), separators=(",", ":")); print("instances", {k: len(v) for k, v in data["instances"].items()})
 
 
 if __name__ == "__main__":

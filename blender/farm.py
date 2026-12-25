@@ -43,6 +43,7 @@ def web(parts):
     for f in glob.glob(os.path.join(parts, "**", "light", "*.*"), recursive=True): shutil.copy(f, raw)
     subprocess.run([sys.executable, os.path.join(HERE, "campus.py"), "--raw", raw, *fineness(json.load(open(os.path.join(HERE, "render.json"))))], check=True); shutil.rmtree(raw)
     for d in ("models", "light", "data"): shutil.copytree(os.path.join(ROOT, "public", d), os.path.join(OUT, "web", d), dirs_exist_ok=True)
+    open(os.path.join(OUT, "job.txt"), "w").write("web")
 
 
 def index():
@@ -61,9 +62,10 @@ def assets():
 
 def collect(parts):
     os.makedirs(OUT, exist_ok=True)
-    for f in glob.glob(os.path.join(parts, "**", "*.*"), recursive=True):
-        if os.path.isfile(f) and "/web/" not in f and "/light/" not in f and not f.endswith("job.txt"):
-            sub = os.path.dirname(os.path.relpath(f, parts)).split(os.sep)[1:]; to = os.path.join(OUT, *sub); os.makedirs(to, exist_ok=True); shutil.copy(f, to)
+    for mark in glob.glob(os.path.join(parts, "**", "job.txt"), recursive=True):          # every job's results lie beside its job.txt
+        for f in glob.glob(os.path.join(os.path.dirname(mark), "**", "*.*"), recursive=True):
+            sub = os.path.relpath(f, os.path.dirname(mark))
+            if os.path.isfile(f) and f != mark and sub.split(os.sep)[0] not in ("web", "light"): os.makedirs(os.path.dirname(os.path.join(OUT, sub)), exist_ok=True); shutil.copy(f, os.path.join(OUT, sub))
     for d in glob.glob(os.path.join(parts, "**", "web"), recursive=True): shutil.copytree(d, os.path.join(OUT, "web"), dirs_exist_ok=True)
     frames = sorted(glob.glob(os.path.join(OUT, "*_[0-9][0-9][0-9][0-9].jpg"))); order = list(json.load(open(os.path.join(HERE, "farm_index.json")))["film"])
     if frames:

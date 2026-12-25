@@ -289,8 +289,8 @@ def lattice(K, mat, legs, ys, r=0.07, brace=0.035, seg=5, cross=True):
     P_ = [[np.array(q, float) for q in legs(y)] for y in ys]; n = len(P_[0])
     for a, b in zip(P_, P_[1:]):
         for i in range(n):
-            j = (i + 1) % n; K.tube(mat, a[i], b[i], r, seg); K.tube(mat, b[i], b[j], brace * 1.2, 4)
-            if cross: K.tube(mat, a[i], b[j], brace, 4); K.tube(mat, a[j], b[i], brace, 4)
+            j = (i + 1) % n; K.tube(mat, a[i], b[i], r, seg); K.tube(mat, b[i], b[j], brace * 1.2, min(4, seg)); K.tube(mat, a[i], b[j], brace, min(4, seg))
+            if cross: K.tube(mat, a[j], b[i], brace, min(4, seg))
 
 
 def water_tower(K, D):
@@ -558,7 +558,10 @@ def ministry_wall_south(K, D):
     for a in (-94.6, -84.4): K.box("ar_stone", a, a + 1.9, LOW - 0.5, LOW + 3.5, q, q + 0.8, "y"); K.box("ar_brick", a + 0.35, a + 0.85, LOW, LOW + 3.3, q - 0.04, q, "yZ"); K.box("ar_brick", a + 1.05, a + 1.55, LOW, LOW + 3.3, q - 0.04, q, "yZ"); K.box("ar_terra_dark", a - 0.1, a + 2.0, LOW + 3.5, LOW + 3.62, q - 0.1, q + 0.9)
     K.box("ar_stone", -88.2, -86.4, LOW, LOW + 2.9, q + 0.2, q + 2.0, "y"); K.box("ar_brick", -88.4, -86.2, LOW, LOW + 0.9, q, q + 2.2, "y"); K.box("ar_glass_grey", -87.9, -86.7, LOW + 1.2, LOW + 2.2, q + 0.16, q + 0.2, "Z"); parts.hip(K, "ar_roof_brown", -88.8, -85.8, q - 0.4, q + 2.6, LOW + 2.9, 1.5, thick=0.3)
     K.box("ar_stone", -98.0, -94.6, LOW - 0.5, LOW + 2.1, q, q + 0.2, "y"); K.box("ar_brick", -104.0, -94.6, LOW - 0.3, LOW + 0.75, q - 1.0, q - 0.75, "y"); K.box("ar_leaf", -104.0, -94.6, LOW, LOW + 1.0, q - 0.75, q - 0.1, "yZ")
-    parts.text(K, "PHILIPPINE NUCLEAR RESEARCH INSTITUTE", -100.2, LOW + 1.62, q - 0.03, 0.36, "ar_letter_blue", 0.62, 0.03, face="z", font="serif"); parts.text(K, "DEPARTMENT OF SCIENCE AND TECHNOLOGY", -100.2, LOW + 1.28, q - 0.03, 0.26, "ar_letters", 0.7, 0.03, face="z", font="serif")
+    im = Image.new("RGB", (1024, 128), "#aaa395"); d = ImageDraw.Draw(im); f = "/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf"
+    d.text((512, 44), "PHILIPPINE NUCLEAR RESEARCH INSTITUTE", fill="#2a5a94", font=ImageFont.truetype(f, 45), anchor="mm"); d.text((512, 96), "DEPARTMENT OF SCIENCE AND TECHNOLOGY", fill="#2b2a2b", font=ImageFont.truetype(f, 32), anchor="mm")
+    look.define("ar_sign_pnri", "image", image=parts.picture("ar_sign_pnri", im)); W = Wall(K, -94.7, 0, q - 0.02, "z"); W.quad("ar_sign_pnri", 0, 8.0, LOW + 0.95, LOW + 1.95, 0, uv=parts.UV)
+    K.box("ar_stone", -103.0, -98.0, LOW - 0.5, LOW + 2.1, q, q + 0.2, "yX")
     g = K.group; fine(K)
     for a, c in ((-92.7, -88.4), (-86.2, -84.4)):
         for u in np.arange(a, c, 0.16): K.box("ar_dark", u - 0.013, u + 0.013, LOW + 0.1, LOW + 2.3, q + 0.4, q + 0.43, "yYZ")
@@ -588,3 +591,4 @@ def build(K, D):
     for n, f in TIER_A.items():
         if ONLY and n not in ONLY: continue
         a = count(K); f(K, D); print(f"  around {n:12s} {count(K) - a:6d} triangles")
+    if not ONLY or "town" in ONLY: import around_town; a = count(K); around_town.build(K, D); print(f"  around town         {count(K) - a:6d} triangles")
