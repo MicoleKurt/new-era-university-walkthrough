@@ -620,101 +620,248 @@ def gym_things(K):
 
 # ------------------------------------------------------------------ the covered court
 for _n, _f, _c, _o in (
-    ("cc_roof", "seam", "#cfcdc6", dict(pitch=0.36, dirt=0.35)), ("cc_lining", "corrugated", "#9a9f94", dict(dirt=0.7, streak=0.0, base=-99)), ("cc_edge", "metal", "#dedcd4", dict(dirt=0.4)), ("cc_steel", "metal", "#5b615c", dict(dirt=0.5, streak=0.2, rust=0.10)),
-    ("cc_tan", "seam", "#cbb088", dict(pitch=0.283, dirt=0.14, base=-99)), ("cc_back", "corrugated", "#93978f", dict(dirt=0.8)), ("cc_board", "wood", "#7a4f30", dict(dirt=0.6)), ("cc_slab", "concrete", "#a9a59b", {}), ("cc_green_post", "metal", "#123a22", dict(dirt=0.4)),
-    ("cc_orange", "metal", "#cf4a20", dict(dirt=0.3)), ("haz_yellow", "metal", "#e0b41c", dict(dirt=0.3)), ("haz_black", "metal", "#1b1b1b", dict(dirt=0.3)), ("cc_trim", "metal", "#d9cba6", dict(dirt=0.3)), ("cc_line", "metal", "#6b5636", dict(dirt=0)), ("cc_hole", "metal", "#2b2a27", dict(dirt=0)), ("cc_chair", "wood", "#6e2c22", dict(dirt=0.1)), ("cc_lamp", "light", "#f6f8ff", dict(power=5.0)),
+    ("cc_roof", "seam", "#e8e6de", dict(pitch=0.28, dirt=0.30)), ("cc_edge", "metal", "#dddbd2", dict(dirt=0.4)), ("cc_steel", "metal", "#8d948d", dict(dirt=0.45, streak=0.2, rust=0.04)), ("cc_purlin", "metal", "#6a6960", dict(dirt=0.3, streak=0)),
+    ("cc_column", "smooth", "#e6cf90", dict(dirt=0.35, streak=0.35, base=-1.38)), ("cc_tan", "seam", "#cbb088", dict(pitch=0.25, dirt=0.14, base=-99)), ("cc_back", "corrugated", "#93978f", dict(dirt=0.8)), ("cc_board", "wood", "#7a4f30", dict(dirt=0.6)), ("cc_slab", "concrete", "#a9a59b", {}), ("cc_kerb", "wood", "#b99a70", dict(dirt=0.5)),
+    ("cc_green_post", "metal", "#123a22", dict(dirt=0.4)), ("cc_orange", "metal", "#cf4a20", dict(dirt=0.3)), ("haz_yellow", "metal", "#e0b41c", dict(dirt=0.3)), ("haz_black", "metal", "#1b1b1b", dict(dirt=0.3)), ("cc_trim", "metal", "#d9cba6", dict(dirt=0.3)), ("cc_line", "metal", "#6b5636", dict(dirt=0)),
+    ("cc_pipe", "metal", "#8a8f8e", dict(dirt=0.4, streak=0.2, rust=0.06)), ("cc_wire", "metal", "#767a79", dict(dirt=0)), ("cc_shade", "metal", "#e4e4de", dict(dirt=0.3)), ("cc_lamp", "light", "#f6f8ff", dict(power=5.0)), ("cc_net", "fabric", "#1d4a3a", dict(dirt=0.3, streak=0)), ("cc_cooler", "metal", "#b9b4a6", dict(dirt=0.7, streak=0.5)),
+    ("vb_pad", "plastic", "#0f3b36", dict(dirt=0.25, streak=0)), ("vb_mesh", "plastic", "#15171b", dict(dirt=0, streak=0)), ("vb_tape", "fabric", "#eceae3", dict(dirt=0.1, streak=0)), ("vb_hem", "fabric", "#1b1c2b", dict(dirt=0.1, streak=0)), ("vb_red", "plastic", "#c3252b", {}), ("vb_ladder", "metal", "#b57f1d", dict(dirt=0.4, rust=0.1)),
+    ("vb_cloth", "fabric", "#5d3324", dict(dirt=0.2, streak=0)), ("vb_paper", "plain", "#e9e6da", {}), ("vb_water", "clear", "#dfeaf0", {}), ("vb_blue", "plastic", "#2456a4", {}),
 ):
     look.define(_n, _f, _c, **_o)
 
+# One structure fits five photographs to about two pixels (November 2025: a, b; February 2024: c8, e; a staff picture: ps). Heights below count from the
+# floor, a runs east and c south from the middle of the roof.
+COURT_AT, COURT_FLOOR = (-79.25, -61.25), 0.12                          # middle of the roof on the campus, floor above the ground
+SPOT = -0.75                                                            # the painted field lies this far west of it
+FRAMES, POSTS = [6.0 * i for i in range(-3, 4)], 10.10                  # frames along the hall, column axes on both sides
+LOWER, UPPER, SHEET = (16.01, -6.53), (19.19, -9.31), (19.37, -9.31)    # arcs of the lower chord, the upper chord and the roof: radius, height of the centre
+EAVE, HALF = 11.52, 19.27                                               # half width and half length of the roof
+EAST = 16.25                                                            # sheet wall behind the east hoop
 
-def court_floor(k=108):
-    """Painted concrete: grey field, green keys and border, white lines, a yellow volleyball court, joints, cracks and wear."""
-    w, h = int(37.3 * k), int(22.6 * k); r = np.random.default_rng(11)
-    im = Image.new("RGB", (w, h), (176, 180, 184)); c = Court(im, k); green, white = (86, 146, 102), (232, 234, 232)
-    for q in ((-19, -12, 19, -8.35), (-19, 8.35, 19, 12), (-19, -12, -16.2, 12), (16.2, -12, 19, 12)): c.rect(*q, green)
-    c.marks(white, green, 0.055, True, False); y = (214, 176, 50)
-    c.line([(-9, -4.5), (9, -4.5), (9, 4.5), (-9, 4.5), (-9, -4.5)], 0.05, y)
-    for x in (-3, 3): c.line([(x, -4.5), (x, 4.5)], 0.05, y)
-    mark(im, c.p(0, 0.9), int(k * 1.3), 1, False)
-    d = ImageDraw.Draw(im)
-    for i in range(-5, 5): a, b = c.p(-18.65, 0.9 + 2.65 * i), c.p(18.65, 0.9 + 2.65 * i); d.line([a, b], fill=(98, 100, 98), width=2)
-    for i in range(-3, 4): a, b = c.p(5.3 * i, -11.3), c.p(5.3 * i, 11.3); d.line([a, b], fill=(130, 132, 130), width=1)
+# The game, campus metres: x, z of the feet and yaw as in docs/CONTRACT.md. Seats are 0.43 m high.
+NET = ((-80.0, -66.55), (-80.0, -55.95))                                # its two posts
+REFEREE = (-80.0, COURT_FLOOR + 1.21, -67.72)                           # stands on the ladder stand, looks south
+TABLE = [(-84.0, -51.72, math.pi), (-83.1, -51.70, math.pi), (-82.15, -51.72, math.pi)]
+_r = random.Random(9); _row = lambda x0, x1, z, w, skip=(): [(round(x0 + i * 0.62 + _r.uniform(-0.07, 0.07), 2), round(z + _r.uniform(-0.10, 0.10), 2), round(w + _r.uniform(-0.16, 0.16), 2)) for i in range(int((x1 - x0) / 0.62) + 1) if i not in skip]
+CHAIRS = _row(-96.4, -85.9, -52.35, math.pi, (6, 12)) + _row(-78.4, -66.4, -52.35, math.pi, (4, 11, 17)) + _row(-78.2, -66.0, -70.25, 0.0, (5, 6, 13)) + _row(-88.6, -85.3, -70.25, 0.0, (3,))
+STAND = [(x, z, math.pi) for x, z in ((-95.9, -49.35), (-95.2, -49.25), (-93.4, -49.4), (-92.0, -49.3), (-91.4, -49.35), (-88.8, -49.3), (-87.0, -49.4), (-86.3, -49.25), (-83.4, -49.35), (-79.0, -49.3), (-76.7, -49.4), (-76.0, -49.3), (-72.8, -49.35))] \
+    + [(x, z, math.pi / 2) for x, z in ((-97.3, -56.4), (-97.5, -57.2), (-97.2, -60.1), (-97.4, -63.0), (-97.3, -63.8), (-97.2, -66.9))]                    # behind the south fence and at the west end
+FREE = [(-97.9, -69.6, -96.4, -54.4), (-97.9, -53.6, -84.9, -52.95), (-64.6, -70.4, -63.3, -52.0), (-98.0, -49.9, -62.0, -47.6)]                             # x0, z0, x1, z1 where people may stand; the last one is the lane outside the fence
+
+
+def arch(q, c): return q[1] + math.sqrt(q[0] ** 2 - c * c)
+
+
+def court_floor(k=104):
+    """Painted concrete as in the photographs of 2025: grey field, green keys, a paler green band with the name of the university, white and yellow lines, the seal, joints, cracks and wear."""
+    w, h = int(36.4 * k), int(22.2 * k); r = np.random.default_rng(11)
+    im = Image.new("RGB", (w, h), (196, 192, 182)); c = Court(im, k); green, band, white, grey = (112, 160, 122), (130, 176, 150), (234, 236, 233), (178, 183, 190)
+    c.rect(-16.75, -10.25, 16.75, 10.25, band); c.rect(-14, -7.5, 14, 7.5, grey); c.marks(white, green, 0.05, True, False); y = (218, 184, 74)
+    c.line([(-9, -4.5), (9, -4.5), (9, 4.5), (-9, 4.5), (-9, -4.5)], 0.05, y); [c.line([(x, -4.5), (x, 4.5)], 0.05, y) for x in (-3, 3)]
+    L = [(ch, 0.965 * a - 0.25, 0.965 * b - 0.25) for ch, a, b in BAND]; c.words(L, -7.74, -8.72, (232, 226, 204)); c.words(L, 7.74, 8.72, (232, 226, 204), -1)
+    s = seal(int(1.94 * k)); im.paste(s, tuple(int(v) for v in c.p(5.17 - 0.97, -6.2 - 0.97)), s); d = ImageDraw.Draw(im)
+    for i in range(-4, 5): a, b = c.p(-18.2, 0.9 + 2.65 * i), c.p(18.2, 0.9 + 2.65 * i); d.line([a, b], fill=(112, 115, 114), width=2)
+    for i in range(-3, 4): a, b = c.p(5.3 * i, -11.1), c.p(5.3 * i, 11.1); d.line([a, b], fill=(134, 137, 135), width=1)
     for _ in range(46):                                                                                                   # hairline cracks
         x, z, t = r.uniform(-18, 18), r.uniform(-11, 11), r.uniform(0, 6.28); p = [c.p(x, z)]
         for _ in range(int(r.integers(4, 16))): t += r.normal(0, 0.45); x += 0.14 * math.cos(t); z += 0.14 * math.sin(t); p.append(c.p(x, z))
-        d.line(p, fill=(112, 112, 108), width=1)
+        d.line(p, fill=(118, 119, 116), width=1)
     a = np.asarray(im, np.float32); wear = Image.new("L", (w, h)); d = ImageDraw.Draw(wear)
-    for _ in range(900): x, z, L, t = r.uniform(0, w), r.uniform(0, h), r.uniform(0.05, 0.9) * k, r.normal(0, 0.5) + r.integers(0, 2) * 1.57; d.line([(x, z), (x + L * math.cos(t), z + L * math.sin(t))], fill=int(r.uniform(8, 46)), width=int(r.integers(1, 5)))
+    for _ in range(900): x, z, L, t = r.uniform(0, w), r.uniform(0, h), r.uniform(0.05, 0.9) * k, r.normal(0, 0.5) + r.integers(0, 2) * 1.57; d.line([(x, z), (x + L * math.cos(t), z + L * math.sin(t))], fill=int(r.uniform(8, 40)), width=int(r.integers(1, 5)))
     wear = np.asarray(wear.filter(ImageFilter.GaussianBlur(1.2)), np.float32)[..., None] / 255
-    tone = (1 + 0.026 * clouds(w, h, 2.4 * k, 0.8 * k, seed=3) + 0.012 * clouds(w, h, 0.25 * k, 0.09 * k, seed=4) + 0.012 * r.normal(0, 1, (h, w)).astype(np.float32))[..., None]; a = a * tone * (1 - 0.6 * wear); g = np.clip(clouds(w, h, 1.6 * k, 0.6 * k, seed=5) - 1.2, 0, 1)[..., None]; a = a * (1 - 0.16 * g) + np.array([120, 104, 84]) * 0.16 * g
+    tone = (1 + 0.026 * clouds(w, h, 2.4 * k, 0.8 * k, seed=3) + 0.012 * clouds(w, h, 0.25 * k, 0.09 * k, seed=4) + 0.012 * r.normal(0, 1, (h, w)).astype(np.float32))[..., None]; a = a * tone * (1 - 0.6 * wear)
+    g = np.clip(clouds(w, h, 1.6 * k, 0.6 * k, seed=5) - 1.2, 0, 1)[..., None]; a = a * (1 - 0.16 * g) + np.array([120, 104, 84]) * 0.16 * g
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
+def roof_lining(k=300):
+    """The roof sheets from below, 0.84 m across and 2.1 m along the slope: three pans with fine lines, a double line where two sheets overlap."""
+    w, h = int(0.84 * k), int(2.1 * k); r = np.random.default_rng(6); x = np.arange(w) / k; a = np.full((h, w), 1.0, np.float32); a *= 1 + 0.02 * np.sin(2 * math.pi * x / 0.035)[None]
+    for at, dark, wide in ((0.012, 0.52, 0.010), (0.070, 0.60, 0.008), (0.315, 0.56, 0.009), (0.595, 0.56, 0.009)): d = (x - at + 0.42) % 0.84 - 0.42; a *= 1 - (1 - dark) * np.exp(-(d / wide) ** 2)[None]; a *= 1 + 0.10 * np.exp(-((d - 0.022) / 0.012) ** 2)[None]
+    q = np.asarray(Image.fromarray(r.normal(0, 1, (8, 24)).astype(np.float32)).resize((w, h), Image.BICUBIC)); a = a * (1 + 0.025 * q) * (1 + 0.012 * r.normal(0, 1, (h, w)))
+    return Image.fromarray(np.clip(a[..., None] * np.array([190, 190, 160]), 0, 255).astype(np.uint8))
+
+
+def rusty_sheets(k=150):
+    """A course of old corrugated sheets, 9.6 x 2.4 m: faded cream paint, rust that runs down from the nails and creeps up from the lower edge."""
+    w, h = int(9.6 * k), int(2.4 * k); r = np.random.default_rng(23); x = np.arange(w) / k; y = np.arange(h) / h; wave = 0.5 + 0.5 * np.sin(2 * math.pi * x / 0.0768)
+    tone = np.repeat(r.normal(0, 0.035, 12), w // 12 + 1)[:w]; a = np.array([212, 194, 163], np.float32)[None, None] * (0.70 + 0.36 * wave + tone)[None, :, None] * (1 + 0.03 * clouds(w, h, 1.2 * k, 0.4 * k, seed=8))[..., None]
+    c = clouds(w, h, 0.9 * k, 0.35 * k, seed=9); run = np.asarray(Image.fromarray(r.normal(0, 1, (3, w // 9)).astype(np.float32)).resize((w, h), Image.BICUBIC)); rust = np.clip(0.55 * c + 0.75 * run + 0.9 * np.maximum(y - 0.80, 0)[:, None] * 5 - 1.05, 0, 1) * (0.55 + 0.45 * wave[None])
+    d = Image.new("L", (w, h)); p = ImageDraw.Draw(d)
+    for row in (0.04, 0.5, 0.95):
+        for i in range(int(9.6 / 0.24)):
+            if r.random() < 0.72: q = (i * 0.24 + 0.03) * k; p.ellipse([q - 2, row * h - 2, q + 2, row * h + 2], fill=235); L = r.exponential(0.16) * h; p.polygon([(q - 2, row * h), (q + 2, row * h), (q + 0.5, row * h + L)], fill=int(r.uniform(60, 170)))
+    rust = np.clip(rust * 0.85 + np.asarray(d.filter(ImageFilter.GaussianBlur(1.3)), np.float32) / 255 * 0.7, 0, 1)[..., None]; a = a * (1 - rust) + np.array([146, 92, 50]) * (0.75 + 0.4 * wave)[None, :, None] * rust
+    a[: max(2, h // 90)] *= 0.55; return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+def big_score():
+    """Scoreboard on the north girder as it stood in the photograph of the finals."""
+    im = Image.new("RGB", (635, 500), (22, 42, 118)); d = ImageDraw.Draw(im); m = lambda s: _font(s, "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf")
+    for q in (((420, 20), (520, 60), (470, 130), (560, 190)), ((60, 330), (170, 250), (260, 360), (200, 470)), ((330, 160), (420, 250), (370, 330), (470, 430))): d.line(q, fill=(70, 96, 170), width=14, joint="curve")
+    box_ = lambda x0, y0, x1, y1: d.rectangle([x0, y0, x1, y1], fill=(22, 18, 20), outline=(196, 204, 220), width=4)
+    d.text((318, 26), "TIME", (228, 232, 240), _font(26), anchor="mm"); box_(180, 44, 456, 140); d.text((318, 93), "10:00", (255, 158, 40), m(86), anchor="mm"); d.polygon([(70, 92), (130, 56), (130, 128)], outline=(226, 230, 240), width=5); d.polygon([(566, 92), (506, 56), (506, 128)], outline=(226, 230, 240), width=5)
+    for x, t, s, c in ((112, "HOME", "12", (255, 52, 40)), (318, "PERIOD", "1", (70, 220, 120)), (524, "GUEST", "7", (255, 52, 40))): d.text((x, 176), t, (228, 232, 240), _font(24), anchor="mm"); box_(x - 82, 194, x + 82, 300); d.text((x + (30 if s == "7" else 0), 248), s, c, m(96), anchor="mm")
+    for x, t, s, c in ((112, "TFOUL", "0", (70, 230, 130)), (318, "", "24", (255, 52, 40)), (524, "TFOUL", "0", (70, 230, 130))): box_(x - (72 if t else 80), 334, x + (72 if t else 80), 446); d.text((x, 391), s, c, m(100), anchor="mm"); d.text((x, 468), t, (228, 232, 240), _font(22), anchor="mm")
+    d.rectangle([0, 0, 634, 499], outline=(60, 62, 70), width=8); return im
+
+
+def chainlink(K, pts, h, y=0.0, pitch=0.11, gauge=0.0032, step=2.6, low=0.10, mid=None, pipe=0.026, mat="cc_pipe", wire="cc_wire", stop=True):
+    """Chain-link fence in a pipe frame along (x, z) points. The wires are flat strips that are seen from both sides."""
+    for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+        L = math.dist((ax, az), (bx, bz)); c, s = (bx - ax) / L, (bz - az) / L; g = K.group; n = max(1, round(L / step))
+        with K.transform(lambda u, v, d: (ax + u * c - d * s, y + v, az + u * s + d * c)):
+            for i in range(n + 1): K.tube(mat, (L * i / n, 0, 0), (L * i / n, h, 0), pipe, 7)
+            for v in (h - pipe, low, *([mid] if mid else [])): K.tube(mat, (0, v, 0), (L, v, 0), pipe * 0.85, 6)
+            K.group = g if g.endswith("_d") else g + "_d"; lo, hi = low, h - pipe; H = hi - lo; w = gauge
+            for sg in (1, -1):
+                for i in range(int((L + H) / pitch) + 1):
+                    a = i * pitch - H; t0, t1 = max(0.0, -a / H), min(1.0, (L - a) / H)
+                    if t1 - t0 < 0.03: continue
+                    (p, q), (r_, t) = ((a + H * k, lo + H * k if sg > 0 else hi - H * k) for k in (t0, t1))
+                    for o in (1, -1): K.poly(wire, [(p - w, q + sg * w, o * 0.001), (r_ - w, t + sg * w, o * 0.001), (r_ + w, t - sg * w, o * 0.001), (p + w, q - sg * w, o * 0.001)], (0, 0, o))
+            K.group = g
+            if stop: col(K, 0, L, 0, max(h, 1.3), -0.06, 0.06)
+
+
 def covered_court(K):
-    """Barrel roof on lattice arches over an open court. The end wall behind the east hoop, the side girder and the floor come from the
-    photograph taken inside (solved from the court lines), the rise of the roof from the bulge of its edge in the satellite picture."""
-    b = B["covered_court"]; r = b["roof"]; X, Z = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2; RL, RW = (r[2] - r[0]) / 2, (r[3] - r[1]) / 2; g = sp.ground(X, Z)
-    F0, eave, crown = 0.12, 6.4, 13.4; rise = crown - eave; Rr = (RW * RW + rise * rise) / (2 * rise); yc = crown - Rr; A = lambda z: yc + math.sqrt(max(0.0, Rr * Rr - z * z)); f0 = math.asin(RW / Rr)
+    """Arched roof on yellow columns over the painted court, open to the school and the lane, sheet walls towards the neighbours in the north and behind the east hoop."""
+    X, Z = COURT_AT; g = sp.ground(X, Z) + COURT_FLOOR; S = "cc_steel"
     with K.transform(lambda a, y, c: (X + a, g + y, Z + c)):
-        K.group = "covered_court"; w, h = 37.3, 22.6; L = w / 2; e, W = L + 0.4, 12.2
-        K.poly("court_floor", [(-L, F0, h / 2), (L, F0, h / 2), (L, F0, -h / 2), (-L, F0, -h / 2)], (0, 1, 0), [(0, 0), (1, 0), (1, 1), (0, 1)])
-        for z, s in ((-W, -1), (W, 1)): K.poly("cc_slab", [(-e, F0, z), (e, F0, z), (e, F0, s * h / 2), (-e, F0, s * h / 2)], (0, 1, 0)); K.poly("cc_slab", [(-e, -0.4, z), (e, -0.4, z), (e, F0, z), (-e, F0, z)], (0, 0, s))
-        for x, s in ((-e, -1), (e, 1)): K.poly("cc_slab", [(x, F0, -h / 2), (x, F0, h / 2), (s * L, F0, h / 2), (s * L, F0, -h / 2)], (0, 1, 0)); K.poly("cc_slab", [(x, -0.4, -W), (x, -0.4, W), (x, F0, W), (x, F0, -W)], (s, 0, 0))
-        # roof: ribbed sheets over the curve, lining below, bright flashings at the ends
-        n = 22; P = [(Rr * math.sin(-f0 + 2 * f0 * i / n), yc + Rr * math.cos(-f0 + 2 * f0 * i / n)) for i in range(n + 1)]; low = lambda z, y, d: (z * (1 - d / Rr), yc + (y - yc) * (1 - d / Rr))
-        for (za, ya), (zb, yb) in zip(P, P[1:]):
-            q = [(-RL, ya, za), (RL, ya, za), (RL, yb, zb), (-RL, yb, zb)]; slope(K, "cc_roof", q if za + zb < 0 else [q[2], q[3], q[0], q[1]]); (zc, yd), (zd, ye) = low(za, ya, 0.06), low(zb, yb, 0.06); K.poly("cc_lining", [(-RL, yd, zc), (RL, yd, zc), (RL, ye, zd), (-RL, ye, zd)], (0, yc - (ya + yb) / 2, -(za + zb) / 2))
-            (zc, yd), (zd, ye) = low(za, ya, 0.24), low(zb, yb, 0.24); (zf, yf), (zg, yg) = low(za, ya, -0.025), low(zb, yb, -0.025)
-            for s in (-1, 1): x = s * (RL + 0.02); K.poly("cc_edge", [(x, yf, zf), (x, yg, zg), (x, ye, zd), (x, yd, zc)], (s, 0, 0)); K.poly("cc_edge", [(x, yf, zf), (x, yg, zg), (x - s * 0.30, yg, zg), (x - s * 0.30, yf, zf)], (0, (ya + yb) / 2 - yc, (za + zb) / 2)); K.poly("cc_edge", [(x - s * 0.03, yf, zf), (x - s * 0.03, yg, zg), (x - s * 0.03, ye, zd), (x - s * 0.03, yd, zc)], (-s, 0, 0)); K.poly("cc_edge", [(x, yd, zc), (x, ye, zd), (x - s * 0.03, ye, zd), (x - s * 0.03, yd, zc)], (0, yc - (ya + yb) / 2, -(za + zb) / 2))
-        for s in (-1, 1): K.box("cc_edge", -RL, RL, eave - 0.18, eave + 0.02, *sorted((s * RW, s * (RW + 0.13)))); ze, ye = low(RW, eave, 0.06); K.poly("cc_edge", [(-RL, ye, s * ze), (RL, ye, s * ze), (RL, eave - 0.18, s * RW), (-RL, eave - 0.18, s * RW)], (0, -1, -0.5 * s))
-        t = crown + 0.10; c = A(0.55) + 0.05
-        for s in (-1, 1): K.poly("cc_roof", [(-RL, t, 0), (RL, t, 0), (RL, c, s * 0.55), (-RL, c, s * 0.55)], (0, 1, 0.1 * s), [(q / 0.36, 0) for q in (-RL, RL, RL, -RL)])
-        for x, d in ((-10.1, 0.30), (-7.8, 0.24), (-6.9, 0.20), (-5.4, 0.30)): K.poly("cc_hole", [(x - d / 2, t + 0.012 - 0.16 * 0.18, 0.02), (x + d / 2, t + 0.012 - 0.16 * 0.18, 0.02), (x + d / 2, c + 0.03, 0.50), (x - d / 2, c + 0.03, 0.50)], (0, 1, 0.2))      # dark spots on the ridge strip
-        # wall of upright sheets behind the east hoop; it ends level at 7.6 m and leaves the arch above it open
-        x, T, H = 18.5, 7.72, 11.05; k = K.tile["cc_tan"]; out = [(-H, F0), (H, F0), (H, min(T, A(H) - 0.12)), (H - 0.35, T), (-H + 0.35, T), (-H, min(T, A(H) - 0.12))]
-        K.poly("cc_tan", [(x, v, z) for z, v in out], (-1, 0, 0), [(z / k, v / k) for z, v in out]); K.poly("cc_back", [(x + 0.10, v, z) for z, v in out], (1, 0, 0))
-        for (a, b_), (c_, d) in zip(out, out[1:] + out[:1]): K.poly("cc_trim", [(x, b_, a), (x + 0.10, b_, a), (x + 0.10, d, c_), (x, d, c_)], (0, -(c_ - a), d - b_)) if b_ > F0 or d > F0 else None
-        for z in (-H, H): K.box("cc_trim", x - 0.02, x, F0, min(T, A(H) - 0.12), *sorted((z, z - math.copysign(0.05, z))), "Xy")
-        K.box("cc_line", x - 0.012, x, 3.86, 3.885, -H + 0.05, H - 0.05, "XzZ"); col(K, x - 0.02, x + 0.25, 0, 7, -H, H)
-        for z in (-8.8, -4.4, 0.0, 4.4, 8.8): K.box("cc_steel", x + 0.10, x + 0.24, 0, min(T + 0.5, A(z) - 0.75), z - 0.07, z + 0.07, "y")
-        for y in (1.6, 3.9, 6.2): K.box("cc_steel", x + 0.10, x + 0.16, y, y + 0.10, -H, H, "x")
-        # lattice arches, purlins, side girders, columns with long knee braces
-        K.group = "covered_court_d"; s_ = "cc_steel"; ax = [-18.92 + 37.84 * i / 7 for i in range(8)]; m = 18; ri, ro = Rr - 0.24, Rr - 0.80
-        ph = lambda i, q: (q * math.sin(-f0 * 0.985 + 1.97 * f0 * i / m), yc + q * math.cos(-f0 * 0.985 + 1.97 * f0 * i / m))
-        for x in ax:
-            for i in range(m):
-                (za, ya), (zb, yb), (zc, yd), (zd, ye) = ph(i, ri), ph(i + 1, ri), ph(i, ro), ph(i + 1, ro); K.tube(s_, (x, ya, za), (x, yb, zb), 0.045, 4); K.tube(s_, (x, yd, zc), (x, ye, zd), 0.045, 4); K.tube(s_, *(((x, ya, za), (x, ye, zd)) if i % 2 else ((x, yd, zc), (x, yb, zb))), 0.028, 4)
-                if i: K.tube(s_, (x, ya, za), (x, yd, zc), 0.024, 4)
-        for i in range(27): f = -f0 * 0.985 + 1.97 * f0 * i / 26; q = Rr - 0.15; z, y = q * math.sin(f), yc + q * math.cos(f); K.box(s_, -RL + 0.05, RL - 0.05, y - 0.055, y + 0.055, z - 0.025, z + 0.025, "")
-        for sz in (-1, 1):
-            z = sz * 11.42; lo, hi = 5.36, 6.30; n = 22
-            K.box(s_, -19.1, 19.1, hi - 0.07, hi + 0.07, z - 0.05, z + 0.05); K.tube(s_, (-19.0, lo, z), (19.0, lo, z), 0.05, 5)
-            for i in range(n): a, c = -18.92 + 37.84 * i / n, -18.92 + 37.84 * (i + 1) / n; d = (a + c) / 2; K.tube(s_, (a, hi, z), (d, lo, z), 0.032, 4); K.tube(s_, (d, lo, z), (c, hi, z), 0.032, 4)
-            for x in ax:
-                K.box(s_, x - 0.10, x + 0.10, 0.50, hi - 0.07, z - 0.10, z + 0.10, "y"); K.box("cc_slab", x - 0.24, x + 0.24, F0, 0.50, z - 0.24, z + 0.24, "y"); col(K, x - 0.24, x + 0.24, 0, 3, z - 0.24, z + 0.24)
-                for d in (-1, 1):
-                    if abs(x + d * 1.7) < 19: K.tube(s_, (x, 3.95, z), (x + d * 1.75, hi - 0.05, z), 0.085, 6)
-        K.group = "covered_court"
-        K.box("cc_slab", -L, L, F0, 1.15, -11.92, -11.78, "y"); col(K, -L, L, 0, 1.5, -11.95, -11.75)                                    # low wall towards the creek
-        K.box("cc_board", 17.68, 17.74, F0, 1.56, 11.3, 13.0, "y"); K.box("cc_steel", 17.67, 17.75, 1.56, 1.61, 11.3, 13.0, "y"); col(K, 17.6, 17.8, 0, 1.6, 11.3, 13.0)
+        K.group = "covered_court"; f0 = math.asin(EAVE / SHEET[0]); n = 24; F = [-f0 + 2 * f0 * i / n for i in range(n + 1)]; at = lambda f, d=0.0: ((SHEET[0] - d) * math.sin(f), SHEET[1] + (SHEET[0] - d) * math.cos(f)); W, E = HALF, HALF
+        # floor: one picture for everything painted, bare slab round it
+        w, h = 18.2, 11.1; w0, w1 = SPOT - w, SPOT + w; K.poly("court_floor", [(w0, 0, h), (w1, 0, h), (w1, 0, -h), (w0, 0, -h)], (0, 1, 0), [(0, 0), (1, 0), (1, 1), (0, 1)]); x0, x1, z0, z1 = -19.42, 19.3, -11.35, 11.52
+        for q in ((x0, x1, h, z1), (x0, x1, z0, -h), (x0, w0, -h, h), (w1, x1, -h, h)): K.poly("cc_slab", [(q[0], 0, q[2]), (q[1], 0, q[2]), (q[1], 0, q[3]), (q[0], 0, q[3])], (0, 1, 0))
+        for p, q, m in (((x0, z1), (x1, z1), (0, 0, 1)), ((x0, z0), (x1, z0), (0, 0, -1)), ((x0, z0), (x0, z1), (-1, 0, 0)), ((x1, z0), (x1, z1), (1, 0, 0))): K.poly("cc_slab", [(p[0], -0.5, p[1]), (q[0], -0.5, q[1]), (q[0], 0, q[1]), (p[0], 0, p[1])], m)
+        # roof: ribbed sheets over the arc, their underside, flashings at both ends and a gutter along the eaves
+        for a, b in zip(F, F[1:]):
+            (za, ya), (zb, yb), (zc, yc), (zd, yd) = at(a), at(b), at(a, 0.03), at(b, 0.03); m = (a + b) / 2; ra, rb = SHEET[0] * a, SHEET[0] * b; u0, u1 = -W, E
+            K.poly("cc_roof", [(u0, ya, za), (u1, ya, za), (u1, yb, zb), (u0, yb, zb)], (0, math.cos(m), math.sin(m)), [(u0, ra), (u1, ra), (u1, rb), (u0, rb)]); K.poly("cc_lining", [(u0, yc, zc), (u1, yc, zc), (u1, yd, zd), (u0, yd, zd)], (0, -math.cos(m), -math.sin(m)), [(u0 / 0.84, ra / 2.1), (u1 / 0.84, ra / 2.1), (u1 / 0.84, rb / 2.1), (u0 / 0.84, rb / 2.1)])
+            (ze, ye), (zf, yf), (zg, yg), (zh, yh) = at(a, -0.02), at(b, -0.02), at(a, 0.17), at(b, 0.17)
+            for x, s in ((-W, -1), (E, 1)):
+                x += 0.02 * s; i = x - 0.22 * s; K.poly("cc_edge", [(x, ye, ze), (x, yf, zf), (x, yh, zh), (x, yg, zg)], (s, 0, 0)); K.poly("cc_edge", [(x, ye, ze), (x, yf, zf), (i, yf, zf), (i, ye, ze)], (0, math.cos(m), math.sin(m))); K.poly("cc_edge", [(x - 0.03 * s, yc, zc), (x - 0.03 * s, yd, zd), (x - 0.03 * s, yh, zh), (x - 0.03 * s, yg, zg)], (-s, 0, 0)); K.poly("cc_edge", [(x, yg, zg), (x, yh, zh), (x - 0.03 * s, yh, zh), (x - 0.03 * s, yg, zg)], (0, -math.cos(m), -math.sin(m)))
+        ze, ye = at(f0)
+        for s in (-1, 1): K.box("cc_edge", -W, E, ye - 0.20, ye + 0.01, *sorted((s * (ze - 0.02), s * (ze + 0.13))), "" if s else "", top="cc_edge")
+        t = at(0)[1] + 0.05
+        for s in (-1, 1): K.poly("cc_roof", [(-W, t, 0), (E, t, 0), (E, at(0.030)[1] + 0.03, s * 0.55), (-W, at(0.030)[1] + 0.03, s * 0.55)], (0, 1, 0.08 * s), [(-W, 0), (E, 0), (E, 0.55), (-W, 0.55)])
+        court_walls(K)
+        K.group = "covered_court_frame"; court_frame(K)
+        g_, K.group = K.group, "COL"; K.poly("none", [(x0, 0, z0), (x1, 0, z0), (x1, 0, z1), (x0, 0, z1)], (0, 1, 0)); K.group = g_
+    with K.transform(lambda a, y, c: (X + SPOT + a, g - 0.12 + y, Z + c)):                                                   # the furniture of the field, heights from the ground
         K.group = "covered_court_d"
-        for z in (11.3, 12.15, 12.95): K.box("cc_steel", 17.74, 17.80, 0, 1.6, z, z + 0.05, "xy")
         for s in (-1, 1): court_hoop(K, s)
-        goal(K, 17.55, -8.05, -5.05); goal(K, -17.4, 5.0, 8.0)
-        for i, z in enumerate((-10.4, -9.6, -8.75, 6.3, 7.1, 7.9, 8.75, 9.6)): armchair(K, 17.0 + 0.12 * (i % 3), F0, z, -math.pi / 2 + 0.05 * ((i * 7) % 5 - 2))
-        for z in (-3.95, 4.05): K.box("gym_black", 17.55, 17.95, 1.75, 2.42, z - 0.21, z + 0.21); K.tube("gym_black", (17.75, F0, z), (17.75, 1.75, z), 0.02, 5); [K.tube("gym_black", (17.75, 0.7, z), (17.75 + 0.5 * math.cos(q), F0 + 0.02, z + 0.5 * math.sin(q)), 0.012, 3) for q in (0.4, 2.5, 4.6)]
-        big_fan(K, 16.3, F0, 10.5)
-        for x in (-13.1, -7.9, -2.6, 2.6, 7.9, 13.1):
-            for z in (-5.6, 5.6): y = A(z) - 1.12; K.box("gym_black", x - 0.22, x + 0.22, y, y + 0.10, z - 0.16, z + 0.16); K.box("cc_steel", x - 0.015, x + 0.015, y + 0.10, y + 0.34, z - 0.015, z + 0.015, "yY"); K.poly("cc_lamp", [(x - 0.18, y - 0.004, z - 0.12), (x + 0.18, y - 0.004, z - 0.12), (x + 0.18, y - 0.004, z + 0.12), (x - 0.18, y - 0.004, z + 0.12)], (0, -1, 0))
-        g_, K.group = K.group, "COL"; K.poly("none", [(-e, F0, -W), (e, F0, -W), (e, F0, W), (-e, F0, W)], (0, 1, 0)); K.group = g_
+        goal(K, 16.35, -7.45, -4.65); big_fan(K, 15.6, 0.12, 9.75)
+        K.box("cc_board", 15.55, 16.9, 0.12, 1.43, 10.18, 10.26, "y"); col(K, 15.5, 16.95, 0, 1.5, 10.1, 10.3)
 
 
-def armchair(K, x, y, z, t):
-    """Office armchair with a red-brown wooden frame and black upholstery; t = 0 faces +z."""
-    c, s = math.cos(t), math.sin(t)
-    with K.transform(lambda a, b, d: (x + a * c + d * s, y + b, z - a * s + d * c)):
-        for a in (-0.29, 0.25): K.box("cc_chair", a, a + 0.045, 0, 0.66, 0.24, 0.285, "y"); K.box("cc_chair", a, a + 0.045, 0, 0.98, -0.30, -0.255, "y"); K.box("cc_chair", a - 0.01, a + 0.055, 0.63, 0.665, -0.27, 0.30)
-        K.box("gym_black", -0.245, 0.25, 0.36, 0.47, -0.25, 0.27); K.box("gym_black", -0.245, 0.25, 0.52, 0.99, -0.29, -0.22); K.box("cc_chair", -0.245, 0.25, 0.31, 0.36, 0.24, 0.27)
+def court_frame(K):
+    """Yellow columns, girders between them, seven arches, three lattice beams along the hall, purlins, struts, downpipes and lamps."""
+    S = "cc_steel"; tube = K.tube
+    def ring(m, c, r0, r1, y0, y1, seg=16, top=True, under=True):
+        K.cyl(m, c, r0, y0, y1, seg, r1, caps=False); p = lambda r, y, s: [(c[0] + r * math.cos(s * 2 * math.pi * i / seg), y, c[1] + r * math.sin(s * 2 * math.pi * i / seg)) for i in range(seg)]
+        if top: K.poly(m, p(r1, y1, 1), (0, 1, 0))
+        if under: K.poly(m, p(r0, y0, 1), (0, -1, 0))
+    for sz in (-1, 1):
+        z = sz * POSTS
+        for i, x in enumerate(FRAMES):
+            o = (x, z); m = "cc_column"; ring(m, o, 0.41, 0.41, 0, 2.66, 18, False, False); ring(m, o, 0.595, 0.595, 2.66, 2.85, 18); ring(m, o, 0.41, 0.295, 2.85, 4.17, 18, False, False); ring(m, o, 0.39, 0.39, 4.17, 4.34, 18); ring(S, o, 0.083, 0.083, 4.34, arch(UPPER, POSTS), 8, False, False); col(K, x - 0.42, x + 0.42, 0, 2.7, z - 0.42, z + 0.42)
+            e = sz * (EAVE - 0.06); y = arch(UPPER, EAVE - 0.06); tube(S, (x, 2.86, sz * (POSTS + 0.52)), (x, y - 0.05, e), 0.080, 8); K.box(S, x - 0.05, x + 0.05, y - 0.12, y - 0.02, *sorted((z + sz * 0.08, e)), ""); K.box(S, x - 0.17, x + 0.17, y - 0.16, y - 0.14, z - 0.17, z + 0.17)
+            p = (x + 0.27, sz * (POSTS + 0.60)); tube(S, (x + 0.27, 5.84, sz * (EAVE + 0.05)), (p[0], 2.95, p[1]), 0.045, 6); tube(S, (p[0], 0, p[1]), (p[0], 2.98, p[1]), 0.045, 6)
+            if i == 6: continue
+            a, b = x, x + 6.0; lo, hi = 4.62, 5.48; tube(S, (a, lo, z), (b, lo, z), 0.048, 6); tube(S, (a, hi, z), (b, hi, z), 0.048, 6)
+            for k in range(3): p0, p1, p2 = a + 2 * k, a + 2 * k + 1, a + 2 * k + 2; tube(S, (p0, lo, z), (p1, hi, z), 0.037, 5); tube(S, (p1, hi, z), (p2, lo, z), 0.037, 5)
+            for q, s in ((a, 1), (b, -1)):
+                for v in (lo, hi): tube(S, (q + s * 0.17, v, z), (q + s * 0.26, v, z), 0.078, 6); [K.poly(S, [(q + s * u, v + 0.078 * math.cos(1.0472 * j), z + 0.078 * math.sin(1.0472 * j)) for j in range(6)], (s * d, 0, 0)) for u, d in ((0.17, -1), (0.26, 1))]                       # bolted flanges
+    lo = lambda f: ((LOWER[0] * math.sin(f)), LOWER[1] + LOWER[0] * math.cos(f)); hi = lambda f: (UPPER[0] * math.sin(f), UPPER[1] + UPPER[0] * math.cos(f)); fl, fu, fe = math.asin(POSTS / LOWER[0]), math.asin(POSTS / UPPER[0]), math.asin((EAVE - 0.06) / UPPER[0]); m = 18
+    for x in FRAMES:
+        P, Q = [lo(-fl + 2 * fl * i / m) for i in range(m + 1)], [hi(-fu + 2 * fu * (i + 0.5) / m) for i in range(m)]; U = [hi(-fe), hi(-fu)] + Q + [hi(fu), hi(fe)]
+        for L, r in ((P, 0.058), (U, 0.058)): [tube(S, (x, a[1], a[0]), (x, b[1], b[0]), r, 6) for a, b in zip(L, L[1:])]
+        for i, q in enumerate(Q): tube(S, (x, P[i][1], P[i][0]), (x, q[1], q[0]), 0.027, 4); tube(S, (x, q[1], q[0]), (x, P[i + 1][1], P[i + 1][0]), 0.027, 4)
+    for c in (-5.9, 0.0, 5.9):                                                                                             # lattice beams that tie the arches together, lamps under the inner ones
+        v = arch(LOWER, c); tube(S, (-18, v, c), (18, v, c), 0.052, 6); tube(S, (-18, v + 0.38, c), (18, v + 0.38, c), 0.036, 5)
+        for i in range(24): a = -18 + 1.5 * i; (tube(S, (a, v, c), (a, v + 0.38, c), 0.022, 4) if i % 4 else None); tube(S, (a, v + 0.38 * (i % 2), c), (a + 1.5, v + 0.38 * (1 - i % 2), c), 0.022, 4)
+        for x in FRAMES[1:6]:
+            tube("cc_purlin", (x, v - 0.36, c), (x, v - 0.04, c), 0.014, 4); y = v - 0.60; K.cyl("cc_shade", (x, c), 0.235, y, y + 0.13, 12, 0.15, caps=False); K.cyl("cc_shade", (x, c), 0.15, y + 0.13, y + 0.26, 12, 0.055)
+            K.poly("cc_shade", [(x + 0.235 * math.cos(0.5236 * i), y + 0.001, c + 0.235 * math.sin(0.5236 * i)) for i in range(12)], (0, -1, 0)); K.poly("cc_lamp", [(x + 0.15 * math.cos(0.7854 * i), y - 0.012, c + 0.15 * math.sin(0.7854 * i)) for i in range(8)], (0, -1, 0))
+    for i in range(24):                                                                                                    # channels that carry the sheets, 1.055 m apart and square to the slope
+        f = (i - 11.5) * 1.055 / 19.25; d = 0.028 / 19.2; r0, r1 = UPPER[0] + 0.05, SHEET[0] - 0.03; q = lambda r, t: (UPPER[1] + r * math.cos(t), r * math.sin(t)); a, b, c, e = q(r0, f - d), q(r0, f + d), q(r1, f + d), q(r1, f - d); o = lambda p, x: (x, *p)
+        for p, t, nn in ((a, b, (0, -math.cos(f), -math.sin(f))), (b, c, (0, -math.sin(f), math.cos(f))), (a, e, (0, math.sin(f), -math.cos(f)))): K.poly("cc_purlin", [o(p, -HALF + 0.05), o(p, HALF - 0.05), o(t, HALF - 0.05), o(t, -HALF + 0.05)], nn)
+    K.box("gym_black", -0.60, 0.67, 4.60, 5.60, -POSTS + 0.11, -POSTS + 0.21, "Z"); K.poly("court_score", [(-0.60, 4.60, -POSTS + 0.21), (0.67, 4.60, -POSTS + 0.21), (0.67, 5.60, -POSTS + 0.21), (-0.60, 5.60, -POSTS + 0.21)], (0, 0, 1), UV)
+
+
+def court_walls(K):
+    """Tan sheets behind the east hoop, old corrugated sheets along the northern boundary, low fences on the other sides."""
+    x, H, T = EAST, 9.70, 6.75; k = K.tile["cc_tan"]; K.poly("cc_tan", [(x, 0, -H), (x, 0, H), (x, T, H), (x, T, -H)], (-1, 0, 0), [(z / k, v / k) for z, v in ((-H, 0), (H, 0), (H, T), (-H, T))]); K.poly("cc_back", [(x + 0.10, 0, -H), (x + 0.10, 0, H), (x + 0.10, T, H), (x + 0.10, T, -H)], (1, 0, 0))
+    K.box("cc_trim", x, x + 0.10, T, T + 0.02, -H, H, "y"); [K.box("cc_trim", x, x + 0.10, 0, T, *sorted((s * H, s * (H + 0.03))), "y") for s in (-1, 1)]; K.box("cc_line", x - 0.012, x, 3.44, 3.465, -H + 0.02, H - 0.02, "XzZ"); col(K, x - 0.02, x + 0.12, 0, 6, -H, H)
+    for z in (-9.2, -4.6, 0.0, 4.6, 9.2): K.box("cc_steel", x + 0.10, x + 0.24, 0, T - 0.05, z - 0.07, z + 0.07, "yx")
+    for y in (1.2, 3.1, 5.0, 6.5): K.box("cc_steel", x + 0.10, x + 0.17, y, y + 0.09, -H, H, "x")
+    # northern boundary: 3.25 m of sheets in the west, two courses more from the kink on. Tops and joints as seen in photograph b
+    X, Z = COURT_AT; low, high = 3.21, [(-83.3, 5.96), (-72.0, 6.27), (-65.5, 6.70), (-57.4, 6.75)]; top = lambda q: float(np.interp(q, [p[0] for p in high], [p[1] for p in high])); P = [(-98.4, -75.7), (-83.3, -75.7), (-72.0, -74.45), (-65.5, -74.95), (-57.4, -74.6)]; run = 0.0
+    for (xa, za), (xb, zb) in zip(P, P[1:]):
+        L = math.dist((xa, za), (xb, zb)); tall = xb > -83.0; nx, nz = -(zb - za) / L, (xb - xa) / L; A = lambda q, v, d=0.0: (q[0] - X + nx * d, v, q[1] - Z + nz * d); hs = [-0.35, 2.4, 4.8, None] if tall else [-0.35, 2.4, low]
+        for j, (v0, v1) in enumerate(zip(hs, hs[1:])):
+            va, vb = (v1, v1) if v1 is not None else (top(xa), top(xb)); d = 0.03 * j; u0, u1 = (run + 3.1 * j) / 9.6, (run + L + 3.1 * j) / 9.6; t0 = 0.0 if j else 1 - (2.4 - v0) / 2.4
+            K.poly("cc_sheets", [A((xa, za), v0, d), A((xb, zb), v0, d), A((xb, zb), vb, d), A((xa, za), va, d)], (nx, 0, nz), [(u0, t0), (u1, t0), (u1, t0 + (vb - v0) / 2.4), (u0, t0 + (va - v0) / 2.4)])
+        ya, yb = (top(xa), top(xb)) if tall else (low, low); K.poly("cc_back", [A((xa, za), -0.35, -0.06), A((xb, zb), -0.35, -0.06), A((xb, zb), yb, -0.06), A((xa, za), ya, -0.06)], (-nx, 0, -nz)); K.poly("cc_trim", [A((xa, za), ya, -0.06), A((xb, zb), yb, -0.06), A((xb, zb), yb, 0.07), A((xa, za), ya, 0.07)], (0, 1, 0)); run += L
+        q, K.group = K.group, "COL"; K.poly("none", [A((xa, za), -0.4), A((xb, zb), -0.4), A((xb, zb), 3.2), A((xa, za), 3.2)], (nx, 0, nz)); K.group = q
+    K.poly("cc_sheets", [(-83.3 - X, low, -75.70 - Z + 0.03), (-83.3 - X, low, -75.76 - Z), (-83.3 - X, 5.96, -75.76 - Z), (-83.3 - X, 5.96, -75.70 - Z + 0.03)], (-1, 0, 0), [(0, 0), (0.01, 0), (0.01, 1), (0, 1)])
+    for q0, q1, a, b in ((P[0], P[1], 5.95, 4.64),): K.poly("cc_net", [(q0[0] - X, low, q0[1] - Z - 0.35), (q1[0] - X, low, q1[1] - Z - 0.35), (q1[0] - X, b, q1[1] - Z - 0.35), (q0[0] - X, a, q0[1] - Z - 0.35)], (0, 0, 1))
+    g, K.group = K.group, "covered_court_d"
+    # low fences: chain-link behind the columns in the south and at the west end, with a gap beside the covered walk, a pipe rail in front of the sheets in the north
+    zs, zn, xw = 10.95, -11.15, -19.0; K.box("cc_slab", xw - 0.12, 16.1, 0, 0.10, zs - 0.10, zs + 0.10, "y"); chainlink(K, [(xw, zs), (16.1, zs)], 1.27, 0.0, 0.115)
+    for a, b in ((zn, 7.65), (9.55, zs)): K.box("cc_kerb", xw - 0.07, xw + 0.07, 0, 0.19, a, b, "y"); chainlink(K, [(xw, a), (xw, b)], 1.30, 0.0, 0.115, low=0.24)
+    chainlink(K, [(xw, zn), (16.1, zn)], 1.14, 0.0, 0.115, mid=1.06)
+    x, z = -67.6 - X, -74.80 - Z; K.box("cc_cooler", x - 0.52, x + 0.52, 0.75, 1.73, z, z + 0.42, "z")                       # air cooler on the sheet wall
+    for i in range(11): K.box("cc_cooler", x - 0.47, x + 0.47, 0.82 + 0.08 * i, 0.835 + 0.08 * i, z + 0.42, z + 0.445, "z")
+    K.poly("gym_black", [(x - 0.47, 0.80, z + 0.424), (x + 0.47, 0.80, z + 0.424), (x + 0.47, 1.68, z + 0.424), (x - 0.47, 1.68, z + 0.424)], (0, 0, 1)); K.group = g
+
+
+def volleyball(K, D):
+    """Everything for a match, as in the photographs of the finals: net on padded posts, ladder stand for the referee, scorer's table, loudspeakers, white plastic chairs."""
+    (x, za), (_, zb) = NET; g = sp.ground(x, za) + COURT_FLOOR; K.group = "covered_court_d"; top = 2.43
+    with K.transform(lambda a, y, c: (x + a, g + y, (za + zb) / 2 + c)):
+        h = (zb - za) / 2; e = 4.75                                                                                        # half distance of the posts, half length of the net
+        for s in (-1, 1):
+            K.cyl("vb_pad", (0, s * h), 0.135, 0.02, 1.30, 14); K.cyl("cc_pipe", (0, s * h), 0.036, 1.30, 2.50, 8); K.cyl("gym_black", (0, s * h), 0.36, 0.0, 0.03, 16); col(K, -0.16, 0.16, 0, 2.4, s * h - 0.16, s * h + 0.16)
+            K.tube("vb_tape", (0, top - 0.02, s * e), (0, top + 0.01, s * h), 0.006, 4); K.tube("vb_mesh", (0, top - 0.98, s * e), (0, top - 1.08, s * h), 0.006, 4)
+            for d in (1, -1): K.poly("vb_tape", [(d * 0.009, top - 1.0, s * 4.47), (d * 0.009, top - 1.0, s * 4.53), (d * 0.009, top, s * 4.53), (d * 0.009, top, s * 4.47)], (d, 0, 0))
+            for i in range(9): K.tube("vb_red" if i % 2 == 0 else "vb_tape", (0.012, top - 1.0 + 0.2 * i, s * 4.5), (0.012, top - 0.8 + 0.2 * i, s * 4.5), 0.006, 5)
+        sag = lambda c: 0.035 * (1 - (c / e) ** 2)
+        for d in (1, -1):
+            for i in range(10):
+                a, b = -e + 2 * e * i / 10, -e + 2 * e * (i + 1) / 10; q = lambda y0, y1, m, o: K.poly(m, [(d * o, y0 - sag(a), a), (d * o, y0 - sag(b), b), (d * o, y1 - sag(b), b), (d * o, y1 - sag(a), a)], (d, 0, 0)); q(top - 0.07, top, "vb_tape", 0.005); q(top - 1.0, top - 0.93, "vb_hem", 0.005)
+            for j in range(1, 9): [K.poly("vb_mesh", [(d * 0.001, top - 0.03 - 0.1 * j - 0.0022 - sag(a), a), (d * 0.001, top - 0.03 - 0.1 * j - 0.0022 - sag(b), b), (d * 0.001, top - 0.03 - 0.1 * j + 0.0022 - sag(b), b), (d * 0.001, top - 0.03 - 0.1 * j + 0.0022 - sag(a), a)], (d, 0, 0)) for a, b in ((-e, 0.0), (0.0, e))]
+            for i in range(95): c = -e + 0.05 + 0.1 * i; w = 0.0022; v = sag(c); K.poly("vb_mesh", [(d * 0.001, top - 0.97 - v, c - w), (d * 0.001, top - 0.97 - v, c + w), (d * 0.001, top - 0.05 - v, c + w), (d * 0.001, top - 0.05 - v, c - w)], (d, 0, 0))
+        # ladder stand behind the north post: yellow below, black rails above the platform
+        a, z0, z1, p = 0.36, -h - 0.55, -h - 1.75, 1.18
+        for s in (-1, 1):
+            K.tube("vb_ladder", (s * a, 0, z0), (s * a, p, z0), 0.030, 6); K.tube("gym_black", (s * a, p, z0), (s * a, 2.08, z0), 0.028, 6); K.tube("vb_ladder", (s * a, 0, z1 - 0.18), (s * a, p, z1), 0.028, 6); K.tube("gym_black", (s * a, p, z1), (s * a, 2.08, z1), 0.026, 6)
+            for y in (2.08, 1.76, 1.46): K.tube("gym_black", (s * a, y, z0), (s * a, y, z1), 0.018, 5)
+        for y in (2.08, 1.76, 1.46): K.tube("gym_black", (-a, y, z0), (a, y, z0), 0.018, 5)
+        for i in range(5): K.tube("vb_ladder", (-a, 0.17 + 0.235 * i, z0), (a, 0.17 + 0.235 * i, z0), 0.015, 5); K.tube("vb_ladder", (-a, 0.17 + 0.235 * i, z1 - 0.18 * (1 - (0.17 + 0.235 * i) / p)), (a, 0.17 + 0.235 * i, z1 - 0.18 * (1 - (0.17 + 0.235 * i) / p)), 0.015, 5)
+        K.box("gym_black", -a - 0.03, a + 0.03, p, p + 0.03, z1 - 0.02, z0 + 0.02); col(K, -a - 0.04, a + 0.04, 0, 1.2, z1 - 0.2, z0 + 0.04)
+    with K.transform(lambda a, y, c: (a, g + y, c)):
+        x0, x1, z0, z1, t = -84.65, -81.55, -52.72, -52.10, 0.76; K.box("vb_cloth", x0, x1, t - 0.02, t, z0, z1); n = 14           # table with a cloth that hangs in folds towards the court
+        for i in range(n):
+            a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n; f = lambda q: 0.028 * math.sin(q * 5.1) + 0.012 * math.sin(q * 13.7)
+            for d in (1, -1): K.poly("vb_cloth", [(a, 0.10, z0 - 0.02 - f(a) * 0.9 - 0.004 * d), (b, 0.10, z0 - 0.02 - f(b) * 0.9 - 0.004 * d), (b, t - 0.02, z0 - 0.004 * d), (a, t - 0.02, z0 - 0.004 * d)], (0, 0, -d))
+        for a, s in ((x0, -1), (x1, 1)): K.poly("vb_cloth", [(a, t - 0.02, z0), (a, t - 0.02, z1), (a + 0.02 * s, 0.14, z1), (a + 0.02 * s, 0.10, z0)], (s, 0, 0)); K.poly("vb_cloth", [(a - 0.006 * s, t - 0.02, z0), (a - 0.006 * s, t - 0.02, z1), (a + 0.014 * s, 0.14, z1), (a + 0.014 * s, 0.10, z0)], (-s, 0, 0))
+        for a in (x0 + 0.08, x1 - 0.08): K.tube("gym_steel", (a, 0, z1 - 0.06), (a, t - 0.02, z1 - 0.06), 0.014, 5)
+        col(K, x0, x1, 0, t, z0, z1)
+        for a, c, q in ((-84.05, -52.42, 0.1), (-83.72, -52.36, -0.2), (-82.4, -52.44, 0.15)): u, v = 0.15 * math.cos(q), 0.15 * math.sin(q); K.poly("vb_paper", [(a - u, t + 0.003, c - 0.105 - v), (a + u, t + 0.003, c - 0.105 + v), (a + u, t + 0.003, c + 0.105 + v), (a - u, t + 0.003, c + 0.105 - v)], (0, 1, 0))
+        for a, c in ((-84.4, -52.3), (-82.78, -52.28), (-81.8, -52.5)): K.cyl("vb_water", (a, c), 0.032, t, t + 0.17, 9, 0.030, caps=False); K.cyl("vb_water", (a, c), 0.030, t + 0.17, t + 0.205, 9, 0.013); K.cyl("vb_blue", (a, c), 0.015, t + 0.205, t + 0.225, 8)
+        K.box("gym_steel", -83.28, -82.94, t, t + 0.018, -52.50, -52.26); K.poly("gym_black", [(-83.28, t + 0.018, -52.50), (-82.94, t + 0.018, -52.50), (-82.94, t + 0.235, -52.565), (-83.28, t + 0.235, -52.565)], (0, 0.2, 1)); K.poly("gym_steel", [(-83.28, t + 0.018, -52.506), (-82.94, t + 0.018, -52.506), (-82.94, t + 0.235, -52.571), (-83.28, t + 0.235, -52.571)], (0, -0.2, -1))       # laptop, its lid towards the court
+        K.box("gym_black", -81.25, -80.55, 0.05, 0.72, -52.35, -51.80); col(K, -81.25, -80.55, 0, 0.72, -52.35, -51.80)      # road case with the amplifier, mixer on top
+        [K.box("gym_steel", *q, *y, *z) for q in ((-81.265, -81.225), (-80.575, -80.535)) for y, z in (((0.05, 0.735), (-52.365, -52.325)), ((0.05, 0.735), (-51.825, -51.785)))]; K.box("gym_steel", -81.15, -80.65, 0.72, 0.80, -52.25, -51.92, "y")
+        for a, c in ((-85.62, -51.95), (-75.3, -51.95)):                                                                   # loudspeakers on tripods, aimed at the middle of the field
+            t_ = math.atan2(-80 - a, -61.25 - c); u, v = math.cos(t_), math.sin(t_); B = lambda p, y, q: (a + p * u + q * v, y, c - p * v + q * u); K.tube("gym_black", (a, 0.12, c), (a, 1.42, c), 0.019, 6)
+            for q in (0.3, 2.4, 4.5): K.tube("gym_black", (a, 0.78, c), (a + 0.52 * math.cos(q), 0.02, c + 0.52 * math.sin(q)), 0.013, 4)
+            w, d = 0.19, 0.17; y0, y1 = 1.40, 2.12; Q = [(-w, d), (w, d), (w * 0.72, -d), (-w * 0.72, -d)]
+            for (p0, q0), (p1, q1) in zip(Q, Q[1:] + Q[:1]): m = B((p0 + p1) / 2, 0, (q0 + q1) / 2); K.poly("gym_black", [B(p0, y0, q0), B(p1, y0, q1), B(p1, y1, q1), B(p0, y1, q0)], (m[0] - a, 0, m[2] - c))
+            for y, s in ((y0, -1), (y1, 1)): K.poly("gym_black", [B(p, y, q) for p, q in Q], (0, s, 0))
+            K.poly("gym_line", [B(-w + 0.02, y0 + 0.03, d + 0.004), B(w - 0.02, y0 + 0.03, d + 0.004), B(w - 0.02, y1 - 0.03, d + 0.004), B(-w + 0.02, y1 - 0.03, d + 0.004)], (v, 0, u)); col(K, a - 0.3, a + 0.3, 0, 1.6, c - 0.3, c + 0.3)
+    for x, z, w in CHAIRS: D.put("chair", x, z, w, 1.0, g); col(K, x - 0.24, x + 0.24, g, g + 0.75, z - 0.24, z + 0.24)
+    for x, z, w in TABLE: D.put("chair", x, z, w, 1.0, g); col(K, x - 0.24, x + 0.24, g, g + 0.75, z - 0.24, z + 0.24)
 
 
 def big_fan(K, x, y, z):
@@ -750,9 +897,9 @@ def goal(K, x, z0, z1):
         for i in range(n): K.box(m[i % 2], x - w, x + w, 0.12 + H * i / n, 0.12 + H * (i + 1) / n, z - w, z + w, "yY")
     n = 15
     for i in range(n): K.box(m[i % 2], x - w, x + w, 0.12 + H, 0.12 + H + 2 * w, z0 - w + (z1 - z0 + 2 * w) * i / n, z0 - w + (z1 - z0 + 2 * w) * (i + 1) / n, "")
-    s = 1 if x > 0 else -1
-    for z in (z0, z1): K.tube("cc_steel", (x, 2.15, z), (x + s * 0.85, 0.16, z), 0.018, 4); K.tube("cc_steel", (x, 0.16, z), (x + s * 0.85, 0.16, z), 0.018, 4)
-    K.tube("cc_steel", (x + s * 0.85, 0.16, z0), (x + s * 0.85, 0.16, z1), 0.018, 4)
+    s = 1 if x > 0 else -1; b = 0.55
+    for z in (z0, z1): K.tube("cc_steel", (x, 2.15, z), (x + s * b, 0.16, z), 0.018, 4); K.tube("cc_steel", (x, 0.16, z), (x + s * b, 0.16, z), 0.018, 4)
+    K.tube("cc_steel", (x + s * b, 0.16, z0), (x + s * b, 0.16, z1), 0.018, 4)
 
 
 # ------------------------------------------------------------------ stage on the open field
@@ -1064,9 +1211,10 @@ def tent(K, x0, x1, z0, z1, p):
 def define_pictures():
     if "hunters_floor" in look.SPEC: return
     look.define("hunters_floor", "image", image=jpg("sp_hunters_floor", hunters_floor()), roughness=0.075); small_pictures()
-    banner("banner_blue", 1400, 680, "blue"); banner("banner_green", 1400, 660, "green"); banner("banner_dark", 1300, 600, "dark"); look.define("gym_room", "smooth", "#c8ab98", dirt=0.2, streak=0.0, base=-99); look.define("court_floor", "image", image=jpg("sp_court_floor", court_floor()), roughness=0.32)
+    banner("banner_blue", 1400, 680, "blue"); banner("banner_green", 1400, 660, "green"); banner("banner_dark", 1300, 600, "dark"); look.define("gym_room", "smooth", "#c8ab98", dirt=0.2, streak=0.0, base=-99); look.define("court_floor", "image", image=jpg("sp_court_floor", court_floor()), roughness=0.30)
+    look.define("cc_lining", "image", image=jpg("sp_lining", roof_lining()), roughness=0.6); look.define("cc_sheets", "image", image=jpg("sp_sheets", rusty_sheets()), roughness=0.55); look.define("court_score", "image", image=picture("sp_big_score", big_score()), power=0.5, roughness=0.35)
 
 
 def build(K, D):
     define_pictures()
-    gym(K); covered_court(K); stage(K); recreation(K); sheds(K); beds(K, D)
+    gym(K); covered_court(K); volleyball(K, D); stage(K); recreation(K); sheds(K); beds(K, D)

@@ -184,7 +184,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mods = [m for m in shot.ORDER if m != "people"]; K, D = shot.make(mods, slopes=True); data = places.data(D); path = os.path.join(ROOT, "public/data/campus.json"); os.makedirs(os.path.dirname(path), exist_ok=True)
     if arg("--only", "") == "data":
-        old = json.load(open(path)) if os.path.exists(path) else {}; data.update({k: old[k] for k in ("instances", "light", "detail", "later", "models", "film") if k in old}); keep_renders(old, data); json.dump(data, open(path, "w"), separators=(",", ":")); return
+        old = json.load(open(path)) if os.path.exists(path) else {}; data.update({k: old[k] for k in ("instances", "light", "detail", "later", "models", "film") if k in old}); data["light"] = places.with_hall(data.get("light")); keep_renders(old, data); json.dump(data, open(path, "w"), separators=(",", ":")); return
     cut(K); keys = list(K.parts); objs = K.emit({})
     for o, (g, m) in zip(objs, keys):
         o["surface"] = m; o["group"] = g
@@ -195,7 +195,7 @@ def main():
         k = arg("--scale", 1.0); maps = {f: ([o for o in seen if K.maps.get(o["group"]) == f], max(1024, int(side * k))) for f, side in MAPS.items()}; flat = [o for o in seen if o["group"].split("@")[0] == "ground"]
         light = bake.Baker(seen, maps, (flat, max(1024, int(4096 * k))), places.BOUNDS, ROOT, os.path.abspath(arg("--raw", os.path.join(ROOT, "renders/light"))), lambda: bake.occluders(D), arg("--quality", 1.0))
         if arg("--trace", ""): return light.trace(arg("--trace", ""))
-        data["light"] = light.apply(); data["light"]["maps"] = {"ground": "ground", **K.maps}
+        data["light"] = light.apply(); data["light"]["maps"] = {"ground": "ground", **K.maps}; data["light"] = places.with_hall(data["light"])
     data["detail"] = {g: DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
     solid = [o for o in objs if o["group"] == "COL"]; t = time.time(); seen = merge(seen); print("merged in", round(time.time() - t), "s into", len(seen), "meshes", flush=True); data["later"] = []
     for o in seen + solid: recentre(o)
