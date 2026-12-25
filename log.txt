@@ -1,0 +1,30 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+medium 1280x720 started after 10555 ms
+complete after 16274 ms
+morning_medium_rotunda.png {"calls":795,"triangles":2547200,"geometries":510,"textures":819,"programs":79}
+morning_medium_covered-court.png {"calls":633,"triangles":2261605,"geometries":558,"textures":871,"programs":80}
+morning_medium_school.png {"calls":644,"triangles":2900070,"geometries":611,"textures":972,"programs":81}
+morning_medium_hall.png {"calls":188,"triangles":1726356,"geometries":665,"textures":991,"programs":83}
+morning_medium_utc-shops.png {"calls":757,"triangles":2704164,"geometries":759,"textures":1166,"programs":83}
+night_medium_rotunda.png {"calls":810,"triangles":2583626,"geometries":760,"textures":1172,"programs":84}
+night_medium_covered-court.png {"calls":623,"triangles":2220127,"geometries":760,"textures":1172,"programs":84}
+night_medium_school.png {"calls":649,"triangles":2908766,"geometries":760,"textures":1172,"programs":84}
+night_medium_hall.png {"calls":188,"triangles":1726356,"geometries":760,"textures":1172,"programs":84}
+night_medium_utc-shops.png {"calls":774,"triangles":2744625,"geometries":767,"textures":1182,"programs":84}
+textures [["storage 4x4 f8814",[314,5024]],["storage 1x1 f8236",[249,249]],["storage 20x20 f8814",[80,32000]],["storage 2x2 f8236",[65,260]],["storage 16x16 f8814",[65,16640]],["storage 1024x1024 f8e8d",[45,47185920]],["image 256x256 f881a",[30,1966080]],["storage 8x8 f8814",[29,1856]],["storage 512x512 f8e8c",[28,7340032]],["storage 1024x1024 f8c43",[27,28311552]],["storage 1024x1024 f8e8c",[25,26214400]],["storage 3x3 f8236",[23,207]],["storage 512x512 f8058",[21,5505024]],["storage 12x12 f8814",[13,1872]],["storage 2048x2048 f8e8d",[11,46137344]],["storage 7x7 f8236",[8,392]],["storage 5x5 f8236",[8,200]],["storage 512x512 f8e8d",[8,2097152]],["image 1x1 f1908",[7,7]],["storage 1024x1024 f8058",[7,7340032]],["storage 512x512 f8229",[7,1835008]],["storage 256x256 f8e8d",[7,458752]],["storage 4x4 f8236",[6,96]],["storage 10x10 f8236",[6,600]],["storage 512x512 f8c43",[6,1572864]]]
+memory MB 624
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+high 1280x720 started after 27482 ms
+complete after 30885 ms
+morning_high_rotunda.png {"calls":906,"triangles":3373284,"geometries":561,"textures":880,"programs":82}
+morning_high_covered-court.png {"calls":747,"triangles":2915279,"geometries":612,"textures":920,"programs":83}
+morning_high_school.png {"calls":851,"triangles":3951879,"geometries":663,"textures":1006,"programs":83}
+morning_high_hall.png {"calls":248,"triangles":2764227,"geometries":715,"textures":1025,"programs":85}
+morning_high_utc-shops.png {"calls":892,"triangles":3283113,"geometries":811,"textures":1208,"programs":85}
+night_high_rotunda.png {"calls":911,"triangles":3402167,"geometries":812,"textures":1214,"programs":86}
+night_high_covered-court.png {"calls":773,"triangles":2987224,"geometries":812,"textures":1214,"programs":86}
+night_high_school.png {"calls":838,"triangles":3949116,"geometries":812,"textures":1214,"programs":86}
+night_high_hall.png {"calls":249,"triangles":2750209,"geometries":812,"textures":1214,"programs":86}
+night_high_utc-shops.png {"calls":889,"triangles":3344762,"geometries":815,"textures":1216,"programs":86}
+textures [["storage 4x4 f8814",[323,5168]],["storage 1x1 f8236",[258,258]],["storage 20x20 f8814",[82,32800]],["storage 16x16 f8814",[75,19200]],["storage 2x2 f8236",[65,260]],["storage 1024x1024 f8e8d",[45,47185920]],["image 256x256 f881a",[30,1966080]],["storage 8x8 f8814",[29,1856]],["storage 1024x1024 f8c43",[28,29360128]],["storage 512x512 f8e8c",[28,7340032]],["storage 1024x1024 f8e8c",[25,26214400]],["storage 3x3 f8236",[23,207]],["storage 512x512 f8058",[22,5767168]],["storage 12x12 f8814",[13,1872]],["storage 2048x2048 f8e8d",[11,46137344]],["storage 7x7 f8236",[8,392]],["storage 5x5 f8236",[8,200]],["storage 512x512 f8e8d",[8,2097152]],["image 1x1 f1908",[7,7]],["storage 1024x1024 f8058",[7,7340032]],["storage 512x512 f8229",[7,1835008]],["storage 256x256 f8e8d",[7,458752]],["storage 4x4 f8236",[6,96]],["storage 10x10 f8236",[6,600]],["storage 512x512 f8c43",[6,1572864]]]
+memory MB 624
