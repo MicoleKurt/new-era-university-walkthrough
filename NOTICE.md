@@ -17,5 +17,6 @@ Satellite pictures and photographs were used only to look at and measure from. N
 
 - **three.js** and **three-mesh-bvh:** MIT.
 - **Basis Universal transcoder** (`public/basis`): Apache License 2.0, © Binomial LLC.
+- **Edge-aware upscaling** (`src/render/upscale.ts`): after AMD FidelityFX Super Resolution 1.0, MIT License, © Advanced Micro Devices, Inc.
 - **meshoptimizer / gltfpack** (used to compress the models): MIT.
 - **Fonts:** Overpass and Source Serif 4, SIL Open Font License 1.1.

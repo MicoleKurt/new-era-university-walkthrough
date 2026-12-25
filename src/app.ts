@@ -9,11 +9,11 @@ import { FollowCamera, HIDE_CHARACTER_DISTANCE } from './camera/follow';
 import { Discovery } from './core/discovery';
 import { angleDelta, clamp, damp, lerp, smootherstep, turnToward, yawOf } from './core/math';
 import { PARAMS } from './core/params';
-import { AutoQuality, QUALITY, type Tuning } from './core/quality';
+import { AutoQuality, firstLevel, QUALITY, type Tuning } from './core/quality';
 import { isOneOf, load, save } from './core/storage';
 import { type Action, Input } from './input/input';
 import { Joystick } from './input/joystick';
-import { Pipeline } from './render/pipeline';
+import { graphicsChip, Pipeline } from './render/pipeline';
 import { StillDome } from './render/still-dome';
 import { Tour } from './tour/tour';
 import type { CharacterId, Mode, Portal, QualityChoice, Stop, TimeOfDay, Vec3 } from './types';
@@ -64,6 +64,8 @@ export class App {
   private disposed = false;
   private characterId: CharacterId;
   private quality: QualityChoice;
+  /** Parts of the campus are still on their way. */
+  private arriving = false;
   private readonly auto: AutoQuality;
   private flight: Flight | null = null;
   private handover: { position: Vector3; rotation: Quaternion; t: number } | null = null;
@@ -134,7 +136,7 @@ export class App {
     this.ui.hud.setRun(this.input.runToggle);
 
     this.quality = PARAMS.quality ?? load('quality', 'auto', isOneOf('auto', 'low', 'medium', 'high'));
-    this.auto = new AutoQuality(this.coarse.matches ? 'low' : 'medium');
+    this.auto = new AutoQuality(firstLevel(graphicsChip(renderer), this.coarse.matches));
     this.applyQuality();
     this.listen(canvas);
     this.resize();
@@ -166,6 +168,16 @@ export class App {
 
   /** Brings in the parts of the campus that are not needed to start. */
   async loadRest(): Promise<void> {
+    this.arriving = true;
+    try {
+      await this.bringRest();
+    } finally {
+      this.arriving = false;
+      this.auto.hold();
+    }
+  }
+
+  private async bringRest(): Promise<void> {
     const { crowd } = this.assets.data;
     // The first two files hold everybody who walks about. The others only bring more faces to the events.
     await this.loadPeople(crowd.slice(0, 2));
@@ -399,7 +411,7 @@ export class App {
     this.lastFrame = now;
     if (elapsed <= 0) return;
     this.fps += (1000 / elapsed - this.fps) * 0.1;
-    if (this.quality === 'auto' && this.auto.sample(elapsed)) this.applyQuality();
+    if (this.quality === 'auto' && this.auto.sample(elapsed, this.arriving)) this.applyQuality();
     this.advance(Math.min(elapsed / 1000, MAX_FRAME));
     this.draw();
   }

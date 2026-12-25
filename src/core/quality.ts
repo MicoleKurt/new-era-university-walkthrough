@@ -5,7 +5,6 @@ export interface QualitySettings {
   shadowSize: number;
   /** Half width of the area around the player that receives shadows, in metres. */
   shadowRange: number;
-  composer: boolean;
   ao: boolean;
   bloom: boolean;
   lampLights: number;
@@ -22,42 +21,68 @@ export interface QualitySettings {
 }
 
 export const QUALITY: Record<QualityLevel, QualitySettings> = {
-  low: { pixelRatio: 1, shadowSize: 1024, shadowRange: 40, composer: false, ao: false, bloom: false, lampLights: 2, grassDensity: 0, grassRadius: 0, crowdRange: 45, crowdShadows: 0, crowdFull: 6, propDetail: 0.35 },
-  medium: { pixelRatio: 1.5, shadowSize: 2048, shadowRange: 60, composer: true, ao: false, bloom: true, lampLights: 4, grassDensity: 13, grassRadius: 13, crowdRange: 80, crowdShadows: 14, crowdFull: 11, propDetail: 0.65 },
-  high: { pixelRatio: 2, shadowSize: 4096, shadowRange: 80, composer: true, ao: true, bloom: true, lampLights: 6, grassDensity: 22, grassRadius: 18, crowdRange: 130, crowdShadows: 28, crowdFull: 17, propDetail: 1 },
+  low: { pixelRatio: 1.25, shadowSize: 1024, shadowRange: 40, ao: false, bloom: false, lampLights: 2, grassDensity: 0, grassRadius: 0, crowdRange: 45, crowdShadows: 0, crowdFull: 6, propDetail: 0.35 },
+  medium: { pixelRatio: 1.5, shadowSize: 2048, shadowRange: 60, ao: false, bloom: true, lampLights: 4, grassDensity: 13, grassRadius: 13, crowdRange: 80, crowdShadows: 14, crowdFull: 11, propDetail: 0.65 },
+  high: { pixelRatio: 2, shadowSize: 4096, shadowRange: 80, ao: true, bloom: true, lampLights: 6, grassDensity: 22, grassRadius: 18, crowdRange: 130, crowdShadows: 28, crowdFull: 17, propDetail: 1 },
 };
-
-const LEVELS: QualityLevel[] = ['low', 'medium', 'high'];
-const WINDOW = 60;
-const SETTLE_FRAMES = 45;
-const TOO_SLOW_MS = 25;
-const FAST_MS = 17.8;
-const STABLE_WINDOWS = 3;
 
 export interface Tuning {
   level: QualityLevel;
-  /** Extra resolution scale, used once `low` is still too slow. */
+  /** Share of the screen's resolution that is really drawn. The last pass scales the picture up and keeps its edges sharp. */
   scale: number;
 }
 
-/**
- * Picks a quality level from measured frame times. It steps down when the median is too slow, and
- * tries one level up after a steady fast run. A level that proved too slow is not tried again.
- */
+/** From the plainest to the fullest picture. */
+const STEPS: Tuning[] = [
+  { level: 'low', scale: 0.7 },
+  { level: 'low', scale: 1 },
+  { level: 'medium', scale: 0.72 },
+  { level: 'medium', scale: 1 },
+  { level: 'high', scale: 0.75 },
+  { level: 'high', scale: 1 },
+];
+const WINDOW = 60;
+const SETTLE_FRAMES = 45;
+/** Fewer than 28 pictures a second feel heavy. 30 are fine: many laptops draw no more than that to save power. */
+const TOO_SLOW_MS = 36;
+/** A step up from a smooth walk has to stay close to smooth. */
+const TRIAL_MS = 27;
+const FAR_TOO_SLOW_MS = 72;
+const FAST_MS = 19;
+const FAST_WINDOWS = 3;
+/** A step that was too slow gets another chance later, because loading or another program may have been the reason. */
+const RETRY_WINDOWS = 15;
+const RETRIES = 2;
+
+/** A first guess from the name of the graphics chip. Measured frame times correct it. */
+export function firstLevel(gpu: string, touch: boolean): QualityLevel {
+  if (drawsInSoftware(gpu)) return 'low';
+  if (touch) return 'low';
+  return /nvidia|geforce|[rg]tx|quadro|radeon (rx|pro)|apple m\d|\barc\b/i.test(gpu) ? 'high' : 'medium';
+}
+
+/** The browser draws without the graphics card, for example because hardware acceleration is switched off. */
+export function drawsInSoftware(gpu: string): boolean {
+  return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(gpu);
+}
+
+/** Picks a quality from measured frame times. Speed is what it reacts to, but it never gives up quality that brings no speed. */
 export class AutoQuality {
-  private samples: number[] = [];
+  private readonly samples: number[] = [];
+  /** Median frame time at each step, as last measured. */
+  private readonly times: (number | undefined)[] = [];
+  private readonly failures = STEPS.map(() => 0);
   private settle = SETTLE_FRAMES;
-  private fastWindows = 0;
-  private ceiling = LEVELS.length - 1;
+  private calm = 0;
+  private trial = false;
   private index: number;
-  private scale = 1;
 
   constructor(start: QualityLevel) {
-    this.index = LEVELS.indexOf(start);
+    this.index = STEPS.findIndex((step) => step.level === start && step.scale === 1);
   }
 
   get tuning(): Tuning {
-    return { level: LEVELS[this.index], scale: this.scale };
+    return { ...STEPS[this.index] };
   }
 
   /** Ignore the next frames: they carry shader compiles or a scene change, not steady cost. */
@@ -66,8 +91,8 @@ export class AutoQuality {
     this.samples.length = 0;
   }
 
-  /** Feed one frame interval. Returns true when `tuning` changed. */
-  sample(frameMs: number): boolean {
+  /** Feed one frame interval. `loading`: parts of the campus still arrive and disturb the measurement. Returns true when `tuning` changed. */
+  sample(frameMs: number, loading = false): boolean {
     if (this.settle > 0) {
       this.settle--;
       return false;
@@ -76,30 +101,32 @@ export class AutoQuality {
     if (this.samples.length < WINDOW) return false;
     const median = this.samples.sort((a, b) => a - b)[WINDOW >> 1];
     this.samples.length = 0;
+    if (loading) return median > FAR_TOO_SLOW_MS && this.index > 0 && this.go(this.index - 1);
 
-    if (median > TOO_SLOW_MS) {
-      this.fastWindows = 0;
-      if (this.index > 0) {
-        this.index--;
-        this.ceiling = this.index;
-      } else if (this.scale > 0.55) {
-        this.scale = Math.max(0.55, this.scale - 0.2);
-      } else {
-        return false;
-      }
-      this.hold();
-      return true;
+    const { index } = this;
+    this.times[index] = median;
+    if (median > (this.trial ? TRIAL_MS : TOO_SLOW_MS)) {
+      this.failures[index]++;
+      if (index > 0) return this.go(Math.max(0, index - (median > FAR_TOO_SLOW_MS ? 2 : 1)));
+      // Even the plainest picture is slow, so drawing it is not what takes the time. Then the best one that is no slower is right.
+      for (let i = STEPS.length - 1; i > 0; i--) if ((this.times[i] ?? Infinity) < median * 1.15) return this.go(i);
+      return false;
     }
-    if (median < FAST_MS && this.index < this.ceiling) {
-      if (++this.fastWindows >= STABLE_WINDOWS) {
-        this.fastWindows = 0;
-        this.index++;
-        this.hold();
-        return true;
-      }
-    } else {
-      this.fastWindows = 0;
-    }
-    return false;
+    this.trial = false;
+    this.calm = median < FAST_MS ? this.calm + 1 : 0;
+    const next = index + 1;
+    if (next >= STEPS.length || this.failures[next] > RETRIES) return false;
+    if (this.calm < (this.failures[next] ? RETRY_WINDOWS : FAST_WINDOWS)) return false;
+    this.go(next);
+    this.trial = true;
+    return true;
+  }
+
+  private go(index: number): true {
+    this.index = index;
+    this.calm = 0;
+    this.trial = false;
+    this.hold();
+    return true;
   }
 }

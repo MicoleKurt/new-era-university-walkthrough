@@ -1,6 +1,7 @@
-import { type Texture, RawShaderMaterial, type WebGLRenderer, type WebGLRenderTarget } from 'three';
+import { GLSL3, NearestFilter, RawShaderMaterial, type Texture, Vector2, type WebGLRenderer, WebGLRenderTarget } from 'three';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { LightMeter } from './meter';
+import { UPSCALE } from './upscale';
 
 const VERTEX = /* glsl */ `
 precision highp float;
@@ -58,6 +59,27 @@ void main() {
   gl_FragColor = vec4( c, 1.0 );
 }`;
 
+const SCREEN_VERTEX = /* glsl */ `
+in vec3 position;
+in vec2 uv;
+out vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4( position.xy, 0.0, 1.0 );
+}`;
+
+const SCREEN_FRAGMENT = /* glsl */ `
+precision highp float;
+precision highp int;
+uniform sampler2D tPicture;
+uniform vec2 uFrom;
+in vec2 vUv;
+out vec4 colour;
+${UPSCALE}
+void main() {
+  colour = vec4( upscale( vUv ), 1.0 );
+}`;
+
 /** log2 of the average brightness that needs no correction: a sunlit view of the campus. */
 const KEY = -1.9;
 
@@ -72,6 +94,19 @@ export class GradePass extends Pass {
     depthWrite: false,
   });
   private readonly quad = new FullScreenQuad(this.material);
+  private readonly screenMaterial = new RawShaderMaterial({
+    name: 'upscale',
+    glslVersion: GLSL3,
+    uniforms: { tPicture: { value: null as Texture | null }, uFrom: { value: new Vector2(1, 1) } },
+    vertexShader: SCREEN_VERTEX,
+    fragmentShader: SCREEN_FRAGMENT,
+    depthTest: false,
+    depthWrite: false,
+  });
+  private readonly screenQuad = new FullScreenQuad(this.screenMaterial);
+  /** The finished picture at the size of the scene, used while that is smaller than the screen. */
+  private readonly small = new WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter });
+  private readonly screen = new Vector2();
   readonly meter = new LightMeter();
   /** Grain that moves is distracting for people who ask for less motion. */
   still = false;
@@ -90,13 +125,24 @@ export class GradePass extends Pass {
     u.uKey.value = KEY - Math.log2(renderer.toneMappingExposure);
     u.toneMappingExposure.value = renderer.toneMappingExposure;
     if (!this.still) u.uTime.value = (u.uTime.value + deltaTime) % 97;
-    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    const { width, height } = readBuffer;
+    const scaled = this.renderToScreen && renderer.getDrawingBufferSize(this.screen).x > width * 1.02;
+    if (scaled) this.small.setSize(width, height);
+    renderer.setRenderTarget(scaled ? this.small : this.renderToScreen ? null : writeBuffer);
     this.quad.render(renderer);
+    if (!scaled) return;
+    this.screenMaterial.uniforms.tPicture.value = this.small.texture;
+    this.screenMaterial.uniforms.uFrom.value.set(width, height);
+    renderer.setRenderTarget(null);
+    this.screenQuad.render(renderer);
   }
 
   override dispose(): void {
     this.material.dispose();
     this.meter.dispose();
     this.quad.dispose();
+    this.screenMaterial.dispose();
+    this.screenQuad.dispose();
+    this.small.dispose();
   }
 }

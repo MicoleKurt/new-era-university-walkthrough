@@ -21,6 +21,13 @@ import { GtaoPass } from './gtao';
 export const createRenderer = (canvas: HTMLCanvasElement): WebGLRenderer =>
   new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 
+/** Name of the graphics chip, as far as the browser tells it. */
+export function graphicsChip(renderer: WebGLRenderer): string {
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
+}
+
 /** Owns the WebGL renderer and the post-processing chain for the current quality. */
 export class Pipeline {
   private composer: EffectComposer | null = null;
@@ -47,9 +54,11 @@ export class Pipeline {
   }
 
   configure(settings: QualitySettings, scale: number): void {
+    const same = this.settings === settings;
     this.settings = settings;
     this.scale = scale;
-    this.rebuild();
+    if (same) this.applySize();
+    else this.rebuild();
   }
 
   resize(width: number, height: number): void {
@@ -83,26 +92,24 @@ export class Pipeline {
     const s = this.settings;
     if (!s) return;
     this.disposeComposer();
-    if (s.composer) {
-      const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
-      if (s.ao) target.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
-      const composer = new EffectComposer(this.renderer, target);
-      composer.addPass(new RenderPass(this.scene, this.camera));
-      if (s.ao) {
-        this.occlusion = new GtaoPass(this.camera);
-        composer.addPass(this.occlusion);
-      }
-      if (s.bloom) {
-        this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.1, 0.55, 2.4);
-        // One tiny reflection of the sun must not fill half the picture with glare.
-        this.bloom.materialHighPassFilter.fragmentShader = this.bloom.materialHighPassFilter.fragmentShader.replace('65504.0', '12.0');
-        composer.addPass(this.bloom);
-      }
-      this.grade = new GradePass();
-      this.grade.still = this.stillGrain;
-      composer.addPass(this.grade);
-      this.composer = composer;
+    const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+    if (s.ao) target.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
+    const composer = new EffectComposer(this.renderer, target);
+    composer.addPass(new RenderPass(this.scene, this.camera));
+    if (s.ao) {
+      this.occlusion = new GtaoPass(this.camera);
+      composer.addPass(this.occlusion);
     }
+    if (s.bloom) {
+      this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.1, 0.55, 2.4);
+      // One tiny reflection of the sun must not fill half the picture with glare.
+      this.bloom.materialHighPassFilter.fragmentShader = this.bloom.materialHighPassFilter.fragmentShader.replace('65504.0', '12.0');
+      composer.addPass(this.bloom);
+    }
+    this.grade = new GradePass();
+    this.grade.still = this.stillGrain;
+    composer.addPass(this.grade);
+    this.composer = composer;
     this.applySize();
   }
 
@@ -113,10 +120,11 @@ export class Pipeline {
 
   private applySize(): void {
     if (!this.settings) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, this.settings.pixelRatio) * this.scale;
-    this.renderer.setPixelRatio(ratio);
+    // The canvas has the screen's own resolution. The scene may be drawn smaller, and the last pass scales it up.
+    const screen = Math.min(window.devicePixelRatio || 1, 2);
+    this.renderer.setPixelRatio(screen);
     this.renderer.setSize(this.width, this.height, false);
-    this.composer?.setPixelRatio(ratio);
+    this.composer?.setPixelRatio(Math.min(screen, this.settings.pixelRatio) * this.scale);
     this.composer?.setSize(this.width, this.height);
   }
 

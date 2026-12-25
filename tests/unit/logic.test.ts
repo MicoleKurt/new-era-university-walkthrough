@@ -5,7 +5,7 @@ import { gaitFor } from '../../src/actors/locomotion';
 import { LoopPath } from '../../src/actors/npc-path';
 import { parseCampusData } from '../../src/core/campus-data';
 import { angleDelta, turnToward, yawOf } from '../../src/core/math';
-import { AutoQuality } from '../../src/core/quality';
+import { AutoQuality, firstLevel } from '../../src/core/quality';
 import { Tour } from '../../src/tour/tour';
 import { thinFoliage } from '../../src/world/foliage-lod';
 import type { Stop } from '../../src/types';
@@ -61,19 +61,47 @@ describe('AutoQuality', () => {
   const feed = (q: AutoQuality, ms: number, frames: number): void => {
     for (let i = 0; i < frames; i++) q.sample(ms);
   };
-  it('steps down when slow and does not retry the level that failed', () => {
+  it('goes up on a fast device, and back when that step is too slow', () => {
     const q = new AutoQuality('medium');
     feed(q, 16, 400);
-    expect(q.tuning.level).toBe('high');
+    expect(q.tuning).toEqual({ level: 'high', scale: 0.75 });
     feed(q, 40, 110);
-    expect(q.tuning.level).toBe('medium');
-    feed(q, 16, 2000);
-    expect(q.tuning.level).toBe('medium');
+    expect(q.tuning).toEqual({ level: 'medium', scale: 1 });
   });
-  it('lowers the resolution once the lowest level is still slow', () => {
-    const q = new AutoQuality('low');
-    feed(q, 60, 1000);
-    expect(q.tuning).toEqual({ level: 'low', scale: 0.55 });
+  it('stays at a screen that is limited to 30 pictures a second', () => {
+    const q = new AutoQuality('medium');
+    feed(q, 33.4, 3000);
+    expect(q.tuning).toEqual({ level: 'medium', scale: 1 });
+  });
+  it('recovers after a slow start', () => {
+    const q = new AutoQuality('medium');
+    feed(q, 50, 220);
+    expect(q.tuning.level).toBe('low');
+    feed(q, 16, 6000);
+    expect(q.tuning).toEqual({ level: 'high', scale: 1 });
+  });
+  it('gives up no quality while the campus still loads, unless it hardly moves', () => {
+    const q = new AutoQuality('medium');
+    for (let i = 0; i < 600; i++) q.sample(50, true);
+    expect(q.tuning).toEqual({ level: 'medium', scale: 1 });
+    for (let i = 0; i < 110; i++) q.sample(200, true);
+    expect(q.tuning).toEqual({ level: 'medium', scale: 0.72 });
+  });
+  it('lowers the picture when that helps', () => {
+    const q = new AutoQuality('medium');
+    for (let i = 0; i < 2000; i++) q.sample(q.tuning.level === 'low' ? 30 : 45);
+    expect(q.tuning).toEqual({ level: 'low', scale: 1 });
+  });
+  it('shows the best picture again when a plainer one is no faster', () => {
+    const q = new AutoQuality('medium');
+    let best = false;
+    for (let i = 0; i < 420; i++) best = (q.sample(45), q.tuning.level === 'medium' && i > 300);
+    expect(best).toBe(true);
+  });
+  it('guesses the first level from the graphics chip', () => {
+    expect(firstLevel('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)', false)).toBe('high');
+    expect(firstLevel('ANGLE (Intel, Intel(R) UHD Graphics)', false)).toBe('medium');
+    expect(firstLevel('Google SwiftShader', false)).toBe('low');
   });
   it('is not moved by single long frames', () => {
     const q = new AutoQuality('medium');
