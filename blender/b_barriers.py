@@ -158,13 +158,13 @@ def bar_leaf(K, L, y, h=1.9, m="bar_cream", pitch=0.125, w=0.012, mid=0.62):
     for i in range(1, n): u = L * i / n; K.box(m, u - w, u + w, lo + 0.05, hi - 0.05, -0.008, 0.008, "yY")
 
 
-def hang(K, leaf, hinge, tip, y, h, **o):
+def hang(K, leaf, hinge, tip, y, tall, **o):
     """One leaf from its hinge towards tip, with hinges and collision."""
     L = math.dist(hinge, tip)
     with lay(K, hinge, tip):
         leaf(K, L, y, **o); fine(K)
-        for v in (0.32, h - 0.35): K.cyl("bar_dark", (-0.045, 0.0), 0.022, y + v, y + v + 0.13, 8); K.box("bar_dark", -0.05, 0.10, y + v + 0.04, y + v + 0.09, -0.032, 0.032)
-        K.box("bar_dark", L - 0.075, L - 0.055, y + 0.01, y + 0.52, 0.026, 0.044, "y"); col(K, -0.04, L + 0.04, y - 0.3, y + max(2.2, h), -0.07, 0.07)
+        for v in (0.32, tall - 0.35): K.cyl("bar_dark", (-0.045, 0.0), 0.022, y + v, y + v + 0.13, 8); K.box("bar_dark", -0.05, 0.10, y + v + 0.04, y + v + 0.09, -0.032, 0.032)
+        K.box("bar_dark", L - 0.075, L - 0.055, y + 0.01, y + 0.52, 0.026, 0.044, "y"); col(K, -0.04, L + 0.04, y - 0.3, y + max(2.2, tall), -0.07, 0.07)
 
 
 def lock(K, p, y, facing=(1, 0)):

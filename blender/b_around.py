@@ -23,7 +23,7 @@ ONLY = [n for n in os.environ.get("NEU_AROUND", "").split(",") if n]        # bu
 for _n, _f, _c, _o in (
     ("ar_white", "stucco", "#e8e2d9", dict(dirt=0.45, streak=0.5)), ("ar_white_old", "stucco", "#d9d5cb", dict(dirt=0.8, streak=0.8)), ("ar_blush", "stucco", "#d6c3b4", dict(dirt=0.5, streak=0.45)), ("ar_tan", "stucco", "#cdb995", dict(dirt=0.5, streak=0.5)),
     ("ar_terra", "granite", "#a0694f", dict(keep=0.04, m=2.6, rough=(0.35, 0.7), dirt=0.4, streak=0.35)), ("ar_terra_dark", "smooth", "#7d4433", {}), ("ar_stone", "stucco", "#aaa59b", dict(dirt=0.6, streak=0.5)),
-    ("ar_gold", "tile", "#927331", dict(m=1.1, keep=0.04, rough=(0.22, 0.5), dirt=0.5, streak=0.6)), ("ar_gold_top", "tile", "#6e4a3a", dict(m=1.1, keep=0.04, dirt=0.4)),
+    ("ar_gold", "tile", "#c59a5c", dict(m=1.1, keep=0.04, rough=(0.30, 0.55), dirt=0.5, streak=0.6)), ("ar_glass_teal", "glass", "#1c6670", {}), ("ar_fence", "stucco", "#e0ccb2", dict(dirt=0.7, streak=0.6)), ("ar_picket", "metal", "#4a4039", dict(dirt=0.4)), ("ar_gold_top", "tile", "#8d6a55", dict(m=1.1, keep=0.04, dirt=0.4)),
     ("ar_glass", "glass", "#14352f", {}), ("ar_glass_grey", "glass", "#1b2226", {}), ("ar_screen", "glass", "#4b626c", {}), ("ar_frame", "metal", "#dcdad4", {}), ("ar_dark", "metal", "#24262a", {}), ("ar_letters", "metal", "#2b2a2b", {}),
     ("ar_roof_pale", "seam", "#cfcdc6", dict(pitch=0.45, dirt=0.6)), ("ar_roof_grey", "seam", "#8d8a88", dict(pitch=0.5, dirt=0.7)), ("ar_roof_teal", "seam", "#4f7a75", dict(pitch=0.45)), ("ar_deck", "concrete", "#a39d92", dict(dirt=0.8)), ("ar_porch", "smooth", "#bfa99a", dict(dirt=0.5)),
     ("ar_step", "castcrete", "#b79f84", {}), ("ar_step_dark", "granite", "#5b4238", {}), ("ar_door", "smooth", "#7e2f28", {}), ("ar_pool", "clear", "#2f6f70", {}), ("ar_steel", "metal", "#c9ccd0", {}), ("ar_concrete", "concrete", "#aaa59c", dict(dirt=0.9, streak=0.9)),
@@ -171,9 +171,10 @@ def ministry(K, D):
         # link between the wings: roof with condensers
         K.box("ar_white", -293, -264, 0, 23.6, N1, S0, "yzZ", "ar_deck"); g = K.group; fine(K); [K.box("ar_frame", x, x + 1.1, 23.6, 24.9, z, z + 0.8, "y") for x in np.arange(-290.5, -272, 2.1) for z in (120.6, 122.6, 124.6, 126.6)]; K.group = g
         # ---- middle of the south front: six gold columns under the sign
-        x0, x1, zf = -293.4, -272.4, 150.9; K.box("ar_terra", x0, x1, 5.4, 28.7, S0 + 9, S1 + 0.25, "yYz"); W = Wall(K, 0, 0, S1 + 0.3, "Z"); W.quad("ar_glass_grey", x0 + 1.5, x1 - 1.5, 5.4, 28.7, 0.02)
+        x0, x1, zf = -293.4, -272.4, 150.9; K.box("ar_terra", x0, x1, 5.4, 28.7, S0 + 9, S1 + 0.25, "yYz"); W = Wall(K, 0, 0, S1 + 0.3, "Z"); W.quad("ar_glass_teal", x0 + 1.5, x1 - 1.5, 5.4, 28.7, 0.02)          # tall teal panes between the columns, as in street_sfm_video_2.jpg
         for i in range(6):
-            x = -291.3 + 3.36 * i; K.cyl("ar_gold", (x, S1 + 0.35), 1.28, 5.4, 26.45, 16, caps=False); K.cyl("ar_gold_top", (x, S1 + 0.35), 1.285, 26.45, 28.75, 16, caps=False)
+            x = -291.3 + 3.36 * i; zc = S1 + 1.02; K.cyl("ar_gold", (x, zc), 0.70, 5.4, 25.55, 16, caps=False); K.cyl("ar_blush", (x, zc), 0.70, 25.55, 26.0, 16, 0.84, caps=False); K.cyl("ar_blush", (x, zc), 0.84, 26.0, 26.35, 16, topmat="ar_blush"); K.cyl("ar_gold_top", (x, zc), 0.70, 26.35, 28.70, 16, caps=False); slab(W, "ar_terra", x - 0.42, x + 0.42, 5.4, 28.7, 0.02, 0.30, True)
+        for v in (9.3, 13.6, 17.9, 22.2): slab(W, "ar_stone", x0 + 1.5, x1 - 1.5, v - 0.09, v + 0.09, 0.02, 0.12, True)
         K.box("ar_blush", x0 - 0.7, x1 + 0.7, 28.7, 33.4, 145.4, zf, "", "ar_deck"); K.box("ar_blush", -289.0, -276.8, 33.4, 34.1, zf - 0.7, zf, "y"); K.box("ar_stone", x0 - 0.78, x1 + 0.78, 28.62, 28.72, 145.4, zf + 0.08, "z")
         W = Wall(K, 0, 0, zf, "Z"); c = -282.9; n = 24; disc = [(c + 2.45 * math.cos(2 * math.pi * i / n), 33.9 + 2.45 * math.sin(2 * math.pi * i / n)) for i in range(n)]; W.extrude("ar_blush", disc, -0.7, 0.10); K.poly("ar_blush", [W.p(u, v, -0.7) for u, v in disc], (0, 0, -1))
         for r, m, d in ((1.75, "ar_letters", 0.13), (1.55, "ar_blush", 0.15), (0.0, None, 0)):
@@ -201,14 +202,28 @@ def ministry(K, D):
 
 
 
-def fence(K, x0, z0, x1, z1, mat="ar_blush", step=3.0):
-    """Concrete fence of the Ministers' grounds: posts, a low wall and three rails."""
-    L = math.hypot(x1 - x0, z1 - z0); n = max(1, round(L / step)); a = math.degrees(math.atan2(z1 - z0, x1 - x0)); g = K.group
+def fence(K, x0, z0, x1, z1, mat="ar_fence", step=3.0):
+    """Fence of the Ministers' grounds as in the street pictures (street_sfm_video_*.jpg): square posts with a chamfered cap, a low wall, flat dark pickets
+    that rise above the last of three thin rails, a round disc on the rails at every fourth picket."""
+    L = math.hypot(x1 - x0, z1 - z0); n = max(1, round(L / step)); w = L / n; a = math.degrees(math.atan2(z1 - z0, x1 - x0)); g = K.group; p = 26
     with K.transform(parts.turned(x0, z0, a)):
-        for i in range(n): K.box(mat, L * i / n, L * (i + 1) / n, -0.4, 0.55, -0.09, 0.09, "yxX")
-        for i in range(n + 1): u = L * i / n; K.box(mat, u - 0.16, u + 0.16, -0.4, 2.0, -0.16, 0.16, "yY"); K.cyl(mat, (u, 0), 0.226, 2.0, 2.25, 4, 0.02, caps=False)
-        fine(K)
-        for v in (0.95, 1.35, 1.75): [K.box(mat, L * i / n, L * (i + 1) / n, v - 0.05, v + 0.05, -0.05, 0.05, "xX") for i in range(n)]
+        for i in range(n): K.box(mat, w * i, w * (i + 1), -0.4, 0.44, -0.09, 0.09, "yxX"); K.box(mat, w * i, w * (i + 1), 0.44, 0.50, -0.12, 0.12, "xX")
+        for i in range(n + 1):
+            u = w * i; K.box(mat, u - 0.21, u + 0.21, -0.4, 2.08, -0.21, 0.21, "yY"); q = [[(u + s * r, y, t * r) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for r, y in ((0.21, 2.08), (0.09, 2.20))]
+            for k in range(4): b, c = q[0][k], q[0][(k + 1) % 4]; K.poly(mat, [b, c, q[1][(k + 1) % 4], q[1][k]], ((b[0] + c[0]) / 2 - u, 0.12, (b[2] + c[2]) / 2))
+            K.poly(mat, q[1], (0, 1, 0))
+        parts.col(K, 0, L, -0.4, 2.1, -0.12, 0.12); fine(K)
+        for i in range(n):
+            a0, a1 = w * i + 0.21, w * (i + 1) - 0.21; d = (a1 - a0) / p
+            for k in range(p):
+                u = a0 + d * (k + 0.5)
+                for s in (1, -1): K.poly("ar_picket", [(u - 0.032, 0.55, s * 0.006), (u + 0.032, 0.55, s * 0.006), (u + 0.032, 1.95, s * 0.006), (u - 0.032, 1.95, s * 0.006)], (0, 0, s))
+            for v in (0.72, 1.20, 1.70): K.box(mat, a0, a1, v - 0.012, v + 0.012, -0.022, 0.022, "xX")
+            K.box(mat, a0, a1, 1.822, 1.838, -0.014, 0.014, "xX")
+            for v in (0.72, 1.20, 1.70):
+                for k in range(2, p, 4):
+                    u = a0 + d * (k + 0.5)
+                    for s in (1, -1): K.poly(mat, [(u + 0.062 * math.cos(math.pi * m / 3), v + 0.055 * math.sin(math.pi * m / 3), s * 0.030) for m in range(6)], (0, 0, s))
     K.group = g
 
 
@@ -347,6 +362,8 @@ def brown(K, D):
         for x0, z0, x1, z1 in b["roofs"]:
             w = (x0 + 1.3, z0 + 1.3, x1 - 1.3, z1 - 1.3); K.box("ar_white_old", w[0], w[2], -0.8, e, w[1], w[3], "yY"); parts.hip(K, "ar_roof_brown", x0, x1, z0, z1, e + 0.05, 3.4, soffit="ar_white_old", thick=0.22)
             for f, x, z, L in (("Z", w[0], w[3], w[2] - w[0]), ("z", w[2], w[1], w[2] - w[0]), ("X", w[2], w[3], w[3] - w[1]), ("x", w[0], w[1], w[3] - w[1])): rows(K, Wall(K, x, 0, z, f), 0.6, L - 0.6, 4, 0, 3.7, 3.6, 2.1, 1.5, 1.0, 3, 2, ac=0.35, rnd=rnd, ledge="ar_tan")
+        x0, z0, x1, z1 = min(b["roofs"], key=lambda r: r[1]); W = Wall(K, x1 - 1.3, 0, z1 - 1.3, "X"); c = (z1 - z0 - 2.6) / 2          # dark upright recess in the east front of the northern block (drone, February 2026)
+        slab(W, "ar_white_old", c - 1.75, c - 1.35, -0.8, e, 0, 0.62, True); slab(W, "ar_white_old", c + 1.35, c + 1.75, -0.8, e, 0, 0.62, True); W.quad("ar_dark", c - 1.35, c + 1.35, -0.8, e, 0.56)
         K.box("ar_white_old", -311.0, -302.4, -0.8, e, az1 - 1.3, bz0 + 1.3, "yYzZ"); K.box("ar_white_old", -311.0, -302.4, e, 18.2, az1 - 5.5, bz0 + 5.5, "y", "ar_deck"); parts.ring(K, "ar_white_old", -311.0, -302.4, az1 - 5.5, bz0 + 5.5, 18.2, 19.0, 0.18); [K.cyl("ar_tank", (x, -9.8), 0.9, 18.3, 20.4, 14) for x in (-309.2, -306.6, -304.2)]
 
 
@@ -667,7 +684,7 @@ for _n, _f, _c, _o in (
     ("ar_shed_cream", "seam", "#cdc3b6", dict(pitch=0.4, dirt=0.7)), ("ar_roof_cream", "seam", "#d8d0ba", dict(pitch=0.35, dirt=0.7)), ("ar_roof_mauve", "seam", "#a59d9e", dict(pitch=0.6, dirt=0.5)), ("ar_roof_shed", "seam", "#8e9294", dict(pitch=0.3, dirt=0.9)), ("ar_roof_zinc", "seam", "#b9b7ae", dict(pitch=0.25, dirt=1.0, rust=0.12)), ("ar_sky", "plastic", "#c4c8c0", {}),
     ("ar_roof_brown", "seam", "#5c4a42", dict(pitch=0.45)), ("ar_roof_brick", "seam", "#876150", dict(pitch=0.4, dirt=0.6)), ("ar_roof_red", "seam", "#8f3f39", dict(pitch=0.4, dirt=0.6)), ("ar_roof_slate", "seam", "#55656f", dict(pitch=0.4, dirt=0.7)), ("ar_roof_blue", "seam", "#4d7ea6", dict(pitch=0.4, dirt=0.6)), ("ar_roof_green", "seam", "#4c7a5c", dict(pitch=0.45, dirt=0.7)), ("ar_roof_sky", "seam", "#7ba3bd", dict(pitch=0.45, dirt=0.5)),
     ("ar_clad", "seam", "#b9c0c8", dict(pitch=0.9, dirt=0.5)), ("ar_clad_pale", "seam", "#ccd6db", dict(pitch=1.5, dirt=0.4)), ("ar_clad_low", "smooth", "#cbd4d8", dict(dirt=0.7, streak=0.6)), ("ar_clad_old", "seam", "#9ba0a0", dict(pitch=0.25, dirt=0.9, rust=0.1)), ("ar_clad_base", "stucco", "#a6a8a8", dict(dirt=0.9, streak=0.7)), ("ar_render", "stucco", "#b2b5b3", dict(dirt=0.9, streak=0.9)), ("ar_render_foot", "stucco", "#8e908c", dict(dirt=1.0, streak=0.6)), ("ar_clad_trim", "metal", "#c3c8cd", {}), ("ar_shutter", "shutter", "#a9adb0", dict(dirt=0.7)),
-    ("ar_tank", "steel", "#c4c8cb", {}), ("ar_tank_paint", "metal", "#ccd1d6", dict(dirt=0.7)), ("ar_letter_blue", "metal", "#2f5f8f", {}), ("ar_door_dark", "wood", "#4c3a30", {}), ("ar_cream", "stucco", "#dccb9c", dict(dirt=0.6, streak=0.7)), ("ar_apricot", "stucco", "#e0ab5c", dict(dirt=0.5, streak=0.5)), ("ar_peach", "stucco", "#e3cbb4", dict(dirt=0.5, streak=0.6)), ("ar_sky_blue", "stucco", "#6fb0dd", dict(dirt=0.45, streak=0.5)), ("ar_navy", "glass", "#1b2f63", {}),
+    ("ar_tank", "steel", "#c4c8cb", {}), ("ar_tank_paint", "steel", "#c3c8cc", dict(dirt=0.6)), ("ar_letter_blue", "metal", "#2f5f8f", {}), ("ar_door_dark", "wood", "#4c3a30", {}), ("ar_cream", "stucco", "#dccb9c", dict(dirt=0.6, streak=0.7)), ("ar_apricot", "stucco", "#e0ab5c", dict(dirt=0.5, streak=0.5)), ("ar_peach", "stucco", "#e3cbb4", dict(dirt=0.5, streak=0.6)), ("ar_sky_blue", "stucco", "#6fb0dd", dict(dirt=0.45, streak=0.5)), ("ar_navy", "glass", "#1b2f63", {}),
     ("ar_ivory", "stucco", "#dcd3bd", dict(dirt=0.8, streak=0.9)), ("ar_pale_blue", "stucco", "#a5bdd6", dict(dirt=0.7, streak=0.7)), ("ar_rose", "stucco", "#d9a9a0", dict(dirt=0.7, streak=0.7)), ("ar_rose_white", "stucco", "#ddd0cd", dict(dirt=0.6, streak=0.6)), ("ar_sky_dark", "metal", "#2d4c5e", {}), ("ar_sign_white", "smooth", "#e9e6df", {}),
     ("ar_panel", "smooth", "#6f747b", {}), ("ar_panel_light", "smooth", "#b3b5b8", {}), ("ar_wall_drab", "stucco", "#aaa395", dict(dirt=0.9, streak=0.9)), ("ar_brick", "tilebrick", "#b9774f", {}), ("ar_leaf", "lawn", "#4e6b30", {}),
     ("ar_cloth_a", "fabric", "#b89a63", {}), ("ar_cloth_b", "fabric", "#7d8a70", {}), ("ar_cloth_c", "fabric", "#a87f86", {}), ("ar_cloth_d", "fabric", "#7a7f92", {}), ("ar_cloth_e", "fabric", "#46597c", {}),

@@ -98,14 +98,14 @@ def room(name, w, h, seed, blind=0.0, tone=1.0, tint=(255, 250, 240)):
 
 # ------------------------------------------------------------------ surfaces
 for _n, _f, _c, _o in (
-    ("psb_blue", "smooth", "#2b4b84", dict(dirt=0.45, streak=0.4)), ("psb_white", "smooth", "#e2e4e4", dict(dirt=0.45, streak=0.6)), ("psb_wall", "smooth", "#dcdcd8", dict(dirt=0.7, streak=1.0)),
+    ("psb_blue", "smooth", "#2f4b79", dict(dirt=0.45, streak=0.4)), ("psb_white", "smooth", "#e2e4e4", dict(dirt=0.45, streak=0.6)), ("psb_wall", "smooth", "#d5d2c9", dict(dirt=0.7, streak=1.0)),
     ("psb_roof", "seam", "#5a6883", dict(pitch=0.30, dirt=0.35)), ("psb_shed", "seam", "#4d5363", dict(pitch=0.25, dirt=0.8)), ("psb_eave", "smooth", "#78726f", dict(dirt=0.7, streak=0.7)),
     ("psb_acp", "metal", "#b3b5b8", dict(dirt=0.5, streak=0.5)), ("psb_joint", "metal", "#55575b", dict(dirt=0.2)), ("psb_soffit", "smooth", "#c9cbcc", dict(dirt=0.3, streak=0.0)),
     ("psb_frame", "metal", "#d5d9dc", dict(dirt=0.25)), ("psb_glass", "glass", "#0c151c", {}), ("psb_glass2", "glass", "#0f1b28", {}), ("psb_glass3", "glass", "#142536", {}), 
     ("psb_unit", "metal", "#b3a99c", dict(dirt=0.6)), ("psb_dark", "metal", "#2b2d2f", dict(dirt=0.3)), ("psb_tank", "steel", "#d3d6d8", dict(rough=(0.16, 0.34), dirt=0.3)), ("psb_rail", "steel", "#a9adaf", dict(dirt=0.3)),
     ("psb_deck", "slab", "#a7a49b", dict(dirt=0.8)), ("psb_floor", "tile", "#a8a29b", dict(dirt=0.4)), ("psb_step", "slab", "#c4b9a6", dict(dirt=0.5)), ("psb_pipe", "plastic", "#8fb0d6", dict(dirt=0.4)),
     ("psb_pot", "castcrete", "#8a4a38", dict(dirt=0.7)), ("psb_soil", "soil", "#6c5a45", {}), ("psb_door", "metal", "#d9dad4", dict(dirt=0.5)), ("psb_mat", "fabric", "#1d2220", {}),
-    ("psb_board", "smooth", "#a9a8a2", dict(dirt=0.6, streak=0.7)), ("psb_seam", "smooth", "#1a3563", dict(dirt=0.3)), ("psb_red", "metal", "#9c2320", dict(dirt=0.4)), ("psb_void", "plain", "#0b0c0d", {}), ("psb_duct", "metal", "#c6bca9", dict(dirt=0.6, streak=0.6)), ("psb_park", "slab", "#8f8b82", dict(dirt=0.9)),
+    ("psb_board", "smooth", "#a9a8a2", dict(dirt=0.6, streak=0.7)), ("psb_seam", "smooth", "#1a3563", dict(dirt=0.3)), ("psb_red", "metal", "#9c2320", dict(dirt=0.4)), ("psb_void", "plain", "#0b0c0d", {}), ("psb_duct", "metal", "#c6bca9", dict(dirt=0.6, streak=0.6)), ("psb_park", "slab", "#8f8b82", dict(dirt=0.9)), ("psb_tube", "light", "#dcdcd6", dict(power=0.3)),
 ): look.define(_n, _f, _c, **_o)
 
 
@@ -335,7 +335,7 @@ def side(K, west):
     n = 61
     for i in range(1, n): F.quad("psb_joint", L * i / n - 0.006, L * i / n + 0.006, b0, b1, out + 0.004)
     if west:       # four big units on a frame beside the rooms
-        for i in range(4, 9): c = F.p(u(ZR + BAY * (i - 0.5)), under - 0.02, out * 0.5); K.box("lamp", c[0] - 0.08, c[0] + 0.08, c[1] - 0.05, c[1], c[2] - 0.6, c[2] + 0.6, "Y")
+        for i in range(4, 9): c = F.p(u(ZR + BAY * (i - 0.5)), under - 0.02, out * 0.5); K.box("psb_tube", c[0] - 0.08, c[0] + 0.08, c[1] - 0.05, c[1], c[2] - 0.6, c[2] + 0.6, "Y")
         for i in range(4): z = -33.1 + i * 1.28; fan_unit(K, XW - 1.05, z, 0.42, "psb_unit", "psb_dark", 1.22, 0.78, 1.62, "z", 1, "x")
         for z in (-33.75, -31.2, -28.65): [K.box("metal", x - 0.03, x + 0.03, 0, 0.42, z - 0.03, z + 0.03, "yY") for x in (XW - 1.42, XW - 0.68)]
         for x in (XW - 1.42, XW - 0.68): K.box("metal", x - 0.03, x + 0.03, 0.34, 0.42, -33.8, -28.6)
