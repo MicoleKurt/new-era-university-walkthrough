@@ -1,0 +1,437 @@
+built ground in 19.2 s
+built main in 4.2 s
+built integrated in 3.5 s
+built field in 0.4 s
+built sports in 4.9 s
+built professional in 0.5 s
+built management in 1.2 s
+built library in 0.8 s
+built lokal in 2.0 s
+built unlad in 6.8 s
+built gate in 1.4 s
+built barriers in 0.7 s
+  around walk_house      112 triangles
+  around ministry      26371 triangles
+  around yard          12198 triangles
+  around hall           2624 triangles
+  around brown          6374 triangles
+  around warehouse       362 triangles
+  around tower          2406 triangles
+  around barn            894 triangles
+  around dzem           2092 triangles
+  around dorms_east    11174 triangles
+  around houses_east    4919 triangles
+  around front_walls     644 triangles
+  around tall_house      505 triangles
+  around dorm_4         3216 triangles
+  around blue          10388 triangles
+  around sheds           192 triangles
+  around striped         848 triangles
+  around south_wall     6916 triangles
+  around houses {'near': 405, 'mid': 1799, 'far': 3112}
+  around far trees 2852
+  around trees as copies 350
+  around poles 247
+  around town         290446 triangles
+  around openings      +20192 triangles
+built around in 63.1 s
+1 plants left out, they would stand in a way or in a wall: [('mango', -94.8, -134.0)]
+built plants in 1.5 s
+built street in 1.1 s
+ERROR Draco is not available because library could not be found at /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/bpy/lib/libbf_intern_draco_bridge.so
+ERROR MeshOptimizer is not available because library could not be found at /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/bpy/lib/libbf_intern_meshopt_bridge.so
+09:44:08 | INFO: Starting glTF 2.0 export
+09:44:08 | INFO: Extracting primitive: web.agave.0
+09:44:08 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.airy_tree.0
+09:44:08 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web.ball_gold.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.ball_green.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.ball_red.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.bamboo.0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web.banana.0
+09:44:08 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_barrier_white0
+09:44:08 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web_barrier_yellow0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_bin_green0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web_bin_green1
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web_bin_green2
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web_bin_green3
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web_board_directory0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_bus_lightblue
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_bus_white.002
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_bus_white
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web.bush_gold.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.bush_green.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.bush_lance.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.bush_pale.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.bush_santan.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.bush_wild.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.bush_wild.1
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.bush_willow.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web_car_covered
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web_chair_white0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web_cone0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.cover_gold.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.cover_green.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.cover_purple.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.croton.0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web.dome_gold.0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web.dome_green.0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web.dome_pale.0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_flag_neu0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_flag_ph0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web.grass_clump.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | WARNING: Mesh web_hatch_darkred.002 is not valid, and may be exported wrongly
+09:44:08 | INFO: Extracting primitive: web_hatch_darkred.002
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_hatch_darkred
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | WARNING: Mesh web_hatch_grey.002 is not valid, and may be exported wrongly
+09:44:08 | INFO: Extracting primitive: web_hatch_grey.002
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_hatch_grey
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | WARNING: Mesh web_hatch_silver.002 is not valid, and may be exported wrongly
+09:44:08 | INFO: Extracting primitive: web_hatch_silver.002
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_hatch_silver
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | WARNING: Mesh web_hatch_white.002 is not valid, and may be exported wrongly
+09:44:08 | INFO: Extracting primitive: web_hatch_white.002
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_hatch_white
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web.hedge_green.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web.hedge_low.0
+09:44:08 | INFO: Primitives created: 1
+09:44:08 | INFO: Extracting primitive: web_lamp_curved0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_lamp_double0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_lamp_globe0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_lamp_single0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web_lamp_twin0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web.mahogany.0
+09:44:08 | INFO: Primitives created: 2
+09:44:08 | INFO: Extracting primitive: web.mahogany_high.0
+09:44:08 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.mahogany_young.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.mango.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.mango.1
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.mango_big.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.mango_big_high.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.mango_high.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.mango_young.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.mantaly.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.mast_tree.0
+09:44:09 | INFO: Primitives created: 3
+09:44:09 | INFO: Extracting primitive: web.mast_young.0
+09:44:09 | INFO: Primitives created: 3
+09:44:09 | WARNING: Mesh web_scooter0_white.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_scooter0_white.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_scooter0_white
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_underbone0_darkblue.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_underbone0_darkblue.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_underbone0_darkblue
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_scooter1_black.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_scooter1_black.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_scooter1_black
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_scooter2_blue.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_scooter2_blue.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_scooter2_blue
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_underbone1_black.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_underbone1_black.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_underbone1_black
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_scooter3_darkred.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_scooter3_darkred.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_scooter3_darkred
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_scooter4_grey.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_scooter4_grey.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_scooter4_grey
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_underbone2_green.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_underbone2_green.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_underbone2_green
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_scooter5_beige.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_scooter5_beige.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_scooter5_beige
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_scooter6_silver.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_scooter6_silver.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_scooter6_silver
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_underbone3_grey.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_underbone3_grey.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_underbone3_grey
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_mpv_darkred.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_mpv_darkred.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_mpv_darkred
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_mpv_grey.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_mpv_grey.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_mpv_grey
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_mpv_silver.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_mpv_silver.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_mpv_silver
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_mpv_white.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_mpv_white.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_mpv_white
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.narra.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.narra_dry.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.narra_high.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.narra_young.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.palm_clump.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.palm_coconut.0
+09:44:09 | INFO: Primitives created: 3
+09:44:09 | INFO: Extracting primitive: web.palm_fan.0
+09:44:09 | INFO: Primitives created: 3
+09:44:09 | INFO: Extracting primitive: web.palm_foxtail.0
+09:44:09 | INFO: Primitives created: 3
+09:44:09 | INFO: Extracting primitive: web.palm_foxtail_low.0
+09:44:09 | INFO: Primitives created: 3
+09:44:09 | INFO: Extracting primitive: web.palm_royal.0
+09:44:09 | INFO: Primitives created: 3
+09:44:09 | INFO: Extracting primitive: web.palm_royal.1
+09:44:09 | INFO: Primitives created: 3
+09:44:09 | INFO: Extracting primitive: web.palm_royal_tall.0
+09:44:09 | INFO: Primitives created: 3
+09:44:09 | INFO: Extracting primitive: web.palm_triangle.0
+09:44:09 | INFO: Primitives created: 3
+09:44:09 | INFO: Extracting primitive: web.palm_triangle_tall.0
+09:44:09 | INFO: Primitives created: 3
+09:44:09 | WARNING: Mesh web_pickup_white.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_pickup_white.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_pickup_white
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_pole_arms0
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Extracting primitive: web_pole_line0
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Extracting primitive: web_pole_line1
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Extracting primitive: web_pole_line2
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Extracting primitive: web_pole_mast0
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Extracting primitive: web_pole_multi0
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Extracting primitive: web_pole_tall0
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Extracting primitive: web_pole_transformer0
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Extracting primitive: web.rain_tree.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.rotunda_green.0
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Extracting primitive: web_sedan_beige
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_sedan_black.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_sedan_black.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_sedan_black
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_sedan_bronze.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_sedan_bronze.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_sedan_bronze
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_sedan_brown
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_sedan_darkblue.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_sedan_darkblue.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_sedan_darkblue
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_sedan_darkred.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_sedan_darkred.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_sedan_darkred
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_sedan_grey.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_sedan_grey.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_sedan_grey
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_sedan_red.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_sedan_red.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_sedan_red
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_sedan_silver.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_sedan_silver.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_sedan_silver
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_sedan_white.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_sedan_white.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_sedan_white
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.shrub_bright.0
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Extracting primitive: web.shrub_dark.0
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Extracting primitive: web.shrub_lime.0
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Extracting primitive: web.small_tree.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.small_tree.1
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.small_tree_high.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.stage_weed.0
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | WARNING: Mesh web_suv_black.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_suv_black.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_suv_black
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_suv_darkred.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_suv_darkred.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_suv_darkred
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_suv_grey.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_suv_grey.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_suv_grey
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_suv_silver.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_suv_silver.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_suv_silver
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_suv_white.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_suv_white.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_suv_white
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.swordplant.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.talisay.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.talisay_big.0
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web.ti_plant.0
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | WARNING: Mesh web_truck_white.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_truck_white.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_truck_white
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_van_silver.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_van_silver.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_van_silver
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_van_white.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_van_white.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_van_white
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_vanlow_grey
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_vanlow_silver.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_vanlow_silver.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_vanlow_silver
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | WARNING: Mesh web_vanlow_white.002 is not valid, and may be exported wrongly
+09:44:09 | INFO: Extracting primitive: web_vanlow_white.002
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_vanlow_white
+09:44:09 | INFO: Primitives created: 2
+09:44:09 | INFO: Extracting primitive: web_volleyball0
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Extracting primitive: web.weeds.0
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Extracting primitive: web.weeds.1
+09:44:09 | INFO: Primitives created: 1
+09:44:09 | INFO: Finished glTF 2.0 export in 1.2548375129699707 s
+
+props 29.7 -> 6.7 MB
+done after 303 s {'agave': 1, 'airy_tree': 45, 'ball_gold': 11, 'ball_green': 99, 'ball_red': 27, 'bamboo': 3, 'banana': 47, 'bush_gold': 37, 'bush_green': 468, 'bush_lance': 1, 'bush_pale': 76, 'bush_santan': 3, 'bush_wild': 291, 'bush_willow': 4, 'cover_gold': 158, 'cover_green': 170, 'cover_purple': 54, 'croton': 285, 'dome_gold': 3, 'dome_green': 5, 'dome_pale': 1, 'grass_clump': 11, 'hedge_green': 175, 'hedge_low': 211, 'mahogany': 18, 'mahogany_high': 4, 'mahogany_young': 4, 'mango': 105, 'mango_big': 20, 'mango_big_high': 10, 'mango_high': 75, 'mango_young': 103, 'mantaly': 11, 'mast_tree': 57, 'mast_young': 38, 'narra': 66, 'narra_dry': 1, 'narra_high': 21, 'narra_young': 80, 'palm_clump': 24, 'palm_coconut': 23, 'palm_fan': 2, 'palm_foxtail': 22, 'palm_foxtail_low': 1, 'palm_royal': 43, 'palm_royal_tall': 10, 'palm_triangle': 2, 'palm_triangle_tall': 2, 'rain_tree': 7, 'rotunda_green': 129, 'shrub_bright': 3, 'shrub_dark': 3, 'shrub_lime': 4, 'small_tree': 62, 'small_tree_high': 53, 'stage_weed': 39, 'swordplant': 27, 'talisay': 23, 'talisay_big': 3, 'ti_plant': 54, 'weeds': 928}

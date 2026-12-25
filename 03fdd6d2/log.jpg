@@ -1,0 +1,563 @@
+built ground in 17.5 s
+built main in 3.8 s
+built integrated in 3.2 s
+built field in 0.4 s
+built sports in 4.3 s
+built professional in 0.5 s
+built management in 1.1 s
+built library in 0.7 s
+built lokal in 1.8 s
+built unlad in 6.1 s
+built gate in 1.3 s
+built barriers in 0.7 s
+  around walk_house      112 triangles
+  around ministry      26371 triangles
+  around yard          12198 triangles
+  around hall           2624 triangles
+  around brown          6374 triangles
+  around warehouse       362 triangles
+  around tower          2406 triangles
+  around barn            894 triangles
+  around dzem           2092 triangles
+  around dorms_east    11174 triangles
+  around houses_east    4919 triangles
+  around front_walls     644 triangles
+  around tall_house      505 triangles
+  around dorm_4         3216 triangles
+  around blue          10388 triangles
+  around sheds           192 triangles
+  around striped         848 triangles
+  around south_wall     6916 triangles
+  around houses {'near': 405, 'mid': 1799, 'far': 3112}
+  around far trees 2852
+  around trees as copies 350
+  around poles 247
+  around town         290446 triangles
+  around openings      +20192 triangles
+built around in 56.5 s
+1 plants left out, they would stand in a way or in a wall: [('mango', -94.8, -134.0)]
+built plants in 1.3 s
+built street in 1.0 s
+00:00.017  color_management | Using config from OCIO: "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/bpy/5.3/datafiles/colormanagement/config.ocio"
+/tmp/tmppfouw7at/b_plants.py:127: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree
+/tmp/tmppfouw7at/b_plants.py:154: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new("card_" + name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); from look import N
+00:00.548  cycles           | WARNING CUEW initialization failed: Error opening the library
+/tmp/tmppfouw7at/b_plants.py:430: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  shot.engine(w, h, 14, int(os.environ.get("NEU_THREADS", 2))); C = S.cycles; C.max_bounces, C.diffuse_bounces, C.transmission_bounces, C.adaptive_threshold = 3, 2, 2, 0.1; S.render.use_persistent_data = False; S.view_settings.view_transform = "Standard"; S.view_settings.look = "None"; S.view_settings.exposure = 0.35; S.render.film_transparent = True; S.render.image_settings.color_mode = "RGBA"; W_ = bpy.data.worlds.new("w"); S.world = W_; W_.use_nodes = True; W_.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1)
+00:01.788  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed mango_a 1.04 m
+00:03.235  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed mango_b 1.0 m
+00:04.571  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed mango_t 1.08 m
+00:05.727  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed narra_a 1.43 m
+00:06.849  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed narra_t 1.87 m
+00:08.240  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed mahogany_a 1.3 m
+00:09.786  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed mahogany_t 1.24 m
+00:10.916  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed rain_a 2.6 m
+00:12.544  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed rain_t 2.15 m
+00:13.845  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed small_a 0.63 m
+00:15.241  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed small_t 0.53 m
+00:16.376  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed airy_a 1.56 m
+00:17.103  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed talisay_a 1.24 m
+00:18.101  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed talisay_p 3.2 m
+00:19.028  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed mantaly_p 1.4 m
+00:19.934  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed mast 0.65 m
+00:22.960  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed royal 1.55 m
+00:25.127  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed foxtail 1.18 m
+00:26.828  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed coconut 2.21 m
+00:28.372  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed coconut_dry 2.19 m
+00:29.874  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed triangle 1.23 m
+00:31.419  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed clump 0.83 m
+00:32.961  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed banana 0.91 m
+00:34.328  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed fan 1.3 m
+00:37.440  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed skin_green 0.84 m
+00:39.997  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed skin_broad 0.84 m
+00:42.695  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed skin_gold 0.84 m
+00:45.158  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed skin_red 0.84 m
+00:47.623  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed skin_purple 0.84 m
+00:50.086  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed skin_pale 0.84 m
+00:50.607  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed sprig_green 0.2 m
+00:51.076  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed sprig_broad 0.2 m
+00:51.546  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed sprig_gold 0.2 m
+00:51.947  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed sprig_red 0.2 m
+00:52.399  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed sprig_purple 0.18 m
+00:52.882  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed sprig_pale 0.17 m
+00:53.281  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed bush_green_a 0.56 m
+00:53.717  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed bush_green_b 0.49 m
+00:54.146  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed bush_santan_a 0.49 m
+00:54.562  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed bush_santan_b 0.54 m
+00:54.983  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed ti_plant_a 0.92 m
+00:55.403  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed bush_willow_a 0.62 m
+00:55.788  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed bush_lance_a 0.69 m
+00:56.066  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed grass_clump_a 0.96 m
+00:56.437  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed bush_gold_a 0.46 m
+00:56.863  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed bush_pale_a 0.44 m
+00:57.292  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed bush_wild_a 0.53 m
+00:57.814  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed bush_wild_b 0.49 m
+00:58.128  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed cover_purple_a 0.64 m
+00:58.480  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed cover_gold_a 0.44 m
+00:58.866  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed cover_green_a 0.53 m
+00:59.233  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed rotunda_green_a 0.81 m
+00:59.613  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed weeds_a 0.86 m
+00:59.974  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed weeds_b 1.07 m
+01:00.209  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed bamboo_a 0.73 m
+01:00.543  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed flowers_a 0.5 m
+01:01.053  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed shrub_dark_a 0.82 m
+01:01.445  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed shrub_bright_a 0.48 m
+01:01.900  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/plants/photo.2819.png'
+photographed shrub_lime_a 0.47 m
+ERROR Draco is not available because library could not be found at /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/bpy/lib/libbf_intern_draco_bridge.so
+ERROR MeshOptimizer is not available because library could not be found at /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/bpy/lib/libbf_intern_meshopt_bridge.so
+09:44:24 | INFO: Starting glTF 2.0 export
+09:44:24 | INFO: Extracting primitive: web.agave.0
+09:44:24 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+09:44:24 | INFO: Primitives created: 1
+09:44:24 | INFO: Extracting primitive: web.airy_tree.0
+09:44:24 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+09:44:24 | INFO: Primitives created: 2
+09:44:24 | INFO: Extracting primitive: web.ball_gold.0
+09:44:24 | INFO: Primitives created: 1
+09:44:24 | INFO: Extracting primitive: web.ball_green.0
+09:44:24 | INFO: Primitives created: 1
+09:44:24 | INFO: Extracting primitive: web.ball_red.0
+09:44:24 | INFO: Primitives created: 1
+09:44:24 | INFO: Extracting primitive: web.bamboo.0
+09:44:24 | INFO: Primitives created: 2
+09:44:24 | INFO: Extracting primitive: web.banana.0
+09:44:24 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+09:44:24 | INFO: Primitives created: 2
+09:44:24 | INFO: Extracting primitive: web_barrier_white0
+09:44:24 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+09:44:24 | INFO: Primitives created: 1
+09:44:24 | INFO: Extracting primitive: web_barrier_yellow0
+09:44:24 | INFO: Primitives created: 2
+09:44:24 | INFO: Extracting primitive: web_bin_green0
+09:44:24 | INFO: Primitives created: 1
+09:44:24 | INFO: Extracting primitive: web_bin_green1
+09:44:24 | INFO: Primitives created: 1
+09:44:24 | INFO: Extracting primitive: web_bin_green2
+09:44:24 | INFO: Primitives created: 1
+09:44:24 | INFO: Extracting primitive: web_bin_green3
+09:44:24 | INFO: Primitives created: 1
+09:44:24 | INFO: Extracting primitive: web_board_directory0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_bus_lightblue
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_bus_white.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_bus_white
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.bush_gold.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.bush_green.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.bush_lance.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.bush_pale.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.bush_santan.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.bush_wild.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.bush_wild.1
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.bush_willow.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web_car_covered
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web_chair_white0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web_cone0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.cover_gold.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.cover_green.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.cover_purple.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.croton.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.dome_gold.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.dome_green.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.dome_pale.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_flag_neu0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_flag_ph0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.grass_clump.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | WARNING: Mesh web_hatch_darkred.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_hatch_darkred.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_hatch_darkred
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_hatch_grey.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_hatch_grey.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_hatch_grey
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_hatch_silver.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_hatch_silver.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_hatch_silver
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_hatch_white.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_hatch_white.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_hatch_white
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.hedge_green.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.hedge_low.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web_lamp_curved0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_lamp_double0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_lamp_globe0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_lamp_single0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_lamp_twin0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.mahogany.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.mahogany_high.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.mahogany_young.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.mango.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.mango.1
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.mango_big.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.mango_big_high.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.mango_high.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.mango_young.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.mantaly.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.mast_tree.0
+09:44:25 | INFO: Primitives created: 3
+09:44:25 | INFO: Extracting primitive: web.mast_young.0
+09:44:25 | INFO: Primitives created: 3
+09:44:25 | WARNING: Mesh web_scooter0_white.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_scooter0_white.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_scooter0_white
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_underbone0_darkblue.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_underbone0_darkblue.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_underbone0_darkblue
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_scooter1_black.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_scooter1_black.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_scooter1_black
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_scooter2_blue.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_scooter2_blue.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_scooter2_blue
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_underbone1_black.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_underbone1_black.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_underbone1_black
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_scooter3_darkred.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_scooter3_darkred.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_scooter3_darkred
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_scooter4_grey.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_scooter4_grey.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_scooter4_grey
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_underbone2_green.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_underbone2_green.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_underbone2_green
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_scooter5_beige.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_scooter5_beige.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_scooter5_beige
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_scooter6_silver.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_scooter6_silver.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_scooter6_silver
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_underbone3_grey.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_underbone3_grey.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_underbone3_grey
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_mpv_darkred.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_mpv_darkred.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_mpv_darkred
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_mpv_grey.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_mpv_grey.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_mpv_grey
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_mpv_silver.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_mpv_silver.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_mpv_silver
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_mpv_white.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_mpv_white.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_mpv_white
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.narra.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.narra_dry.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.narra_high.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.narra_young.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.palm_clump.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.palm_coconut.0
+09:44:25 | INFO: Primitives created: 3
+09:44:25 | INFO: Extracting primitive: web.palm_fan.0
+09:44:25 | INFO: Primitives created: 3
+09:44:25 | INFO: Extracting primitive: web.palm_foxtail.0
+09:44:25 | INFO: Primitives created: 3
+09:44:25 | INFO: Extracting primitive: web.palm_foxtail_low.0
+09:44:25 | INFO: Primitives created: 3
+09:44:25 | INFO: Extracting primitive: web.palm_royal.0
+09:44:25 | INFO: Primitives created: 3
+09:44:25 | INFO: Extracting primitive: web.palm_royal.1
+09:44:25 | INFO: Primitives created: 3
+09:44:25 | INFO: Extracting primitive: web.palm_royal_tall.0
+09:44:25 | INFO: Primitives created: 3
+09:44:25 | INFO: Extracting primitive: web.palm_triangle.0
+09:44:25 | INFO: Primitives created: 3
+09:44:25 | INFO: Extracting primitive: web.palm_triangle_tall.0
+09:44:25 | INFO: Primitives created: 3
+09:44:25 | WARNING: Mesh web_pickup_white.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_pickup_white.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_pickup_white
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_pole_arms0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web_pole_line0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web_pole_line1
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web_pole_line2
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web_pole_mast0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web_pole_multi0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web_pole_tall0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web_pole_transformer0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.rain_tree.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.rotunda_green.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web_sedan_beige
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_sedan_black.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_sedan_black.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_sedan_black
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_sedan_bronze.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_sedan_bronze.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_sedan_bronze
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_sedan_brown
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_sedan_darkblue.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_sedan_darkblue.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_sedan_darkblue
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_sedan_darkred.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_sedan_darkred.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_sedan_darkred
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_sedan_grey.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_sedan_grey.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_sedan_grey
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_sedan_red.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_sedan_red.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_sedan_red
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_sedan_silver.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_sedan_silver.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_sedan_silver
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_sedan_white.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_sedan_white.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_sedan_white
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.shrub_bright.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.shrub_dark.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.shrub_lime.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.small_tree.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.small_tree.1
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.small_tree_high.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.stage_weed.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | WARNING: Mesh web_suv_black.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_suv_black.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_suv_black
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_suv_darkred.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_suv_darkred.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_suv_darkred
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_suv_grey.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_suv_grey.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_suv_grey
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_suv_silver.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_suv_silver.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_suv_silver
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_suv_white.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_suv_white.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_suv_white
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.swordplant.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.talisay.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.talisay_big.0
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web.ti_plant.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | WARNING: Mesh web_truck_white.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_truck_white.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_truck_white
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_van_silver.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_van_silver.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_van_silver
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_van_white.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_van_white.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_van_white
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_vanlow_grey
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_vanlow_silver.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_vanlow_silver.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_vanlow_silver
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | WARNING: Mesh web_vanlow_white.002 is not valid, and may be exported wrongly
+09:44:25 | INFO: Extracting primitive: web_vanlow_white.002
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_vanlow_white
+09:44:25 | INFO: Primitives created: 2
+09:44:25 | INFO: Extracting primitive: web_volleyball0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.weeds.0
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Extracting primitive: web.weeds.1
+09:44:25 | INFO: Primitives created: 1
+09:44:25 | INFO: Finished glTF 2.0 export in 1.147367238998413 s
+
+props 30.3 -> 6.8 MB
+done after 305 s {'agave': 1, 'airy_tree': 45, 'ball_gold': 11, 'ball_green': 99, 'ball_red': 27, 'bamboo': 3, 'banana': 47, 'bush_gold': 37, 'bush_green': 468, 'bush_lance': 1, 'bush_pale': 76, 'bush_santan': 3, 'bush_wild': 291, 'bush_willow': 4, 'cover_gold': 158, 'cover_green': 170, 'cover_purple': 54, 'croton': 285, 'dome_gold': 3, 'dome_green': 5, 'dome_pale': 1, 'grass_clump': 11, 'hedge_green': 175, 'hedge_low': 211, 'mahogany': 18, 'mahogany_high': 4, 'mahogany_young': 4, 'mango': 105, 'mango_big': 20, 'mango_big_high': 10, 'mango_high': 75, 'mango_young': 103, 'mantaly': 11, 'mast_tree': 57, 'mast_young': 38, 'narra': 66, 'narra_dry': 1, 'narra_high': 21, 'narra_young': 80, 'palm_clump': 24, 'palm_coconut': 23, 'palm_fan': 2, 'palm_foxtail': 22, 'palm_foxtail_low': 1, 'palm_royal': 43, 'palm_royal_tall': 10, 'palm_triangle': 2, 'palm_triangle_tall': 2, 'rain_tree': 7, 'rotunda_green': 129, 'shrub_bright': 3, 'shrub_dark': 3, 'shrub_lime': 4, 'small_tree': 62, 'small_tree_high': 53, 'stage_weed': 39, 'swordplant': 27, 'talisay': 23, 'talisay_big': 3, 'ti_plant': 54, 'weeds': 928}
