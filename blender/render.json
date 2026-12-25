@@ -2,7 +2,7 @@
  "views": [
   [
    "--mods",
-   "labfde0c8a9",
+   "lab2ddeedbe",
    "--floor",
    "0",
    "--size",
@@ -17,11 +17,53 @@
    "low_ball -3.0 1.35 2.6 -3.0 0.45 0 60",
    "--cam",
    "low_bed 6.6 1.45 4.2 6.8 0.4 0.6 60"
+  ],
+  [
+   "--mods",
+   "labee492a7c,ground,integrated,field,main,plants",
+   "--slopes",
+   "--size",
+   "1280x853",
+   "--spp",
+   "40",
+   "--cam",
+   "field -140 0.1 -146 -200 3.35 -112 70",
+   "--cam",
+   "lawn -209 0.1 -47.8 -160 4.0 -48.2 70"
+  ],
+  [
+   "--mods",
+   "lab88f62c94,ground,main,integrated,field,sports,professional,management,library,lokal,unlad,gate,around,plants,street",
+   "--slopes",
+   "--size",
+   "1200x800",
+   "--spp",
+   "40",
+   "--cam",
+   "rot 6.54 0.10 57.16 -2.28 6.04 28.49 81.9",
+   "--cam",
+   "lib 77.94 1.1 31.13 90.43 9.65 44.2 89.3",
+   "--cam",
+   "g1 -127.0 0.2 187.9 -114.51 1.21 172.31 69"
+  ],
+  [
+   "--mods",
+   "labc3edfc2f,ground,main,integrated,field,sports,professional,management,library,lokal,unlad,gate,around,plants,street",
+   "--slopes",
+   "--size",
+   "1500x977",
+   "--spp",
+   "48",
+   "--cam",
+   "drone -238.9 39.41 201.9 -197.1 22.04 162.2 63.4"
   ]
  ],
  "folders": {
-  "0": "fde0c8a9"
+  "0": "2ddeedbe",
+  "1": "ee492a7c",
+  "2": "88f62c94",
+  "3": "c3edfc2f"
  },
  "assets": false,
- "n": 1798180055.8888686
+ "n": 1798180507.858832
 }
