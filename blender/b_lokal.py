@@ -11,7 +11,7 @@ import mapbox_earcut as earcut
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from shapely import affinity
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
@@ -507,7 +507,7 @@ def porch(K):
 def garden(K):
     K.group = "lokal"; cx, cz = PLANTER; ring = Point(cx, cz).buffer(2.2, 16); inner = box(-8.30, 1.0, 8.30, 5.60)
     frame_ = unary_union([box(-9.20, 0.0, 9.20, 6.50).buffer(-0.45).buffer(0.45, 5), box(-9.20, -1.0, -8.30, 2.0), box(8.30, -1.0, 9.20, 2.0), box(-9.20, -21.9, -6.90, -1.0), box(6.70, -21.9, 9.20, -1.0), box(-14.9, -12.0, -9.0, -8.0), box(9.0, -12.0, 15.3, -8.0)]).difference(box(-8.30, -1.0, 8.30, 5.60)); axis = unary_union([ring, box(-0.85, 1.75, 0.85, 4.2), Polygon([(-1.95, 6.9), (1.95, 6.9), (1.15, 8.3), (0.80, FENCE + 0.1), (-0.80, FENCE + 0.1), (-1.15, 8.3)])])
-    towers = unary_union([box(s * TX - 0.80, TZ - 0.80, s * TX + 0.80, TZ + 0.80) for s in (1, -1)]); path = frame_.union(axis).difference(towers); K.prism("lokal_path", path, 0.0, 0.06); K.group = "COL"; K.flat("none", path, 0.06); K.group = "lokal"; K.flat("soil", box(-6.9, -21.9, -5.40, -2.6).union(box(5.40, -21.9, 6.7, -2.6)).difference(box(-6.9, -19.2, -5.3, -15.3)).difference(towers), 0.05); K.group = "lokal"; K.flat("lokal_crazy", inner.difference(box(-9, 0, 9, 1.9)).difference(axis), 0.03)
+    towers = unary_union([box(s * TX - 0.80, TZ - 0.80, s * TX + 0.80, TZ + 0.80) for s in (1, -1)]); path = frame_.union(axis).difference(towers); K.prism("lokal_path", path, 0.0, 0.06); K.group = "COL"; K.flat("none", path, 0.06); K.group = "lokal"; K.flat("lokal_lawn", box(-6.9, -21.9, -5.40, -2.6).union(box(5.40, -21.9, 6.7, -2.6)).difference(box(-6.9, -19.2, -5.3, -15.3)).difference(towers), 0.05); K.group = "lokal"; K.flat("lokal_crazy", inner.difference(box(-9, 0, 9, 1.9)).difference(axis), 0.03)
     slabs = unary_union([box(x - 1.95, z - 1.95, x + 1.95, z + 1.95) for x, z in SHEDS])
     lawn = unary_union([box(-14.85, 6.0, 13.35, FENCE - 0.10), box(-14.85, -8.0, -9.2, 6.6), box(9.2, -8.0, 13.3, 6.6), box(12, -8, 15.4, 4.3), box(-14.85, -24.0, -9.2, -12.0), box(9.2, -13.0, 15.6, -12.0)]).difference(path).difference(slabs); K.flat("lokal_lawn", lawn, 0.035)
     # round planter: tan drum with a cream rim, clipped ring hedge, second rim, soil in the middle
@@ -621,8 +621,8 @@ def fence(K):
         for i in range(13): x = X + 0.08 + 2.09 * i / 12; K.box("lokal_iron", x - 0.008, x + 0.008, 1.30, 1.88, zh - 0.008, zh + 0.008, "y")
     K.group = "lokal"
     # east side: plain wall with the bends seen from above, no pillars known there
-    pts = [(13.90, z), (13.6, 7.9), (13.35, 6.2), (15.4, 4.6), (15.6, 1.7), (16.0, -14.0), (16.3, -27.5)]
-    for a, b in zip(pts, pts[1:]): lot_wall(K, b, a, arches=False, hoops=False)
+    line = LineString([(13.90, z - 0.1), (13.6, 7.9), (13.35, 6.2), (15.4, 4.6), (15.6, 1.7), (16.0, -14.0), (16.3, -27.5)]); K.group = "lokal"          # one piece, closed at the bends
+    K.prism("lokal_tan", line.buffer(0.09, cap_style=2, join_style=2), -0.3, 0.77); K.prism("lokal_cream", line.buffer(0.14, cap_style=2, join_style=2), 0.77, 0.87, bottom=True)
     gate(K)
 
 
@@ -656,15 +656,26 @@ def lamp_post(K, x, z, yaw=0.0):
 
 
 # ------------------------------------------------------------------ shelters and the other buildings on the lot
-def shelter(K, x, z):
-    """Open waiting shed: low pyramid roof of cream sheet over a tan fascia, four slim posts on a raised concrete slab, benches on two sides."""
+def shelter(K, x, z, room=False):
+    """Open waiting shed: low pyramid roof of cream sheet over a tan fascia, four slim posts on a raised concrete slab, benches on two sides.
+    `room`: walled up between the posts, as the second shed in the east is in g1.jpg."""
     h, y0, y1 = 1.97, 2.32, 2.62; K.group = "lokal"
     for a, b in ((1, 0), (0, 1), (-1, 0), (0, -1)): e = h + 0.09; p = [(x + e * a - t * e * b, y1, z + e * b + t * e * a) for t in (-1, 1)]; parts.slope(K, "lokal_sheeting", [*p, (x, 3.25, z)]); K.poly("lokal_eave", [(x + h * a - h * b, y0, z + h * b + h * a), (x + h * a + h * b, y0, z + h * b - h * a), (x + h * a + h * b, y1, z + h * b - h * a), (x + h * a - h * b, y1, z + h * b + h * a)], (a, 0, b))
-    e = h + 0.09; K.flat("lokal_cream", box(x - e, z - e, x + e, z + e).difference(box(x - h, z - h, x + h, z + h)), y1, -1); K.poly("lokal_cream", [(x - h, y0, z - h), (x + h, y0, z - h), (x + h, y0, z + h), (x - h, y0, z + h)], (0, -1, 0)); K.box("lokal_floor", x - 1.95, x + 1.95, 0, 0.14, z - 1.95, z + 1.95, "y"); out = 1 if x > 0 else -1; K.group = "COL"; K.poly("none", [(x - 1.95, 0.14, z - 1.95), (x + 1.95, 0.14, z - 1.95), (x + 1.95, 0.14, z + 1.95), (x - 1.95, 0.14, z + 1.95)], (0, 1, 0)); K.group = "lokal"; parts.col(K, *sorted((x + out * 0.94, x + out * 1.45)), 0.14, 1.0, z - 1.40, z + 1.40); parts.col(K, x - out * 0.27 - 1.05, x - out * 0.27 + 1.05, 0.14, 1.0, z - 1.45, z - 0.94)
+    e = h + 0.09; K.flat("lokal_cream", box(x - e, z - e, x + e, z + e).difference(box(x - h, z - h, x + h, z + h)), y1, -1); K.poly("lokal_cream", [(x - h, y0, z - h), (x + h, y0, z - h), (x + h, y0, z + h), (x - h, y0, z + h)], (0, -1, 0)); K.box("lokal_floor", x - 1.95, x + 1.95, 0, 0.14, z - 1.95, z + 1.95, "y"); out = 1 if x > 0 else -1; K.group = "COL"; K.poly("none", [(x - 1.95, 0.14, z - 1.95), (x + 1.95, 0.14, z - 1.95), (x + 1.95, 0.14, z + 1.95), (x - 1.95, 0.14, z + 1.95)], (0, 1, 0)); K.group = "lokal"
+    if room: parts.col(K, x - 1.66, x + 1.66, 0, 2.6, z - 1.66, z + 1.66)
+    else: parts.col(K, *sorted((x + out * 0.94, x + out * 1.45)), 0.14, 1.0, z - 1.40, z + 1.40); parts.col(K, x - out * 0.27 - 1.05, x - out * 0.27 + 1.05, 0.14, 1.0, z - 1.45, z - 0.94)
     for a in (1, -1):
         for b in (1, -1):
             px, pz = x + a * 1.62, z + b * 1.62; K.group = "lokal"; K.box("lokal_eave", px - 0.055, px + 0.055, 0.14, y0, pz - 0.055, pz + 0.055, "yY"); K.group = "lokal_d"
             for u, w in ((-a, 0), (0, -b)): pipe(K, "lokal_iron", [(px + u * r, y, pz + w * r) for r, y in ((0.055, 1.98), (0.13, 2.01), (0.21, 2.10), (0.25, 2.21), (0.26, 2.32))], 0.010, 4)
+    if room:          # tan walls, louvred window and outdoor unit towards the street as photographed; the door to the chapel side is assumed
+        K.group = "lokal"; S, N, E, W = (frame(K, x + a * 1.60, z + b * 1.60, q) for q, a, b in (("Z", 0, 1), ("z", 0, -1), ("X", 1, 0), ("x", -1, 0)))
+        for f in (S, N, E, W): f.quad("lokal_tan", -1.60, 1.60, 0.14, y0, 0)
+        jalousie(K, S, 0.75, 1.05, 2.12, 0.68); jalousie(K, E, 0.0, 1.05, 2.12, 0.68); W.quad("lokal_door", 0.18, 1.06, 0.16, 2.12, 0.02); [W.box("lokal_cream", *q, 0, 0.06, "z") for q in ((0.09, 0.18, 0.14, 2.21), (1.06, 1.15, 0.14, 2.21), (0.18, 1.06, 2.12, 2.21))]
+        K.group = "lokal_d"; W.box("lokal_steel", 0.25, 0.35, 1.05, 1.09, 0.02, 0.07, "z")
+        for v in (1.12, 0.40):
+            S.box("lokal_unit", -1.22, -0.36, v, v + 0.60, 0.10, 0.42); c = S.p(-0.72, v + 0.30, 0.424); K.poly("lokal_iron", [(c[0] + 0.24 * math.cos(math.pi * i / 9), c[1] + 0.24 * math.sin(math.pi * i / 9), c[2]) for i in range(18)], (0, 0, 1)); [S.box("lokal_unit", -0.97, -0.47, v + 0.30 + q - 0.008, v + 0.30 + q + 0.008, 0.42, 0.432, "z") for q in (-0.16, -0.08, 0, 0.08, 0.16)]; [S.box("lokal_steel", a - 0.02, a + 0.02, v - 0.05, v, 0, 0.42) for a in (-1.1, -0.48)]
+        K.group = "lokal"; return
     for T, L in ((lambda a, y, b: (x + out * (1.18 + b), y, z - out * a), 1.35), (lambda a, y, b: (x - out * 0.27 - a, y, z - 1.18 - b), 1.05)):       # slatted benches, backs to the outside and to the rear
         with K.transform(T):
             for i in range(4): K.box("lokal_bench", -L, L, 0.56, 0.585, -0.22 + 0.10 * i, -0.14 + 0.10 * i)
@@ -685,7 +696,7 @@ def jalousie(K, f, u, v0, v1, w=0.62, leaves=2):
 
 def annexes(K):
     """Office east of the chapel and the long building behind it, both known from the aerial photos and the satellite picture."""
-    x0, x1, z0, z1, e, r = 7.8, 14.7, -29.4, -16.2, 3.2, 4.8; K.group = "lokal"; xc = (x0 + x1) / 2; i = 0.45; parts.gable(K, "lokal_roof", x0, x1, z0, z1, e, r - e, "z", soffit="lokal_cream", thick=0.08)
+    x0, x1, z0, z1, e, r = 7.8, 14.7, -29.4, -16.2, 3.2, 3.62; K.group = "lokal"; xc = (x0 + x1) / 2; i = 0.45; parts.gable(K, "lokal_office", x0, x1, z0, z1, e, r - e, "z", soffit="lokal_cream", thick=0.08)          # the drone photos show an older, steeper roof; from above it is now almost flat and pale green grey
     for x, s in ((x0, -1), (x1, 1)): K.box("lokal_cream", x - 0.02 * (s < 0), x + 0.02 * (s > 0), e - 0.22, e, z0, z1, "z")
     y = lambda x: e + (r - e) * (1 - abs(x - xc) / ((x1 - x0) / 2))
     for z, s, d in ((z1 - i, 1, "Z"), (z0 + i, -1, "z")):
@@ -747,5 +758,5 @@ def build(K, D):
         facade(K); peak(K)
         for s in (1, -1): tower(K, s); joint_pier(K, s)
         hall(K); garden(K); fence(K); lamp_post(K, -12.2, 9.75); annexes(K); colliders(K)
-        for x, z in SHEDS: shelter(K, x, z)
+        for i, (x, z) in enumerate(SHEDS): shelter(K, x, z, i == 1)
     rear_house(K); signs(K); K.group = "lokal"
