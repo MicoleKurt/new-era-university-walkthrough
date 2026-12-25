@@ -18,8 +18,8 @@ const DEAD_ZONE = 0.18;
 
 /** Merges keyboard, mouse, touch and gamepad into one movement vector and one look delta. */
 export class Input {
-  /** Set by the touch joystick: x right, y forward, length 0 to 1. */
-  readonly stick = { x: 0, y: 0 };
+  /** Set by the touch joystick: x right, y forward, length 0 to 1. `run` while the thumb is pushed past the ring. */
+  readonly stick = { x: 0, y: 0, run: false };
   runToggle = false;
   pointerLock = false;
 
@@ -47,6 +47,8 @@ export class Input {
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
       canvas.addEventListener(type, (e) => this.pointerUp(e), options);
     }
+    // Safari on iPhone scales the whole page on a pinch, whatever the viewport tag says.
+    document.addEventListener('gesturestart', (e) => e.preventDefault(), { ...options, passive: false });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault(), options);
     canvas.addEventListener(
       'wheel',
@@ -63,6 +65,7 @@ export class Input {
     this.held.clear();
     this.pointers.clear();
     this.stick.x = this.stick.y = 0;
+    this.stick.run = false;
     this.lookX = this.lookY = 0;
   }
 
@@ -88,7 +91,7 @@ export class Input {
       y /= length;
     }
     const shift = this.held.has('ShiftLeft') || this.held.has('ShiftRight') || (pad?.buttons[7]?.pressed ?? false);
-    return { x, y, run: shift !== this.runToggle };
+    return { x, y, run: shift !== this.runToggle || this.stick.run };
   }
 
   /** Look and zoom since the last call. */

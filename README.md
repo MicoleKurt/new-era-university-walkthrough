@@ -22,10 +22,12 @@ A 3D walk through the main campus of New Era University in Quezon City, Philippi
 | Control | Desktop | Phone |
 |---|---|---|
 | Move | `W A S D` or arrow keys | Left joystick |
-| Run | `Shift` | Run button |
-| Look | Drag | Drag on the right |
+| Run | `Shift` | Push the joystick further, or the run button |
+| Look | Drag | Drag anywhere else |
+| Camera distance | Mouse wheel | Pinch |
 | Read about a stop, use stairs and doors | `E` | Tap the prompt |
-| Wave | `T` | |
+| Wave | `T` | Hand button |
+| Full screen | | Button at the top (not on iPhone) |
 
 ## Stops
 

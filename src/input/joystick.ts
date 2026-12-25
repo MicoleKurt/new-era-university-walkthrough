@@ -1,6 +1,9 @@
 import { h } from '../ui/dom';
 
 const RADIUS = 46;
+/** Pushing the thumb this far from where it landed runs. A little less keeps running, so it does not flicker. */
+const RUN_AT = 78;
+const RUN_UNTIL = 64;
 
 /** Left thumb stick. It recentres under the thumb, anywhere in its zone. */
 export class Joystick {
@@ -11,10 +14,12 @@ export class Joystick {
   private originX = 0;
   private originY = 0;
 
-  constructor(private readonly output: { x: number; y: number }) {
+  constructor(private readonly output: { x: number; y: number; run: boolean }) {
     this.knob = h('div', { class: 'stick-knob' });
     this.base = h('div', { class: 'stick-base' }, this.knob);
     this.element = h('div', { class: 'stick-zone', 'aria-hidden': 'true' }, this.base);
+    // Holding a thumb still must not open the browser's menu.
+    this.element.addEventListener('contextmenu', (e) => e.preventDefault());
     this.element.addEventListener('pointerdown', (e) => this.start(e));
     this.element.addEventListener('pointermove', (e) => this.drag(e));
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
@@ -27,6 +32,7 @@ export class Joystick {
   reset(): void {
     this.pointer = null;
     this.output.x = this.output.y = 0;
+    this.setRun(false);
     this.base.style.translate = '';
     this.knob.style.translate = '';
     this.element.classList.remove('is-active');
@@ -59,5 +65,11 @@ export class Joystick {
     const amount = strength < 0.15 ? 0 : (strength - 0.15) / 0.85;
     this.output.x = length > 0 ? (dx / length) * amount : 0;
     this.output.y = length > 0 ? (-dy / length) * amount : 0;
+    this.setRun(length > (this.output.run ? RUN_UNTIL : RUN_AT));
+  }
+
+  private setRun(on: boolean): void {
+    this.output.run = on;
+    this.element.classList.toggle('is-running', on);
   }
 }

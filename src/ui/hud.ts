@@ -11,6 +11,7 @@ export interface HudActions {
   onHelp: () => void;
   onPrompt: () => void;
   onRunToggle: () => void;
+  onWave: () => void;
   onMinimapClick: (x: number, y: number) => void;
 }
 
@@ -39,13 +40,25 @@ export class Hud {
       ] as const
     ).map(([key, what]) => h('div', {}, h('dt', {}, key), h('dd', {}, what))),
   );
+  private readonly touchHint = h(
+    'dl',
+    { class: 'key-hint touch-hint' },
+    ...(
+      [
+        ['Left thumb', 'Walk. Push further to run'],
+        ['Right thumb', 'Drag to look around'],
+        ['Two fingers', 'Pinch to move the camera'],
+      ] as const
+    ).map(([key, what]) => h('div', {}, h('dt', {}, key), h('dd', {}, what))),
+  );
   private toastTimer = 0;
 
   constructor(minimap: MapView, joystick: HTMLElement, actions: HudActions) {
     this.time = iconButton('morning', 'Time of day', actions.onTime, 'L');
     this.prompt = h('button', { type: 'button', class: 'prompt', hidden: true, onClick: actions.onPrompt }, h('kbd', {}, 'E'), this.promptText);
     this.run = h('button', { type: 'button', class: 'run-button', 'aria-pressed': 'false', 'aria-label': 'Run', onClick: actions.onRunToggle }, icon('run'));
-    this.touch = h('div', { class: 'touch-controls' }, joystick, this.run);
+    const wave = h('button', { type: 'button', class: 'run-button wave-button', 'aria-label': 'Wave', onClick: actions.onWave }, icon('wave'));
+    this.touch = h('div', { class: 'touch-controls' }, joystick, this.run, wave);
     const mapButton = h(
       'button',
       {
@@ -72,11 +85,12 @@ export class Hud {
         { class: 'toolbar', role: 'toolbar', 'aria-label': 'Walkthrough tools' },
         iconButton('map', 'Campus map', actions.onMap, 'M'),
         this.time,
+        fullScreenButton(),
         iconButton('settings', 'Settings', actions.onSettings),
         iconButton('help', 'Help', actions.onHelp, 'H'),
       ),
       mapButton,
-      h('div', { class: 'hud-bottom' }, this.toast, this.hint, this.prompt),
+      h('div', { class: 'hud-bottom' }, this.toast, this.hint, this.touchHint, this.prompt),
     );
   }
 
@@ -108,6 +122,7 @@ export class Hud {
 
   hideHint(): void {
     this.hint.classList.add('is-gone');
+    this.touchHint.classList.add('is-gone');
   }
 
   setTime(time: TimeOfDay): void {
@@ -127,4 +142,21 @@ export class Hud {
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => this.toast.classList.remove('is-visible'), 2800);
   }
+}
+
+/** Hides the browser's bars, which take a good part of a phone's screen. Left out where the browser cannot do it, as on iPhone. */
+function fullScreenButton(): HTMLButtonElement | null {
+  if (!document.fullscreenEnabled) return null;
+  const button = iconButton('full', 'Full screen', () => {
+    const change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    void change.catch(() => {});
+  });
+  button.classList.add('full-button');
+  document.addEventListener('fullscreenchange', () => {
+    const on = document.fullscreenElement !== null;
+    button.replaceChildren(icon(on ? 'small' : 'full'));
+    button.title = on ? 'Leave full screen' : 'Full screen';
+    button.setAttribute('aria-label', button.title);
+  });
+  return button;
 }

@@ -912,10 +912,10 @@ kbd {
 .has-touch .touch-controls {
   display: block;
 }
-.has-touch :is(.key-hint, .prompt kbd, .mouse-only, .help-keys) {
+.has-touch :is(.key-hint:not(.touch-hint), .prompt kbd, .mouse-only, .help-keys) {
   display: none;
 }
-body:not(.has-touch) .help-touch {
+body:not(.has-touch) :is(.help-touch, .touch-hint, .full-button) {
   display: none;
 }
 .has-touch .prompt {
@@ -951,6 +951,26 @@ body:not(.has-touch) .help-touch {
 .is-active .stick-base {
   opacity: 1;
 }
+.is-running .stick-base {
+  box-shadow: 0 0 0 7px rgb(255 255 255 / 0.38);
+}
+.has-touch .touch-hint {
+  flex-direction: column;
+  gap: 4px;
+}
+.touch-hint dt {
+  min-width: 6.2em;
+}
+/* A long press on the controls must not select text or open the browser's menu. */
+.has-touch :is(#view, .hud) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.has-touch :is(.hud button, .stop-panel button) {
+  touch-action: manipulation;
+}
 .run-button {
   position: absolute;
   right: calc(var(--edge-right) + 6px);
@@ -968,6 +988,19 @@ body:not(.has-touch) .help-touch {
 .run-button .icon {
   width: 30px;
   height: 30px;
+}
+.wave-button {
+  right: calc(var(--edge-right) + 82px);
+  bottom: calc(var(--bottom) + 8px);
+  width: 52px;
+  height: 52px;
+}
+.wave-button .icon {
+  width: 26px;
+  height: 26px;
+}
+.run-button:active {
+  background: var(--green-raised);
 }
 .run-button[aria-pressed='true'] {
   background: var(--white);

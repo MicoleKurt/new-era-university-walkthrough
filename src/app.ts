@@ -868,6 +868,7 @@ export class App {
         if (this.soundOn) this.sound.setVolume(volume);
       },
       onAlwaysRun: (on) => this.setAlwaysRun(on),
+      onWave: () => this.mode === 'walk' && this.character.wave(),
       onRunToggle: () => this.setAlwaysRun(!this.input.runToggle),
       onPointerLock: (on) => {
         this.input.pointerLock = on;
