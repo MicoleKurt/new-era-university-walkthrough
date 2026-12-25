@@ -8,6 +8,7 @@ the front row, z above the front floor (0.05 there, because the seals of the hea
 Set GLTFPACK to the path of gltfpack to compress the file.
 """
 import argparse
+import atexit
 import json
 import math
 import os
@@ -33,6 +34,7 @@ OFF = (0.0, 22.65, -0.90)
 SCALE = 2.6                       # light in the maps is stored as the square root of light / SCALE, as in bake.py
 rng, rnd = np.random.default_rng(1975), random.Random(1975)
 TMP = tempfile.mkdtemp(prefix="hall_")
+atexit.register(shutil.rmtree, TMP, ignore_errors=True)
 sin, cos, pi = math.sin, math.cos, math.pi
 
 # ------------------------------------------------------------------ measured layout
@@ -43,7 +45,7 @@ BAL_Y, BAL_Z, RISE = (-12.54, -13.5, -14.45, -15.4, -16.35), 3.59, .30
 REAR, CORNER, CORNER_X = -18.0, -16.9, 7.85           # rear wall; it steps forward beside the balcony
 OPEN = (8.15, 9.75)                                   # openings of the rear wall, both sides
 SOFFIT = 2.93
-STAGE_Z, STAGE_BACK = .97, 7.667
+STAGE_Z, STAGE_BACK, RIM = .97, 7.667, 1.015          # RIM: top of the parapet between its round heads
 SHEET, SHEET_H = 1.2215, .6148                        # sheets of the back wall
 DISC = [(.505 * i, y) for i, y in enumerate((1.871, 1.901, 1.935, 2.006, 2.113, 2.235, 2.388, 2.544, 2.723, 2.858, 2.965, 3.020, 3.038, 3.006, 2.893))]
 DISC = [(x * .985 if i > 11 else x, y) for i, (x, y) in enumerate(DISC)]
@@ -84,7 +86,7 @@ BROWN = dict(L=lin("#d0935b"), M=lin("#b97b49"), D=lin("#8f5838"))            # 
 TAN = dict(L=lin("#dccba6"), M=lin("#bba47d"), D=lin("#b7a47d"))
 CAP_B, CAP_T = lin("#a9764c"), lin("#b8925f")
 WOOD, WOOD_D, LIPWOOD = lin("#a5683f"), lin("#6d3d26"), lin("#a4704c")
-FELT, CEILING, CREAM, TEAL = lin("#411c9b"), lin("#d9d5cd"), lin("#e6dcc4"), lin("#1f757b")
+FELT, CEILING, CREAM, TEAL = lin("#3e1e9b"), lin("#d9d5cd"), lin("#e6dcc4"), lin("#1f757b")
 WHITE, BLACK, DARK, STEEL, GOLD = (1., 1., 1.), lin("#1a1b1e"), lin("#101114"), lin("#c9ccd0"), lin("#d9a441")
 BOOTH = lin("#a9bccb")
 
@@ -169,7 +171,7 @@ def tex_travertine(n=1024):
             x0, x1 = max(0, (q * n // 2) - (r % 2) * n // 4), min(n, ((q + 1) * n // 2) - (r % 2) * n // 4)
             if x1 <= x0: continue
             sh = rng.random(); at = np.s_[r * k:(r + 1) * k, x0:x1]; idx = (((yy + warp + sh) % 1) * 4096).astype(int)[at] % 4096
-            t = .50 + .17 * p1[idx] + .10 * p2[idx] + .05 * fnoise(n, n, .7, 7)[at]; s = mix(S("#75614f"), S("#cfbfa9"), t)
+            t = .50 + .17 * p1[idx] + .10 * p2[idx] + .05 * fnoise(n, n, .7, 7)[at]; s = mix(S("#756352"), S("#cbbba6"), t)
             line = np.exp(-(np.abs(p3[idx]) / .13) ** 2) * np.clip(.5 + .6 * fnoise(n, n, 5, 60)[at], 0, 1) * np.clip(.35 + .7 * p2[idx], 0, 1); s = mix(s, S("#3d2c20"), .85 * line)
             s[:1] *= .7; s[:, :1] *= .7; c[at] = s
     return c
@@ -191,7 +193,7 @@ def tex_felt(n=256): g = fnoise(n, n, .7, .7) * .05 + fnoise(n, n, 2.5, 2.5) * .
 
 def tex_grid(n=512):
     """Upholstered squares of 0.61 m with timber strips between them, 1.22 m."""
-    g = 1 + fnoise(n, n, .7, .7) * .06 + fnoise(n, n, 30, 30) * .03; c = S("#3a1a8c")[None, None] * g[..., None]; k = n // 2
+    g = 1 + fnoise(n, n, .7, .7) * .06 + fnoise(n, n, 30, 30) * .03; c = S("#321e8b")[None, None] * g[..., None]; k = n // 2
     for a in (0, k):
         for i in range(-7, 8): f = 1 - .38 * math.exp(-(i / 3.2) ** 2); c[(a + i) % n] *= f; c[:, (a + i) % n] *= f       # the padding dips towards the strips
         for i in range(-2, 3): c[(a + i) % n] = S("#71492f") * (1 if abs(i) < 2 else .6); c[:, (a + i) % n] = S("#71492f") * (1 if abs(i) < 2 else .6)
@@ -245,7 +247,7 @@ SEAT_UV = dict(back=(0, 0, .5, .62), pan=(0, .62, .5, 1), shell=(.5, 0, 1, .42),
 def tex_seat(n=1024):
     """Atlas of one seat: front of the back with headrest and seal, cushion, underside of the folded pan, rear shell, plain black, plain cloth."""
     px = n * .5 / .50; img = np.zeros((n, n, 3)); box = lambda k: [int(round(v * n)) for v in SEAT_UV[k]]; img[:] = S("#17181b")
-    leather = lambda h, w: mix(S("#1b1c1f"), S("#2f3136"), .5 + .22 * fnoise(h, w, 1, 1) + .18 * fnoise(h, w, 14, 14)); edge = lambda d, w: np.exp(-(d / w) ** 2)
+    leather = lambda h, w: mix(S("#27282c"), S("#3d3f45"), .5 + .22 * fnoise(h, w, 1, 1) + .18 * fnoise(h, w, 14, 14)); edge = lambda d, w: np.exp(-(d / w) ** 2)
     x0, y0, x1, y1 = box("back"); h, w = y1 - y0, x1 - x0; yy, xx = np.mgrid[0:h, 0:w]; a, b = xx / w * 2 - 1, 1 - yy / h; c = cloth(h, w, px); sh = np.ones((h, w))
     sh -= .42 * edge(np.abs(a) - .70 - .12 * np.cos((b - .22) * 3.2), .020) * (b < .60)                                       # seams of the side bolsters
     for q in (.10, .18, .26): sh -= .42 * edge(b - q, .007) * (np.abs(a) < .56); sh += .12 * edge(b - q - .028, .016) * (np.abs(a) < .56)
@@ -285,7 +287,7 @@ def tex_signs(n=1024):
     put("clock", 192, 64, board("#14080a", "#ff3b2a", ("15:03:00", .80, .52))); put("sockets", 192, 64, lambda q, t, w, h: (q.rectangle((0, 0, w, h), fill="#1f3f9c"), [q.rounded_rectangle((w * (i / 3 + .03), h * .12, w * (i / 3 + .30), h * .88), 8, fill="#e8e6df", outline="#a9a69c", width=3) for i in range(3)], [q.ellipse((w * (i / 3 + a) - 6, h * .5 - 6, w * (i / 3 + a) + 6, h * .5 + 6), fill="#6d6a62") for i in range(3) for a in (.11, .22)]))
     put("ph", 256, 128, lambda q, t, w, h: (q.rectangle((0, 0, w, h // 2), fill="#1238a0"), q.rectangle((0, h // 2, w, h), fill="#c8142c"), q.polygon([(0, 0), (h * .87, h / 2), (0, h)], fill="#f4f1e6"), [q.line((h * .29, h / 2, h * .29 + h * .23 * cos(a * pi / 4), h / 2 + h * .23 * sin(a * pi / 4)), fill="#eab02c", width=9) for a in range(8)], q.ellipse((h * .19, h * .4, h * .39, h * .6), fill="#eab02c")))
     put("neu", 256, 128, lambda q, t, w, h: (q.rectangle((0, 0, w // 3, h), fill="#13793f"), q.rectangle((w // 3, 0, 2 * w // 3, h), fill="#f4f2ec"), q.rectangle((2 * w // 3, 0, w, h), fill="#c4202c"), t.alpha_composite(seal(int(h * .62)), (int(w / 2 - h * .31), int(h * .19)))))
-    put("booth", 256, 128, lambda q, t, w, h: [q.rectangle((0, h * a, w, h * b), fill=c) for a, b, c in ((0, 1, "#17130f"), (.03, .22, "#a4a6d2"), (.22, .60, "#566a74"), (.69, .75, "#5f504e"), (.75, .82, "#e2a78f"), (.82, .96, "#b3bdc6"))]); put("switch", 64, 96, lambda q, t, w, h: (q.rounded_rectangle((0, 0, w - 1, h - 1), 10, fill="#e9e6dd"), q.rounded_rectangle((w * .32, h * .3, w * .68, h * .7), 6, fill="#f8f7f2", outline="#b9b6ab", width=3)))
+    put("mirror", 512, 64, lambda q, t, w, h: [q.polygon([(w * a, 0), (w * b, 0), (w * (b - .012), h), (w * (a - .012), h)], fill=c) for a, b, c in ((0, 1.02, "#8b7f74"), (0, .05, "#e8ddd0"), (.05, .085, "#2a211d"), (.085, .16, "#c9b9a6"), (.16, .20, "#3a2f2a"), (.20, .27, "#8a6b52"), (.27, .33, "#1f1a18"), (.33, .42, "#d8ccbd"), (.42, .47, "#4a3a31"), (.47, .55, "#a08a75"), (.55, .60, "#e6dccf"), (.60, .68, "#29211e"), (.68, .76, "#75604f"), (.76, .82, "#cfc3b4"), (.82, .92, "#332a26"), (.92, 1.02, "#8f7c6a"))]); put("booth", 256, 128, lambda q, t, w, h: [q.rectangle((0, h * a, w, h * b), fill=c) for a, b, c in ((0, 1, "#17130f"), (.03, .22, "#a4a6d2"), (.22, .60, "#566a74"), (.69, .75, "#5f504e"), (.75, .82, "#e2a78f"), (.82, .96, "#b3bdc6"))]); put("switch", 64, 96, lambda q, t, w, h: (q.rounded_rectangle((0, 0, w - 1, h - 1), 10, fill="#e9e6dd"), q.rounded_rectangle((w * .32, h * .3, w * .68, h * .7), 6, fill="#f8f7f2", outline="#b9b6ab", width=3)))
     return np.asarray(im.convert("RGB"), np.float32) / 255
 
 
@@ -410,11 +412,12 @@ def letters(mat, s, width, height, depth, c, tint=WHITE, res=2):
     """Extruded capitals centred on c on a wall that faces the entrance (towards -y)."""
     cu = bpy.data.curves.new("t", "FONT"); cu.body, cu.align_x, cu.align_y = s, "CENTER", "CENTER"; cu.font = bpy.data.fonts.load(next(f for f in ("/usr/share/fonts/opentype/inter/Inter-Bold.otf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf") if os.path.exists(f))); cu.extrude, cu.resolution_u = .5, res
     ob = bpy.data.objects.new("t", cu); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); v = np.array([q.co for q in me.vertices]); lo, hi = v.min(0), v.max(0); m = (lo + hi) / 2
-    V = [(c[0] + (x - m[0]) * width / (hi[0] - lo[0]), c[1] - z * depth, c[2] + (y - m[1]) * height / (hi[1] - lo[1])) for x, y, z in v]; add(mat, V, [tuple(q.vertices) for q in me.polygons], [(0, 0)] * len(V), tint); bpy.data.objects.remove(ob); bpy.data.meshes.remove(me)
+    V = [(c[0] + (x - m[0]) * width / (hi[0] - lo[0]), c[1] - z * depth, c[2] + (y - m[1]) * height / (hi[1] - lo[1])) for x, y, z in v]; x0, y0, x1, y1 = SIGN["mirror"]; add(mat, V, [tuple(q.vertices) for q in me.polygons], [(x0 + (x1 - x0) * (x - lo[0]) / (hi[0] - lo[0]), 1 - y1 + (y1 - y0) * (y - lo[1]) / (hi[1] - lo[1])) for x, y, z in v], tint);          # polished steel mirrors the bright front and the dark timber across the lobby
+    bpy.data.objects.remove(ob); bpy.data.meshes.remove(me)
 
 
 # ------------------------------------------------------------------ lamps
-WARM, COOL, VIOLET, BLUE_L, PEACH, DAY = (1., .70, .40), (.93, .96, 1.), (.46, .10, 1.), (.42, .10, 1.), (1., .52, .30), (.95, .98, 1.)
+WARM, COOL, VIOLET, BLUE_L, PEACH, DAY = (1., .77, .52), (.93, .96, 1.), (.24, .10, 1.), (.24, .10, 1.), (1., .52, .30), (.95, .98, 1.)
 
 
 def lamp(p, d, w, color=COOL, size=.15, size_y=None, spread=170):
@@ -427,7 +430,7 @@ def strip(a, b, d, w, color, width=.02, spread=170):
     a, b = Vector(a), Vector(b); LAMPS.append((tuple((a + b) / 2), tuple(d), w * (b - a).length, color, (b - a).length, width, spread, tuple((b - a).normalized())))
 
 
-def downlight(x, y, z, w=30, r=.085, color=COOL, n=(0, 0, -1), spread=140):
+def downlight(x, y, z, w=30, r=.085, color=COOL, n=(0, 0, -1), spread=172):
     n = Vector(n); disc("LAMP_white", Vector((x, y, z)) + n * .010, r, 14, n); d = Vector(n).normalized(); e = d.cross(Vector((0, 1, 0))).normalized(); g = d.cross(e); c = Vector((x, y, z)) + n * .012
     V = [c + (e * a + g * b) * q for q in (r, r * 1.32) for a, b in ring(14)]; F = [(i, (i + 1) % 14, 14 + (i + 1) % 14, 14 + i) for i in range(14)]; m = (Vector(V[1]) - Vector(V[0])).cross(Vector(V[15]) - Vector(V[0]))
     add("paint", V, F if m.dot(n) > 0 else [f[::-1] for f in F], [(0, 0)] * 28, CEILING); lamp((x, y, z - .03), n, w, color, r * 2, spread=spread)
@@ -476,7 +479,7 @@ def panel(p, q, z0, z1, kind, cap=True, flip=False, n=None, skirt=True, lamps=Tr
     return at
 
 
-def recess(a, b, z0, z1, n, w=6.0, both=True, inset=.05, d=.045):
+def recess(a, b, z0, z1, n, w=5.0, both=True, inset=.05, d=.045):
     """Blue light strips hidden behind the edges of two neighbouring panels; a and b are the plan points where the wall is open."""
     a, b, n = Vector((*a, 0)), Vector((*b, 0)), Vector((*n, 0)).normalized(); t = (b - a).normalized()
     for p, s in ((a, 1), (b, -1)) if both else ((a, 1),):
@@ -599,8 +602,8 @@ def balcony():
         for i in (0, 1):
             a, b, c, d = out[i], out[i + 1], inn[i + 1], inn[i]; F = lambda p, o=0.0: (s * p[0], LIP(p[0]) - o, p[1]); quad("lipwood", F(a), F(b), F(c), F(d), (0, 1, 0), **lipk); quad("lipwood", F(c), F(d), F(d, .14), F(c, .14), (-s, 0, 0), **lipk); quad("lipwood", F(a), F(b), F(b, 1.0), F(a, 1.0), (s, 0, 1 if i == 0 else -1), **lipk)
         for a, b, d in ((inn[0], inn[1], (-1, -.4)), (inn[1], inn[2], (-1, .4))): strip((s * (a[0] - .02), LIP(a[0]) - .04, a[1]), (s * (b[0] - .02), LIP(b[0]) - .04, b[1]), (s * d[0], -.6, d[1]), 5, BLUE_L)
-    for i in range(12):                                                              # blue light from behind both timber edges
-        a, b = -9.1 + 18.2 * i / 12, -9.1 + 18.2 * (i + 1) / 12; strip((a, LIP(a) - .05, 4.11), (b, LIP(b) - .05, 4.11), (0, -.55, -1), 7, BLUE_L); strip((a, LIP(a) - .05, 3.07), (b, LIP(b) - .05, 3.07), (0, -.55, 1), 7, BLUE_L)
+    for i in range(36):                                                              # blue light from behind both timber edges
+        a, b = -9.1 + 18.2 * i / 36, -9.1 + 18.2 * (i + 1) / 36; strip((a, LIP(a) - .05, 4.11), (b, LIP(b) - .05, 4.11), (0, -.55, -1), 7, BLUE_L); strip((a, LIP(a) - .05, 3.07), (b, LIP(b) - .05, 3.07), (0, -.55, 1), 7, BLUE_L)
     rail = [(x * .955, LIP(x * .955) - .09, 4.55) for x in xs]
     tube("steel", rail, .024, 10, STEEL)
     for i in range(2, 48, 4): p = rail[i]; tube("steel", [(p[0], p[1], 4.26), p], .009, 6, STEEL, caps=False); cyl("steel", (p[0], p[1]), .035, 4.26, 4.266, 10, STEEL)
@@ -678,7 +681,7 @@ def cloud(front, rear_, xm, z, hf=.24, hr=.24, n=40, tint=CEILING, wash=0.0, end
     if ends: [quad("paint", (s * xm, front(xm), z(front(xm))), (s * xm, rear_(xm), z(rear_(xm))), (s * xm, rear_(xm), z(rear_(xm)) + hr + .01), (s * xm, front(xm), z(front(xm)) + hf + .01), (s, 0, 0), tint=tint, dens=.8) for s in (-1, 1)]
 
 
-def arc_light(c, xm, z, d, w, color, n=14, o=0.0):
+def arc_light(c, xm, z, d, w, color, n=40, o=0.0):
     for i in range(n): a, b = -xm + 2 * xm * i / n, -xm + 2 * xm * (i + 1) / n; strip((a, c(a) + o, z(c(a))), (b, c(b) + o, z(c(b))), d, w, color, .03)
 
 
@@ -700,7 +703,7 @@ def ceiling():
     for s in (-1, 1):
         for (xa, ya), (xb, yb) in zip(LIPLINE[:-1], LIPLINE[1:]):
             za, zb = lip_z(ya), lip_z(yb); wa, wb = xa + 1.15, xb + 1.15; quad("paint", (s * xa, ya, za), (s * xb, yb, zb), (s * wb, yb, zb), (s * wa, ya, za), (0, 0, -1), tint=CEILING, dens=.9); quad("paint", (s * xa, ya, za), (s * xb, yb, zb), (s * xb, yb, zb + .24), (s * xa, ya, za + .24), (-s, 0, 0), tint=CEILING, dens=1.0)
-            strip((s * (xa + .10), ya, za + .27), (s * (xb + .10), yb, zb + .27), (-s * .25, 0, 1), 9, (.70, .76, 1.), .03); strip((s * (xa + .03), ya, za - .012), (s * (xb + .03), yb, zb - .012), (s, 0, -.25), 1.3, PEACH, .02)
+            strip((s * (xa + .10), ya, za + .27), (s * (xb + .10), yb, zb + .27), (-s * .25, 0, 1), 6, (.70, .76, 1.), .03); strip((s * (xa + .03), ya, za - .012), (s * (xb + .03), yb, zb - .012), (s, 0, -.25), 1.3, PEACH, .02)
         W = [*WALL, (10.98, -6.44), (10.00, -6.62), (9.52, -7.60), (9.62, -7.79), (9.62, -8.55), (9.86, -8.66), (side_x(-11.1), -11.1)]
         for a, b in zip(W, W[1:]): quad("paint", (s * (a[0] - .015), a[1], lip_z(a[1]) + .16), (s * (b[0] - .015), b[1], lip_z(b[1]) + .16), (s * (b[0] - .015), b[1], 7.6), (s * (a[0] - .015), a[1], 7.6), (-s, .2, 0), tint=CEILING, dens=.7)
         # painted ceiling over the shelf, from the ends of the clouds to the wall
@@ -709,7 +712,7 @@ def ceiling():
     # black board between the band over the stage and the first cloud
     X = lambda u: -8.1 + 16.2 * u; bf = lambda x: min(B_R(x), tile_y(x) - .1 if abs(x) > 6.2 else 9); surf("mesh", lambda u, v: (X(u), bf(X(u)) * (1 - v) + (C_F(X(u)) - .02) * v, 5.38 * (1 - v) + (plane(C_F(X(u))) + .24) * v), 40, 2, (0, 0, -1), dens=.7, uv=lambda q, a, b: (a / .32, b / .32))
     for s in (-1, 1): quad("gloss", (s * 7.05, -.4, 5.9), (s * 10.3, -.4, 5.9), (s * 10.3, 4.2, 5.75), (s * 7.05, 4.2, 5.75), (0, 0, -1), tint=lin("#15161a"), dens=.4)
-    arc_light(C_R, 6.9, up(.30), (0, -1, .05), 6, (.80, .84, 1.), o=-.10); arc_light(D_R, 7.9, up(.30), (0, -1, .05), 6, (.80, .84, 1.), o=-.10); arc_light(C_F, 6.8, up(.27), (0, .4, 1), 4, (.55, .60, 1.), o=.06); arc_light(E_R, 7.9, up(.08), (0, -1, .5), 6, PEACH, 10, o=-.05); arc_light(B_R, 7.4, lambda y: B_Z + .37, (0, -1, .55), 5, (.42, .40, 1.), 12, o=-.06)
+    arc_light(C_R, 6.9, up(.42), (0, -1, .45), 3.5, (.80, .84, 1.), o=-.07); arc_light(D_R, 7.9, up(.42), (0, -1, .45), 3.5, (.80, .84, 1.), o=-.07); arc_light(C_F, 6.8, up(.27), (0, .4, 1), 4, (.55, .60, 1.), o=.06); arc_light(E_R, 7.9, up(.08), (0, -1, .5), 5, PEACH, 30, o=-.05); arc_light(B_R, 7.4, lambda y: B_Z + .37, (0, -1, .55), 5, (.42, .40, 1.), 30, o=-.06)
     beam = arc(-10.44, 60); surf("paint", lambda u, v: (-8.35 + 16.7 * u, E_R(-8.35 + 16.7 * u) * (1 - v) + (beam(-8.35 + 16.7 * u) + .02) * v, plane(E_R(-8.35 + 16.7 * u)) + .26), 20, 1, (0, 0, -1), tint=CEILING, dens=.8)
     surf("paint", lambda u, v: (-8.35 + 16.7 * u, beam(-8.35 + 16.7 * u), 6.44 + .36 * v), 20, 1, (0, 1, 0), tint=CEILING); surf("paint", lambda u, v: (-8.6 + 17.2 * u, beam(-8.6 + 17.2 * u) - .70 * v, 6.44 + .03 * v), 20, 1, (0, 0, -1), tint=CEILING, dens=.8)
     surf("paint", lambda u, v: (-8.9 + 17.8 * u, beam(-8.9 + 17.8 * u) - .70, 6.47 + 1.28 * v), 20, 1, (0, -1, 0), tint=CEILING, dens=.7)
@@ -778,33 +781,32 @@ def stage():
     at = lambda s: (float(np.interp(s, way, [p[0] for p in pts])), float(np.interp(s, way, [p[1] for p in pts])))
     for i, s in enumerate(way):
         (xa, ya), (xb, yb) = at(max(0, s - .05)), at(min(way[-1], s + .05)); t = Vector((xb - xa, yb - ya, 0)).normalized(); m = Vector((t.y, -t.x, 0)); x, y = pts[i]; c = Vector((x, y, 0)); hw = .125
-        R = [(-hw, .775)] + [(-hw * cos(pi * k / 10), .951 + hw * sin(pi * k / 10)) for k in range(11)] + [(hw, .775)]; P = lambda a, h, o: c + t * a + m * o + Vector((0, 0, h))
+        R = [(-hw, .775)] + [(-hw * cos(pi * k / 10), .975 + hw * sin(pi * k / 10)) for k in range(11)] + [(hw, .775)]; P = lambda a, h, o: c + t * a + m * o + Vector((0, 0, h))
         poly("slats", [P(a, h, .018) for a, h in R], m, tint=lin("#6b3a26"), dens=1.0, uv=lambda q, i=i, t=t, c=c: ((i * .37 + (q - c).dot(t)) / 1.28, q.z / 1.28)); poly("wood", [P(a, h, -.012) for a, h in R], -m, tint=lin("#8c5a44"), dens=.7, tex=1.2)
         with fine():
             for (a, h), (b, k) in zip(R[1:-1], R[2:]): e = Vector((0, 0, 0)) + t * (k - h) * -1 + Vector((0, 0, b - a)); quad("gloss", P(a, h, -.014), P(b, k, -.014), P(b, k, .021), P(a, h, .021), e, tint=DARK)
         if i < len(way) - 1:
-            a, b = s + hw - .01, way[i + 1] - hw + .01; (xa, ya), (xb, yb) = at(a), at(b); d = Vector((yb - ya, xa - xb, 0)); quad("slats", (xa, ya, .775), (xb, yb, .775), (xb, yb, .985), (xa, ya, .985), d, tint=lin("#b87d47"), dens=1.0, uv=lambda q, u, v, a=a: ((a + u) / 1.28, q.z / 1.28)); quad("wood", (xa, ya + .02, z), (xb, yb + .02, z), (xb, yb + .02, .985), (xa, ya + .02, .985), -d, tint=lin("#8c5a44"), dens=.5, tex=1.2)
-            with fine(): u = Vector((xb - xa, yb - ya)).normalized(); obox("gloss", (xa, ya - .006), u, b - a, .034, .982, .990, "bBZ", tint=DARK)
+            a, b = s + hw - .01, way[i + 1] - hw + .01; (xa, ya), (xb, yb) = at(a), at(b); d = Vector((yb - ya, xa - xb, 0)); quad("slats", (xa, ya, .775), (xb, yb, .775), (xb, yb, RIM), (xa, ya, RIM), d, tint=lin("#b87d47"), dens=1.0, uv=lambda q, u, v, a=a: ((a + u) / 1.28, q.z / 1.28)); quad("wood", (xa, ya + .02, z), (xb, yb + .02, z), (xb, yb + .02, RIM), (xa, ya + .02, RIM), -d, tint=lin("#8c5a44"), dens=.5, tex=1.2)
+            with fine(): u = Vector((xb - xa, yb - ya)).normalized(); obox("gloss", (xa, ya - .006), u, b - a, .034, RIM - .003, RIM + .005, "bBZ", tint=DARK)
 
     def band(mat, a, b, face, **k): surf(mat, lambda u, v: (X(u), front_y(X(u)) + a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v), n, 1, face, **k)
     w = dict(tint=WOOD, tex=1.4)
     band("lipwood", (-.085, .785), (0, .785), (0, 0, 1), **w); band("lipwood", (-.085, .64), (-.085, .785), (0, -1, 0), **w); band("lipwood", (-.085, .64), (.07, .64), (0, 0, -1), **w); band("felt", (.06, .64), (.17, .21), (0, -1, 0), tint=FELT, tex=.5, dens=1.2); band("lipwood", (.13, .21), (.18, .21), (0, 0, 1), **w); band("lipwood", (.13, F - .03), (.13, .21), (0, -1, 0), **w)
     band("LAMP_step", (-.012, .7862), (-.002, .7862), (0, 0, 1))
     for i in range(16):
-        a, b = -6.85 + 13.7 * i / 16, -6.85 + 13.7 * (i + 1) / 16; strip((a, front_y(a) - .02, .80), (b, front_y(b) - .02, .80), (0, .5, 1), 3.2, (1., .66, .38)); strip((a, front_y(a) - .055, .632), (b, front_y(b) - .055, .632), (0, .75, -1), 9, BLUE_L)
+        a, b = -6.85 + 13.7 * i / 16, -6.85 + 13.7 * (i + 1) / 16; strip((a, front_y(a) - .02, .80), (b, front_y(b) - .02, .80), (0, .5, 1), 1.5, (1., .66, .38)); strip((a, front_y(a) - .055, .632), (b, front_y(b) - .055, .632), (0, .75, -1), 9, BLUE_L)
     with fine(): [sign("sockets", (x, front_y(x) + .108, .44), (1, 0, 0), .24, .08, (0, -1, .2)) for x in (-.06, -3.75, 3.05)]
     # ends of the parapet and the flights behind them
     for s in (-1, 1):
         q = [(6.88, 2.875), (6.98, 2.85), (7.24, 3.02), (7.24, 3.52)]
-        for a, b in zip(q, q[1:]): quad("slats", (s * a[0], a[1], F - .02), (s * b[0], b[1], F - .02), (s * b[0], b[1], .985), (s * a[0], a[1], .985), (s * (b[1] - a[1]), a[0] - b[0], 0), tint=lin("#b87d47"), uv=lambda p, u, v: (u / 1.28, p.z / 1.28))
-        poly("wood", [(s * x, y, .987) for x, y in ((6.80, 2.90), (6.98, 2.84), (7.26, 3.01), (7.26, 3.09), (6.98, 2.93))], (0, 0, 1), tint=WOOD, tex=1.2)
+        for a, b in zip(q, q[1:]): quad("slats", (s * a[0], a[1], F - .02), (s * b[0], b[1], F - .02), (s * b[0], b[1], RIM), (s * a[0], a[1], RIM), (s * (b[1] - a[1]), a[0] - b[0], 0), tint=lin("#b87d47"), uv=lambda p, u, v: (u / 1.28, p.z / 1.28))
+        poly("wood", [(s * x, y, RIM + .002) for x, y in ((6.80, 2.90), (6.98, 2.84), (7.26, 3.01), (7.26, 3.09), (6.98, 2.93))], (0, 0, 1), tint=WOOD, tex=1.2)
         h = (z - F) / STEPS
         for i in range(STEPS):
             x1, zt = STEP0 - STEP_T * i, F + h * (i + 1); x0 = x1 - STEP_T if i < STEPS - 1 else 6.35; quad("stagewood", (s * x1, 3.52, zt), (s * x1, tile_y(x1) + .03, zt), (s * x0, tile_y(x0) + .03, zt), (s * x0, 3.52, zt), (0, 0, 1), tex=1.7); quad("wood", (s * x1, 3.52, zt - h), (s * x1, tile_y(x1) + .03, zt - h), (s * x1, tile_y(x1) + .03, zt), (s * x1, 3.52, zt), (s, 0, 0), tint=WOOD, tex=1.4); quad("wood", (s * x1, 3.52, F - .02), (s * x0, 3.52, F - .02), (s * x0, 3.52, zt), (s * x1, 3.52, zt), (0, -1, 0), tint=WOOD, tex=1.4, dens=.5)
             with fine(): box("gloss", s * (x1 - .035), s * (x1 + .004), 3.52, tile_y(x1), zt - .004, zt + .004, "Z" + ("X" if s > 0 else "x"), tint=DARK)
-        quad("stagewood", (s * 6.4, 3.5, z), (s * 6.4, 4.72, z), (s * 5.2, 5.3, z), (s * 5.2, 3.5, z), (0, 0, 1), tex=1.7, dens=.2) if 0 else None
         # upholstered wall in squares beside the opening, with rail, loudspeakers and a lit skirting
-        T = [6.13, 6.55, 7.0, 7.5, 8.0, 8.45, 8.85, 9.2, 9.53]; surf("grid", lambda u, v: (s * T[round(u * 8)], tile_y(T[round(u * 8)]), F - .02 + 5.7 * v), 8, 1, (0, -1, 0), uv=lambda q, a, b: (a / 1.22, (q.z - .12) / 1.22)); surf("wood", lambda u, v: (s * T[3 + round(u * 5)], tile_y(T[3 + round(u * 5)]) - .02, F - .01 + .12 * v), 5, 1, (0, -1, 0), tint=WOOD, tex=1.2)
+        T = [6.13, 6.55, 7.0, 7.5, 8.0, 8.45, 8.85, 9.2, 9.70]; surf("grid", lambda u, v: (s * T[round(u * 8)], tile_y(T[round(u * 8)]), F - .02 + 5.7 * v), 8, 1, (0, -1, 0), uv=lambda q, a, b: (a / 1.22, (q.z - .12) / 1.22)); surf("wood", lambda u, v: (s * T[3 + round(u * 5)], tile_y(T[3 + round(u * 5)]) - .02, F - .01 + .12 * v), 5, 1, (0, -1, 0), tint=WOOD, tex=1.2)
         surf("wood", lambda u, v: (s * T[3 + round(u * 5)], tile_y(T[3 + round(u * 5)]) - .02 * (1 - v), F + .11), 5, 1, (0, 0, 1), tint=WOOD, tex=1.2, dens=.4)
         for a, b in ((7.6, 8.4), (8.4, 9.3)): strip((s * a, tile_y(a) - .06, F + .10), (s * b, tile_y(b) - .06, F + .10), (0, -1, -.7), 2.2, (1., .82, .78), .02)
         with fine():
@@ -893,7 +895,7 @@ def lectern(x, y):
     for s in (-1, 1): quad("paint", (x + s * w, y - .18, h0), (x + s * w, y + .16, h0), (x + s * w, y + .16, h1), (x + s * w, y - .23, h1), (s, 0, 0), tint=lin("#2c2440"), dens=2)
     quad("paint", (x - w, y + .16, h0), (x + w, y + .16, h0), (x + w, y + .16, h1), (x - w, y + .16, h1), (0, 1, 0), tint=lin("#1c1a22"), dens=1.5); box("gloss", x - .36, x + .36, y - .30, y + .24, z, h0, tint=DARK)
     with fine():
-        c = Vector((x, y - .308, z + .73)); x0, y0, x1, y1 = SIGN["seal"]; m, r = 28, .155; V = [c + Vector((r * a, .0 + .055 * abs(a) ** 2, r * b)) for a, b in ring(m)]; add("signs", V + [c], [((i + 1) % m, i, m) if 0 else (i, (i + 1) % m, m) for i in range(m)], [((x0 + x1) / 2 + a * (x1 - x0) / 2 * .985, 1 - ((y0 + y1) / 2 - b * (y1 - y0) / 2 * .985)) for a, b in ring(m)] + [((x0 + x1) / 2, 1 - (y0 + y1) / 2)])
+        c = Vector((x, y - .308, z + .73)); x0, y0, x1, y1 = SIGN["seal"]; m, r = 28, .155; V = [c + Vector((r * a, .0 + .022 * a * a - .008, r * b)) for a, b in ring(m)]; add("signs", V + [c], [(i, (i + 1) % m, m) for i in range(m)], [((x0 + x1) / 2 + a * (x1 - x0) / 2 * .985, 1 - ((y0 + y1) / 2 - b * (y1 - y0) / 2 * .985)) for a, b in ring(m)] + [((x0 + x1) / 2, 1 - (y0 + y1) / 2)])
         quad("steel", (x - w, y - .222, z + .42), (x + w, y - .222, z + .42), (x + w, y - .226, z + .435), (x - w, y - .226, z + .435), (0, -1, 0), tint=STEEL)
     a, b = Vector((x - .37, y - .36, z + 1.02)), Vector((x + .37, y - .36, z + 1.02)); c, d = Vector((x + .37, y + .20, z + 1.17)), Vector((x - .37, y + .20, z + 1.17)); up = Vector((0, 0, .015))
     for q, f in (((a, b, c, d), (0, -.2, -1)), ((a + up, b + up, c + up, d + up), (0, -.2, 1))): quad("GLASS_acrylic", *q, f)
@@ -939,12 +941,12 @@ def lobby():
     F, L, G = FLOOR0, LOB, LOB - 2.63; Z = lambda h: F + h; X = LOB_X; D = LOB - 2.13; top = Z(2.66); m24 = lambda q, a, b: (q.x / 2.4, q.y / 2.4)
     quad("marble", (-X, G - .1, F), (X, G - .1, F), (X, L, F), (-X, L, F), (0, 0, 1), dens=1.0, uv=m24); quad("tiles", (-4.2, -23.0, F - .004), (4.2, -23.0, F - .004), (4.2, G, F - .004), (-4.2, G, F - .004), (0, 0, 1), dens=.6, uv=m24)
     quad("travertine", (-X, L, F), (X, L, F), (X, L, top), (-X, L, top), (0, -1, 0), dens=1.3, uv=lambda q, a, b: (q.x / 2.4, q.z / 2.4)); box("gloss", -X, X, L - .02, L, F, Z(.12), "yZ", tint=lin("#3b2024"), dens=.8)
-    letters("LAMP_blue", "UNIVERSITY HALL", 6.14, .565, .004, (-.20, L - .012, Z(1.60))); letters("chrome", "UNIVERSITY HALL", 6.10, .54, .055, (-.20, L - .085, Z(1.60)), lin("#e3dcd2"), 3)
+    letters("LAMP_blue", "UNIVERSITY HALL", 6.14, .565, .004, (-.20, L - .012, Z(1.60))); letters("signs", "UNIVERSITY HALL", 6.10, .54, .055, (-.20, L - .085, Z(1.60)), (1.1, 1.08, 1.05), 5)
     for i in range(12): a = -3.2 + .5 * i; strip((a, L - .05, Z(1.60)), (a + .5, L - .05, Z(1.60)), (0, 1, 0), 3.0, VIOLET, .40)
     c = (0, L - .06, Z(2.33)); x0, y0, x1, y1 = SIGN["seal"]; m, r = 36, .29
     with fine():
         add("signs", [(c[0] + r * a, c[1] - .025, c[2] + r * b) for a, b in ring(m)], [tuple(range(m))], [((x0 + x1) / 2 + a * (x1 - x0) / 2 * .985, 1 - ((y0 + y1) / 2 - b * (y1 - y0) / 2 * .985)) for a, b in ring(m)]); V = [(c[0] + r * a, L - o, c[2] + r * b) for o in (.03, .087) for a, b in ring(m)]; add("chrome", V, [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)], [(0, 0)] * 2 * m, STEEL); add("LAMP_blue", [(c[0] + r * 1.09 * a, L - .010, c[2] + r * 1.09 * b) for a, b in ring(m)], [tuple(range(m))], [(0, 0)] * m)
-        for x, h, col in ((3.52, 2.24, "#c22a22"), (3.40, 1.42, "#c22a22")): disc("gloss", (x, L - .04, Z(h)), .07, 14, (0, -1, 0), lin(col)); cyl("gloss", (x, L), .001, Z(h), Z(h), 3) if 0 else None
+        for x, h, col in ((3.52, 2.24, "#c22a22"), (3.40, 1.42, "#c22a22")): disc("gloss", (x, L - .04, Z(h)), .07, 14, (0, -1, 0), lin(col))
     desk(-1.95, 2.35, L - 1.13, L - .58, F)
     # dark front wall with thin steel lines; the glass doors stand beside it
     for a, b in ((-.10, X),): quad("gloss", (a, D, F), (b, D, F), (b, D, top), (a, D, top), (0, 1, 0), tint=lin("#1d1715"), dens=1.0); quad("gloss", (a, D, F), (a, G, F), (a, G, top), (a, D, top), (-1, 0, 0), tint=lin("#1d1715"), dens=1.0)
@@ -980,10 +982,10 @@ def desk(x0, x1, y0, y1, F):
     for a, b in zip(body, body[1:]): l = math.dist(a, b); quad("slats", (*a, F + .12), (*b, F + .12), (*b, F + h), (*a, F + h), (b[1] - a[1], a[0] - b[0], 0), tint=Lt, uv=lambda q, u, v, s=s: ((s + u) / 1.28, q.z / 1.28)); quad("wood", (*a, F), (*b, F), (*b, F + .12), (*a, F + .12), (b[1] - a[1], a[0] - b[0], 0), tint=lin("#b87a44"), tex=1.2); s += l
     quad("wood", (x0, y1, F), (x1, y1, F), (x1, y1, F + .72), (x0, y1, F + .72), (0, 1, 0), tint=lin("#a86c3c"), tex=1.2, dens=.5); quad("wood", (x0 + .03, y0 + .03, F + .72), (x1 - .03, y0 + .03, F + .72), (x1 - .03, y1, F + .72), (x0 + .03, y1, F + .72), (0, 0, 1), tint=lin("#8d4e30"), tex=1.2, dens=.7)
     o = .07; T = [(x0 - o, y0 - o), (xm - r - o * .5, y0 - o)] + [(xm - (r + o) * cos(pi * i / 10), y0 - .04 - (.20 + o) * sin(pi * i / 10)) for i in range(1, 10)] + [(xm + r + o * .5, y0 - o), (x1 + o, y0 - o)]; TB = [(x, y0 + .34) for x, _ in T]
-    for z, f in ((F + h, -1), (F + h + .045, 1)): surf("lipwood", lambda u, v: (*(np.array(T[round(u * (len(T) - 1))]) * (1 - v) + np.array(TB[round(u * (len(T) - 1))]) * v), z), len(T) - 1, 1, (0, 0, f), tint=lin("#8d3f28"), tex=1.4)
-    for a, b in zip(T, T[1:]): quad("lipwood", (*a, F + h), (*b, F + h), (*b, F + h + .045), (*a, F + h + .045), (b[1] - a[1], a[0] - b[0], 0), tint=lin("#a4552f"), tex=1.4)
-    for x in (x0 - o, x1 + o): quad("lipwood", (x, y0 - o, F + h), (x, y0 + .34, F + h), (x, y0 + .34, F + h + .045), (x, y0 - o, F + h + .045), (1 if x > 0 else -1, 0, 0), tint=lin("#a4552f"), tex=1.4)
-    for s_ in (-1, 1): a, b = (x0, x0 + .30) if s_ < 0 else (x1 - .30, x1); box("lipwood", a, b, y0 + .30, y1, F + h, F + h + .045, "xXYzZ", tint=lin("#8d3f28"), tex=1.4)
+    for z, f in ((F + h, -1), (F + h + .045, 1)): surf("lipwood", lambda u, v: (*(np.array(T[round(u * (len(T) - 1))]) * (1 - v) + np.array(TB[round(u * (len(T) - 1))]) * v), z), len(T) - 1, 1, (0, 0, f), tint=lin("#7c4a36"), tex=1.4)
+    for a, b in zip(T, T[1:]): quad("lipwood", (*a, F + h), (*b, F + h), (*b, F + h + .045), (*a, F + h + .045), (b[1] - a[1], a[0] - b[0], 0), tint=lin("#93583c"), tex=1.4)
+    for x in (x0 - o, x1 + o): quad("lipwood", (x, y0 - o, F + h), (x, y0 + .34, F + h), (x, y0 + .34, F + h + .045), (x, y0 - o, F + h + .045), (1 if x > 0 else -1, 0, 0), tint=lin("#93583c"), tex=1.4)
+    for s_ in (-1, 1): a, b = (x0, x0 + .30) if s_ < 0 else (x1 - .30, x1); box("lipwood", a, b, y0 + .30, y1, F + h, F + h + .045, "xXYzZ", tint=lin("#7c4a36"), tex=1.4)
     with fine():
         for a, b in ((x0 + .12, xm - r - .08), (xm + r + .08, x1 - .12)):
             box("wood", a, b, y0 - .022, y0, F + .74, F + .96, tint=Lt, tex=1.2); quad("gloss", (a + .04, y0 - .023, F + .78), (b - .04, y0 - .023, F + .78), (b - .04, y0 - .023, F + .92), (a + .04, y0 - .023, F + .92), (0, -1, 0), tint=lin("#14100e")); w = (b - a) / 2
@@ -1174,7 +1176,7 @@ def tex_grille(n=128): return np.repeat((.55 + .45 * (np.arange(n) % 32 < 20))[:
 
 
 # picture, roughness, metal, extra settings for the traced pictures
-MATS = dict(slats=(tex_slats, .55, 0, dict(bump=.35)), wood=(tex_grain, .38, 0, {}), lipwood=(lambda: tex_grain(1024, .8), .20, 0, dict(coat=.6)), floorwood=(lambda: tex_planks("#563022", "#8f5c45"), .32, 0, dict(coat=.25)), stagewood=(lambda: tex_planks("#514237", "#94806a", worn=1.0), .34, 0, dict(coat=.15)),
+MATS = dict(slats=(tex_slats, .55, 0, dict(bump=.35)), wood=(tex_grain, .38, 0, {}), lipwood=(lambda: tex_grain(1024, .8), .20, 0, dict(coat=.6)), floorwood=(lambda: tex_planks("#563022", "#8f5c45"), .32, 0, dict(coat=.25)), stagewood=(lambda: tex_planks("#5c4f42", "#8a7a66", contrast=2.0, worn=.35), .34, 0, dict(coat=.15)),
             tiles=(tex_tiles, .16, 0, {}), marble=(tex_marble, .12, 0, {}), travertine=(tex_travertine, .22, 0, {}), maple=(tex_maple, .30, 0, dict(coat=.2)), felt=(tex_felt, .95, 0, dict(bump=.2)), grid=(tex_grid, .92, 0, dict(bump=.3)), mesh=(tex_mesh, .9, 0, {}), corridor=(tex_corridor, .35, 0, {}), stair=(tex_stair, .45, 0, {}),
             grille=(tex_grille, .6, 0, {}), signs=(tex_signs, .45, 0, {}), signs2=(tex_signs, .85, 0, dict(double=True)), seat=(tex_seat, .60, 0, dict(bump=.25)), paint=(None, .70, 0, {}), velvet=(None, .95, 0, dict(double=True)), gloss=(None, .22, 0, {}), leather=(None, .42, 0, {}), leaf=(None, .5, 0, dict(double=True)), steel=(None, .32, 1, {}), chrome=(None, .10, 1, {}), gold=(None, .24, 1, {}), crystal=(None, .05, 0, {}))
 GLOWS = dict(LAMP_white=("#fff6ea", 1.6), LAMP_warm=("#ffca8a", 1.5), LAMP_violet=("#6a12b8", 1.0), LAMP_blue=("#5c0eb8", 1.0), LAMP_step=("#ffb066", .8), LAMP_day=("#dfeaf5", 1.0), LAMP_crystal=("#ffd9a0", 1.0), LAMP_sign=(None, .8), screen=(None, .42))
@@ -1193,7 +1195,7 @@ def shader(name, nice):
     if name.startswith("GLASS"):
         b.inputs["Base Color"].default_value = (.75, .85, .88, 1); b.inputs["Roughness"].default_value = .04; b.inputs["Alpha"].default_value = .22 if name == "GLASS_acrylic" else .12; m.surface_render_method = "BLENDED"; return m
     if name in GLOWS:
-        color, power = GLOWS[name]; b.inputs["Base Color"].default_value = (.02, .02, .02, 1); b.inputs["Roughness"].default_value = .5; b.inputs["Emission Strength"].default_value = power * ({"LAMP_white": 6, "LAMP_warm": 4, "LAMP_day": 1.6}.get(name, 1.6) if nice else 1)
+        color, power = GLOWS[name]; b.inputs["Base Color"].default_value = (.02, .02, .02, 1); b.inputs["Roughness"].default_value = 1; b.inputs["Specular IOR Level"].default_value = 0; b.inputs["Emission Strength"].default_value = power * ({"LAMP_white": 6, "LAMP_warm": 4, "LAMP_day": 1.6}.get(name, 1.6) if nice else 1)
         if color: b.inputs["Emission Color"].default_value = (*lin(color), 1)
         else: t = nt.nodes.new("ShaderNodeTexImage"); t.image = picture(name, tex_screen if name == "screen" else tex_signs); nt.links.new(t.outputs[0], b.inputs["Emission Color"])
         m.cycles.emission_sampling = "NONE"; return m
@@ -1211,7 +1213,7 @@ def shader(name, nice):
 
 # ------------------------------------------------------------------ meshes
 def mesh(name, V, F, UV, T, mat, sharp=35, off=OFF):
-    me = bpy.data.meshes.new(name); V = np.asarray(V, np.float64) + np.array(off); me.from_pydata(V.tolist(), [], F); li = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", li)
+    me = bpy.data.meshes.new(name); V = np.asarray(V, np.float64) + np.array(off); me.from_pydata(V.tolist(), [], F); me.validate(); li = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", li)
     if UV is not None: me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.asarray(UV, np.float32)[li].ravel())
     if T is not None: a = me.color_attributes.new("Tint", "FLOAT_COLOR", "POINT"); a.data.foreach_set("color", np.c_[np.asarray(T, np.float32), np.ones(len(V))].astype(np.float32).ravel())
     if mat: me.materials.append(MAT[mat])
@@ -1377,7 +1379,7 @@ def notes():
     """docs/hall.json for the page, the tour and the forum. Coordinates of the page: x, height, -y, and the direction somebody looks to."""
     put = lambda x, y, z: [round(x + OFF[0], 3), round(z + OFF[2], 3), round(-(y + OFF[1]), 3)]; bulb = lambda p, c, i, d: dict(position=put(*p), color=c, intensity=i, distance=d); z = STAGE_Z
     data = dict(name="University Hall", min=[-12.6, -1.6, -31.5], max=[12.6, 7.8, 0.6], exposure=.42, envIntensity=.5, light="hall",
-                lights=[bulb((0, -20.0, 3.2), "#ffe9d0", 14, 12), bulb((-4.6, -4.5, 5.0), "#fff0e2", 120, 26), bulb((4.6, -4.5, 5.0), "#fff0e2", 120, 26), bulb((0, 3.4, 4.6), "#ffe0b8", 90, 18)],
+                lights=[bulb((0, -20.0, 3.2), "#ffe9d0", 10, 12), bulb((-4.6, -4.5, 5.0), "#fff0e2", 75, 26), bulb((4.6, -4.5, 5.0), "#fff0e2", 75, 26), bulb((0, 3.4, 4.6), "#ffe0b8", 60, 18)],
                 camera=dict(position=put(.7, -11.65, 5.19), target=put(0, 6.4, 1.75)), stop=put(-.8, -20.4, FLOOR0), seats=[[*put(x, y + .55, z), round(pi, 3)] for run in seat_blocks() for x, y, z in run])          # below the front edge of the seat, where the seated clips have their root
     data["places"] = dict(lectern=[*put(LECTERN[0], LECTERN[1] + .42, z), 0], guest1=[*put(GUESTS[0][0], GUESTS[0][1] - .27, z), 0], guest2=[*put(GUESTS[1][0], GUESTS[1][1] - .27, z), 0], camera=[*put(-8.95, -9.2, floor(8.95, -9.2)), round(pi, 3)])
     data["arrive"], data["leave"] = [*put(-1.1, -20.15, FLOOR0), round(pi, 3)], put(-1.1, -21.9, FLOOR0); return data               # through the glass doors, which stand open
@@ -1392,14 +1394,23 @@ def trace(objs, seats, side, spp):
     return light, seats
 
 
+def people(seats, start=12.0, first=0, last=0):
+    """Real seats at all places, and the audience of the forum on them."""
+    for o, q in seats: spread_out(o, q)
+    try: import event_people, places; print("people:", event_people.place(["forum"], start=start, first=first, last=last, move=tuple(-v for v in places.HALL)), flush=True)
+    except Exception as e: print("without people:", repr(e), flush=True)
+
+
+def scene(start=12.0, first=0, last=0):
+    """The hall with lamps and audience for a film, in its own coordinates: those of the page minus places.HALL."""
+    build(); assemble(True); seats = seat_objects(taken(notes())); lamps(); people(seats, start, first, last); w = bpy.data.worlds.new("dark"); bpy.context.scene.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0, 0, 0, 1)
+
+
 def main():
     p = argparse.ArgumentParser(); a = p.add_argument; a("--out", default=ROOT); a("--spp", type=int, default=0); a("--size", type=int, default=2048); a("--still"); a("--quick", action="store_true"); a("--front", action="store_true"); a("--no-bake", action="store_true"); A = p.parse_args()
     bpy.ops.wm.read_factory_settings(use_empty=True); build(); data = notes(); down = taken(data); data["taken"] = sorted(down); objs, seats = assemble(bool(A.still)), seat_objects(down); count = lambda o: sum(len(f.vertices) - 2 for f in o.data.polygons)
     print("triangles:", sum(map(count, objs.values())), "and in seats", sum(count(o) * len(q) for o, q in seats), "lamps", len(LAMPS), "seats down", len(down), flush=True); lamps(); trace_scene(A.spp or 64)
-    if A.still:
-        import places, shot, stills
-        for o, q in seats: spread_out(o, q)
-        os.makedirs(A.still, exist_ok=True); shot.engine(64, 64, A.spp or 40, int(os.environ.get("NEU_THREADS", 0))); return stills.take(places.hall()[1], A.still, A.spp or 40, A.quick, A.front, None, tuple(-v for v in places.HALL))
+    if A.still: import places, shot, stills; people(seats); os.makedirs(A.still, exist_ok=True); shot.engine(64, 64, A.spp or 40, int(os.environ.get("NEU_THREADS", 0))); return stills.take(places.hall()[1], A.still, A.spp or 40, A.quick, A.front, None, tuple(-v for v in places.HALL))
     collision(); cols = [mesh("COL_hall_" + n, V, F, None, None, None, 0) for n, V, F in COLS]; light = None
     for o in cols: o.hide_render = True
     if not A.no_bake: light, seats = trace(objs, seats, A.size, A.spp or 96)
@@ -1444,8 +1455,9 @@ def export(objs, cols, seats, out):
 def build():
     """The whole hall. The sheet of signs comes first, because it says where every sign lies."""
     picture("signs", tex_signs); house(); rear(); balcony(); ceiling(); stage(); lobby()
+    with fine():                                       # a dark box around everything, so that no sky shows through a narrow gap
+        x, a, b, c, d = 12.35, -23.35, 8.9, -.55, 9.0
+        for q, n in (((((-x, a, c), (x, a, c), (x, b, c), (-x, b, c))), (0, 0, 1)), (((-x, a, d), (x, a, d), (x, b, d), (-x, b, d)), (0, 0, -1)), (((-x, a, c), (x, a, c), (x, a, d), (-x, a, d)), (0, 1, 0)), (((-x, b, c), (x, b, c), (x, b, d), (-x, b, d)), (0, -1, 0)), (((-x, a, c), (-x, b, c), (-x, b, d), (-x, a, d)), (1, 0, 0)), (((x, a, c), (x, b, c), (x, b, d), (x, a, d)), (-1, 0, 0))): quad("gloss", *q, n, tint=lin("#08080a"))
 
 
-if __name__ == "__main__":
-    try: main()
-    finally: shutil.rmtree(TMP, ignore_errors=True)
+if __name__ == "__main__": main()
