@@ -1,0 +1,26 @@
+  sewn 6.3 s, contacts 753, stretch [0.96 1.   1.1  1.35], fastest 0.09 m/s
+[m2] dressed in 9 s
+  posed 7.3 s, contacts 1463, stretch [0.94 1.   1.15 1.46], fastest 0.06 m/s
+  cloth picture: 382 pixels a metre
+  triangles SKIN_BODY 5914, CLOTH 2655, TRIM 3828, LEATHER 864, SKIN 1846, HAIR 1379, all 16486
+[m2] 9438 triangles, far 1065, 33 s
+  sewn 1.8 s, contacts 720, stretch [0.96 1.   1.1  1.38], fastest 0.06 m/s
+[m3] dressed in 3 s
+  posed 6.6 s, contacts 624, stretch [0.95 1.   1.13 1.38], fastest 0.01 m/s
+  cloth picture: 412 pixels a metre
+  triangles SKIN_BODY 6688, CLOTH 2428, TRIM 748, LEATHER 928, LANYARD 144, CARD 96, SKIN 1844, HAIR 1374, all 14250
+[m3] 9293 triangles, far 1115, 18 s
+  sewn 2.2 s, contacts 870, stretch [0.95 1.   1.11 1.27], fastest 0.09 m/s
+[m4] dressed in 4 s
+  posed 7.7 s, contacts 2001, stretch [0.93 1.   1.18 2.14], fastest 0.13 m/s
+  cloth picture: 382 pixels a metre
+  triangles SKIN_BODY 5250, CLOTH 2875, TRIM 580, LANYARD 144, CARD 96, LEATHER 1688, SKIN 1837, HAIR 1376, all 13846
+[m4] 9595 triangles, far 1116, 19 s
+  sewn 2.0 s, contacts 678, stretch [0.96 1.   1.1  1.39], fastest 0.08 m/s
+[m5] dressed in 3 s
+  posed 7.3 s, contacts 1511, stretch [0.95 1.   1.13 1.34], fastest 0.04 m/s
+  cloth picture: 382 pixels a metre
+  triangles SKIN_BODY 6655, CLOTH 2642, TRIM 3828, LEATHER 864, SKIN 1843, HAIR 1376, all 17208
+[m5] 9420 triangles, far 1061, 19 s
+  18 clips, 41 s
+wrote /home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/renders/farm/9a2a3687/people_m_1.glb 2.17 MB, text 202 kB
