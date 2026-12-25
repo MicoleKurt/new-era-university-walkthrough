@@ -942,9 +942,11 @@ def yard(K, y):
     for i in range(8):
         for m, v0, v1 in (("tent_blue", 2.18, 2.62), ("unlad_pane", 0.55, 2.18)):
             for o, n in ((0.006, 1), (-0.006, -1)): K.poly(m, [(p[0], p[1], p[2] + o) for p in (at(i, v0), at(i + 1, v0), at(i + 1, v1), at(i, v1))], (0, 0, n))
-    P_ = [(-126.0 + 13.0 * t, y + 5.9 - 0.3 * t - 5.2 * t * (1 - t), 186.6) for t in np.linspace(0, 1, 11)]            # twisted cable out of the tree, past the letters to the pole on the avenue
-    for o in (0.0, 0.035): q = [(a, b + o * math.cos(i * 3), c + o * math.sin(i * 2)) for i, (a, b, c) in enumerate(P_)]; [K.tube("iron_black", u, v, 0.011, 4) for u, v in zip(q, q[1:])]
-    q = [(-121.9 + 0.30 * math.cos(t) * (1 + 0.3 * math.sin(2.3 * t)), y + 4.55 + 0.13 * math.sin(1.7 * t), 186.6 + 0.10 * math.sin(t)) for t in np.linspace(0, 9, 20)]; [K.tube("iron_black", u, v, 0.006, 3) for u, v in zip(q, q[1:])]
+    P_ = [(-127.5 + 14.0 * t, y + 7.4 - 3.5 * t - 3.6 * t * (1 - t), 181.6 + 0.7 * t) for t in np.linspace(0, 1, 15)]            # twisted cable out of the tree, over the tent and the letters to the house on the right, as in g1.jpg
+    for o in (0.0, 0.05): q = [(a, b + o * math.cos(i * 3), c + o * math.sin(i * 2)) for i, (a, b, c) in enumerate(P_)]; [K.tube("iron_black", u, v, 0.017, 4) for u, v in zip(q, q[1:])]
+    a, b, c = P_[10]
+    for n_, (r1, r2) in enumerate(((0.34, 0.16), (0.22, 0.24))): q = [(a + r1 * math.cos(t) * (1 + 0.3 * math.sin(2.3 * t + n_)), b - 0.12 + r2 * math.sin(1.7 * t + n_), c + 0.10 * math.sin(t)) for t in np.linspace(0, 9, 20)]; [K.tube("iron_black", u, v, 0.008, 3) for u, v in zip(q, q[1:])]
+    K.tube("iron_black", (a, b - 0.1, c), (a + 0.35, b - 0.75, c), 0.007, 3)
     for i, (dx, dz) in enumerate(((-3.9, -2.0), (-3.75, -2.12), (-3.58, -2.95), (-3.8, -3.02))): q = _bbq(dx, 0, dz); bottle(K, q[0], y + 0.505, q[2], ("utc_label", "food_coffee", "utc_cupclear", "food_green")[i], 0.24, 0.032, "utc_board")
     for a, b, sag in (((-132.4, 2.50, 169.1), (-124.0, 2.52, 173.9), 0.22), ((-128.3, 2.86, 176.2), (-124.0, 2.80, 175.4), 0.18), ((-127.6, 2.84, 183.0), (-124.4, 2.86, 179.2), 0.25), ((-124.4, 2.86, 179.2), (-120.9, 2.24, 176.4), 0.20), ((-122.0, 2.52, 169.0), (-118.0, 2.50, 174.0), 0.15)):
         P_ = [(a[0] + (b[0] - a[0]) * t, y + a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t) for t in np.linspace(0, 1, 7)]; [K.tube("iron_black", p, q, 0.006, 3) for p, q in zip(P_, P_[1:])]

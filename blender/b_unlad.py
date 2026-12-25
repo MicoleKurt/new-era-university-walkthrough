@@ -30,7 +30,7 @@ for n, f, c, o in (
     ("unlad_glass", "glass", "#121a1c", {}), ("unlad_frost", "plastic", "#9ca39f", {}),
     ("unlad_floor", "tile", "#c9c4ba", {}), ("unlad_kerb", "concrete", "#b5b1a8", {}), ("unlad_shutter", "shutter", "#b9bcbb", {}), ("unlad_box", "metal", "#6f757a", {}), ("unlad_back", "metal", "#9aa0a6", dict(rust=0.15)),
     ("utc_white", "metal", "#dcdbd3", dict(dirt=0.8, streak=0.9, rust=0.12)), ("utc_green", "metal", "#0f5f49", dict(dirt=0.4)), ("utc_blue", "metal", "#2350b4", dict(dirt=0.8, streak=0.7, rust=0.05)),
-    ("tent_top", "fabric", "#f1ebdd", dict(dirt=0.5, streak=0.6)), ("tent_seam", "fabric", "#bdb5a4", dict(dirt=0.6)), ("hall_steel", "metal", "#a9a89c", dict(dirt=0.5, rust=0.08)), ("hall_floor", "concrete", "#8d8a82", dict(dirt=0.35)), ("hall_under", "metal", "#5b6a78", dict(dirt=0.4)), ("hall_post", "metal", "#d8cba6", dict(rust=0.45, dirt=0.9)), ("hall_pipe", "metal", "#7f7a70", dict(rust=0.25, dirt=0.7)), ("tent_grime", "fabric", "#9d9585", dict(dirt=0.6)), ("utc_rust", "metal", "#7d4a2c", {}), ("utc_scratch", "metal", "#1d2c55", {}), ("leaf_dry", "plastic", "#7a5a34", {}), ("tent_peach", "fabric", "#f6e6d2", dict(dirt=0.25)), ("tent_blue", "fabric", "#1c3f9c", dict(dirt=0.3)), ("tent_pole", "metal", "#c9ccc8", dict(rust=0.15, dirt=0.6)),
+    ("tent_top", "fabric", "#f1ebdd", dict(dirt=0.5, streak=0.6)), ("tent_seam", "fabric", "#a39a87", dict(dirt=0.7)), ("utc_stain", "metal", "#b0a48d", dict(dirt=0.6)), ("hall_steel", "metal", "#a9a89c", dict(dirt=0.5, rust=0.08)), ("hall_floor", "concrete", "#8d8a82", dict(dirt=0.35)), ("hall_under", "metal", "#5b6a78", dict(dirt=0.4)), ("hall_post", "metal", "#d8cba6", dict(rust=0.45, dirt=0.9)), ("hall_pipe", "metal", "#7f7a70", dict(rust=0.25, dirt=0.7)), ("tent_grime", "fabric", "#9d9585", dict(dirt=0.6)), ("utc_rust", "metal", "#7d4a2c", {}), ("utc_scratch", "metal", "#1d2c55", {}), ("leaf_dry", "plastic", "#7a5a34", {}), ("tent_peach", "fabric", "#f6e6d2", dict(dirt=0.25)), ("tent_blue", "fabric", "#1c3f9c", dict(dirt=0.3)), ("tent_pole", "metal", "#c9ccc8", dict(rust=0.15, dirt=0.6)),
     ("pallet_a", "wood", "#a9805a", dict(keep=0.35, dirt=0.4)), ("pallet_b", "wood", "#8f6c4e", dict(keep=0.35, dirt=0.4)), ("pallet_c", "wood", "#b3a796", dict(keep=0.25, dirt=0.5)), ("stall_top", "wood", "#cfc4b2", dict(keep=0.3)),
     ("barricade", "metal", "#dcd8c9", dict(rust=0.22, dirt=0.7)), ("mono_white", "plastic", "#e9e9e6", {}), ("mono_blue", "plastic", "#23509f", {}), ("mono_green", "plastic", "#1f7a4a", {}), ("table_top", "plastic", "#d8d3c8", {}),
     ("gen_red", "metal", "#b8242a", dict(dirt=0.5)), ("cooler_blue", "plastic", "#234a9c", {}), ("drum_green", "plastic", "#0f7a56", {}), ("cooler_dark", "plastic", "#14306b", {}),
@@ -653,8 +653,8 @@ def tent(K, x0, x1, z0, z1, y, eave=2.35, peak=1.15, long=None, mat="tent_top", 
         if long and 0 < k < 0.98: t = (u if long == "x" else v); s -= 0.05 * abs(math.sin(math.pi * (t + 50 * p) / p)) * (1 - abs(2 * k - 1))
         if fine > 1:
             for su in (-1, 1):
-                for sv in (-1, 1): q, w = a - su * u, b - sv * v; r = math.hypot(q, w) + 1e-6; s += 0.030 * min(1, r / 0.35) * math.exp(-r / 1.7) * math.sin(13 * math.atan2(w, q) + su + 2 * sv) * (1 if k > 0 else 0.35)
-            s -= 0.045 * math.sin(math.pi * min(1, k * 1.15)) - 0.010 * math.sin(3.1 * u + 1.7 * v) * k
+                for sv in (-1, 1): q, w = a - su * u, b - sv * v; r = math.hypot(q, w) + 1e-6; t_ = math.atan2(w, q); s += min(1, r / 0.5) * math.exp(-r / 2.4) * (0.075 * math.sin(8 * t_ + su + 2 * sv) + 0.030 * math.sin(15 * t_ + 3 * su - sv)) * (1 if k > 0 else 0.25)
+            s -= 0.085 * math.sin(math.pi * min(1, k * 1.15)) - 0.010 * math.sin(3.1 * u + 1.7 * v) * k
         return e + s
     P_ = [[(cx + u, h(u, v), cz + v) for v in vs] for u in us]
     for i in range(nx):
@@ -667,7 +667,7 @@ def tent(K, x0, x1, z0, z1, y, eave=2.35, peak=1.15, long=None, mat="tent_top", 
     if fine > 1:                # welded seams up the long sides, grey with dirt
         for t in np.arange(-max(a, b) + 0.9, max(a, b) - 0.5, 1.45):
             for sd in (-1, 1):
-                top = min(m, max(a, b) - abs(t)) - 0.05; g = [(cx + (sd * (m - q) if long == "z" else t), cz + (t if long == "z" else sd * (m - q))) for q in np.linspace(0.02, top, 9)]; o = (0, 0.016) if long == "z" else (0.016, 0)
+                top = min(m, max(a, b) - abs(t)) - 0.05; g = [(cx + (sd * (m - q) if long == "z" else t), cz + (t if long == "z" else sd * (m - q))) for q in np.linspace(0.02, top, 9)]; o = (0, 0.026) if long == "z" else (0.026, 0)
                 for (ax, az), (bx_, bz) in zip(g, g[1:]): K.poly("tent_seam", [(X + i * o[0], h(X + i * o[0] - cx, Z + i * o[1] - cz) + 0.006, Z + i * o[1]) for X, Z, i in ((ax, az, -1), (ax, az, 1), (bx_, bz, 1), (bx_, bz, -1))], (0, 1, 0))
     # valance with a slightly wavy hem, both sides
     C = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]; N = [(0, -1), (1, 0), (0, 1), (-1, 0)]
@@ -794,11 +794,15 @@ def weather(K, b, h):
         if L < 0.02: continue
         d = (c - a) / L; n = np.array((-d[1], d[0])); n = n if front.contains(Point((a + c) / 2 + n * 0.02)) else -n; k = max(1, int(L / 0.16))
         for i in range(k):
-            if rng.random() < 0.78: u, v, w = a + d * L * i / k, a + d * L * (i + rng.uniform(.6, 1)) / k, rng.uniform(0.004, 0.013); K.poly("utc_rust", [(*u, 0.0022), (*v, 0.0022), (*(v + n * w), 0.0022), (*(u + n * w), 0.0022)], (0, 0, 1))
+            if rng.random() < 0.86: u, v, w = a + d * L * i / k, a + d * L * (i + rng.uniform(.6, 1)) / k, rng.uniform(0.012, 0.034) * (0.5 + rng.random()); K.poly("utc_rust", [(*u, 0.0022), (*v, 0.0022), (*(v + n * w), 0.0022), (*(u + n * w), 0.0022)], (0, 0, 1))
+    x0_, _, x1_, _ = front.bounds; got = 0          # dirt that ran down the white faces
+    for i in range(900):
+        x, t, l, w = rng.uniform(x0_, x1_), h + rng.uniform(0.35, 1.74), rng.uniform(0.15, 0.60), rng.uniform(0.006, 0.022)
+        if got < 46 and front.contains(Polygon([(x - w, t), (x + w, t), (x + w, t - l), (x - w, t - l)])) and not front.contains(Point(x, t + 0.09)): got += 1; K.poly("utc_stain", [(x - w, t, 0.0017), (x - w * .25, t - l, 0.0017), (x + w * .25, t - l, 0.0017), (x + w, t, 0.0017)], (0, 0, 1))
     for yy in (h, b):
         x = 0.0
-        while x < 5.57: l = rng.uniform(0.05, 0.45); e = min(5.62, x + l); K.poly("utc_scratch", [(x, yy - rng.uniform(.008, .03), 0.003), (e, yy - rng.uniform(.008, .03), 0.003), (e, yy, 0.003), (x, yy, 0.003)], (0, 0, 1)) if yy == h else None; x += l + rng.uniform(0.02, 0.35)
-    for i in range(46):               # leaves gather on the step and in front of it
+        while x < 5.57: l = rng.uniform(0.05, 0.45); e = min(5.62, x + l); K.poly("utc_scratch", [(x, yy - rng.uniform(.012, .055), 0.003), (e, yy - rng.uniform(.012, .055), 0.003), (e, yy, 0.003), (x, yy, 0.003)], (0, 0, 1)) if yy == h else None; x += l + rng.uniform(0.02, 0.35)
+    for i in range(80):               # leaves gather on the step and in front of it
         x, z = rng.uniform(-0.95, 5.6), (rng.uniform(0.02, 0.20), rng.uniform(0.24, 0.50), rng.uniform(-1.2, -0.65))[i % 3]; yy = (b if z < 0.22 else b - 0.14) + 0.006; r, t = rng.uniform(0.03, 0.065), rng.uniform(0, 6.28)
         if 2.8 < x and 0 < z < 0.38: continue
         K.poly("leaf_dry", [(x + r * math.cos(t), yy, z + r * math.sin(t)), (x + r * .4 * math.cos(t + 1.6), yy, z + r * .4 * math.sin(t + 1.6)), (x - r * math.cos(t), yy, z - r * math.sin(t)), (x + r * .4 * math.cos(t - 1.6), yy, z + r * .4 * math.sin(t - 1.6))], (0, 1, 0))
