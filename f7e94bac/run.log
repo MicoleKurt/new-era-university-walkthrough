@@ -1,0 +1,21 @@
+  sewn 9.0 s, contacts 6724, stretch [0.93 1.01 1.24 1.79], fastest 0.05 m/s
+[m7] dressed in 12 s
+  m7 Eat: 96 moments 2139.8 s, contacts 537152, stretch [0.33 1.11 3.1  7.06], fastest 6.00 m/s
+m7 Eat: stitches x 1.0, pulled by 3.93
+  sewn 2.5 s, contacts 2523, stretch [0.96 1.   1.15 1.4 ], fastest 0.03 m/s
+[m7] dressed in 4 s
+  m7 Eat: 96 moments 468.2 s, contacts 274624, stretch [0.34 1.06 2.45 5.28], fastest 6.00 m/s
+m7 Eat: stitches x 1.4, pulled by 2.74
+  sewn 1.5 s, contacts 1164, stretch [0.96 1.   1.11 1.41], fastest 0.18 m/s
+[m7] dressed in 3 s
+  m7 Eat: 96 moments 59.3 s, contacts 11143, stretch [0.82 1.01 1.28 2.26], fastest 0.22 m/s
+m7 Eat: stitches x 1.8, pulled by 1.29
+m7 Eat: 96 moments, 2719 s
+file 83 MB, points 71114
+/tmp/tmp_jjoclqf/clip1.py:5: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  sc = bpy.context.scene; sc.render.fps = 24; w = sc.world = bpy.data.worlds.new("w"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.55, .65, .8, 1); s = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); s.data.energy = 3; s.data.angle = .01; s.rotation_euler = (.7, .2, .5); sc.collection.objects.link(s); bpy.ops.mesh.primitive_plane_add(size=40)
+45:37.627  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/renders/farm/f7e94bac/m7_Eat_0.jpg'
+45:51.036  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/renders/farm/f7e94bac/m7_Eat_1.jpg'
+46:04.367  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/renders/farm/f7e94bac/m7_Eat_2.jpg'
+46:17.576  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/renders/farm/f7e94bac/m7_Eat_3.jpg'
+peak memory 3.1 GB, 2772 s

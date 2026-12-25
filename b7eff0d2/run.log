@@ -1,0 +1,14 @@
+  sewn 9.5 s, contacts 24741, stretch [0.93 1.01 1.21 2.34], fastest 0.14 m/s
+  0 points of hair were inside the clothes
+[f7] dressed in 13 s
+  f7 Phone: 48 moments 75.3 s, contacts 25704, stretch [0.9  1.01 1.33 2.9 ], fastest 0.34 m/s
+f7 Phone: stitches x 1.0, pulled by 1.33
+f7 Phone: 48 moments, 121 s
+file 62 MB, points 93341
+/tmp/tmpse8etrk7/clip1.py:5: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  sc = bpy.context.scene; sc.render.fps = 24; w = sc.world = bpy.data.worlds.new("w"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.55, .65, .8, 1); s = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); s.data.energy = 3; s.data.angle = .01; s.rotation_euler = (.7, .2, .5); sc.collection.objects.link(s); bpy.ops.mesh.primitive_plane_add(size=40)
+02:21.351  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/renders/farm/b7eff0d2/f7_Phone_0.jpg'
+02:36.577  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/renders/farm/b7eff0d2/f7_Phone_1.jpg'
+02:51.786  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/renders/farm/b7eff0d2/f7_Phone_2.jpg'
+03:07.000  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/renders/farm/b7eff0d2/f7_Phone_3.jpg'
+peak memory 2.8 GB, 182 s
