@@ -1,25 +1,28 @@
 import {
-  AgXToneMapping,
   DepthTexture,
   HalfFloatType,
+  LinearSRGBColorSpace,
+  NoToneMapping,
   PCFShadowMap,
   type PerspectiveCamera,
   type Scene,
-  SRGBColorSpace,
+  UnsignedByteType,
   UnsignedIntType,
-  Vector2,
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { QualitySettings } from '../core/quality';
-import { GradePass } from './grade';
-import { GtaoPass } from './gtao';
+import { Areas } from './areas';
+import { Finish } from './finish';
+import { Glare } from './glare';
+import { Grade } from './grade';
+import { Occlusion } from './gtao';
+import { LightMeter } from './meter';
+import { buffer } from './screen';
 
+/** The canvas only shows the finished picture. Samples and depth belong to the target that the scene is drawn into. */
 export const createRenderer = (canvas: HTMLCanvasElement): WebGLRenderer =>
-  new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  new WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
 
 /** Name of the graphics chip, as far as the browser tells it. */
 export function graphicsChip(renderer: WebGLRenderer): string {
@@ -28,31 +31,34 @@ export function graphicsChip(renderer: WebGLRenderer): string {
   return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
 }
 
-/** Owns the WebGL renderer and the post-processing chain for the current quality. */
+/**
+ * Owns the WebGL renderer and works like a camera: the scene's light, contact shadows, stray light in the lens, a light meter, the
+ * development into a picture, and last its way onto the canvas, scaled up where the scene was drawn smaller.
+ */
 export class Pipeline {
-  private composer: EffectComposer | null = null;
-  private bloom: UnrealBloomPass | null = null;
-  private grade: GradePass | null = null;
-  private occlusion: GtaoPass | null = null;
-  private stillGrain = false;
+  private parts: ReturnType<Pipeline['build']> | null = null;
   private settings: QualitySettings | null = null;
+  private stillGrain = false;
   private scale = 1;
   private width = 1;
   private height = 1;
+  private last = 0;
 
   constructor(
     readonly renderer: WebGLRenderer,
     private readonly scene: Scene,
     private readonly camera: PerspectiveCamera,
   ) {
-    this.renderer.outputColorSpace = SRGBColorSpace;
-    this.renderer.toneMapping = AgXToneMapping;
+    // The scene is drawn as plain light, and the grade turns it into colours of the screen.
+    this.renderer.outputColorSpace = LinearSRGBColorSpace;
+    this.renderer.toneMapping = NoToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
-    // Post-processing renders several times per frame. Count them together.
+    // Every frame draws several times. Count them together.
     this.renderer.info.autoReset = false;
   }
 
+  /** A change of scale alone only changes the size of the targets. */
   configure(settings: QualitySettings, scale: number): void {
     const same = this.settings === settings;
     this.settings = settings;
@@ -69,71 +75,87 @@ export class Pipeline {
 
   /** `still`: how far a finished picture covers the scene, 0 to 1. Contact shadows are already in it. */
   render(exposure: number, night: number, still = 0): void {
-    this.renderer.info.reset();
-    if (this.occlusion) this.occlusion.enabled = still < 0.5;
-    this.renderer.toneMappingExposure = exposure;
-    if (this.bloom) this.bloom.strength = 0.07 + night * 0.3;
-    if (this.composer) this.composer.render();
-    else this.renderer.render(this.scene, this.camera);
+    const { parts: p, renderer, camera } = this;
+    if (!p) return;
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    renderer.info.reset();
+    renderer.setRenderTarget(p.view);
+    renderer.render(this.scene, camera);
+    const contact = p.occlusion && p.view.depthTexture && still < 0.5 ? p.occlusion : null;
+    if (contact) contact.render(renderer, p.view.depthTexture!, camera);
+    p.glare.render(renderer, p.view.texture, p.view.width, p.view.height);
+    p.areas.render(renderer, p.glare.small);
+    p.meter.measure(renderer, p.glare.small, dt);
+    p.grade.render(
+      renderer, p.picture, { scene: p.view.texture, meter: p.meter.texture, glare: p.glare.texture, areas: p.areas.texture }, exposure, night,
+      contact && { texture: contact.texture, depth: p.view.depthTexture!, size: contact.size, range: [camera.near, camera.far], strength: 0.8 },
+    );
+    p.finish.render(renderer, p.picture, p.large, dt);
   }
 
   /** Sets the exposure for a new place at once instead of easing to it. */
   cut(): void {
-    this.grade?.meter.snap();
+    this.parts?.meter.snap();
   }
 
   /** Stops the film grain from moving, for people who ask for less motion. */
   calm(still: boolean): void {
     this.stillGrain = still;
-    if (this.grade) this.grade.still = still;
+    if (this.parts) this.parts.finish.still = still;
   }
 
   rebuild(): void {
-    const s = this.settings;
-    if (!s) return;
-    this.disposeComposer();
-    const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
-    if (s.ao) target.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
-    const composer = new EffectComposer(this.renderer, target);
-    composer.addPass(new RenderPass(this.scene, this.camera));
-    if (s.ao) {
-      this.occlusion = new GtaoPass(this.camera);
-      composer.addPass(this.occlusion);
-    }
-    if (s.bloom) {
-      this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.1, 0.55, 2.4);
-      // One tiny reflection of the sun must not fill half the picture with glare.
-      this.bloom.materialHighPassFilter.fragmentShader = this.bloom.materialHighPassFilter.fragmentShader.replace('65504.0', '12.0');
-      composer.addPass(this.bloom);
-    }
-    this.grade = new GradePass();
-    this.grade.still = this.stillGrain;
-    composer.addPass(this.grade);
-    this.composer = composer;
+    if (!this.settings) return;
+    this.release();
+    this.parts = this.build(this.settings);
+    this.parts.finish.still = this.stillGrain;
     this.applySize();
   }
 
   dispose(): void {
-    this.disposeComposer();
+    this.release();
     this.renderer.dispose();
   }
 
+  private build(settings: QualitySettings) {
+    const view = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, generateMipmaps: false });
+    if (settings.ao) view.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
+    return {
+      view,
+      picture: buffer(UnsignedByteType),
+      large: buffer(UnsignedByteType),
+      occlusion: settings.ao ? new Occlusion() : null,
+      glare: new Glare(),
+      areas: new Areas(),
+      meter: new LightMeter(),
+      grade: new Grade(),
+      finish: new Finish(),
+    };
+  }
+
   private applySize(): void {
-    if (!this.settings) return;
-    // The canvas has the screen's own resolution. The scene may be drawn smaller, and the last pass scales it up.
+    const { settings, parts: p } = this;
+    if (!settings) return;
+    // The canvas has the screen's own resolution. The scene may be drawn smaller.
     const screen = Math.min(window.devicePixelRatio || 1, 2);
     this.renderer.setPixelRatio(screen);
     this.renderer.setSize(this.width, this.height, false);
-    this.composer?.setPixelRatio(Math.min(screen, this.settings.pixelRatio) * this.scale);
-    this.composer?.setSize(this.width, this.height);
+    if (!p) return;
+    const { width, height } = this.renderer.domElement;
+    const share = Math.min(1, settings.pixelRatio / screen) * this.scale;
+    const [w, h] = [width, height].map((v) => Math.max(1, Math.round(v * share)));
+    p.view.setSize(w, h);
+    p.picture.setSize(w, h);
+    p.large.setSize(width, height);
+    p.occlusion?.setSize(w, h);
+    p.glare.setSize(w, h);
+    p.areas.setSize(w, h);
   }
 
-  private disposeComposer(): void {
-    for (const pass of this.composer?.passes ?? []) pass.dispose();
-    this.composer?.dispose();
-    this.composer = null;
-    this.bloom = null;
-    this.grade = null;
-    this.occlusion = null;
+  private release(): void {
+    for (const part of Object.values(this.parts ?? {})) part?.dispose();
+    this.parts = null;
   }
 }

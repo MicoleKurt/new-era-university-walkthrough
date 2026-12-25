@@ -28,6 +28,12 @@ interface Npc {
   y: number;
   groundTimer: number;
   skipped: number;
+  /** The student this one walks with, and the place beside that one. */
+  leader: Npc | null;
+  left: number;
+  behind: number;
+  /** Everybody who walks with this student. They stop together. */
+  party: Npc[];
 }
 
 /** Students who walk loops, and stop to wave when the player comes close. */
@@ -48,16 +54,22 @@ export class NpcCrowd {
       const path = new LoopPath(spec.path);
       const character = create(spec.model, clamp(spec.tint, 0.02, 1));
       // Golden-ratio offsets spread students who share a path.
-      const along = path.walkable ? (i * 0.618 * path.length) % path.length : 0;
+      const leader = spec.with ? this.npcs[spec.with.index] : null;
+      const along = !path.walkable ? 0 : (leader?.along ?? spec.start ?? i * 0.618 * path.length) % path.length;
       const [x, y, z] = path.walkable ? path.at(along) : (spec.path[0] ?? [0, 0, 0]);
       character.root.position.set(x, y, z);
       this.root.add(character.root);
       const meshes: Mesh[] = [];
       character.eachMesh((mesh) => meshes.push(mesh));
-      this.npcs.push({
+      const npc: Npc = {
         character, meshes, path, along, walkSpeed: spec.speed, speed: 0, home: spec.yaw, yaw: spec.yaw, greeting: 0, cooldown: 0,
         greeted: false, y, groundTimer: i * 0.05, skipped: 0,
-      });
+        leader, left: spec.with?.left ?? 0, behind: spec.with?.behind ?? 0, party: [],
+      };
+      leader?.party.push(npc);
+      this.npcs.push(npc);
+      // Nobody walks in step with the others.
+      character.update((i * 0.37) % 1.1, spec.speed);
     });
   }
 
@@ -123,7 +135,8 @@ export class NpcCrowd {
       if (near > LEAVE_RANGE) npc.greeting = 0;
     }
 
-    const stopped = npc.greeting > 0 || !npc.path.walkable;
+    const group = npc.leader ?? npc;
+    const stopped = group.greeting > 0 || group.party.some((friend) => friend.greeting > 0) || !npc.path.walkable;
     npc.speed += ((stopped ? 0 : npc.walkSpeed) - npc.speed) * damp(6, dt);
     if (stopped && npc.speed < 0.02) npc.speed = 0;
 
@@ -146,8 +159,13 @@ export class NpcCrowd {
 
   private advance(npc: Npc, dt: number): void {
     const position = npc.character.root.position;
-    npc.along = (npc.along + npc.speed * dt) % npc.path.length;
-    const [tx, ty, tz] = npc.path.at(npc.along);
+    npc.along = npc.leader ? npc.leader.along - npc.behind : (npc.along + npc.speed * dt) % npc.path.length;
+    const [px, ty, pz] = npc.path.at(npc.along);
+    const [ax, , az] = npc.path.at(npc.along + LOOK_AHEAD);
+    const length = Math.hypot(ax - px, az - pz) || 1;
+    // To the left of somebody who walks along (x, z) lies (z, -x).
+    const tx = px + ((az - pz) / length) * npc.left;
+    const tz = pz - ((ax - px) / length) * npc.left;
     // Trail the path point a little, which rounds the corners off.
     const follow = damp(5, dt);
     position.x += (tx - position.x) * follow;

@@ -114,7 +114,7 @@ export class SkyDome {
       defines: { COVER: COVER.toFixed(2), ...(kind === 'picture' ? { PICTURE: '' } : {}) },
       uniforms: {
         uA: { value: null }, uB: { value: null }, uMix: { value: 0 }, uK: { value: [1, 1] }, uTurn: { value: [0, 0] }, uGain: { value: [1, 1] },
-        uHaze: { value: new Color() }, uHazeTop: { value: 0.16 }, uSunDirection: { value: new Vector3(0, 1, 0) }, uSunGlow: { value: new Color(0) },
+        uHaze: { value: new Color() }, uHazeTop: { value: 0.24 }, uSunDirection: { value: new Vector3(0, 1, 0) }, uSunGlow: { value: new Color(0) },
       },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,

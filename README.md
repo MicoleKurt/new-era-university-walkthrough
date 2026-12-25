@@ -14,8 +14,9 @@ A 3D walk through the main campus of New Era University in Quezon City, Philippi
 
 ## What you can do
 
-- Walk freely as a student in uniform, or take a guided tour with 16 stops
-- Go up the main steps into the lobby, University Hall and the gym of the NEU Hunters
+- Walk freely as a student in uniform, or take a guided tour with 19 stops
+- Go up the main steps into the lobby, University Hall and the gym of the NEU Hunters, and into the shops, the cafe and the food hall of UTC
+- Watch a volleyball game in the covered court, a program on the field stage, a forum in University Hall, and people eating at UTC
 - Switch between morning, golden hour and night, and jump to any stop on the map
 
 | Control | Desktop | Phone |
@@ -28,7 +29,7 @@ A 3D walk through the main campus of New Era University in Quezon City, Philippi
 
 ## Stops
 
-Main gate, rotunda, Main Building, University Hall, inner courtyard, NEU Gymnasium, NEU Covered Court, Integrated School, open field, Professional Schools Building, Central Recreation and Fitness Center, Lokal ng New Era University, School of Management, UNLAD Trade Center, NEU Library, The Barn Studio.
+Main gate, rotunda, Main Building, University Hall, inner courtyard, NEU Gymnasium, NEU Covered Court, Integrated School, open field, Professional Schools Building, Central Recreation and Fitness Center, Lokal ng New Era University, School of Management, UNLAD Trade Center with its food hall, shops and Embrace Cafe, NEU Library, The Barn Studio.
 
 ## How accurate is it?
 
@@ -37,18 +38,22 @@ Main gate, rotunda, Main Building, University Hall, inner courtyard, NEU Gymnasi
 | Outlines of buildings, roads, walks, car parks, trees | OpenStreetMap, Google Open Buildings and the current satellite view, checked to about half a metre where a kerb is visible |
 | Heights, windows, columns, signs, colours | Published photographs with solved camera positions, usually within a few centimetres to 0.4 m |
 | Slopes | Copernicus and SRTM elevation data, corrected with levels measured in photographs, about ±1 m |
-| Interiors of the gym and University Hall | Photographs published by the university |
+| Interiors of the gym, University Hall and the corridors of the Main Building | Photographs published by the university and frames of public videos |
+| Food hall and shops of UTC, Embrace Cafe | A broadcast picture of October 2025, opening pictures of 2023 and pictures of the cafe from 2019 |
+| Events, clothes, lanyards | Photographs of 2024 to 2026: covered court, field stage, NEU Fair |
 | History and dates | [About us](https://neu.edu.ph/main/about-us) and the university's posts, linked at each stop |
 
 Not everything has been photographed in public. These parts are estimates or still in work:
 
-- University Hall: it is being rebuilt from photographs of 2024 to 2026 that turned up late. The present version still differs from the real hall
-- The inside of the UNLAD Trade Center
-- Rear facades and inner courts of the Main Building, the west ends and three courts of the Integrated School, the north wall of the gym
+- University Hall: the left half of its lobby, the backstage and the floor on which it lies. Old visitor entries name the fourth floor
+- UTC: the west side of the food hall, the rear of the shops, the counter of the cafe. That the cafe of 2019 is the one at UTC is likely, not proven
+- Most gates: their places come from the map, no photograph shows them for certain
+- The passage under the front stairs of the Main Building
+- Rear facades and the small inner courts of the Main Building, the west ends and three courts of the Integrated School, the north wall of the gym
 - Both long sides and the inside of the Central Recreation and Fitness Center
 - What stands under dense tree crowns, and the houses around the campus, which follow the real outlines and roof colours but not their real fronts
 - The gate: the satellite view shows a white canopy that street photographs of July 2026 do not show yet. The model follows the satellite view
-- Species of single trees, stains and cracks, parked cars, and of course the people
+- Species of single trees, stains and cracks, parked cars, and of course the people and what they do
 
 Corrections and photographs are welcome: open an issue.
 

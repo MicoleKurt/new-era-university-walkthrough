@@ -41,6 +41,9 @@ interface Body {
 interface Person {
   spec: EventPerson;
   scene: Scene;
+  scale: number;
+  /** How light skin and hair are, so that a face does not come back unchanged. */
+  shade: number;
   tint: Color;
   name: string;
   clip: PoseClip;
@@ -56,6 +59,8 @@ interface Person {
 }
 
 interface Scene {
+  /** Somebody is close enough to see it. */
+  running: boolean;
   event: CampusEvent;
   x: number;
   y: number;
@@ -93,12 +98,18 @@ export class EventCrowd {
       const mean = (axis: 0 | 1 | 2): number => event.people.reduce((sum, p) => sum + p.position[axis], 0) / n;
       const [x, y, z] = [mean(0), mean(1), mean(2)];
       const radius = Math.max(0, ...event.people.map((p) => Math.hypot(p.position[0] - x, p.position[1] - y, p.position[2] - z))) + REACH;
-      return { event, x, y, z, radius, clock: 0, ball: event.ball.length > 1 ? this.addBall(ball) : null };
+      return { event, x, y, z, radius, clock: 0, running: false, ball: event.ball.length > 1 ? this.addBall(ball) : null };
     });
   }
 
   get count(): number {
     return this.people.length;
+  }
+
+  /** Seconds since an event began, or null while nobody close enough can see it. */
+  clock(id: string): number | null {
+    const scene = this.scenes.find(({ event }) => event.id === id);
+    return scene?.running ? scene.clock : null;
   }
 
   /** Brings in the people whose looks this file holds. */
@@ -122,7 +133,7 @@ export class EventCrowd {
         items: new Map(asset.itemNames.map((name) => [name.slice('Item_'.length), layers(asset.parts(name))])),
         people: [],
       };
-      for (const { spec, scene } of list) body.people.push(this.join(spec, scene, atlas));
+      for (const { spec, scene } of list) body.people.push(this.join(spec, scene, atlas, asset.scaleOf(model)));
       this.people.push(...body.people);
       this.bodies.push(body);
     }
@@ -137,6 +148,7 @@ export class EventCrowd {
     for (const scene of this.scenes) {
       const { event } = scene;
       const shown = Math.hypot(scene.x - eye.x, scene.y - eye.y, scene.z - eye.z) - scene.radius < this.range;
+      scene.running = shown;
       if (scene.ball) scene.ball.visible = shown;
       if (!shown) continue;
       seen.add(scene);
@@ -265,12 +277,14 @@ export class EventCrowd {
     person.yaw += clamp(angleDelta(person.yaw, turn), -dt * 2.6, dt * 2.6);
   }
 
-  private join(spec: EventPerson, scene: Scene, atlas: PoseAtlas): Person {
+  private join(spec: EventPerson, scene: Scene, atlas: PoseAtlas, scale: number): Person {
     const random = randomFrom(spec.position[0] * 13.7 + spec.position[2] * 7.3 + spec.position[1]);
     const name = spec.clips[0];
     const clip = atlas.clip(name, 'Idle');
+    // Players keep the height for which their hands meet the ball.
+    const grown = spec.acts.some(([, act]) => act.startsWith('Volley')) ? 1 : 0.97 + random() * 0.06;
     return {
-      spec, scene, tint: new Color(spec.tint ?? '#ffffff'), name, clip, time: random() * clip.duration, left: random() * 9, from: 0, fade: 0,
+      spec, scene, scale: scale * grown, shade: 0.88 + random() * 0.17, tint: new Color(spec.tint ?? '#ffffff'), name, clip, time: random() * clip.duration, left: random() * 9, from: 0, fade: 0,
       yaw: spec.yaw, cooldown: 0, random,
     };
   }
@@ -280,14 +294,14 @@ export class EventCrowd {
     const geometry = new BufferGeometry();
     geometry.setIndex(part.geometry.index);
     for (const [name, attribute] of Object.entries(part.geometry.attributes)) geometry.setAttribute(name, attribute);
-    const pose = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    const pose = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
     const tint = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
     geometry.setAttribute('aPose', pose);
     geometry.setAttribute('aTint', tint);
     const source = materialsOf(part)[0];
     const material = source.clone();
     if (isHair(material)) dressHair(material);
-    followPoses(material, atlas, !isHair(material));
+    followPoses(material, atlas, isHair(material) ? 'hair' : 'body');
     const mesh = new InstancedMesh(geometry, material, capacity);
     mesh.name = part.name;
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -296,7 +310,7 @@ export class EventCrowd {
     mesh.castShadow = shadow;
     if (shadow) {
       const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
-      followPoses(depth, atlas, false);
+      followPoses(depth, atlas, 'shadow');
       mesh.customDepthMaterial = depth;
       drawOnlyInShadows(mesh);
     }
@@ -334,23 +348,23 @@ function begin(person: Person, atlas: PoseAtlas, name: string, seconds: number):
 const rowOf = ({ clip, time }: Person): number => ((time / clip.duration) % 1) * clip.rows;
 
 function write(layers: Layer[], n: number, person: Person): void {
-  const { clip, fade, from, yaw, tint, spec } = person;
+  const { clip, fade, from, yaw, scale, shade, tint, spec } = person;
   const row = rowOf(person);
   const first = Math.floor(row);
   const next = clip.first + ((first + 1) % clip.rows);
   // While the fade lasts, the old pose blends into the new clip, which is read to the nearest row.
   const [a, b, mix] = fade > 0 ? [from, clip.first + first, 1 - fade * fade * (3 - 2 * fade)] : [clip.first + first, next, row - first];
-  const s = Math.sin(yaw);
-  const c = Math.cos(yaw);
+  const s = Math.sin(yaw) * scale;
+  const c = Math.cos(yaw) * scale;
   const [x, y, z] = spec.position;
   for (const { mesh, pose, tint: tints } of layers) {
     const m = mesh.instanceMatrix.array;
     const i = n * 16;
     m[i] = c; m[i + 1] = 0; m[i + 2] = -s; m[i + 3] = 0;
-    m[i + 4] = 0; m[i + 5] = 1; m[i + 6] = 0; m[i + 7] = 0;
+    m[i + 4] = 0; m[i + 5] = scale; m[i + 6] = 0; m[i + 7] = 0;
     m[i + 8] = s; m[i + 9] = 0; m[i + 10] = c; m[i + 11] = 0;
     m[i + 12] = x; m[i + 13] = y; m[i + 14] = z; m[i + 15] = 1;
-    pose.setXYZ(n, a, b, mix);
+    pose.setXYZW(n, a, b, mix, shade);
     tints.setXYZ(n, tint.r, tint.g, tint.b);
   }
 }
@@ -360,7 +374,7 @@ function finish(layers: Layer[], count: number): void {
     mesh.visible = count > 0;
     mesh.userData.count = mesh.count = count;
     if (count === 0) continue;
-    for (const [attribute, size] of [[mesh.instanceMatrix, 16], [pose, 3], [tint, 3]] as const) {
+    for (const [attribute, size] of [[mesh.instanceMatrix, 16], [pose, 4], [tint, 3]] as const) {
       attribute.clearUpdateRanges();
       attribute.addUpdateRange(0, count * size);
       attribute.needsUpdate = true;
@@ -368,14 +382,14 @@ function finish(layers: Layer[], count: number): void {
   }
 }
 
-/** Where a ball is that is hit at the given moments: straight on, and up and down as it falls. */
+/** Where a ball is that is hit at the given moments: straight on, and up and down as it falls. Between two equal points somebody holds it. */
 export function fly(hits: CampusEvent['ball'], time: number, out: Vector3): Vector3 {
   let i = 0;
   while (i + 1 < hits.length && hits[i + 1][0] <= time) i++;
   const [t0, x0, y0, z0] = hits[i];
   const [t1, x1, y1, z1] = hits[Math.min(i + 1, hits.length - 1)];
   const span = t1 - t0;
-  if (span <= 0) return out.set(x0, y0, z0);
+  if (span <= 0 || (x0 === x1 && y0 === y1 && z0 === z1)) return out.set(x0, y0, z0);
   const t = Math.min(time - t0, span);
   const rise = (y1 - y0) / span + (GRAVITY * span) / 2;
   return out.set(x0 + ((x1 - x0) * t) / span, y0 + rise * t - (GRAVITY * t * t) / 2, z0 + ((z1 - z0) * t) / span);

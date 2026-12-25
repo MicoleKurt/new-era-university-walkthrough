@@ -54,11 +54,13 @@ const VERTEX_MAIN: Record<Mode, string> = {
 };
 const FRAGMENT_PARS: Record<Mode, string> = {
   map: /* glsl */ `
+    #define BAKE_FIXED
     #define BAKE_SUN_MAP
     uniform sampler2D uBakeSunMap;
     vec4 bakeTexel;
     vec4 bakedLight() { return vec4( bakeTexel.rgb * bakeTexel.rgb * uBakeScale, texture2D( uBakeSunMap, vLightMapUv ).r ); }`,
   vertex: /* glsl */ `
+    #define BAKE_FIXED
     varying vec4 vLight;
     vec4 bakedLight() { return vec4( vLight.rgb * vLight.rgb * uBakeScale, vLight.a ); }`,
   ground: /* glsl */ `
@@ -87,6 +89,7 @@ float bakeWear = bakeTexel.a * 2.0;
 diffuseColor.rgb *= bakeWear * mix( vec3( 1.0, 0.93, 0.82 ), vec3( 1.0 ), smoothstep( 0.35, 0.95, bakeWear ) );`;
 
 const SHADOW_CALL = 'vDirectionalShadowCoord[ i ] ) : 1.0;';
+const POINT_LIGHT = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
 const LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin
   .replace('vec3 geometryPosition = - vViewPosition;', 'vec4 bakeLight = bakedLight();\nvec3 geometryPosition = - vViewPosition;')
   .replace(
@@ -101,7 +104,11 @@ const LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin
           directLight.color *= mix( 1.0, smoothstep( 0.004, 0.05, bakeLight.a ), uBakeSun );
         #endif
       }`,
-  );
+  )
+  // Lamps that are off, or too far away, cost nothing.
+  .replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,')
+  // The lamps of a room are in its traced light already. Its real-time lamps are there for the people.
+  .replace(POINT_LIGHT, `${POINT_LIGHT}\n#ifdef BAKE_FIXED\ndirectLight.color *= uBakeSky;\n#endif`);
 const IRRADIANCE = 'irradiance += getIBLIrradiance( geometryNormal );';
 const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
   // Traced light replaces the sky's even glow. Reflections fade in the same places.

@@ -30,9 +30,10 @@ export class LightPool {
   private timer = 0;
   private wanted: Source[] = [];
 
-  constructor(lampPositions: Vector3[]) {
+  constructor(lampPositions: Vector3[], underRoofs: InteriorLight[] = []) {
     const color = new Color('#ffd2a0');
     this.lamps = lampPositions.map((position) => ({ position, color, intensity: LAMP_CANDELA, distance: LAMP_RANGE, isLamp: true }));
+    this.lamps.push(...LightPool.toSources(underRoofs).map((s) => ({ ...s, isLamp: true })));
   }
 
   setCount(count: number): void {

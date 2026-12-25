@@ -65,7 +65,10 @@ export class CharacterAsset {
   /** `person`: in a file with several people, the one to keep. */
   create(tint = 0, person: string | null = null): Character {
     const model = cloneSkinned(this.gltf.scene);
-    if (person) this.others(model, person).forEach((o) => o.removeFromParent());
+    if (person) {
+      this.others(model, person).forEach((o) => o.removeFromParent());
+      model.scale.multiplyScalar(this.scaleOf(person));
+    }
     return new Character(this, model, tint);
   }
 
@@ -80,6 +83,12 @@ export class CharacterAsset {
       if (isSkinned(o)) out.push(o);
     });
     return out;
+  }
+
+  /** Everybody in a file shares a skeleton, so a person's height comes as a factor. */
+  scaleOf(person: string): number {
+    const { scale } = (this.gltf.scene.getObjectByName(PERSON + person)?.userData ?? {}) as { scale?: unknown };
+    return typeof scale === 'number' && scale > 0.5 && scale < 1.5 ? scale : 1;
   }
 
   /** Things to hold, each named after the clip in which it shows: Item_Phone. */
@@ -104,12 +113,15 @@ export class CharacterAsset {
     return this.atlas;
   }
 
-  /** Everybody else in the file. Neither the parts of a person nor the node that holds them all count as a person. */
+  /**
+   * Everybody else in the file, the simple bodies for the distance, and things to hold. Neither the parts of a person nor the
+   * node that holds them all count as a person.
+   */
   private others(model: Object3D, person: string): Object3D[] {
     const wanted = PERSON + person;
     const out: Object3D[] = [];
     model.traverse((o) => {
-      if (o.name.startsWith(PERSON) && !/_\d+$/.test(o.name) && !o.getObjectByName(wanted)) out.push(o);
+      if (/^(Crowd|Far|Item)_/.test(o.name) && !(o.name.startsWith(PERSON) && /_\d+$/.test(o.name)) && !o.getObjectByName(wanted)) out.push(o);
     });
     return out;
   }
@@ -162,6 +174,11 @@ export class Character {
 
   get isWaving(): boolean {
     return this.waving;
+  }
+
+  /** How far the student is through a stride, 0 to 1. The left heel lands at 0, the right one at 0.5. */
+  get stride(): number {
+    return this.phase;
   }
 
   wave(): void {

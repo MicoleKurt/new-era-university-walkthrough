@@ -153,7 +153,10 @@ export class Campus {
     this.materials.prepare(assets.campus.scene, anisotropy);
     this.materials.prepare(assets.props.scene, anisotropy);
     eachMesh(assets.props.scene, (mesh) => light.stand(mesh));
-    for (const scene of placed) this.materials.prepare(scene, anisotropy, true);
+    for (const scene of placed) {
+      eachMesh(scene, (mesh) => light.light(mesh)); // A room with traced light, such as University Hall.
+      this.materials.prepare(scene, anisotropy, true);
+    }
     this.props = new Props(assets.props.scene, data.instances, this.materials);
     const [minX, minZ, maxX, maxZ] = data.map.bounds;
     this.grass = new Grass(new LawnMap(assets.campus.scene, minX, minZ, maxX, maxZ));
@@ -162,7 +165,7 @@ export class Campus {
     this.outside.add(fixed, this.props.root, this.grass.mesh);
     this.root.add(this.outside, ...placed);
     [fixed, ...placed].forEach(freeze);
-    this.lights = new LightPool(this.props.lampPositions);
+    this.lights = new LightPool(this.props.lampPositions, data.lamps);
     this.root.add(this.lights.root);
     this.interiors = new Interiors(data.interiors);
     this.culler = new PlacedModelCuller(placed);

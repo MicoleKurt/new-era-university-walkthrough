@@ -22,6 +22,8 @@ export interface UiActions extends Pick<HudActions, 'onTime' | 'onPrompt' | 'onR
   onStills: () => void;
   onSetTime: (time: TimeOfDay) => void;
   onQuality: (quality: QualityChoice) => void;
+  onSound: (on: boolean) => void;
+  onVolume: (volume: number) => void;
   onAlwaysRun: (on: boolean) => void;
   onPointerLock: (on: boolean) => void;
   onChangeCharacter: () => void;

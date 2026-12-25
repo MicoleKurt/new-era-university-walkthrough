@@ -1,33 +1,14 @@
-import {
-  HalfFloatType,
-  Matrix4,
-  NearestFilter,
-  NoBlending,
-  type PerspectiveCamera,
-  RedFormat,
-  ShaderMaterial,
-  Vector2,
-  type WebGLRenderer,
-  WebGLRenderTarget,
-} from 'three';
-import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
-
-const VERTEX = /* glsl */ `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4( position.xy, 0.0, 1.0 );
-}`;
+import { HalfFloatType, Matrix4, NearestFilter, type PerspectiveCamera, RGFormat, type Texture, type WebGLRenderer } from 'three';
+import { buffer, Screen } from './screen';
 
 /**
- * Ground-truth ambient occlusion (Jimenez et al. 2016), from the depth buffer alone. three.js
- * dropped its WebGL GTAO pass before r188, so this is a small one of our own.
+ * Ground-truth ambient occlusion (Jimenez et al. 2016), from the depth buffer alone. Writes the share of the surroundings that is
+ * open, and the distance, which keeps the blur on its own surface.
  */
-const AO_FRAGMENT = /* glsl */ `
-varying vec2 vUv;
-uniform sampler2D tDepth;
+const OPEN = /* glsl */ `
+uniform highp sampler2D tDepth;
 uniform vec2 texel;
-uniform mat4 projection;
+uniform float uZoom;
 uniform mat4 projectionInverse;
 uniform float radius;
 
@@ -53,12 +34,14 @@ vec3 viewNormal( vec3 p ) {
 }
 
 void main() {
-  if ( textureLod( tDepth, vUv, 0.0 ).x >= 0.99999 ) { gl_FragColor = vec4( 1.0 ); return; }
+  outColor = vec4( 1.0, 1e4, 0.0, 1.0 );
+  if ( textureLod( tDepth, vUv, 0.0 ).x >= 0.99999 ) return;
   vec3 p = viewPosition( vUv );
   vec3 n = viewNormal( p );
   vec3 v = normalize( - p );
-  float reach = clamp( radius * projection[ 1 ][ 1 ] * 0.5 / - p.z, 0.0, 0.18 );
-  if ( reach < texel.y * 2.0 ) { gl_FragColor = vec4( 1.0 ); return; }
+  float reach = clamp( radius * uZoom * 0.5 / - p.z, 0.0, 0.18 );
+  outColor.g = - p.z;
+  if ( reach < texel.y * 2.0 ) return;
   float aspect = texel.x / texel.y;
 
   float noise = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
@@ -97,117 +80,64 @@ void main() {
               + ( cosGamma + 2.0 * h1 * sin( gamma ) - cos( 2.0 * h1 - gamma ) );
     visibility += projectedLength * arc * 0.25;
   }
-  gl_FragColor = vec4( clamp( visibility / float( SLICES ), 0.0, 1.0 ), 0.0, 0.0, 1.0 );
+  outColor.r = clamp( visibility / float( SLICES ), 0.0, 1.0 );
 }`;
 
-/** Depth-aware blur and composite in one step. Bright pixels keep their light: AO is for ambient. */
-const COMPOSITE_FRAGMENT = /* glsl */ `
-varying vec2 vUv;
-uniform sampler2D tColor;
-uniform sampler2D tDepth;
-uniform sampler2D tAo;
-uniform vec2 aoTexel;
-uniform mat4 projectionInverse;
-uniform float strength;
-
-float viewZ( vec2 uv ) {
-  float depth = textureLod( tDepth, uv, 0.0 ).x;
-  vec4 p = projectionInverse * vec4( vec3( uv, depth ) * 2.0 - 1.0, 1.0 );
-  return - p.z / p.w;
-}
-
+const SMOOTH = /* glsl */ `
+uniform sampler2D tFrom;
+uniform vec2 uStep;
 void main() {
-  vec4 color = texture2D( tColor, vUv );
-  float z = viewZ( vUv );
-  float sum = 0.0;
-  float total = 0.0;
-  for ( int x = -2; x <= 2; x ++ ) for ( int y = -2; y <= 2; y ++ ) {
-    vec2 uv = vUv + vec2( x, y ) * aoTexel;
-    float w = exp( - abs( viewZ( uv ) - z ) / ( 0.05 + z * 0.012 ) );
-    sum += textureLod( tAo, uv, 0.0 ).r * w;
+  vec2 mid = texture( tFrom, vUv ).rg;
+  float sum = mid.r * 2.0, total = 2.0;
+  for ( int i = -3; i <= 3; i ++ ) {
+    if ( i == 0 ) continue;
+    vec2 q = texture( tFrom, vUv + uStep * float( i ) ).rg;
+    float w = max( 0.0, 1.0 - abs( q.g - mid.g ) / ( 0.05 + mid.g * 0.02 ) );
+    sum += q.r * w;
     total += w;
   }
-  float ao = sum / max( total, 1e-4 );
-  float luminance = dot( color.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-  float amount = strength * ( 1.0 - 0.55 * smoothstep( 0.3, 1.4, luminance ) ) * ( 1.0 - smoothstep( 70.0, 130.0, z ) );
-  gl_FragColor = vec4( color.rgb * mix( 1.0, ao, amount ), color.a );
+  outColor = vec4( sum / total, mid.g, 0.0, 1.0 );
 }`;
 
-export class GtaoPass extends Pass {
-  private readonly target = new WebGLRenderTarget(1, 1, {
-    type: HalfFloatType,
-    format: RedFormat,
-    depthBuffer: false,
-    minFilter: NearestFilter,
-    magFilter: NearestFilter,
-  });
-  private readonly aoMaterial = new ShaderMaterial({
-    name: 'Gtao',
-    vertexShader: VERTEX,
-    fragmentShader: AO_FRAGMENT,
-    depthTest: false,
-    depthWrite: false,
-    blending: NoBlending,
-    uniforms: {
-      tDepth: { value: null },
-      texel: { value: new Vector2() },
-      projection: { value: new Matrix4() },
-      projectionInverse: { value: new Matrix4() },
-      radius: { value: 0.9 },
-    },
-  });
-  private readonly compositeMaterial = new ShaderMaterial({
-    name: 'GtaoComposite',
-    vertexShader: VERTEX,
-    fragmentShader: COMPOSITE_FRAGMENT,
-    depthTest: false,
-    depthWrite: false,
-    blending: NoBlending,
-    uniforms: {
-      tColor: { value: null },
-      tDepth: { value: null },
-      tAo: { value: this.target.texture },
-      aoTexel: { value: new Vector2() },
-      projectionInverse: { value: new Matrix4() },
-      strength: { value: 0.85 },
-    },
-  });
-  private readonly quad = new FullScreenQuad();
+/** Contact shadows. The traced light knows large corners already, so this looks only at what is within half a metre. */
+export class Occlusion {
+  private readonly targets = [buffer(HalfFloatType, RGFormat), buffer(HalfFloatType, RGFormat)];
+  private readonly open = new Screen('occlusion', OPEN, { tDepth: null, texel: [0, 0], uZoom: 1, projectionInverse: new Matrix4(), radius: 0.55 });
+  private readonly smooth = new Screen('occlusion-smooth', SMOOTH, { tFrom: null, uStep: [0, 0] });
 
-  constructor(private readonly camera: PerspectiveCamera) {
-    super();
+  constructor() {
+    for (const t of this.targets) t.texture.minFilter = t.texture.magFilter = NearestFilter;
   }
 
-  override setSize(width: number, height: number): void {
-    const w = Math.max(1, Math.round(width / 2));
-    const h = Math.max(1, Math.round(height / 2));
-    this.target.setSize(w, h);
-    this.aoMaterial.uniforms.texel.value.set(1 / w, 1 / h);
-    this.compositeMaterial.uniforms.aoTexel.value.set(1 / w, 1 / h);
+  get texture(): Texture {
+    return this.targets[0].texture;
+  }
+  get size(): [number, number] {
+    return [this.targets[0].width, this.targets[0].height];
   }
 
-  override render(renderer: WebGLRenderer, writeBuffer: WebGLRenderTarget, readBuffer: WebGLRenderTarget): void {
-    const ao = this.aoMaterial.uniforms;
-    ao.tDepth.value = readBuffer.depthTexture;
-    ao.projection.value.copy(this.camera.projectionMatrix);
-    ao.projectionInverse.value.copy(this.camera.projectionMatrixInverse);
-    this.quad.material = this.aoMaterial;
-    renderer.setRenderTarget(this.target);
-    this.quad.render(renderer);
-
-    const out = this.compositeMaterial.uniforms;
-    out.tColor.value = readBuffer.texture;
-    out.tDepth.value = readBuffer.depthTexture;
-    out.projectionInverse.value.copy(this.camera.projectionMatrixInverse);
-    this.quad.material = this.compositeMaterial;
-    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
-    this.quad.render(renderer);
+  setSize(width: number, height: number): void {
+    for (const t of this.targets) t.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
   }
 
-  override dispose(): void {
-    this.target.dispose();
-    this.aoMaterial.dispose();
-    this.compositeMaterial.dispose();
-    this.quad.dispose();
+  render(renderer: WebGLRenderer, depth: Texture, camera: PerspectiveCamera): void {
+    const [a, b] = this.targets;
+    const u = this.open.uniforms;
+    u.tDepth.value = depth;
+    u.texel.value = [1 / a.width, 1 / a.height];
+    u.uZoom.value = camera.projectionMatrix.elements[5];
+    (u.projectionInverse.value as Matrix4).copy(camera.projectionMatrixInverse);
+    this.open.draw(renderer, a);
+    for (const [from, to, step] of [[a, b, [1 / a.width, 0]], [b, a, [0, 1 / a.height]]] as const) {
+      this.smooth.uniforms.tFrom.value = from.texture;
+      this.smooth.uniforms.uStep.value = step;
+      this.smooth.draw(renderer, to);
+    }
+  }
+
+  dispose(): void {
+    this.targets.forEach((t) => t.dispose());
+    this.open.dispose();
+    this.smooth.dispose();
   }
 }

@@ -1,5 +1,6 @@
+import { readTraffic } from '../world/traffic';
 import type {
-  CampusData, CampusEvent, CampusMap, Interior, LightFiles, NpcSpec, PlacedModel, Placement, Portal, Stop, StopRender, Vec2, Vec3,
+  CampusData, CampusEvent, CampusMap, Interior, InteriorLight, LightFiles, NpcSpec, PlacedModel, Placement, Portal, Stop, StopRender, Vec2, Vec3,
 } from '../types';
 
 /** Thrown when an asset is missing or malformed. The message is shown to the visitor. */
@@ -124,6 +125,8 @@ export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData 
     );
   }
 
+  const companion = ([index, left, behind]: number[], self: number): NpcSpec['with'] =>
+    Number.isInteger(index) && index >= 0 && index < self ? { index, left, behind } : undefined;
   const npcs = list(root.npcs ?? [], 'npcs').map((v, i): NpcSpec => {
     const p = `npcs[${i}]`;
     const n = record(v, p);
@@ -133,6 +136,8 @@ export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData 
       speed: num(n.speed ?? 1.3, `${p}.speed`),
       tint: num(n.tint ?? 0, `${p}.tint`),
       yaw: num(n.yaw ?? 0, `${p}.yaw`),
+      ...(n.start === undefined ? {} : { start: num(n.start, `${p}.start`) }),
+      ...(n.with === undefined ? {} : { with: companion(nums(n.with, 3, `${p}.with`), i) }),
     };
   });
 
@@ -141,6 +146,18 @@ export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData 
     const m = record(v, p);
     return { url: str(m.url, `${p}.url`), position: vec3(m.position, `${p}.position`), yaw: num(m.yaw ?? 0, `${p}.yaw`), scale: m.scale === undefined ? null : vec3(m.scale, `${p}.scale`) };
   });
+
+  function roomLights(value: unknown, path: string): InteriorLight[] {
+    return list(value ?? [], path).map((q, i) => {
+      const l = record(q, `${path}[${i}]`);
+      return {
+        position: vec3(l.position, `${path}[${i}].position`),
+        color: str(l.color ?? '#ffffff', `${path}[${i}].color`),
+        intensity: num(l.intensity, `${path}[${i}].intensity`),
+        distance: num(l.distance ?? 0, `${path}[${i}].distance`),
+      };
+    });
+  }
 
   const interiors = list(root.interiors ?? [], 'interiors').map((v, i): Interior => {
     const p = `interiors[${i}]`;
@@ -151,15 +168,7 @@ export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData 
       max: vec3(box.max, `${p}.max`),
       exposure: num(box.exposure ?? 1, `${p}.exposure`),
       envIntensity: num(box.envIntensity ?? 0.35, `${p}.envIntensity`),
-      lights: list(box.lights ?? [], `${p}.lights`).map((q, j) => {
-        const l = record(q, `${p}.lights[${j}]`);
-        return {
-          position: vec3(l.position, `${p}.lights[${j}].position`),
-          color: str(l.color ?? '#ffffff', `${p}.lights[${j}].color`),
-          intensity: num(l.intensity, `${p}.lights[${j}].intensity`),
-          distance: num(l.distance ?? 0, `${p}.lights[${j}].distance`),
-        };
-      }),
+      lights: roomLights(box.lights, `${p}.lights`),
     };
   });
 
@@ -170,6 +179,7 @@ export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData 
     npcs,
     models,
     interiors,
+    lamps: roomLights(root.lamps, 'lamps'),
     map: {
       bounds: nums(map.bounds, 4, 'map.bounds') as [number, number, number, number],
       buildings: list(map.buildings ?? [], 'map.buildings').map((v, i) => {
@@ -194,6 +204,7 @@ export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData 
     film: typeof root.film === 'string' && root.film !== '' ? root.film : null,
     crowd: list(root.crowd ?? [], 'crowd').map((v, i) => str(v, `crowd[${i}]`)),
     events: list(root.events ?? [], 'events').map((v, i) => event(v, `events[${i}]`)),
+    traffic: readTraffic(root.traffic),
   };
 }
 

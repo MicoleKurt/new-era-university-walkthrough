@@ -64,12 +64,14 @@ def stops():
              at(-185.2, 0, 79.5), 9, at(-189.0, 1.65, 83.5), at(-184.5, 5.4, 66.0), "https://directory.iglesianicristo.net/locales/new-era-university"),
         stop("management", "School of Management", "Inaugurated August 2019", "Home of Business Administration, Accountancy and International Relations. The five floors end in a teal roof with bright green eaves.",
              at(-163, 0, 156.5), 11, at(-162.6, 1.65, 175.8), at(-167, 8.4, 149), NEU),
-        stop("unlad", "UNLAD Trade Center", "Central Avenue", "Shops and food stalls surround a tented courtyard next to the campus. UNLAD opened the centre in August 2023.",
+        stop("unlad", "UNLAD Trade Center", "Central Avenue", "Shops and food stalls stand round a tented yard on Central Avenue. UNLAD opened the centre in August 2023. A passage leads to the food hall behind the shops.",
              at(-121, 0, 173), 11, at(-127.0, 1.65, 187.9), at(-114.5, 2.8, 172.3), "https://www.facebook.com/UNLADInc/posts/a-new-chapter-delegates-have-witnessed-the-grand-opening-of-the-unlad-trade-cent/700710992101595/"),
+        *utc_inside(),
+        *library_inside(),
         stop("library", "NEU Library", "University library since 2024", "The building housed the Iglesia ni Cristo Library until it was turned over to New Era University in 2024.",
              at(79, 0, 47), 10, at(71.8, 1.75, 50), at(84, 7.5, 51), FB + "fact-45-in-2024-the-building-that-once-housed-the-iglesia-ni-cristo-library-was/747001731005685/"),
         stop("barn", "The Barn Studio", "East of the library", "The curved roof belongs to a studio on the edge of the campus, next to the radio station DZEM.",
-             at(129.5, 0, 44), 9, at(127.5, 1.65, 61), at(141, 4.2, 35), "https://www.openstreetmap.org/way/170831320"),
+             at(129.5, 0, 44), 9, at(124.5, 1.9, 53.5), at(141, 4.4, 33), "https://www.openstreetmap.org/way/170831320"),
     ]
 
 
@@ -79,20 +81,61 @@ HALL = (0.0, -90.0, 0.0)
 HALL_DOOR = (0.0, 2.5, -10.3)       # x, height, z of the double door at the back of the lobby
 
 
+def library_inside():
+    """Stops in the hall of the library, once b_library.py lets visitors in."""
+    import relief
+    from b_library import OPEN
+    if not OPEN: return []
+    from b_library_in import STOPS
+    put = lambda q: [round(q[0], 2), round(P.LOW + float(relief.lift(q[0], q[1])) + q[2], 2), round(q[1], 2)]; hall, up = STOPS["library_in"], STOPS["gallery"]
+    return [stop("library-hall", "Library hall", "NEU Library", "Book walls about ten shelves high stand on both sides of the two-storey hall. It follows a photograph of 2025, and the parts behind the camera are an estimate.", put(hall["at"]), 6, put(hall["camera"]), put(hall["target"]), "https://neu.edu.ph/main/about-us"),
+            stop("library-gallery", "Library gallery", "NEU Library", "The split stair leads up to the galleries behind glass railings. What lies along them is an estimate.", put(up["at"]), 5, put(up["camera"]), put(up["target"]), "https://neu.edu.ph/main/about-us")]
+
+
+def library_room():
+    import relief
+    from b_library import OPEN
+    if not OPEN: return []
+    from b_library_in import ROOM
+    low = P.LOW + float(relief.lift((ROOM["min"][0] + ROOM["max"][0]) / 2, (ROOM["min"][2] + ROOM["max"][2]) / 2)); up = lambda q: [q[0], round(low + q[1], 2), q[2]]
+    return [dict(name="Library hall", min=up(ROOM["min"]), max=up(ROOM["max"]), exposure=1.05, envIntensity=0.55, lights=[])]
+
+
+def utc_inside():
+    """Stops in the shops and the cafe of UTC, where b_unlad_in.py has built them."""
+    try: from b_unlad_in import STOPS
+    except ImportError: return []
+    put = lambda q: at(q[0], q[2], q[1]); s, c = STOPS["shop"], STOPS["cafe"]; web = "https://www.facebook.com/UNLADInc/"
+    h = STOPS.get("hall")
+    hall = [stop("utc-hall", "UTC food hall", "UNLAD Trade Center", "Stalls under small tents and long shared tables fill the court behind the shops. It follows a broadcast picture of October 2025, and the parts outside that picture are an estimate.", put(h["at"]), 5, put(h["camera"]), put(h["target"]), "https://www.youtube.com/live/niIqaxJX3Do")] if h else []
+    return [*hall, stop("utc-shops", "UTC shops", "UNLAD Trade Center", "UNLAD Goodwill sells preloved goods here, and Haircuts by UNLAD is next door. Fronts and signs follow photographs, parts of the rooms are an interpretation.", put(s["at"]), 5, put(s["camera"]), put(s["target"]), web),
+            stop("utc-cafe", "Embrace Cafe", "UNLAD Trade Center", "The cafe opens onto the food yard. The room follows pictures of the cafe's branch at the university from 2019. Its counter and the number of tables are an estimate.", put(c["at"]), 5, put(c["camera"]), put(c["target"]), web)]
+
+
+def room_file(): return json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "hall.json")))
+
+
 def hall():
     h = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "hall.json"))); put = lambda q: [round(a + b, 3) for a, b in zip(q, HALL)]
     room = dict(name="University Hall", min=put(h["min"]), max=put(h["max"]), exposure=h["exposure"], envIntensity=h["envIntensity"], lights=[{**l, "position": put(l["position"])} for l in h["lights"]])
     view = stop("hall", "University Hall", "Auditorium", "Raked seats in crimson face a wide timber stage, with a balcony above. The interior follows the university's own photographs.",
-                put([0, 0, -3.0]), 7, put([0, 4.9, -15.2]), put([0, 1.2, -36]), NEU)
+                put(h.get("stop", [0, 0, -3.0])), 7, put(h["camera"]["position"]), put(h["camera"]["target"]), NEU)
     return room, view, put
 
 
-CROWD = [f"models/people_crowd_{s}.glb" for s in "fm"]             # light students of people_web.py
+def with_hall(light):
+    """University Hall is built and traced by hall.py. Its light joins that of the campus."""
+    h = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "hall.json")))
+    if light and h.get("light"): light = {**light, "maps": {**light["maps"], "hall": h["light"]}, "indoor": sorted({*light.get("indoor", []), "hall", "hall_d"})}
+    return light
+
+
+CROWD = [f"models/people_{s}_{i}.glb" for i in (1, 2, 3) for s in "fm"]             # everybody but the visitor's two characters, see people_web.py
 
 
 def walkers():
-    """Students on their way (closed loops: out along the points, back beside them) and small groups that stand and talk."""
-    person = {s: cycle([f"{s}{i}" for i in (2, 3, 4, 5)]) for s in "fm"}
+    """Students on their way: closed loops, out along the points, back beside them. Everybody who stands or sits belongs to events.py."""
+    person = {s: cycle([f"{s}{i}" for i in (2, 7, 3, 10, 4, 5, 6)] if s == "f" else [f"m{i}" for i in (2, 7, 3, 4, 11, 5, 6)]) for s in "fm"}
 
     def loop(model, speed, tint, pts, back=0.9):
         ret = list(LineString(pts).parallel_offset(back, "left").coords)
@@ -105,20 +148,24 @@ def walkers():
         # the posts of the covered walk stand in its middle, at x 11
         loop(F, 1.2, 0.1, [(9.0, 104), (9.0, 62)], 0.8), loop(M, 1.35, 0.6, [(12.9, 64), (12.9, 105), (12.9, 146)], 0.8), loop(F, 1.25, 0.35, [(9.0, 146), (9.0, 108)], 0.8),
         loop(M, 1.3, 0.25, [(-26, 12.3), (30, 12.3), (88, 12.3)], 0.5), loop(F, 1.2, 0.75, [(80, 20.4), (20, 20.4)], 0.5),
-        loop(F, 1.25, 0.5, [(-100.2, 8), (-100.2, -20), (-100.2, -47)], 0.8), loop(M, 1.3, 0.85, [(-108, -90), (-108, -40), (-108, 4)], 1.2),
+        loop(F, 1.25, 0.5, [(-100.2, 8), (-100.2, -20), (-100.2, -47)], 0.8), loop(M, 1.3, 0.85, [(-108, -85), (-108, -40), (-108, 4)], 1.2),
         loop(M, 1.3, 0.4, [(-120, 14.5), (-160, 13.5), (-205, 12.5)], 1.0), loop(F, 1.2, 0.2, [(-118, -97.5), (-180, -97.5), (-221, -97.5)], 1.2),
-        loop(F, 1.25, 0.9, [(-300, -121), (-287, -108)], 1.0), loop(M, 1.3, 0.55, [(-178, 155.7), (-150, 155.7), (-130, 155.7)], 0.8),
+        loop(F, 1.25, 0.9, [(-300, -121), (-287, -108)], 1.0), loop(M, 1.3, 0.55, [(-43, 185.1), (-30, 185.0), (-15, 184.8)], 0.8),
         loop(F, 1.2, 0.65, [(79.6, 41), (79.6, 66)], 0.9), loop(M, 1.25, 0.15, [(-206, 87.4), (-150, 87.4)], 1.0),
     ]
-    groups = [
-        ((6.0, 14.2), 0.75, [(F, 0.3), (F, 0.7), (M, 0.5)]), ((-131.0, 11.6), 0.7, [(M, 0.2), (F, 0.8)]), ((-146.0, 11.4), 0.75, [(F, 0.45), (M, 0.9), (F, 0.15)]),
-        ((-134.0, -47.0), 0.75, [(F, 0.6), (F, 0.05)]), ((14.5, 58.5), 0.7, [(M, 0.35), (M, 0.7)]), ((-86.0, -58.0), 0.8, [(M, 0.1), (M, 0.65), (F, 0.4)]),
-        ((-99.5, 157.0), 0.75, [(F, 0.25), (M, 0.8)]), ((8.6, 177.0), 0.7, [(F, 0.55), (M, 0.45)]),
-    ]
-    for (x, z), r, who in groups:
-        for i, (model, tint) in enumerate(who):
-            a = 2 * math.pi * i / len(who) + x; px, pz = x + r * math.sin(a), z + r * math.cos(a)
-            out.append(dict(model=next(person[model]), speed=0, tint=tint, yaw=round(a + math.pi, 3), path=[at(px, 0, pz)]))
+
+    def party(who, n, left, behind, tint):
+        """A friend who walks with student number n."""
+        out.append({k: v for k, v in {**out[n], "model": next(person[who]), "tint": tint, "with": [n, left, behind]}.items() if k != "start"})
+
+    party(F, 3, 0.62, 0.1, 0.45); party(M, 6, -0.62, 0.15, 0.3); party(F, 8, 0.6, 0.0, 0.7); party(F, 7, 0.65, -0.1, 0.5)
+    # After class: groups come out of the building, down the front steps and along the upper road, as in the photographs of 2026.
+    way = [(1.3, 5.2), (1.3, 13.0), (-3.0, 15.0), (-20.0, 14.7), (-62.0, 14.4), (-90.0, 14.5), (-60.0, 15.6), (-18.0, 15.8), (1.6, 15.4), (2.6, 13.0), (2.6, 5.2)]
+    steps = lambda x, z: 0.0 if z >= 11.8 or abs(x) > 6.2 else 1.05 * (11.8 - z) / 0.85 if z > 10.95 else 1.05 if z > 9.8 else 1.05 + 0.87 * (9.8 - z) / 0.9 if z > 8.9 else 1.92
+    path = [at(x, steps(x, z), z) for x, z in LineString(way).segmentize(0.8).coords]; L = LineString(way).length
+    for start, friends in ((0.02 * L, ((F, 0.62, 0.1), (M, -0.66, 0.25))), (0.14 * L, ((F, 0.6, 0.0),)), (0.31 * L, ((M, 0.64, 0.15), (F, 0.1, 0.95))), (0.55 * L, ((F, -0.62, 0.1),)), (0.9 * L, ((M, 0.6, 0.2),))):
+        first = len(out); out.append(dict(model=next(person[M if first % 2 else F]), speed=1.22, tint=0.1 + (start % 1) * 0.8, yaw=0, path=path, start=round(start, 1)))
+        for who, left, behind in friends: party(who, first, left, behind, 0.2 + 0.6 * abs(left))
     return out
 
 
@@ -158,13 +205,18 @@ def campus_map():
 def data(D):
     S = stops(); room, view, put = hall(); S.insert(next(i for i, s in enumerate(S) if s["id"] == "main") + 1, view); x, y, z = HALL_DOOR
     here = [c for c in CROWD if os.path.exists(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", c))]
+    import events
     return dict(
-        crowd=here, spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[dict(url="models/hall.glb", position=list(HALL), yaw=0)],
-        interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[]), room],
+        crowd=here, events=events.everything(), traffic=__import__("traffic").data(), spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[dict(url="models/hall.glb", position=list(HALL), yaw=0)],
+        lamps=[dict(position=[x, 5.6, z], color="#fff1dc", intensity=30.0, distance=24.0) for x in (-104.0, -90.0, -76.0, -62.0) for z in (-67.0, -55.0)] +
+              [dict(position=[-97.0, 7.3, z], color="#fff1dc", intensity=4.5, distance=14.0) for z in (141.0, 133.0, 125.0, 117.0)],
+        interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[]), room,
+                   dict(name="UNLAD shops", min=[-128.76, 4.87, 160.42], max=[-109.18, 7.63, 164.44], exposure=1.05, envIntensity=0.55, lights=[]),
+                   *library_room(), dict(name="Embrace Cafe", min=[-147.05, 4.82, 171.2], max=[-140.85, 7.76, 181.25], exposure=1.05, envIntensity=0.55, lights=[])],
         portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym", to=dict(position=on(-67.3, 9.45, -9.6), yaw=-2.61)),
                  dict(position=on(-67.3, 9.45, -7.7), radius=1.3, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),
-                 dict(position=on(x, y, z + 1.3), radius=1.7, label="Enter University Hall", to=dict(position=put([0, 0, -2.6]), yaw=math.pi)),
-                 dict(position=put([0, 0, -0.8]), radius=1.3, label="Back to the lobby", to=dict(position=on(x, y, z + 4.0), yaw=0.0))])
+                 dict(position=on(x, y, z + 1.3), radius=1.7, label="Enter University Hall", to=dict(position=put(room_file().get("arrive", [0, 0, -2.6, math.pi])[:3]), yaw=room_file().get("arrive", [0, 0, 0, math.pi])[3])),
+                 dict(position=put(room_file().get("leave", [0, 0, -0.8])), radius=1.3, label="Back to the lobby", to=dict(position=on(x, y, z + 4.0), yaw=0.0))])
 
 
 def check():
