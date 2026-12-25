@@ -35,7 +35,7 @@ for _n, _f, _c, _o in (
     ("g_white", "paint", "#d9d6cc", dict(wear=0.6)), ("g_white_old", "paint", "#c4c1b7", dict(wear=0.9)), ("g_yellow", "paint", "#dfa32a", dict(wear=0.5)), ("g_yellow_old", "paint", "#c9a257", dict(wear=0.9)),
     ("g_grass", "lawn", "#6d7a3c", {}), ("g_field", "lawn", "#74803f", dict(m=2.6)), ("g_field_dry", "lawn", "#8f8454", dict(m=2.6)), ("g_wild", "wildgrass", "#6f7a45", {}), ("g_soil", "soil", "#7d6a50", {}), ("g_soil_dark", "soil", "#5d4c3a", {}), ("g_verge", "wildgrass", "#8a7d5c", {}), ("g_dust", "soil", "#8f7f66", {}),
     ("g_wall_cream", "stucco", "#dfcdb6", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_cap_cream", "stucco", "#e6d8c4", dict(dirt=0.5, streak=0.5)), ("g_red", "stucco", "#8c3a2a", dict(dirt=0.35, streak=0.35, base=LOW)), ("g_step", "castcrete", "#8f7b70", dict(dirt=0.7, streak=0.4, base=LOW)), ("g_nose", "castcrete", "#b3a294", dict(dirt=0.5)),
-    ("g_tile_cream", "castcrete", "#cfc4ae", dict(dirt=0.7, streak=0.6, base=LOW)), ("g_block", "concrete", "#8f8b82", dict(dirt=0.9, streak=0.9, base=LOW)), ("g_steel", "steel", "#a3a5a4", {}), ("g_white_steel", "metal", "#e4e3de", {}), ("g_iron", "metal", "#26272a", {}), ("g_mesh", "metal", "#9ea3a2", {}),
+    ("g_tile_cream", "castcrete", "#cfc4ae", dict(dirt=0.7, streak=0.6, base=LOW)), ("g_block", "concrete", "#8f8b82", dict(dirt=0.9, streak=0.9, base=LOW)), ("g_steel", "steel", "#a3a5a4", {}), ("g_white_steel", "metal", "#e4e3de", {}), ("g_iron", "metal", "#26272a", {}),
     ("g_lamp", "light", "#ffd9a0", dict(power=3.0)), ("g_door", "wood", "#4a3327", {}), ("g_brown", "stucco", "#c9a184", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_block_cap", "concrete", "#9c978c", dict(dirt=0.8)), ("g_pink", "stucco", "#c9a294", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_pinkbar", "metal", "#c9aa9e", {}),
     ("g_base", "wildgrass", "#77785a", {}),
 ): look.define(_n, _f, _c, **_o)
@@ -476,23 +476,6 @@ def fences(K):
                     for b in range(11): d = w / 2 + (l - w) * (b + 0.5) / 11; slab("g_pinkbar", A(d - 0.011), A(d + 0.011), y + base + 0.02, y + h - 0.22, ux, uz)
             g, K.group = K.group, "COL"
             for a, b in zip(p, p[1:]): run(K, "none", [a, b], 0.2, y - 0.2, y + h, solid=False)
-            K.group = g
-        elif k == "mesh":        # chain link on pipe posts
-            for q, ux, uz in stations(p, 2.5):
-                for i, (x, z) in enumerate(q):
-                    K.group = "fences"; K.cyl("g_mesh", (x, z), 0.028, y - 0.05, y + h + 0.02, 7)
-                    if i == len(q) - 1: continue
-                    X, Z = q[i + 1]; l = math.hypot(X - x, Z - z)
-                    for v in (0.12, h): K.tube("g_mesh", (x, y + v, z), (X, y + v, Z), 0.018, 5)
-                    K.group = "fences_d"; s = 0.15; H = h - 0.14; w = 0.0035
-                    for d in (1, -1):
-                        for j in range(int((l + H) / s) + 1):
-                            u0 = j * s - H; a, b = max(0.0, u0), min(l, u0 + H)
-                            if b - a < 0.03: continue
-                            v0, v1 = a - u0, b - u0; v0, v1 = (v0, v1) if d > 0 else (H - v0, H - v1); A, B = (x + ux * a, z + uz * a), (x + ux * b, z + uz * b)
-                            for sd in (1, -1): K.poly("g_mesh", [(A[0], y + 0.13 + v0 - w, A[1]), (B[0], y + 0.13 + v1 - w, B[1]), (B[0], y + 0.13 + v1 + w, B[1]), (A[0], y + 0.13 + v0 + w, A[1])], (-uz * sd, 0, ux * sd))
-            g, K.group = K.group, "COL"
-            for a, b in zip(p, p[1:]): run(K, "none", [a, b], 0.12, y - 0.2, y + h, solid=False)
             K.group = g
     K.group = "fences_d"
     for x, z, t in data()["barriers"]:        # white crowd barriers on the parking kerb

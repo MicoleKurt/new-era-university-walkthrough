@@ -19,7 +19,7 @@ B = sp.BUILDINGS
 # ------------------------------------------------------------------ surfaces
 for _n, _f, _c, _o in (
     # gym
-    ("gym_wall", "smooth", "#a9afad", dict(dirt=0.18, streak=0.08, base=-99)), ("gym_frame", "smooth", "#c9cecb", dict(dirt=0.18, streak=0.08, base=-99)), ("gym_dado", "smooth", "#8f9695", dict(dirt=0.3, streak=0.1, base=-99)),
+    ("gym_wall", "smooth", "#9ea5a2", dict(dirt=0.18, streak=0.08, base=-99)), ("gym_frame", "smooth", "#c6ccc7", dict(dirt=0.18, streak=0.08, base=-99)), ("gym_dado", "smooth", "#8f9695", dict(dirt=0.3, streak=0.1, base=-99)),
     ("gym_conc", "smooth", "#9a9f9e", dict(dirt=0.45, streak=0.15, base=-99)), ("gym_tread", "slab", "#8d9190", dict(dirt=0.35, base=-99)), ("gym_apron", "smooth", "#b9c0c8", dict(dirt=0.35, base=-99, rough=(0.25, 0.5))),
     ("gym_foil", "metal", "#c8c9c6", dict(dirt=0.25, streak=0.0, rough=(0.38, 0.6))), ("gym_steel", "metal", "#1d2023", dict(dirt=0.2, streak=0.0, rough=(0.45, 0.65))), ("gym_line", "metal", "#4b5051", dict(dirt=0, streak=0)),
     ("gym_pad", "plastic", "#1b2f9a", dict(dirt=0.15, streak=0, rough=(0.32, 0.5))), ("gym_pad_green", "plastic", "#14614a", dict(dirt=0.1, streak=0)), ("gym_white", "metal", "#e4e6e6", dict(dirt=0.15, streak=0)),
@@ -131,6 +131,16 @@ def maple(w, h, k, seed=3):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
+def clouds(w, h, *sizes, seed=1):
+    """Soft blotches, about -2..2, built from blurred noise at the given sizes in pixels."""
+    r = np.random.default_rng(seed); o = np.zeros((h, w), np.float32)
+    for s in sizes:
+        q = max(2, int(s / 3)); a = r.normal(0, 1, (h // q + 8, w // q + 8)).astype(np.float32)
+        for ax in (0, 1, 0, 1): a = sum(k * np.roll(a, i, ax) for i, k in zip((-2, -1, 0, 1, 2), (1, 4, 6, 4, 1))) / 16
+        b = np.asarray(Image.fromarray(a).resize(((w // q + 8) * q, (h // q + 8) * q), Image.BICUBIC))[2 * q : 2 * q + h, 2 * q : 2 * q + w]; o += b / max(1e-6, b.std())
+    return o / math.sqrt(len(sizes))
+
+
 class Court:
     """Paints a full court on a picture. Metres: x along the court, y across, both from the centre spot; the picture is seen from above with -y at its top."""
 
@@ -183,7 +193,7 @@ def hunters_floor(k=142):
     mark(im, c.p(0, 0), k, -1); c.d = ImageDraw.Draw(im); c.line([(0, 0.42), (0, 3.4)], 0.05, white)
     t = Image.new("L", (int(4.7 * k), int(1.25 * k))); f = _font(1.5 * k, "/usr/share/fonts/truetype/freefont/FreeSansBoldOblique.ttf"); ImageDraw.Draw(t).text((t.width / 2, t.height / 2), "NET25", 255, f, anchor="mm")
     im.paste((226, 196, 44), tuple(int(v) for v in c.p(2.2, -7.05)), t.rotate(180)); s = seal(int(2.04 * k)).rotate(180); im.paste(s, tuple(int(v) for v in c.p(-5.75 - 1.02, 5.85 - 1.02)), s)
-    a = np.asarray(im, np.float32); r = np.random.default_rng(5); n = Image.fromarray(r.normal(0, 1, (h // 40, w // 40)).astype(np.float32)).resize((w, h), Image.BICUBIC); a = a * (1 + 0.012 * np.asarray(n)[..., None])
+    a = np.asarray(im, np.float32); r = np.random.default_rng(5); a = a * (1 + 0.012 * clouds(w, h, 2.5 * k, 0.7 * k)[..., None])
     sc = Image.new("L", (w, h)); d = ImageDraw.Draw(sc)                                 # scuffs of rubber soles
     for _ in range(420): x, y, L, t = r.uniform(0, w), r.uniform(0, h), r.uniform(0.04, 0.35) * k, r.uniform(0, 6.28); d.line([(x, y), (x + L * math.cos(t), y + L * math.sin(t))], fill=int(r.uniform(10, 60)), width=int(r.integers(1, 4)))
     a = a * (1 - np.asarray(sc.filter(ImageFilter.GaussianBlur(1.0)), np.float32)[..., None] / 255 * 0.55)
@@ -191,21 +201,20 @@ def hunters_floor(k=142):
 
 
 def banner(name, w, h, kind):
-    """Champions banner without people: rays, confetti and the one word that can be read on the real ones."""
-    im = Image.new("RGB", (w, h)); a = np.zeros((h, w, 3), np.float32); y, x = np.mgrid[0:h, 0:w].astype(np.float32); r = np.random.default_rng(len(name)); d2 = np.hypot((x - w / 2) / w, (y - h * 0.62) / h)
-    ang = np.arctan2(y - h * 0.62, x - w / 2); ray = 0.5 + 0.5 * np.sin(ang * 26); glow = np.clip(1 - d2 * 1.5, 0, 1)
-    lo, hi, tip = {"green": ((8, 62, 38), (190, 226, 196), (74, 196, 58)), "blue": ((20, 34, 128), (176, 206, 238), (240, 246, 255)), "dark": ((26, 28, 86), (96, 132, 196), (214, 222, 250))}[kind]
-    for i in range(3): a[..., i] = lo[i] + (hi[i] - lo[i]) * np.clip(glow * (0.55 + 0.30 * ray), 0, 1)
+    """Champions banner without people: soft light on the team colour and the one word that can be read on the real ones."""
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32); u, v = x / w - 0.5, y / h
+    lo, hi, floor = {"green": ((10, 58, 38), (214, 232, 220), (24, 30, 44)), "blue": ((22, 38, 140), (206, 224, 240), (52, 158, 138)), "dark": ((24, 32, 118), (150, 184, 226), (70, 96, 160))}[kind]
+    glow = np.clip(1.15 - 2.3 * np.abs(u) - 0.55 * np.abs(v - 0.42) + 0.05 * clouds(w, h, h / 3, h / 8), 0, 1)[..., None]; a = np.array(lo, np.float32) * (1 - glow) + np.array(hi, np.float32) * glow
+    k = np.clip((v - 0.74 + 0.16 * (1 - 4 * u * u) - 0.10) * 14, 0, 1)[..., None] * (0.85 if kind != "green" else 1.0); a = a * (1 - k) + np.array(floor, np.float32) * k
     im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
-    for _ in range(260):
-        u, v, q = r.uniform(0, w), r.uniform(0, h), r.uniform(0.003, 0.010) * w; c = [(236, 200, 72), (250, 250, 250), (60, 170, 80), (210, 60, 60)][int(r.integers(4))]; t = r.uniform(0, 3.14); d.polygon([(u + q * math.cos(t + k), v + q * 0.5 * math.sin(t + k)) for k in (0.3, 2.8, 3.4, 5.9)], fill=c)
-    cup = [(.0, .30), (.16, .30), (.15, .52), (.10, .64), (.035, .70), (.03, .82), (.10, .86), (.10, .92), (0, .92)]                 # trophy
-    d.polygon([(w / 2 + u * h * 0.9, h * (v * 0.62 + 0.36)) for u, v in cup] + [(w / 2 - u * h * 0.9, h * (v * 0.62 + 0.36)) for u, v in cup[::-1]], fill=(214, 168, 60))
-    f = _font(h * 0.27); t = Image.new("L", (int(w * 1.2), int(h * 0.40))); ImageDraw.Draw(t).text((t.width / 2, t.height / 2), "CHAMPIONS", 255, f, anchor="mm", stroke_width=0); t = t.resize((int(w * 0.80 * t.width / max(1, t.getbbox()[2] - t.getbbox()[0])), int(h * 0.40)), Image.LANCZOS)
-    at = (int(w / 2 - t.width / 2), int(h * (0.04 if kind == "green" else 0.60))); im.paste((18, 40, 30) if kind == "green" else (24, 28, 70), (at[0] + int(w * 0.007), at[1] + int(h * 0.02)), t); im.paste(tip, at, t)
-    d = ImageDraw.Draw(im)
-    if kind != "green": d.rectangle([0, 0, w * 0.05, h], fill=lo); d.rectangle([w * 0.95, 0, w, h], fill=lo); d.rectangle([0, 0, w, h * 0.035], fill=lo)
-    else: d.rectangle([0, h * 0.86, w, h], fill=(20, 26, 40))
+    if kind != "green":                                                                    # the cloth it is mounted on shows at the top and the sides
+        c = (22, 34, 118) if kind == "blue" else (18, 26, 92)
+        for q in ((0, 0, 0.035, 1), (0.93, 0, 1, 1), (0, 0, 1, 0.035)): d.rectangle([q[0] * w, q[1] * h, q[2] * w, q[3] * h], fill=c)
+        for i in range(9): e = h * (0.08 + 0.1 * i); d.line([(w * 0.93, e + h * 0.10), (w, e)], fill=(40, 54, 150), width=max(2, h // 90))
+    f = _font(h * 0.4); t = Image.new("L", (int(w * 1.6), int(h * 0.5))); ImageDraw.Draw(t).text((t.width / 2, t.height / 2), "CHAMPIONS", 255, f, anchor="mm"); t = t.crop(t.getbbox()); tw, th = (0.84, 0.37) if kind == "green" else (0.62, 0.15); t = t.resize((int(w * tw), int(h * th)), Image.LANCZOS)
+    at = (int(w * (0.5 - tw / 2)), int(h * (0.045 if kind == "green" else 0.77)))
+    for i in range(int(h * 0.030), 0, -2): im.paste((10, 48, 26) if kind == "green" else (26, 30, 84), (at[0] - i // 2, at[1] + i), t)
+    g = np.linspace(0, 1, t.height)[:, None, None]; top, bot = ((206, 246, 96), (52, 196, 70)) if kind == "green" else ((255, 255, 255), (196, 208, 246)); im.paste(Image.fromarray(np.repeat(np.array(top) * (1 - g) + np.array(bot) * g, t.width, 1).astype(np.uint8)), at, t)
     return look.define(name, "image", image=jpg(name, im.filter(ImageFilter.GaussianBlur(0.6))), roughness=0.45)
 
 
@@ -231,11 +240,14 @@ def small_pictures():
         while x < e: q = int(r.uniform(6, 22)); d.rectangle([x, y, min(x + q, e), y + 5], fill=(92, 102, 138)); x += q + 4
         y += 13
     look.define("notice", "image", image=picture("sp_notice", im), roughness=0.5)
-    k = 220; im = Image.new("RGB", (int(3.6 * k), int(2.3 * k)), (214, 222, 236)); m = Image.new("RGB", (int(5.8 * k), int(4.9 * k)), (214, 222, 236)); mark(m, (m.width / 2, 3.45 * k), k); q = 0.52; m = m.resize((int(m.width * q), int(m.height * q)), Image.LANCZOS)
-    im.paste(m.crop((int(m.width * .5 - 1.6 * k), 0, int(m.width * .5 + 1.6 * k), m.height)), (int(0.12 * k), int(0.10 * k)))
-    for i, t in enumerate(("a", "b")):
-        g = seal(int(0.40 * k)); g = Image.blend(g.convert("RGB"), Image.new("RGB", g.size, (214, 206, 186) if i == 0 else (196, 196, 206)), 0.35 if i else 0.55); z = Image.new("L", g.size); ImageDraw.Draw(z).ellipse([0, 0, *g.size], fill=255); im.paste(g, (int((1.26 + 0.52 * i) * k), int(0.10 * k)), z)
-    d = ImageDraw.Draw(im); d.rectangle([0, 0, im.width - 1, im.height - 1], outline=(34, 38, 60), width=5); look.define("hunters_sign", "image", image=jpg("sp_sign", im), roughness=0.4)
+    k = 260; im = Image.new("RGB", (int(3.6 * k), int(2.3 * k)), (216, 224, 238)); mark(im, (1.80 * k, 1.80 * k), k * 0.5, 1, False); d = ImageDraw.Draw(im); x = 0.51
+    for c in "HUNTERS":
+        for g in glyph(c, 0.27, 0.20): d.polygon([((x + u * 0.335) * k, (1.925 + v * 0.27) * k) for u, v in g], fill=(24, 24, 30))
+        x += 0.373
+    d.rectangle([0.47 * k, 1.84 * k, 0.84 * k, 1.90 * k], fill=(24, 24, 30))
+    for i in (0, 1):
+        g = seal(int(0.50 * k)); z = Image.new("L", g.size); ImageDraw.Draw(z).ellipse([0, 0, *g.size], fill=255); im.paste(Image.blend(g.convert("RGB"), Image.new("RGB", g.size, ((214, 200, 170), (190, 186, 200))[i]), 0.42), (int((1.18 + 0.62 * i) * k), int(0.08 * k)), z)
+    d.rectangle([0, 0, im.width - 1, im.height - 1], outline=(38, 44, 66), width=5); look.define("hunters_sign", "image", image=jpg("sp_sign", im), roughness=0.4)
 
 
 # ------------------------------------------------------------------ the HUNTERS gym
@@ -294,27 +306,27 @@ def gym_shell(K):
         F = Face(K, (s * HL, 0, 0), "x" if s > 0 else "X"); u = lambda y: -y if s > 0 else y; span = lambda a, b: tuple(sorted((u(a), u(b))))
         bays = [(a + 0.33, b - 0.33) for a, b in zip(PIERS_B, PIERS_B[1:])]; H = []
         low = bays[:3]; high = [bays[0], bays[2]] if s > 0 else bays[:3]
-        for a, b in low: H.append((*span(a, b), 1.87, 2.84))
+        for a, b in low: H.append((*span(a, b), 1.90, 2.90))
         for a, b in high: H.append((*span(a, b), 3.41, 5.40))
         H.append((*span(bays[3][0], 6.55), 4.27, 5.40)); H.append((*span(bays[4][0] + 0.2, bays[4][1]), 4.27, 5.40)); door = (*span(6.93, 7.78), 0.0, 2.25); L = span(-BALC, 16.3)
         lo, hi = span(-BALC, 8.9)
-        opened(K, F, "gym_wall", lo, hi, 0.0, 2.84, H + [door], 0.11); opened(K, F, "gym_wall", *L, 3.41, 6.60, H, 0.11); F.quad("gym_wall", *L, 7.15, TOP); F.quad("gym_wall", lo, hi, 2.84, 3.41)
+        opened(K, F, "gym_wall", lo, hi, 0.0, 2.90, H + [door], 0.11); opened(K, F, "gym_wall", *L, 3.41, 6.60, H, 0.11); F.quad("gym_wall", *L, 7.15, TOP); F.quad("gym_wall", lo, hi, 2.90, 3.41)
         F.box("gym_frame", *L, 6.62, 7.15, 0, 0.09); F.box("gym_line", *L, 6.585, 6.62, 0, 0.03)
         F.quad("gym_hall", door[0], door[1], 0, 2.25, -0.11); F.box("gym_door", *((door[1] - 0.42, door[1]) if s > 0 else (door[0], door[0] + 0.42)), 0, 2.2, -0.105, -0.07)
         K.group = "gym_d"
-        for a, b in low: panes(K, F, *span(a, b), 1.87, 2.84, 4)
+        for a, b in low: panes(K, F, *span(a, b), 1.90, 2.90, 4)
         for a, b in high: panes(K, F, *span(a, b), 3.41, 5.40, 4)
         panes(K, F, *span(bays[3][0], 6.55), 4.27, 5.40, 4); panes(K, F, *span(bays[4][0] + 0.2, bays[4][1]), 4.27, 5.40, 4)
         K.group = "gym"
-        cuts = sorted([u(p) for p in PIERS_B[:4]]); ends = [lo] + [q for c in cuts for q in (c - 0.28, c + 0.28)] + [hi]
-        for a, b in zip(ends[::2], ends[1::2]): F.box("gym_frame", a, b, 2.86, 3.39, 0, 0.13, "xXzZ"[0:0])
-        for c in cuts: F.box("gym_frame", c - 0.28, c + 0.28, 0, 6.6, 0, 0.27, "yY")
+        cuts = sorted([u(p) for p in PIERS_B[:4]]); ends = [lo] + [q for c in cuts for q in (c - 0.24, c + 0.24)] + [hi]
+        for a, b in zip(ends[::2], ends[1::2]): F.box("gym_frame", a, b, 2.92, 3.39, 0, 0.12)
+        for c in cuts: F.box("gym_frame", c - 0.24, c + 0.24, 0, 6.6, 0, 0.27, "yY")
         # wall pads, wrapped round the piers
-        e0, e1 = span(-BALC + 0.3, 6.87); stops = [e0] + [q for c in cuts for q in (c - 0.36, c + 0.36)] + [e1]
+        e0, e1 = span(-BALC + 0.3, 6.87); stops = [e0] + [q for c in cuts for q in (c - 0.31, c + 0.31)] + [e1]
         for i, (a, b) in enumerate(zip(stops, stops[1:])):
             pier = i % 2 == 1; m = 1 if pier else max(1, round((b - a) / 1.75))
-            for j in range(m): p, q = a + (b - a) * j / m, a + (b - a) * (j + 1) / m; F.box("gym_pad", p + 0.008, q - 0.008, 0.05, 1.87, 0.0 if not pier else 0.0, 0.34 if pier else 0.07, "y")
-        if s > 0: F.box("gym_frame", *span(-4.76, -1.18), 3.40, 5.74, 0.0, 0.05, "Z"); F.quad("hunters_sign", *span(-4.74, -1.2), 3.42, 5.72, 0.055, UV)
+            for j in range(m): p, q = a + (b - a) * j / m, a + (b - a) * (j + 1) / m; F.box("gym_pad", p + 0.008, q - 0.008, 0.05, 1.92, 0.0, 0.33 if pier else 0.07, "y")
+        if s > 0: F.box("gym_frame", *span(-4.88, -1.24), 3.45, 5.79, 0.0, 0.05, "Z"); F.quad("hunters_sign", *span(-4.86, -1.26), 3.47, 5.77, 0.055, UV)
     # wall behind the seats
     F = Face(K, (0, 0, -SEATS), "Z"); F.quad("gym_dado", -HL, HL, 2.80, 3.37); F.quad("gym_wall", -HL, HL, 3.37, 6.60); F.quad("gym_wall", -HL, HL, 7.15, TOP); F.box("gym_frame", -HL, HL, 6.62, 7.15, 0, 0.09); F.box("gym_line", -HL, HL, 6.585, 6.62, 0, 0.03); F.box("gym_line", -HL, HL, 3.36, 3.38, 0, 0.012)
     for c in (-2.3, 2.3): F.box("gym_frame", c - 0.31, c + 0.31, 2.8, 6.6, 0, 0.24, "yY")
@@ -545,7 +557,7 @@ def monobloc(K, m, x, y, z, t):
 def gym_things(K):
     F = Face(K, (0, 0, -SEATS), "Z"); K.group = "gym"
     F.box("gym_black", -0.90, 0.90, 5.5, 6.68, 0.05, 0.14, "zZ"); F.quad("scoreboard", -0.90, 0.90, 5.5, 6.68, 0.14, UV)
-    F.quad("banner_blue", -8.5, -2.72, 2.86, 5.76, 0.05, UV); F.quad("banner_green", 3.06, 9.1, 2.88, 5.72, 0.05, UV)
+    F.quad("banner_blue", -8.48, -2.62, 2.84, 5.78, 0.05, UV); F.quad("banner_green", 2.98, 8.97, 2.84, 5.74, 0.05, UV)
     Face(K, (0, 0, BALC - 0.30), "z").quad("banner_dark", -2.5, 3.72, 4.96, 7.74, 0.0, UV)
     for s in (-1, 1): Face(K, (0, 0, -8.84), "Z").quad("notice", *sorted((s * 10.30, s * 11.10)), 1.12, 4.36, 0.0, UV)
     K.group = "gym_d"
@@ -582,13 +594,13 @@ for _n, _f, _c, _o in (
 
 def court_floor(k=108):
     """Painted concrete: grey field, green keys and border, white lines, a yellow volleyball court, joints, cracks and wear."""
-    w, h = int(37.3 * k), int(22.6 * k); r = np.random.default_rng(11); big = lambda n, a: np.asarray(Image.fromarray(r.normal(0, a, (max(2, h // n), max(2, w // n))).astype(np.float32)).resize((w, h), Image.BICUBIC))
+    w, h = int(37.3 * k), int(22.6 * k); r = np.random.default_rng(11)
     im = Image.new("RGB", (w, h), (176, 180, 184)); c = Court(im, k); green, white = (74, 140, 92), (232, 234, 232)
     for q in ((-19, -12, 19, -8.35), (-19, 8.35, 19, 12), (-19, -12, -16.2, 12), (16.2, -12, 19, 12)): c.rect(*q, green)
     c.marks(white, green, 0.055, True, False); y = (214, 176, 50)
     c.line([(-9, -4.5), (9, -4.5), (9, 4.5), (-9, 4.5), (-9, -4.5)], 0.05, y)
     for x in (-3, 3): c.line([(x, -4.5), (x, 4.5)], 0.05, y)
-    m = Image.new("RGB", (int(5.8 * k), int(4.9 * k)), (176, 180, 184)); mark(im, c.p(0, 0.6), int(k * 1.0), 1, False)
+    mark(im, c.p(0, 0.9), int(k * 1.3), 1, False)
     d = ImageDraw.Draw(im)
     for i in range(-5, 5): a, b = c.p(-18.65, 0.9 + 2.65 * i), c.p(18.65, 0.9 + 2.65 * i); d.line([a, b], fill=(98, 100, 98), width=2)
     for i in range(-3, 4): a, b = c.p(5.3 * i, -11.3), c.p(5.3 * i, 11.3); d.line([a, b], fill=(130, 132, 130), width=1)
@@ -599,7 +611,7 @@ def court_floor(k=108):
     a = np.asarray(im, np.float32); wear = Image.new("L", (w, h)); d = ImageDraw.Draw(wear)
     for _ in range(900): x, z, L, t = r.uniform(0, w), r.uniform(0, h), r.uniform(0.05, 0.9) * k, r.normal(0, 0.5) + r.integers(0, 2) * 1.57; d.line([(x, z), (x + L * math.cos(t), z + L * math.sin(t))], fill=int(r.uniform(8, 46)), width=int(r.integers(1, 5)))
     wear = np.asarray(wear.filter(ImageFilter.GaussianBlur(1.2)), np.float32)[..., None] / 255
-    tone = (1 + 0.030 * big(90, 1.0) + 0.030 * big(24, 1.0) + 0.012 * r.normal(0, 1, (h, w)).astype(np.float32))[..., None]; a = a * tone * (1 - 0.6 * wear); g = np.clip(big(140, 1.0) - 0.9, 0, 1)[..., None]; a = a * (1 - 0.18 * g) + np.array([120, 104, 84]) * 0.18 * g
+    tone = (1 + 0.026 * clouds(w, h, 2.4 * k, 0.8 * k, seed=3) + 0.012 * clouds(w, h, 0.25 * k, 0.09 * k, seed=4) + 0.012 * r.normal(0, 1, (h, w)).astype(np.float32))[..., None]; a = a * tone * (1 - 0.6 * wear); g = np.clip(clouds(w, h, 1.6 * k, 0.6 * k, seed=5) - 1.2, 0, 1)[..., None]; a = a * (1 - 0.16 * g) + np.array([120, 104, 84]) * 0.16 * g
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 

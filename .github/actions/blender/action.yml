@@ -11,5 +11,5 @@ runs:
     - shell: bash
       run: |
         sudo apt-get update -qq
-        sudo apt-get install -y -qq libxrender1 libxi6 libxfixes3 libxxf86vm1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 fonts-dejavu-core
+        sudo apt-get install -y -qq libxrender1 libxi6 libxfixes3 libxxf86vm1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 fonts-dejavu-core fonts-dejavu-mono fonts-freefont-ttf fonts-inter fonts-crosextra-carlito fonts-liberation
         pip install -q -r blender/requirements.txt

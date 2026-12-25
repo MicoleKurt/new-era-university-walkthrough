@@ -296,8 +296,8 @@ def wood(G, mat, pos, par, r, col=(1, 1, 1), flare=0.35, tile=1.0, rng=None, thi
     for run in chains(pos, par, r):
         P, R = pos[run], r[run].copy()
         if run[0] != 0 and len(run) > 1: R[0] = min(R[0], R[1] * 1.25)
-        if LIGHT and R.max() < 0.030: continue
-        keep = [0]; gap = lambda i: max(5 * R[i], 0.7) if LIGHT else max(1.4 * R[i], 0.10)
+        if LIGHT and R.max() < max(0.034, 0.16 * r[0]): continue
+        keep = [0]; gap = lambda i: max(5.5 * R[i], 0.8) if LIGHT else max(1.4 * R[i], 0.10)
         for i in range(1, len(run)):
             if np.linalg.norm(P[i] - P[keep[-1]]) > gap(i) or i == len(run) - 1: keep.append(i)
         P, R = P[keep], R[keep]
@@ -672,10 +672,10 @@ def banana(rng, stems=3, H=2.3, L=1.9):
 def bamboo(rng, culms=26, H=7.0, spread=0.55):
     """Clump of arching canes with drooping sprays of narrow leaves."""
     G = Geo(); T, A = [], []
-    for k in range(culms):
-        a = rng.random() * TAU; q = spread * math.sqrt(rng.random()); h = H * rng.uniform(0.55, 1.05); lean = rng.uniform(0.15, 0.55); z = np.linspace(0, 1, 16); x = q + lean * h * 0.55 * z**2.4; P = np.stack([x * np.cos(a), x * np.sin(a), h * (z - 0.16 * lean * z**4)], 1); R = 0.028 * (1 - 0.82 * z) * rng.uniform(0.7, 1.1); G.tube("stalk", P, R * (1 + 0.10 * (np.arange(16) % 2)), 7, lin("#8a9a45") * rng.uniform(0.75, 1.15))
+    for k in range(culms if not LIGHT else 15):
+        a = rng.random() * TAU; q = spread * math.sqrt(rng.random()); h = H * rng.uniform(0.55, 1.05); lean = rng.uniform(0.15, 0.55); z = np.linspace(0, 1, 16 if not LIGHT else 6); x = q + lean * h * 0.55 * z**2.4; P = np.stack([x * np.cos(a), x * np.sin(a), h * (z - 0.16 * lean * z**4)], 1); R = 0.028 * (1 - 0.82 * z) * rng.uniform(0.7, 1.1); G.tube("stalk", P, R * (1 + 0.10 * (np.arange(len(z)) % 2)), 7, lin("#8a9a45") * rng.uniform(0.75, 1.15))
         m = int(38 * h / H); s = rng.uniform(0.28, 1.0, m); c = np.stack([np.interp(s, z, P[:, i]) for i in range(3)], 1); b = rng.random(m) * TAU; o = np.stack([np.cos(b), np.sin(b), rng.uniform(-0.1, 0.6, m)], 1); e = c + o * rng.uniform(0.25, 0.85, (m, 1)) * (1.15 - s[:, None] * 0.6) - UP * 0.12
-        for u, v in zip(c, e): G.tube("stalk", np.array([u, (u + v) / 2 + UP * 0.05, v]), [0.005, 0.004, 0.002], 3, lin("#8a9a45"))
+        for u, v in zip(c, e) if not LIGHT else (): G.tube("stalk", np.array([u, (u + v) / 2 + UP * 0.05, v]), [0.005, 0.004, 0.002], 3, lin("#8a9a45"))
         T += [c + (e - c) * t for t in (0.55, 0.8, 1.0)]; A += [o] * 3
     T, A = np.concatenate(T), np.concatenate(A); c = rng.integers(5, 10, len(T)); p, a, nn, age, i = rosettes(rng, T, unit(A - UP * 0.5), c, (0.2, 1.2), 0.10); m = len(p); L = rng.uniform(0.12, 0.21, m); G.leaves("leaf_matt", p, a, unit(nn + UP), L, L * 0.14, CELL["grass"][0], jitter(rng, blend("#58812e", "#9fb04a", rng.random(m) ** 2), m, 0.14, 0.06), "rhomb", 0.4, 0.2, rng.uniform(0.4, 1.4, m)); return G
 
@@ -842,7 +842,7 @@ def light_crown(rng, wood_, at, r0, flat, H, cells, card, most, mat="LEAF_trees"
     deep = np.zeros(n)
     for c, r in zip(C, s): deep = np.maximum(deep, 1 - np.linalg.norm((P - c) / fl, axis=1) / r)
     low = np.clip((P[:, 2] - C[:, 2].min() + 0.5) / max(np.ptp(C[:, 2]) + 0.5, 0.5), 0, 1); tone = (1 - shade * np.clip(deep * 1.5, 0, 1)) * (0.66 + 0.34 * low) * np.clip(rng.normal(1, 0.07, n), 0.8, 1.15)
-    rect = np.array([cells[w][int(rng.integers(len(cells[w])))] for w in which]); z = card * rng.uniform(0.88, 1.14, n); G.cards(mat, P - F * card * 0.10, F, up, z, z, rect, np.clip(tone, 0, 1)[:, None] * np.ones(3), 0.20, 2, mid, 0.75); return G
+    rect = np.array([cells[w][int(rng.integers(len(cells[w])))] for w in which]); z = card * rng.uniform(0.88, 1.14, n); G.cards(mat, P - F * card * 0.30, F, up, z, z, rect, np.clip(tone, 0, 1)[:, None] * np.ones(3), 0.20, 2, mid, 0.75); return G
 
 
 def light_skin(rng, kind, size, skin, bunch, tone=1.0, lift=0.0, stems=0, cards=80, w=0.20, div=4, most_low=0.02):

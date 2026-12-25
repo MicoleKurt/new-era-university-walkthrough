@@ -47,7 +47,7 @@ KINDS = {
     "mantaly": (trees.mantaly, [dict(R=2.1), dict(H=4.0, R=1.8, tiers=5), dict(H=5.6, R=2.3, tiers=7)], "mantaly_branch"),
     "small_tree": (trees.small_tree, [dict(), dict(H=3.8, R=1.3), dict(H=5.4, R=2.1, trunk=0.085)], "small_bough"),
     "airy_tree": (trees.airy_tree, [dict(), dict(H=6.0, R=2.7, trunk=0.08)], "airy_bough"),
-    "mast_tree": (trees.mast_tree, [dict(), dict(H=6.0, R=0.56), dict(H=8.0, R=0.70)], None),
+    "mast_tree": (trees.mast_tree, [dict(H=4.6, R=0.62, trunk=0.045), dict(H=5.2, R=0.60, trunk=0.05), dict(H=4.1, R=0.58, trunk=0.04)], None),
     "mast_young": (trees.mast_tree, [dict(H=3.0, R=0.48, trunk=0.03, density=95), dict(H=3.3, R=0.44, trunk=0.03, density=95)], None),
     "banana": (trees.banana, [dict(), dict(stems=2, H=1.8, L=1.7)], None),
     "bamboo": (trees.bamboo, [dict()], None),
@@ -106,7 +106,7 @@ def leaf_material(name, rough=0.42, spec=0.5, through=0.42):
     if nt is None: return m
     from look import N
     n = N(nt); tint = nt.nodes.new("ShaderNodeAttribute"); tint.attribute_name = "tint"; uv = nt.nodes.new("ShaderNodeUVMap")
-    t = n.image(trees.atlas(), uv.outputs[0], box=False); d = n.scale(t, 2.0); mul = nt.nodes.new("ShaderNodeVectorMath"); mul.operation = "MULTIPLY"; n.put(mul.inputs[0], d); n.put(mul.inputs[1], tint.outputs[0]); col = mul.outputs[0]
+    t = n.image(trees.atlas(), uv.outputs[0], box=False); d = n.scale(t, 2.0); mul = nt.nodes.new("ShaderNodeVectorMath"); mul.operation = "MULTIPLY"; n.put(mul.inputs[0], d); n.put(mul.inputs[1], tint.outputs[0]); info = nt.nodes.new("ShaderNodeObjectInfo"); col = n.mix(1.0, mul.outputs[0], n.mix(info.outputs["Random"], (0.86, 0.89, 0.90, 1), (1.14, 1.10, 0.98, 1)), "MULTIPLY")      # no two boughs quite alike
     geo = nt.nodes.new("ShaderNodeNewGeometry"); back = geo.outputs["Backfacing"]
     face = n.mix(back, col, n.mix(0.55, col, n.mix(1.0, col, (1.9, 1.75, 2.3, 1), "MULTIPLY")))
     n.put(b.inputs["Base Color"], face); n.put(b.inputs["Roughness"], n.ramp(back, 0, 1, rough, 0.75, False)); b.inputs["Specular IOR Level"].default_value = spec
@@ -404,7 +404,7 @@ def web(kind):
 # ------------------------------------------------------------------ placement
 # crown width and height of each kind as modelled; a listed tree takes the size class nearest to its measured crown
 SIZE = {"mango": (10.6, 9.2), "mango_big": (15.8, 12.2), "mango_young": (6.3, 6.5), "narra": (10.8, 10.8), "narra_young": (8.0, 6.9), "mahogany": (8.6, 10.5), "mahogany_young": (6.0, 7.6), "rain_tree": (18.8, 12.0), "talisay": (7.3, 7.6),
-        "small_tree": (3.4, 4.9), "airy_tree": (6.4, 8.0), "mast_young": (0.95, 3.2), "palm_royal": (5.6, 9.7), "palm_foxtail": (3.7, 6.6), "palm_coconut": (7.7, 10.3), "palm_triangle": (4.2, 3.1), "palm_fan": (2.8, 3.0), "palm_clump": (3.4, 3.0), "bamboo": (3.4, 7.0), "banana": (3.0, 3.5)}
+        "small_tree": (3.4, 4.9), "airy_tree": (6.4, 8.0), "mast_young": (0.95, 3.2), "mast_tree": (1.25, 4.6), "palm_royal": (5.6, 9.7), "palm_foxtail": (3.7, 6.6), "palm_coconut": (7.7, 10.3), "palm_triangle": (4.2, 3.1), "palm_fan": (2.8, 3.0), "palm_clump": (3.4, 3.0), "bamboo": (3.4, 7.0), "banana": (3.0, 3.5)}
 ORDER = {"mango": ("mango_young", "mango", "mango_big"), "narra": ("narra_young", "narra"), "mahogany": ("mahogany_young", "mahogany")}
 SOFT = ("lawns", "wild", "beds", "soil", "field")
 

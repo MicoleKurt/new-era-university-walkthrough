@@ -213,11 +213,9 @@ class Kit:
             if not isinstance(g, Polygon) or g.is_empty:
                 continue
             g = Polygon(g.exterior, g.interiors)
-            for ring in [g.exterior] + list(g.interiors):
+            for outer, ring in [(True, g.exterior)] + [(False, r) for r in g.interiors]:
                 pts = list(ring.coords)
                 sign = 1 if ring.is_ccw else -1
-                if ring is not g.exterior:
-                    pass
                 t = self.tile.get(mat, 2.0)
                 run = 0
                 for (ax, az), (bx, bz) in zip(pts, pts[1:]):
@@ -225,7 +223,7 @@ class Kit:
                     if L < 1e-6:
                         continue
                     n = ((bz - az) * sign, 0, -(bx - ax) * sign)
-                    if ring is not g.exterior:
+                    if not outer:
                         n = (-n[0], 0, -n[2])
                     self.poly(mat, [(ax, y0, az), (bx, y0, bz), (bx, y1, bz), (ax, y1, az)], n, [(run / t, y0 / t), ((run + L) / t, y0 / t), ((run + L) / t, y1 / t), (run / t, y1 / t)])
                     run += L

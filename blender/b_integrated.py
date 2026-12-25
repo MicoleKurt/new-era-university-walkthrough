@@ -21,9 +21,9 @@ BASE = ground(-166.0, -48.0)
 
 
 def level(x, z):
-    """Finished height with kerbs; lawns lie 14 cm above the road when the ground module is not there to ask."""
+    """Finished height with kerbs, or plain road level when the ground module is not there to ask."""
     try: from b_ground import level as f; return f(x, z)
-    except Exception: return ground(x, z) + 0.14
+    except Exception: return ground(x, z)
 
 
 for _n, _f, _c, _o in (
@@ -46,10 +46,10 @@ for _n, _f, _c, _o in (
     look.define(_n, _f, _c, **_o)
 
 # one bay, measured from the axis of its left pier
-STOREY, FIRST = 3.42, 3.55              # floor to floor; underside of the lowest ledge
+STOREY, FIRST = 3.42, 3.46              # floor to floor; underside of the lowest ledge
 PIER, GAP, FIN = 0.45, 0.265, 0.15      # width of pier, of the bare wall beside it and of the pale upright that frames the bay
 OUT_PIER, OUT_FIN, OUT_LEDGE, OUT_BEAM = 0.50, 0.11, 0.42, 1.80
-PLINTH = 0.42
+PLINTH = 0.32
 GLASS = -0.13                           # window plane behind the wall face
 EDGE = PIER / 2 + GAP                   # pier axis to the outer edge of the frame
 
@@ -613,7 +613,7 @@ def west_block(K):
 
 # ------------------------------------------------------------------ covered walks
 def boards(K):
-    """Notice boards between the posts of the covered walk, facing the lane."""
+    """Notice boards between the posts of the covered walk, facing the lane and the walk."""
     for i, z in enumerate((-46.0, -33.8, 5.6)):
         for f, o, u in (("x", (-101.95, BASE, z - 1.0), 1.0), ("X", (-101.95, BASE, z + 1.0), 1.0)): board(Wall(K, o, f), u, 0.95, 1.9, 1.15, f"is_papers_{i}")
         for a in (-0.98, 0.98): K.box("is_boardframe", -101.98, -101.92, BASE, BASE + 2.2, z + a - 0.03, z + a + 0.03, "yY")
@@ -623,7 +623,7 @@ def boards(K):
 def walks(K):
     """Gabled walk beside the school (tiktok_tour_b.jpg, aerial.jpg), the higher hipped link to the Main Building that crosses it and the
     low grey canopy over the lane at the east door of Building B."""
-    x0, x1, z0, z1 = -102.4, -98.1, -50.5, 11.7; xc = (x0 + x1) / 2; y = lambda v: BASE + v; e, t = 2.38, 3.12
+    x0, x1, z0, z1 = -102.4, -98.1, -50.5, 11.7; xc = (x0 + x1) / 2; y = lambda v: BASE + v; e, t = 2.46, 3.16; fl = level(xc, 0.0) - BASE
     for a, b in ((z0, -26.2), (-18.4, z1)):                              # the walk stops under the link's own roof
         slope(K, "is_walkroof", [(x1, y(e), b), (x1, y(e), a), (xc, y(t), a), (xc, y(t), b)]); slope(K, "is_walkroof", [(x0, y(e), a), (x0, y(e), b), (xc, y(t), b), (xc, y(t), a)])
         for s, x in ((1, x1), (-1, x0)): K.poly("is_purlin", [(x, y(e - 0.03), a), (x, y(e - 0.03), b), (xc, y(t - 0.03), b), (xc, y(t - 0.03), a)], (0, -1, 0)); K.box("is_purlin", *sorted((x - s * 0.05, x)), y(e - 0.26), y(e - 0.02), a, b)
@@ -633,7 +633,7 @@ def walks(K):
         n = round((b - a) / 3.05)
         for i in range(n + 1):
             z = a + 0.25 + (b - a - 0.5) * i / n
-            for x in (x0 + 0.42, x1 - 0.42): K.cyl("is_post", (x, z), 0.055, y(-0.02), y(e + 0.12), 10, caps=False); K.cyl("is_cement", (x, z), 0.15, y(-0.02), y(0.10), 10, 0.13); col(K, x - 0.1, x + 0.1, y(0), y(2.2), z - 0.1, z + 0.1)
+            for x in (x0 + 0.42, x1 - 0.42): K.cyl("is_post", (x, z), 0.055, y(fl), y(e + 0.12), 10, caps=False); K.cyl("is_cement", (x, z), 0.15, y(fl - 0.02), y(fl + 0.10), 10, 0.13); col(K, x - 0.1, x + 0.1, y(0), y(2.2), z - 0.1, z + 0.1)
             with fine(K):
                 K.box("is_purlin", x0 + 0.05, x1 - 0.05, y(e - 0.05), y(e + 0.03), z - 0.04, z + 0.04)
                 for s in (-1, 1): K.tube("is_purlin", (xc + s * 1.75, y(e + 0.02), z), (xc, y(t - 0.08), z), 0.025, 4)
@@ -644,7 +644,7 @@ def walks(K):
             for i in range(int((b - a) // 9)):
                 z = a + 4.5 + 9 * i; K.box("is_purlin", xc - 0.05, xc + 0.05, y(e - 0.10), y(e - 0.05), z - 0.6, z + 0.6); K.box("lamp_off", xc - 0.02, xc + 0.02, y(e - 0.14), y(e - 0.10), z - 0.58, z + 0.58)
     with fine(K):                                                        # benches between the western posts near the south end
-        for z in (8.4, 5.3, 2.2, -4.0, -10.1): K.box("is_bench", x0 + 0.25, x0 + 0.62, y(0.42), y(0.47), z - 1.25, z + 1.25); [K.box("is_purlin", x0 + 0.40, x0 + 0.46, y(0), y(0.42), z + s - 0.03, z + s + 0.03) for s in (-1.0, 1.0)]
+        for z in (8.4, 5.3, 2.2, -4.0, -10.1): K.box("is_bench", x0 + 0.55, x0 + 0.92, y(fl + 0.42), y(fl + 0.47), z - 1.25, z + 1.25); [K.box("is_purlin", x0 + 0.70, x0 + 0.76, y(fl), y(fl + 0.42), z + s - 0.03, z + s + 0.03, "yY") for s in (-1.0, 1.0)]
     # link to the Main Building
     a, b, c, d = -104.6, -92.0, -25.5, -19.0; e = 3.65; h = (d - c) / 2; r = 1.15
     q = [(a, y(e), c), (b, y(e), c), (b, y(e), d), (a, y(e), d)]; m0, m1 = (a + h, y(e + r), c + h), (b, y(e + r), c + h)
@@ -780,7 +780,7 @@ def stalls(K):
     with fine(K):
         for z, t in ((5.6, "is_cloth_blue"), (8.9, "is_cloth_red")): table(K, -113.45, z, t); [chair(K, -113.45 + p, z + q, r, "is_chair_white") for p, q, r in ((-0.35, -0.62, 0.0), (0.35, -0.62, 0.15), (-0.3, 0.64, math.pi), (0.4, 0.62, math.pi + 0.2))]
         K.box("is_cooler", -114.8, -114.2, y(0), y(0.55), 6.7, 7.7, "y"); K.box("is_tarp_white", -114.82, -114.18, y(0.55), y(0.62), 6.68, 7.72, "y")
-    fence(K, -156.0, -113.4, 12.1)
+    fence(K, [(-160.0, 11.4), (-114.5, 11.4), (-111.1, 9.7), (-111.1, 5.0)])
 
 
 def condenser_unit(K, x, z):
@@ -788,25 +788,28 @@ def condenser_unit(K, x, z):
     F = Wall(K, (x + 0.45, BASE + 3.4, z + 0.18), "z"); F.box("is_ac", 0, 0.8, 0, 0.56, 0.0, 0.3); F.quad("is_mesh", 0.08, 0.56, 0.06, 0.5, 0.304)
 
 
-def fence(K, x0, x1, z, h=1.62):
-    """Chain-link fence in a pipe frame on a low kerb."""
-    y = lambda v: BASE + v; K.box("is_cement", x0, x1, y(-0.1), y(0.16), z - 0.09, z + 0.09, "y"); n = round((x1 - x0) / 2.55)
-    for i in range(n + 1): x = x0 + 0.05 + (x1 - x0 - 0.1) * i / n; K.cyl("is_pipe_rail", (x, z), 0.03, y(0.1), y(h), 8)
-    for v in (0.24, h - 0.02): K.tube("is_pipe_rail", (x0, y(v), z), (x1, y(v), z), 0.022, 6)
-    with fine(K):
-        p, lo, hi = 0.105, 0.26, h - 0.04; H = hi - lo; w = 0.0022
-        for sg in (1, -1):
-            for i in range(int((x1 - x0 + H) / p)):
-                a = x0 + i * p - (H if sg > 0 else 0); b = a + H; t0, t1 = max(0.0, (x0 - a) / H), min(1.0, (x1 - a) / H)
-                if t1 <= t0 + 0.02: continue
-                P, Q = (a + H * t0, lo + H * t0 if sg > 0 else hi - H * t0), (a + H * t1, lo + H * t1 if sg > 0 else hi - H * t1)
-                for s in (1, -1): K.poly("is_wire", [(P[0] - w, y(P[1] + sg * w), z + s * 0.001), (Q[0] - w, y(Q[1] + sg * w), z + s * 0.001), (Q[0] + w, y(Q[1] - sg * w), z + s * 0.001), (P[0] + w, y(P[1] - sg * w), z + s * 0.001)], (0, 0, s))
-    col(K, x0, x1, y(0), y(1.6), z - 0.08, z + 0.08)
+def fence(K, pts, h=1.62):
+    """Chain-link fence in a pipe frame on a low kerb, along (x, z) points."""
+    for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+        L = math.dist((ax, az), (bx, bz)); c, s = (bx - ax) / L, (bz - az) / L; y = lambda v: BASE + v
+        with K.transform(lambda px, py, pz: (ax + px * c - pz * s, py, az + px * s + pz * c)):
+            K.box("is_cement", 0, L, y(-0.1), y(0.16), -0.09, 0.09, "y"); n = max(1, round(L / 2.55))
+            for i in range(n + (bx == pts[-1][0] and bz == pts[-1][1])): K.cyl("is_pipe_rail", (L * i / n, 0), 0.03, y(0.1), y(h), 8)
+            for v in (0.24, h - 0.02): K.tube("is_pipe_rail", (0, y(v), 0), (L, y(v), 0), 0.022, 6)
+            with fine(K):
+                p, lo, hi = 0.105, 0.26, h - 0.04; H = hi - lo; w = 0.0022
+                for sg in (1, -1):
+                    for i in range(int((L + H) / p)):
+                        a = i * p - H; t0, t1 = max(0.0, -a / H), min(1.0, (L - a) / H)
+                        if t1 <= t0 + 0.02: continue
+                        P, Q = ((a + H * t, lo + H * t if sg > 0 else hi - H * t) for t in (t0, t1))
+                        for o in (1, -1): K.poly("is_wire", [(P[0] - w, y(P[1] + sg * w), o * 0.001), (Q[0] - w, y(Q[1] + sg * w), o * 0.001), (Q[0] + w, y(Q[1] - sg * w), o * 0.001), (P[0] + w, y(P[1] - sg * w), o * 0.001)], (0, 0, o))
+            col(K, 0, L, y(0), y(1.6), -0.08, 0.08)
 
 
 def lawn_things(K):
     """Drain covers in the grass and wires across the lanes."""
-    y = level(-166.0, -48.0)
+    y = float(level(-166.0, -48.0))
     for x, z, a, b in ((-198.6, -57.0, 0.75, 0.32), (-204.2, -39.6, 0.6, 0.3), (-183.0, -57.4, 0.5, 0.4), (-170.4, -39.4, 0.7, 0.3), (-156.2, -56.9, 0.7, 0.32), (-143.0, -39.8, 0.5, 0.35)): K.box("is_cement_pale", x - a, x + a, y - 0.08, y + 0.035, z - b, z + b, "y")
     for a, b, sag in (((-117.0, BASE + 11.0, -5.6), (-101.9, BASE + 3.0, 2.0), 1.1), ((-129.0, BASE + 4.6, -5.2), (-128.9, BASE + 2.75, 3.2), 0.25), ((-141.0, BASE + 4.2, -5.2), (-140.8, BASE + 2.9, 3.6), 0.3), ((-111.4, BASE + 5.4, -58.2), (-102.0, BASE + 3.1, -49.5), 0.5)): hang(K, a, b, sag, 0.009, 9)
 
