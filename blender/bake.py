@@ -205,9 +205,10 @@ def joined(objs):
 CHUNKS = [f"small-{i}" for i in range(6)]          # small parts, split so that several machines can share them
 
 
-def fingerprint(objs):
-    """Changes when the shape or the surfaces of a group change, so that old light is never put on new walls."""
-    h = hashlib.md5(str(SCALE).encode())
+def fingerprint(objs, sky=[]):
+    """Changes when the sky, or the shape or the surfaces of a group change, so that old light is never put on new walls."""
+    if not sky: sky.append(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public/sky/sky.json"), "rb").read())
+    h = hashlib.md5(str(SCALE).encode() + sky[0])
     for o in objs: v, li, *_ = corners(o.data); h.update(o.name.encode()); h.update(np.round(v * 200).astype(np.int32).tobytes()); h.update(li.tobytes())
     return h.hexdigest()
 
