@@ -5,6 +5,7 @@
     python blender/farm.py run '{"name": ...}'  # does one job, results go to renders/farm
     python blender/farm.py web DIR              # builds the files of the web page with the light traced by other jobs
     python blender/farm.py collect DIR          # sorts finished parts, joins the film
+    python blender/farm.py install DIR          # puts what the branch "renders" holds into public/
 
 render.json: {"views": ["--mods|all|--cam|name x y z tx ty tz fov|--slopes"], "stills": ["main", ...] or "all", "stills_spp": 64, "stills_quick": false, "film": ["gate", ...] or "all", "film_spp": 20, "chunk": 36,
               "web": true, "light_quality": 1.0, "light_scale": 1.0}
@@ -68,7 +69,7 @@ def collect(parts):
         for f in glob.glob(os.path.join(os.path.dirname(mark), "**", "*.*"), recursive=True):
             sub = os.path.relpath(f, os.path.dirname(mark))
             if os.path.isfile(f) and f != mark and sub.split(os.sep)[0] not in ("web", "light"): os.makedirs(os.path.dirname(os.path.join(OUT, sub)), exist_ok=True); shutil.copy(f, os.path.join(OUT, sub))
-    for d in glob.glob(os.path.join(parts, "**", "web"), recursive=True): shutil.copytree(d, os.path.join(OUT, "web"), dirs_exist_ok=True)
+    for d in (d for d in glob.glob(os.path.join(parts, "**", "web"), recursive=True) if os.path.isdir(os.path.join(d, "models"))): shutil.copytree(d, os.path.join(OUT, "web"), dirs_exist_ok=True)
     frames = sorted(glob.glob(os.path.join(OUT, "*_[0-9][0-9][0-9][0-9].jpg"))); order = list(json.load(open(os.path.join(HERE, "farm_index.json")))["film"])
     if frames:
         rows = [f for s in order for f in frames if os.path.basename(f).rsplit("_", 1)[0] == s]; lst = os.path.join(OUT, "frames.txt")
@@ -81,6 +82,27 @@ def collect(parts):
     print("collected", sorted(os.path.basename(f) for f in glob.glob(os.path.join(OUT, "*"))))
 
 
+def install(parts):
+    """Copies page files, tour pictures and the film from an unpacked branch "renders" into public/."""
+    public = os.path.join(ROOT, "public"); data = os.path.join(public, "data/campus.json"); old = json.load(open(data)) if os.path.exists(data) else {}
+    if os.path.isdir(os.path.join(parts, "web")):
+        shutil.rmtree(os.path.join(public, "light"), ignore_errors=True)
+        for d in ("models", "light", "data"): shutil.copytree(os.path.join(parts, "web", d), os.path.join(public, d), dirs_exist_ok=True)
+        new = json.load(open(data)); was = {s["id"]: s for s in old.get("stops", [])}
+        for s in new["stops"]:
+            if was.get(s["id"], {}).get("render") and was[s["id"]]["camera"] == s["camera"]: s["render"] = was[s["id"]]["render"]
+        if old.get("film"): new["film"] = old["film"]
+        json.dump(new, open(data, "w"), separators=(",", ":"))
+    notes = [f for f in glob.glob(os.path.join(parts, "*.json")) if os.path.exists(f[:-5] + "_front.webp")]
+    if notes:
+        out = os.path.join(public, "stills"); os.makedirs(out, exist_ok=True); from stills import enter
+        for f in notes:
+            for end in ("_front.webp", "_around.webp"): shutil.copy(f[:-5] + end, out)
+        enter(notes)
+    if os.path.exists(os.path.join(parts, "film_720.mp4")):
+        os.makedirs(os.path.join(public, "film"), exist_ok=True); shutil.copy(os.path.join(parts, "film_720.mp4"), os.path.join(public, "film/campus.mp4")); d = json.load(open(data)); d["film"] = "film/campus.mp4"; json.dump(d, open(data, "w"), separators=(",", ":"))
+
+
 if __name__ == "__main__":
     what = sys.argv[1]
     if what == "plan": print("jobs=" + json.dumps(plan(), separators=(",", ":"))); w = json.load(open(os.path.join(HERE, "render.json"))); print("web=" + str(bool(w.get("web"))).lower()); print("assets=" + str(bool(w.get("assets", True))).lower())
@@ -89,3 +111,4 @@ if __name__ == "__main__":
     elif what == "run": job = json.loads(sys.argv[2]); os.makedirs(OUT, exist_ok=True); open(os.path.join(OUT, "job.txt"), "w").write(job["name"]); subprocess.run([sys.executable, os.path.join(HERE, job["run"][0]), *job["run"][1:]], check=True)
     elif what == "web": web(sys.argv[2])
     elif what == "collect": collect(sys.argv[2])
+    elif what == "install": install(sys.argv[2])

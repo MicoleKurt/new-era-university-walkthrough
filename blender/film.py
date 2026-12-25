@@ -11,6 +11,7 @@ import math
 import os
 import sys
 import time
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
@@ -40,7 +41,7 @@ def shots():
         "school": dict(seconds=4.5, fov=74, keys=[(0, -212.0, 1.62, -48.2, -160, 5.6, -48.2), (1, -206.0, 1.62, -48.0, -150, 6.2, -48.2)], people=[("f4", "Talk", 0.1, -196, -46.4, E), ("f1", "Talk", 0.6, -195.0, -46.6, W), ("m2", "Walk", 0.3, -186, -52, W)]),
         "professional": dict(seconds=4, fov=74, keys=[(0, -235.5, 1.62, -227, -257, 7.4, -190), (1, -238.5, 1.62, -221.5, -257, 8.6, -190)], people=[("m3", "Walk", 0.0, -238, -212, W), ("f2", "Walk", 0.4, -247, -210, E)]),
         "lokal": dict(seconds=5, fov=60, keys=[(0, -200.5, 1.62, 90.5, -185, 5.0, 66), (1, -193.5, 1.62, 86.5, -184.4, 6.6, 64)], people=[("f5", "Walk", 0.25, -192, 80.8, E), ("m4", "Walk", 0.75, -193.2, 81.4, E)]),
-        "management": dict(seconds=4, fov=74, keys=[(0, -158.2, 1.62, 180, -171, 8.0, 147), (1, -159.4, 1.62, 174.5, -172, 9.4, 145)], people=[("f1", "Walk", 0.5, -156, 155.5, W), ("m2", "Talk", 0.0, -165, 157, E), ("f3", "Talk", 0.5, -163.9, 157.2, W)]),
+        "management": dict(seconds=4, fov=74, keys=[(0, -162.4, 1.62, 177.4, -167, 7.6, 149), (1, -163.4, 1.62, 172.0, -168, 9.0, 148)], people=[("f1", "Walk", 0.5, -156, 155.5, W), ("m2", "Talk", 0.0, -165, 157, E), ("f3", "Talk", 0.5, -163.9, 157.2, W)]),
         "drone": dict(seconds=5.5, fov=66, absolute=True, keys=[(0, -14, 14, 152, -1, 3, 30), (1, -6, 33, 100, 0, 4, -8)], people=[]),
     }
 
@@ -75,7 +76,7 @@ def sway(first, last):
     for o in bpy.data.objects:
         kind = o.name.split(".")[0]
         if o.instance_type != "COLLECTION" or not kind.startswith(("tree", "palm", "mango", "acacia", "bamboo", "mast")): continue
-        r = np.random.default_rng(abs(hash(o.name)) % 2**32); p, f, g = r.random(3) * 6.28, r.uniform(0.18, 0.3), r.uniform(0.7, 1.1)
+        r = np.random.default_rng(zlib.crc32(o.name.encode())); p, f, g = r.random(3) * 6.28, r.uniform(0.18, 0.3), r.uniform(0.7, 1.1)
         for n in range(first - 1, last + 2, 2):
             t = n / FPS; k = 0.0045 * (math.sin(6.28 * f * t + p[0]) + 0.35 * math.sin(6.28 * g * t + p[1]))
             o.rotation_euler[0], o.rotation_euler[1] = k, k * 0.6; o.keyframe_insert("rotation_euler", index=0, frame=n); o.keyframe_insert("rotation_euler", index=1, frame=n)
@@ -100,7 +101,7 @@ def main():
     s = all_shots[a.shot]; total = int(s["seconds"] * FPS); first, last = (int(v) for v in (a.frames or f"0:{total}").split(":")); seed = sum(map(ord, a.shot))
     bpy.ops.wm.read_factory_settings(use_empty=True); K, D = shot.make([*shot.ORDER] if a.mods == "all" else a.mods.split(","), slopes=True); shot.emit(K); shot.scatter(D)
     w, h = map(int, a.size.split("x")); shot.engine(w, h, a.spp, int(os.environ.get("NEU_THREADS", 0))); shot.sky(152.0); shot.air(); S = bpy.context.scene; S.render.fps = FPS
-    S.render.use_motion_blur = True; S.render.motion_blur_shutter = SHUTTER; S.cycles.motion_blur_position = "CENTER"; S.frame_start, S.frame_end = first, last
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = SHUTTER; S.render.motion_blur_position = "CENTER"; S.frame_start, S.frame_end = first, last
     if not a.no_people: crowd(s, first, last)
     sway(first, last)
     cam = shot.camera(a.shot, 0, 2, 0, 0, 2, -10, s["fov"]); cam.rotation_mode = "XYZ"; S.camera = cam; os.makedirs(a.out, exist_ok=True)
