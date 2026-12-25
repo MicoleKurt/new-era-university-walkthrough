@@ -1,7 +1,7 @@
 import type { CampusData, CharacterId, QualityChoice, Stop, TimeOfDay } from '../types';
 import { tourMinutes } from '../tour/tour';
 import { Curtain } from './curtain';
-import { HelpDialog, MapDialog, SettingsDialog } from './dialogs';
+import { FilmDialog, HelpDialog, MapDialog, SettingsDialog } from './dialogs';
 import { Hud, type HudActions } from './hud';
 import { type MapState, MapView } from './map-view';
 import { DISCLAIMER, StartScreen } from './screens';
@@ -19,6 +19,7 @@ export interface UiActions extends Pick<HudActions, 'onTime' | 'onPrompt' | 'onR
   onPrevious: () => void;
   onNext: () => void;
   onPause: () => void;
+  onStills: () => void;
   onSetTime: (time: TimeOfDay) => void;
   onQuality: (quality: QualityChoice) => void;
   onAlwaysRun: (on: boolean) => void;
@@ -37,12 +38,14 @@ export class Ui {
   readonly map: MapDialog;
   readonly settings: SettingsDialog;
   readonly help: HelpDialog;
+  readonly film: FilmDialog | null;
   readonly curtain = new Curtain();
   readonly minimap: MapView;
   private readonly announcer = document.getElementById('announcer');
 
-  constructor(root: HTMLElement, data: CampusData, joystick: HTMLElement, actions: UiActions) {
-    this.start = new StartScreen(data.stops.length, tourMinutes(data.stops), actions);
+  constructor(root: HTMLElement, data: CampusData, base: string, joystick: HTMLElement, actions: UiActions) {
+    this.film = data.film ? new FilmDialog(base + data.film, actions.onDialog) : null;
+    this.start = new StartScreen(data.stops.length, tourMinutes(data.stops), this.film !== null, { ...actions, onFilm: () => this.film?.open() });
     this.minimap = new MapView(data.map, data.stops, MINIMAP_RADIUS);
     this.map = new MapDialog(data, actions.mapState, actions, actions.onDialog);
     this.settings = new SettingsDialog({ ...actions, onTime: actions.onSetTime }, actions.onDialog);
@@ -68,6 +71,7 @@ export class Ui {
       this.settings.element,
       this.help.element,
     );
+    if (this.film) root.append(this.film.element);
   }
 
   announce(message: string): void {

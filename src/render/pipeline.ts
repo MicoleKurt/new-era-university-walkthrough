@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping,
+  AgXToneMapping,
   DepthTexture,
   HalfFloatType,
   PCFShadowMap,
@@ -12,30 +12,34 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { QualitySettings } from '../core/quality';
+import { GradePass } from './grade';
 import { GtaoPass } from './gtao';
+
+export const createRenderer = (canvas: HTMLCanvasElement): WebGLRenderer =>
+  new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 
 /** Owns the WebGL renderer and the post-processing chain for the current quality. */
 export class Pipeline {
-  readonly renderer: WebGLRenderer;
   private composer: EffectComposer | null = null;
   private bloom: UnrealBloomPass | null = null;
+  private grade: GradePass | null = null;
+  private occlusion: GtaoPass | null = null;
+  private stillGrain = false;
   private settings: QualitySettings | null = null;
   private scale = 1;
   private width = 1;
   private height = 1;
 
   constructor(
-    canvas: HTMLCanvasElement,
+    readonly renderer: WebGLRenderer,
     private readonly scene: Scene,
     private readonly camera: PerspectiveCamera,
   ) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = SRGBColorSpace;
-    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMapping = AgXToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     // Post-processing renders several times per frame. Count them together.
@@ -54,12 +58,25 @@ export class Pipeline {
     this.applySize();
   }
 
-  render(exposure: number, night: number): void {
+  /** `still`: how far a finished picture covers the scene, 0 to 1. Contact shadows are already in it. */
+  render(exposure: number, night: number, still = 0): void {
     this.renderer.info.reset();
+    if (this.occlusion) this.occlusion.enabled = still < 0.5;
     this.renderer.toneMappingExposure = exposure;
-    if (this.bloom) this.bloom.strength = 0.045 + night * 0.22;
+    if (this.bloom) this.bloom.strength = 0.07 + night * 0.3;
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Sets the exposure for a new place at once instead of easing to it. */
+  cut(): void {
+    this.grade?.meter.snap();
+  }
+
+  /** Stops the film grain from moving, for people who ask for less motion. */
+  calm(still: boolean): void {
+    this.stillGrain = still;
+    if (this.grade) this.grade.still = still;
   }
 
   rebuild(): void {
@@ -71,12 +88,19 @@ export class Pipeline {
       if (s.ao) target.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
       const composer = new EffectComposer(this.renderer, target);
       composer.addPass(new RenderPass(this.scene, this.camera));
-      if (s.ao) composer.addPass(new GtaoPass(this.camera));
+      if (s.ao) {
+        this.occlusion = new GtaoPass(this.camera);
+        composer.addPass(this.occlusion);
+      }
       if (s.bloom) {
-        this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.1, 0.45, 1.6);
+        this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.1, 0.55, 2.4);
+        // One tiny reflection of the sun must not fill half the picture with glare.
+        this.bloom.materialHighPassFilter.fragmentShader = this.bloom.materialHighPassFilter.fragmentShader.replace('65504.0', '12.0');
         composer.addPass(this.bloom);
       }
-      composer.addPass(new OutputPass());
+      this.grade = new GradePass();
+      this.grade.still = this.stillGrain;
+      composer.addPass(this.grade);
       this.composer = composer;
     }
     this.applySize();
@@ -101,5 +125,7 @@ export class Pipeline {
     this.composer?.dispose();
     this.composer = null;
     this.bloom = null;
+    this.grade = null;
+    this.occlusion = null;
   }
 }

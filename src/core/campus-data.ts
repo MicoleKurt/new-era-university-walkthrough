@@ -1,4 +1,4 @@
-import type { CampusData, CharacterId, Interior, NpcSpec, PlacedModel, Stop, Vec2, Vec3 } from '../types';
+import type { CampusData, CampusMap, Interior, LightFiles, NpcSpec, PlacedModel, Placement, Portal, Stop, StopRender, Vec2, Vec3 } from '../types';
 
 /** Thrown when an asset is missing or malformed. The message is shown to the visitor. */
 export class AssetError extends Error {
@@ -30,6 +30,43 @@ export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData 
   const vec3 = (v: unknown, path: string) => nums(v, 3, path) as Vec3;
   const vec2 = (v: unknown, path: string) => nums(v, 2, path) as Vec2;
 
+  const render = (v: unknown, path: string): StopRender => {
+    const o = record(v, path);
+    return { around: str(o.around, `${path}.around`), front: str(o.front, `${path}.front`), tan: vec2(o.tan, `${path}.tan`), k: num(o.k, `${path}.k`) };
+  };
+  const portal = (v: unknown, i: number): Portal => {
+    const p = `portals[${i}]`;
+    const o = record(v, p);
+    const to = record(o.to, `${p}.to`);
+    return {
+      position: vec3(o.position, `${p}.position`),
+      radius: num(o.radius, `${p}.radius`),
+      label: str(o.label, `${p}.label`),
+      to: { position: vec3(to.position, `${p}.to.position`), yaw: num(to.yaw, `${p}.to.yaw`) },
+    };
+  };
+  const KINDS = ['lawn', 'road', 'walk', 'lot'];
+  const area = (v: unknown, path: string): CampusMap['areas'][number] => {
+    const o = record(v, path);
+    const kind = str(o.kind, `${path}.kind`);
+    if (!KINDS.includes(kind)) fail(`${path}.kind`, KINDS.join(', '));
+    const outline = (q: unknown, at: string) => list(q, at).map((c, j) => vec2(c, `${at}[${j}]`));
+    return {
+      kind: kind as CampusMap['areas'][number]['kind'],
+      polygon: outline(o.polygon, `${path}.polygon`),
+      holes: list(o.holes ?? [], `${path}.holes`).map((q, j) => outline(q, `${path}.holes[${j}]`)),
+    };
+  };
+  const light = (v: unknown): LightFiles => {
+    const o = record(v, 'light');
+    return {
+      maps: Object.fromEntries(Object.entries(record(o.maps, 'light.maps')).map(([k, f]) => [k, str(f, `light.maps.${k}`)])),
+      bounds: nums(o.bounds, 4, 'light.bounds') as LightFiles['bounds'],
+      scale: num(o.scale, 'light.scale'),
+      indoor: list(o.indoor ?? [], 'light.indoor').map((g, i) => str(g, `light.indoor[${i}]`)),
+    };
+  };
+
   const root = record(raw, 'root');
   const spawn = record(root.spawn, 'spawn');
   const map = record(root.map, 'map');
@@ -48,33 +85,33 @@ export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData 
       camera: { position: vec3(camera.position, `${p}.camera.position`), target: vec3(camera.target, `${p}.camera.target`) },
       sourced: s.sourced === true,
       source: safeUrl(s.source),
+      render: s.render === undefined || s.render === null ? null : render(s.render, `${p}.render`),
     };
   });
 
   const instances: CampusData['instances'] = {};
   for (const [name, items] of Object.entries(record(root.instances ?? {}, 'instances'))) {
     instances[name] = list(items, `instances.${name}`).map(
-      (v, i) => nums(v, 5, `instances.${name}[${i}]`) as [number, number, number, number, number],
+      (v, i) => nums(v, Array.isArray(v) && v.length === 7 ? 7 : 5, `instances.${name}[${i}]`) as Placement,
     );
   }
 
   const npcs = list(root.npcs ?? [], 'npcs').map((v, i): NpcSpec => {
     const p = `npcs[${i}]`;
     const n = record(v, p);
-    const model = str(n.model, `${p}.model`);
-    if (model !== 'student_f' && model !== 'student_m') fail(`${p}.model`, '"student_f" or "student_m"');
     return {
-      model: model as CharacterId,
+      model: str(n.model, `${p}.model`),
       path: list(n.path, `${p}.path`).map((q, j) => vec3(q, `${p}.path[${j}]`)),
       speed: num(n.speed ?? 1.3, `${p}.speed`),
       tint: num(n.tint ?? 0, `${p}.tint`),
+      yaw: num(n.yaw ?? 0, `${p}.yaw`),
     };
   });
 
   const models = list(root.models ?? [], 'models').map((v, i): PlacedModel => {
     const p = `models[${i}]`;
     const m = record(v, p);
-    return { url: str(m.url, `${p}.url`), position: vec3(m.position, `${p}.position`), yaw: num(m.yaw ?? 0, `${p}.yaw`) };
+    return { url: str(m.url, `${p}.url`), position: vec3(m.position, `${p}.position`), yaw: num(m.yaw ?? 0, `${p}.yaw`), scale: m.scale === undefined ? null : vec3(m.scale, `${p}.scale`) };
   });
 
   const interiors = list(root.interiors ?? [], 'interiors').map((v, i): Interior => {
@@ -117,7 +154,17 @@ export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData 
       paths: list(map.paths ?? [], 'map.paths').map((v, i) =>
         list(v, `map.paths[${i}]`).map((q, j) => vec2(q, `map.paths[${i}][${j}]`)),
       ),
+      areas: list(map.areas ?? [], 'map.areas').map((v, i) => area(v, `map.areas[${i}]`)),
     },
+    portals: list(root.portals ?? [], 'portals').map(portal),
+    light: root.light === undefined || root.light === null ? null : light(root.light),
+    detail: Object.fromEntries(Object.entries(record(root.detail ?? {}, 'detail')).map(([k, v]) => [k, num(v, `detail.${k}`)])),
+    later: list(root.later ?? [], 'later').map((v, i) => {
+      const o = record(v, `later[${i}]`);
+      return { model: str(o.model, `later[${i}].model`), maps: list(o.maps ?? [], `later[${i}].maps`).map((m, j) => str(m, `later[${i}].maps[${j}]`)) };
+    }),
+    film: typeof root.film === 'string' && root.film !== '' ? root.film : null,
+    crowd: list(root.crowd ?? [], 'crowd').map((v, i) => str(v, `crowd[${i}]`)),
   };
 }
 

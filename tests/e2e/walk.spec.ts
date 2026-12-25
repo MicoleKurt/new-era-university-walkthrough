@@ -190,3 +190,15 @@ test('a hidden tab pauses the walk', async ({ page }) => {
   await hide(false);
   expect((await state(page)).paused).toBe(false);
 });
+
+test('stairs to another floor take the visitor there', async ({ page }) => {
+  await startWalking(page);
+  await teleport(page, -20, 0, -20, 0);
+  await advance(page, 0.3);
+  await expect(page.getByRole('button', { name: /Go up to the room/ })).toBeVisible();
+  await page.keyboard.press('e');
+  await expect.poll(async () => {
+    await advance(page, 0.2);
+    return (await state(page)).interior;
+  }).toBe('Room');
+});

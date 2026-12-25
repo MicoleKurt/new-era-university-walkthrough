@@ -1,39 +1,58 @@
-import { Box3, type BufferGeometry, Group, InstancedMesh, Matrix4, type Mesh, type Object3D, Quaternion, Vector3 } from 'three';
+import { Box3, type BufferGeometry, type Camera, DynamicDrawUsage, Frustum, Group, InstancedMesh, Matrix4, type Mesh, type Object3D, Quaternion, Vector3 } from 'three';
 import type { CampusData } from '../types';
+import type { ShadowBox } from './environment';
+import { isFoliage } from './foliage';
 import { thinFoliage } from './foliage-lod';
 import type { MaterialLibrary } from './materials';
 import { isMesh, matchesName, materialsOf } from './scene-utils';
-import { isFoliage } from './wind';
 
-const CELL = 45;
-const SMALL_HEIGHT = 2;
-const SMALL_RANGE = 110;
-/** Beyond this distance foliage uses fewer, larger leaf cards. */
+/** A thing disappears at this many times its own size, where it is about five pixels tall. */
+const SIGHT = 150;
+/** Beyond this distance trees use fewer, larger leaf cards, and vehicles a simpler body. */
 const LOD_RANGE = 48;
 const LOD_KEEP = 0.4;
-const LOD_MIN_TRIANGLES = 600;
+const LOD_MIN_TRIANGLES = 100;
+/** Parts whose names start like this are the simpler version of the same thing. */
+const FAR = /^far_/;
+/** The copies are sorted out again when the camera has moved or turned this much. The margins below make up for it. */
+const MOVED = 0.8;
+const TURNED = 0.999;
 const UP = new Vector3(0, 1, 0);
 
-interface Cell {
-  group: Group;
-  center: Vector3;
-  radius: number;
+/** One mesh of a thing, for the copies in one of its three roles. */
+interface Layer {
+  mesh: InstancedMesh;
+  /** Matrices of all copies, 16 numbers each. */
+  all: Float32Array;
+}
+
+interface Kind {
+  /** Centre and radius of every copy. */
+  spheres: Float32Array;
   range: number;
-  near: InstancedMesh[];
-  far: InstancedMesh[];
+  near: Layer[];
+  far: Layer[];
+  shadow: Layer[];
 }
 
 /**
- * Places prop nodes with GPU instancing. Instances are split into map cells, so the renderer can
- * skip the ones off screen, and low props disappear at a distance where they are a few pixels.
+ * Places prop nodes with GPU instancing: one draw call for all copies of a part that are near, one for those far away and
+ * one for shadows. Which copy goes where is decided for each of them, and again whenever the camera moves on.
  */
 export class Props {
   readonly root = new Group();
   /** World positions of every LAMP_* part, where real lights can be placed. */
   readonly lampPositions: Vector3[] = [];
-  private readonly cells: Cell[] = [];
-  private readonly meshes: InstancedMesh[] = [];
+  private readonly kinds: Kind[] = [];
   private readonly thinned: BufferGeometry[] = [];
+  private readonly frustum = new Frustum();
+  private readonly projection = new Matrix4();
+  private readonly eye = new Vector3(Infinity);
+  private readonly sun = new Vector3(Infinity);
+  private readonly look = new Vector3();
+  private readonly lastLook = new Vector3();
+  private zoom = 0;
+  private lastDetail = 0;
 
   constructor(source: Object3D, instances: CampusData['instances'], library: MaterialLibrary) {
     this.root.name = 'props';
@@ -44,102 +63,162 @@ export class Props {
         console.warn(`props.glb has no node "${name}", so ${list.length} placed items are skipped.`);
         continue;
       }
-      this.place(node, list, library);
+      this.kinds.push(this.place(node, list, library));
     }
   }
 
   /** 1 is full detail. Smaller values bring the switch distances closer. */
   detail = 1;
 
-  update(eye: Vector3): void {
-    const limit = this.detail < 0.5 ? 110 : Infinity;
-    for (const cell of this.cells) {
-      const distance = eye.distanceTo(cell.center) - cell.radius;
-      cell.group.visible = distance < Math.min(limit, cell.range * (0.4 + 0.6 * this.detail));
-      const isFar = distance > LOD_RANGE * this.detail;
-      for (const mesh of cell.near) mesh.visible = !isFar;
-      for (const mesh of cell.far) mesh.visible = isFar;
-    }
+  update(camera: Camera, box: ShadowBox): void {
+    camera.updateMatrixWorld();
+    camera.getWorldDirection(this.look);
+    const { elements } = camera.projectionMatrix;
+    const eye = this.look.dot(this.lastLook) > TURNED ? this.eye : null;
+    const same = eye && eye.distanceTo(camera.position) < MOVED && this.sun.distanceTo(box.center) < MOVED * 2;
+    if (same && this.zoom === elements[0] && this.lastDetail === this.detail) return;
+    this.eye.copy(camera.position);
+    this.sun.copy(box.center);
+    this.lastLook.copy(this.look);
+    this.zoom = elements[0];
+    this.lastDetail = this.detail;
+    this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const kind of this.kinds) this.sort(kind, box);
   }
 
   dispose(): void {
-    for (const m of this.meshes) m.dispose();
+    for (const { near, far, shadow } of this.kinds) for (const { mesh } of [...near, ...far, ...shadow]) mesh.dispose();
     for (const g of this.thinned) g.dispose();
     this.root.removeFromParent();
   }
 
-  private place(node: Object3D, list: CampusData['instances'][string], library: MaterialLibrary): void {
+  private sort(kind: Kind, box: ShadowBox): void {
+    const { spheres, near, far, shadow } = kind;
+    const { x: ex, y: ey, z: ez } = this.eye;
+    const { planes } = this.frustum;
+    const limit = Math.min(this.detail < 0.5 ? 110 : Infinity, kind.range * (0.4 + 0.6 * this.detail));
+    const lod = far.length > 0 ? LOD_RANGE * this.detail : Infinity;
+    const reach = box.range + MOVED * 3;
+    let n = 0;
+    let f = 0;
+    let s = 0;
+    for (let i = 0; i < spheres.length; i += 4) {
+      const x = spheres[i];
+      const y = spheres[i + 1];
+      const z = spheres[i + 2];
+      const r = spheres[i + 3];
+      const distance = Math.sqrt((x - ex) ** 2 + (y - ey) ** 2 + (z - ez) ** 2) - r;
+      if (distance > limit) continue;
+      const at = (i / 4) * 16;
+      if (shadow.length > 0) {
+        const dx = x - box.center.x;
+        const dy = y - box.center.y;
+        const dz = z - box.center.z;
+        const across = Math.abs(dx * box.right.x + dy * box.right.y + dz * box.right.z);
+        const along = Math.abs(dx * box.up.x + dy * box.up.y + dz * box.up.z);
+        if (across < reach + r && along < reach + r) copy(shadow, at, s++);
+      }
+      const margin = r + 2 + 0.05 * Math.max(distance, 0);
+      if (planes.some(({ normal, constant }) => normal.x * x + normal.y * y + normal.z * z + constant < -margin)) continue;
+      if (distance > lod) copy(far, at, f++);
+      else copy(near, at, n++);
+    }
+    finish(near, n);
+    finish(far, f);
+    finish(shadow, s);
+  }
+
+  private place(node: Object3D, list: CampusData['instances'][string], library: MaterialLibrary): Kind {
     const parts: Mesh[] = [];
+    const simple: Mesh[] = [];
     node.traverse((o) => {
-      if (isMesh(o) && !matchesName(o, /^COL_/)) parts.push(o);
+      if (isMesh(o) && !matchesName(o, /^COL_/)) (matchesName(o, FAR) ? simple : parts).push(o);
     });
-    const bounds = new Box3().setFromObject(node);
-    const range = bounds.max.y - bounds.min.y < SMALL_HEIGHT ? SMALL_RANGE : Infinity;
     const toNode = new Matrix4().copy(node.matrixWorld).invert();
-    const lampLocal = parts
+    const bounds = new Box3();
+    for (const part of parts) bounds.expandByObject(part);
+    const size = bounds.getSize(new Vector3()).length();
+    const middle = bounds.getCenter(new Vector3()).applyMatrix4(toNode);
+    const lamps = parts
       .filter((p) => materialsOf(p).some((m) => m.name.startsWith('LAMP_')))
       .map((p) => new Box3().setFromObject(p).getCenter(new Vector3()).applyMatrix4(toNode));
 
-    const cells = new Map<string, Matrix4[]>();
+    const spheres = new Float32Array(list.length * 4);
+    const matrices: Matrix4[] = [];
     const position = new Vector3();
     const scale = new Vector3();
     const rotation = new Quaternion();
-    for (const [x, y, z, yaw, size] of list) {
-      const matrix = new Matrix4().compose(position.set(x, y, z), rotation.setFromAxisAngle(UP, yaw), scale.setScalar(size));
-      const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
-      const cell = cells.get(key) ?? [];
-      cell.push(matrix);
-      cells.set(key, cell);
-      for (const local of lampLocal) this.lampPositions.push(local.clone().applyMatrix4(matrix));
-    }
-
-    const lighter = new Map<Mesh, BufferGeometry>();
-    for (const part of parts) {
-      const triangles = (part.geometry.index?.count ?? 0) / 3;
-      const thin = triangles >= LOD_MIN_TRIANGLES && materialsOf(part).every(isFoliage) ? thinFoliage(part.geometry, LOD_KEEP) : null;
-      if (!thin) continue;
-      lighter.set(part, thin);
-      this.thinned.push(thin);
-    }
+    const turn = new Quaternion();
+    const up = new Vector3();
+    list.forEach(([x, y, z, yaw, grown, slopeX = 0, slopeZ = 0], i) => {
+      rotation.setFromUnitVectors(UP, up.set(-slopeX, 1, -slopeZ).normalize()).multiply(turn.setFromAxisAngle(UP, yaw));
+      const matrix = new Matrix4().compose(position.set(x, y, z), rotation, scale.setScalar(grown));
+      matrices.push(matrix);
+      position.copy(middle).applyMatrix4(matrix);
+      spheres.set([position.x, position.y, position.z, (size / 2) * grown], i * 4);
+      for (const local of lamps) this.lampPositions.push(local.clone().applyMatrix4(matrix));
+    });
 
     const local = new Matrix4();
     const world = new Matrix4();
-    const instance = (part: Mesh, geometry: BufferGeometry, matrices: Matrix4[]): InstancedMesh => {
-      const mesh = new InstancedMesh(geometry, part.material, matrices.length);
+    const layer = (part: Mesh, geometry: BufferGeometry, shadow: boolean): Layer => {
+      const all = new Float32Array(list.length * 16);
       local.multiplyMatrices(toNode, part.matrixWorld);
-      matrices.forEach((m, i) => mesh.setMatrixAt(i, world.multiplyMatrices(m, local)));
-      mesh.castShadow = part.castShadow;
+      matrices.forEach((m, i) => world.multiplyMatrices(m, local).toArray(all, i * 16));
+      const mesh = new InstancedMesh(geometry, part.material, list.length);
+      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+      mesh.frustumCulled = false; // The copies are culled one by one.
+      mesh.castShadow = shadow;
       mesh.receiveShadow = true;
-      mesh.computeBoundingSphere();
-      library.useWindShadow(mesh);
-      this.meshes.push(mesh);
-      return mesh;
+      library.useFoliageShadow(mesh);
+      if (shadow) drawOnlyInShadows(mesh);
+      this.root.add(mesh);
+      return { mesh, all };
     };
-    for (const matrices of cells.values()) {
-      const group = new Group();
-      const near: InstancedMesh[] = [];
-      const far: InstancedMesh[] = [];
-      for (const part of parts) {
-        const mesh = instance(part, part.geometry, matrices);
-        group.add(mesh);
-        const thin = lighter.get(part);
-        if (!thin) continue;
-        const farMesh = instance(part, thin, matrices);
-        group.add(farMesh);
-        near.push(mesh);
-        far.push(farMesh);
-      }
-      const box = new Box3();
-      for (const m of matrices) box.expandByPoint(position.setFromMatrixPosition(m));
-      this.cells.push({
-        group,
-        range,
-        near,
-        far,
-        center: box.getCenter(new Vector3()),
-        radius: box.getSize(new Vector3()).length() / 2,
-      });
-      this.root.add(group);
+
+    const kind: Kind = { spheres, range: size * SIGHT, near: [], far: [], shadow: [] };
+    let lighter = simple.length > 0;
+    const thin = new Map<Mesh, BufferGeometry>();
+    for (const part of simple.length > 0 ? [] : parts) {
+      const triangles = (part.geometry.index?.count ?? 0) / 3;
+      const geometry = triangles >= LOD_MIN_TRIANGLES && materialsOf(part).every(isFoliage) ? thinFoliage(part.geometry, LOD_KEEP) : null;
+      if (!geometry) continue;
+      thin.set(part, geometry);
+      this.thinned.push(geometry);
+      lighter = true;
     }
+    for (const part of parts) kind.near.push(layer(part, part.geometry, false));
+    const distant = simple.length > 0 ? simple : parts;
+    for (const part of lighter ? distant : []) kind.far.push(layer(part, thin.get(part) ?? part.geometry, false));
+    for (const part of distant) if (part.castShadow) kind.shadow.push(layer(part, thin.get(part) ?? part.geometry, true));
+    return kind;
   }
+}
+
+function copy(layers: Layer[], from: number, to: number): void {
+  for (const { mesh, all } of layers) {
+    const out = mesh.instanceMatrix.array;
+    for (let k = 0; k < 16; k++) out[to * 16 + k] = all[from + k];
+  }
+}
+
+function finish(layers: Layer[], count: number): void {
+  for (const { mesh } of layers) {
+    mesh.visible = count > 0;
+    mesh.userData.count = mesh.count = count;
+    if (count === 0) continue;
+    mesh.instanceMatrix.clearUpdateRanges();
+    mesh.instanceMatrix.addUpdateRange(0, count * 16);
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/** Shadows reach the picture from things that stand outside it, so they have a list of their own. */
+function drawOnlyInShadows(mesh: InstancedMesh): void {
+  mesh.onBeforeShadow = () => {
+    mesh.count = mesh.userData.count as number;
+  };
+  mesh.onBeforeRender = () => {
+    mesh.count = 0;
+  };
 }

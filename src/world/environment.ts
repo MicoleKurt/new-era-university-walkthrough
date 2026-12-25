@@ -1,5 +1,4 @@
 import {
-  BoxGeometry,
   CircleGeometry,
   Color,
   DirectionalLight,
@@ -9,106 +8,119 @@ import {
   MeshStandardMaterial,
   PMREMGenerator,
   Scene,
-  type ShaderMaterial,
   Vector3,
   type WebGLRenderer,
   type WebGLRenderTarget,
 } from 'three';
-import { Sky } from 'three/addons/objects/Sky.js';
 import { lerp, smootherstep } from '../core/math';
 import type { TimeOfDay } from '../types';
+import { lightUniforms } from './baked-light';
+import { disposeSkies, SkyDome, type SkyInfo, type SkySet } from './sky';
 
 interface Look {
-  /** Degrees. Azimuth 0 is north (-Z), 90 is east (+X). */
-  sunElevation: number;
-  sunAzimuth: number;
-  /** Where the shadow-casting light stands: the sun, or the moon at night. */
+  /** Where the shadow-casting light stands, in degrees. Azimuth 0 is north (-Z), 90 is east (+X). */
   lightElevation: number;
   lightAzimuth: number;
-  lightColor: Color;
-  lightIntensity: number;
+  /** Light on a surface that faces it, in the sky's own units. */
+  light: Color;
+  /** Brightness of the scanned sky. */
+  gain: number;
   envIntensity: number;
   exposure: number;
   fogColor: Color;
   fogDensity: number;
+  /** Light that the ground sends back up. */
   groundColor: Color;
-  skyGain: number;
-  rayleigh: number;
-  mie: number;
-  clouds: number;
+  /** Multiplies the light that was baked for the morning. */
+  tint: Color;
   night: number;
 }
 
-const look = (v: Omit<Look, 'lightColor' | 'fogColor' | 'groundColor'> & { lightColor: string; fogColor: string; groundColor: string }): Look => ({
-  ...v,
-  lightColor: new Color(v.lightColor),
-  fogColor: new Color(v.fogColor),
-  groundColor: new Color(v.groundColor),
-});
+/** The part of the campus that receives shadows, seen from the sun. */
+export interface ShadowBox {
+  center: Vector3;
+  right: Vector3;
+  up: Vector3;
+  /** Half its width and height. */
+  range: number;
+}
 
-const LOOKS: Record<TimeOfDay, Look> = {
-  morning: look({
-    sunElevation: 36, sunAzimuth: 145, lightElevation: 36, lightAzimuth: 145, lightColor: '#ffe6c2', lightIntensity: 4.9,
-    envIntensity: 0.95, exposure: 0.82, fogColor: '#d6dfe2', fogDensity: 0.0015, groundColor: '#b8a88c',
-    skyGain: 0.42, rayleigh: 1.1, mie: 0.004, clouds: 0.38, night: 0,
-  }),
-  golden: look({
-    sunElevation: 9, sunAzimuth: 236, lightElevation: 15, lightAzimuth: 236, lightColor: '#ffb676', lightIntensity: 3.6,
-    envIntensity: 1.05, exposure: 1.25, fogColor: '#e0b48a', fogDensity: 0.0021, groundColor: '#7d6650',
-    skyGain: 0.5, rayleigh: 1.9, mie: 0.006, clouds: 0.34, night: 0,
-  }),
-  night: look({
-    sunElevation: -14, sunAzimuth: 280, lightElevation: 48, lightAzimuth: 150, lightColor: '#9db8e6', lightIntensity: 0.75,
-    envIntensity: 2.6, exposure: 1.3, fogColor: '#1a2636', fogDensity: 0.0024, groundColor: '#10151c',
-    skyGain: 1, rayleigh: 1, mie: 0.004, clouds: 0.25, night: 1,
-  }),
-};
+/** Sun directions match blender/campus.py, where the light was baked, and the still renders. */
+const DAY_AZIMUTH = 152;
+
+function looks(skies: SkySet): Record<TimeOfDay, Look> {
+  const c = (v: readonly number[], k = 1): Color => new Color(v[0] * k, v[1] * k, v[2] * k);
+  const day = skies.morning.info;
+  const share = (i: SkyInfo, k: number, warm: [number, number, number] = [1, 1, 1]): Color =>
+    new Color((i.sky[0] / day.sky[0]) * k * warm[0], (i.sky[1] / day.sky[1]) * k * warm[1], (i.sky[2] / day.sky[2]) * k * warm[2]);
+  const { golden, night } = skies;
+  const GOLD = 0.62;
+  const DARK = 0.045;
+  return {
+    morning: {
+      lightElevation: day.elevation, lightAzimuth: DAY_AZIMUTH, light: c(day.sun), gain: 1, envIntensity: 1, exposure: 1,
+      fogColor: c(day.haze, 0.92), fogDensity: 0.00085, groundColor: new Color(0.44, 0.4, 0.33), tint: new Color(1, 1, 1), night: 0,
+    },
+    golden: {
+      lightElevation: 13, lightAzimuth: 248, light: new Color('#ffae6a').multiplyScalar(3.1), gain: GOLD, envIntensity: 1, exposure: 1.25,
+      fogColor: c(golden.info.haze, GOLD * 0.9), fogDensity: 0.00125, groundColor: new Color(0.24, 0.19, 0.14), tint: share(golden.info, GOLD, [1.05, 0.96, 0.8]), night: 0,
+    },
+    night: {
+      lightElevation: 42, lightAzimuth: 128, light: c(night.info.sun, 0.012), gain: DARK, envIntensity: 1, exposure: 3.4,
+      fogColor: c(night.info.haze, DARK * 0.9), fogDensity: 0.0014, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK), night: 1,
+    },
+  };
+}
 
 const TRANSITION_SECONDS = 3.2;
 const ENV_INTERVAL = 0.22;
-const SKY_SIZE = 1200;
+const SKY_SIZE = 1400;
 
-/** Sky, sun or moon, fog and image-based light. Blends between the three times of day. */
-export class Environment {
+/** Sky, sun or moon, haze and image-based light. Blends between the three times of day. */
+export class Environment implements ShadowBox {
   readonly sun = new DirectionalLight();
-  readonly fog = new FogExp2(0xffffff, 0.002);
-  readonly state: Look = cloneLook(LOOKS.morning);
+  readonly fog = new FogExp2(0xffffff, 0.001);
+  readonly state: Look;
   time: TimeOfDay = 'morning';
 
-  private readonly sky = createSky();
-  private readonly envSky = createSky();
+  private readonly looks: Record<TimeOfDay, Look>;
+  private readonly turn: Record<TimeOfDay, number>;
+  private readonly sky: SkyDome;
+  private readonly envSky: SkyDome;
   private readonly envScene = new Scene();
-  private readonly envGround = new MeshBasicMaterial();
+  private readonly envGround = new MeshBasicMaterial({ toneMapped: false });
   private readonly plain: Mesh<CircleGeometry, MeshStandardMaterial>;
   private pmrem: PMREMGenerator;
   private envTarget: WebGLRenderTarget | null = null;
   private from: Look | null = null;
+  private fromTime: TimeOfDay = 'morning';
   private progress = 1;
   private envTimer = 0;
   private readonly lightDirection = new Vector3();
-  private readonly center = new Vector3();
-  private readonly right = new Vector3();
-  private readonly up = new Vector3();
-  private range = 60;
+  readonly center = new Vector3();
+  readonly right = new Vector3();
+  readonly up = new Vector3();
+  range = 60;
 
   constructor(
     private readonly renderer: WebGLRenderer,
     private readonly scene: Scene,
+    private readonly skies: SkySet,
     groundY: number,
   ) {
+    this.looks = looks(skies);
+    this.state = cloneLook(this.looks.morning);
+    // Turns each picture so that its own sun stands where the light comes from.
+    const turn = (t: TimeOfDay, azimuth: number): number => ((azimuth - skies[t].info.azimuthInPicture) * Math.PI) / 180;
+    this.turn = { morning: turn('morning', DAY_AZIMUTH), golden: turn('golden', this.looks.golden.lightAzimuth), night: turn('night', 96) };
     this.pmrem = new PMREMGenerator(renderer);
-    this.sky.scale.setScalar(SKY_SIZE);
-    this.sky.frustumCulled = false;
-    this.envSky.scale.setScalar(50);
-    this.envSky.material.uniforms.showSunDisc.value = 0;
+    this.sky = new SkyDome(skies, 'picture', SKY_SIZE);
+    this.envSky = new SkyDome(skies, 'light', 60);
     const ground = new Mesh(new CircleGeometry(40, 24).rotateX(-Math.PI / 2).translate(0, -3, 0), this.envGround);
-    this.envScene.add(this.envSky, ground);
+    this.envScene.add(this.envSky.mesh, ground);
 
-    // The land beyond the campus edge, just under its ground, fading into the haze.
-    this.plain = new Mesh(
-      new CircleGeometry(1000, 48).rotateX(-Math.PI / 2),
-      new MeshStandardMaterial({ color: '#77806a', roughness: 1 }),
-    );
+    // The land beyond the modelled city, just under its ground, fading into the haze.
+    this.plain = new Mesh(new CircleGeometry(4000, 64).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: '#6e7466', roughness: 1 }));
     this.plain.position.y = groundY;
     this.plain.name = 'plain';
 
@@ -117,15 +129,20 @@ export class Environment {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.035;
     this.sun.shadow.radius = 2;
-    scene.add(this.sky, this.plain, this.sun, this.sun.target);
+    scene.add(this.sky.mesh, this.plain, this.sun, this.sun.target);
+    const open = skies.morning.info.sky;
+    lightUniforms.uBakeOpen.value.setRGB(open[0] / Math.PI, open[1] / Math.PI, open[2] / Math.PI);
     this.apply();
     this.renderEnvironment();
   }
 
+
   setTime(time: TimeOfDay, instant = false): void {
+    this.fromTime = this.time;
     this.time = time;
     if (instant) {
-      copyLook(this.state, LOOKS[time]);
+      copyLook(this.state, this.looks[time]);
+      this.fromTime = time;
       this.progress = 1;
       this.apply();
       this.renderEnvironment();
@@ -154,10 +171,10 @@ export class Environment {
   }
 
   /** `focus`: where shadows matter most. `eye`: the camera, which the sky follows. */
-  update(dt: number, focus: Vector3, eye: Vector3, clock: number): void {
+  update(dt: number, focus: Vector3, eye: Vector3): void {
     if (this.progress < 1 && this.from) {
       this.progress = Math.min(1, this.progress + dt / TRANSITION_SECONDS);
-      blendLooks(this.state, this.from, LOOKS[this.time], smootherstep(this.progress));
+      blendLooks(this.state, this.from, this.looks[this.time], smootherstep(this.progress));
       this.apply();
       this.envTimer -= dt;
       if (this.envTimer <= 0 || this.progress === 1) {
@@ -165,8 +182,7 @@ export class Environment {
         this.renderEnvironment();
       }
     }
-    this.sky.material.uniforms.time.value = clock;
-    this.sky.position.copy(eye);
+    this.sky.mesh.position.copy(eye);
     this.placeSun(focus);
   }
 
@@ -189,6 +205,7 @@ export class Environment {
     this.pmrem.dispose();
     this.sky.dispose();
     this.envSky.dispose();
+    disposeSkies(this.skies);
     this.envGround.dispose();
     this.plain.geometry.dispose();
     this.plain.material.dispose();
@@ -197,23 +214,23 @@ export class Environment {
 
   private apply(): void {
     const s = this.state;
-    for (const sky of [this.sky, this.envSky]) {
-      const u = (sky.material as ShaderMaterial).uniforms;
-      direction(s.sunElevation, s.sunAzimuth, u.sunPosition.value as Vector3);
-      u.rayleigh.value = s.rayleigh;
-      u.mieCoefficient.value = s.mie;
-      u.cloudCoverage.value = s.clouds;
-      u.uGain.value = s.skyGain;
-      u.uNight.value = s.night;
-      (u.uHaze.value as Color).copy(s.fogColor);
-    }
+    const mix = this.progress < 1 ? smootherstep(this.progress) : 0;
+    const a = this.progress < 1 ? this.fromTime : this.time;
+    const gain = { morning: this.looks.morning.gain, golden: this.looks.golden.gain, night: this.looks.night.gain };
     direction(s.lightElevation, s.lightAzimuth, this.lightDirection);
-    this.sun.color.copy(s.lightColor);
-    this.sun.intensity = s.lightIntensity;
+    for (const sky of [this.sky, this.envSky]) sky.set(a, this.time, mix, this.turn, gain);
+    const u = this.sky.mesh.material.uniforms;
+    (u.uHaze.value as Color).copy(s.fogColor);
+    (u.uSunDirection.value as Vector3).copy(this.lightDirection);
+    // Only the day picture had its sun taken out. The evening and night skies still show their sun and moon.
+    (u.uSunGlow.value as Color).copy(s.light).multiplyScalar(this.time === 'morning' ? (a === 'morning' ? 1 : mix) : 0);
+    this.sun.color.copy(s.light);
+    this.sun.intensity = 1;
     this.fog.color.copy(s.fogColor);
     this.fog.density = s.fogDensity;
-    // Sunlit ground bounces warm light into the shade. The moon hardly does.
-    this.envGround.color.copy(s.groundColor).multiplyScalar(lerp(0.95, 0.35, s.night));
+    this.envGround.color.copy(s.groundColor);
+    lightUniforms.uBakeTint.value.copy(s.tint);
+    lightUniforms.uBakeSun.value = this.time === 'morning' && this.progress === 1 ? 1 : 0;
   }
 
   /** Follows the focus in whole shadow texels, so shadow edges do not crawl while walking. */
@@ -238,58 +255,23 @@ function direction(elevation: number, azimuth: number, out: Vector3): Vector3 {
   return out.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
 }
 
-const NIGHT_GLSL = /* glsl */ `
-  // Below the horizon the model turns dark. Haze hides the seam between the sky and the land.
-  float upness = clamp( direction.y, 0.0, 1.0 );
-  vec3 nightColor = mix( vec3( 0.030, 0.042, 0.066 ), vec3( 0.006, 0.011, 0.028 ), sqrt( upness ) );
-  vec3 cellPos = direction * 170.0;
-  vec3 cell = floor( cellPos );
-  float seed = fract( sin( dot( cell, vec3( 12.9898, 78.233, 45.164 ) ) ) * 43758.5453 );
-  float star = step( 0.9965, seed ) * smoothstep( 0.42, 0.05, length( fract( cellPos ) - 0.5 ) );
-  nightColor += star * smoothstep( 0.06, 0.4, direction.y ) * ( 0.25 + 1.2 * fract( seed * 917.0 ) ) * uStars;
-  texColor = min( texColor * uGain, vec3( 12.0 ) ) + nightColor * uNight;
-  texColor = mix( uHaze, texColor, smoothstep( -0.015, 0.11, direction.y ) );
-  gl_FragColor = vec4( texColor, 1.0 );`;
-
-function createSky(): Sky {
-  const sky = new Sky();
-  sky.geometry.dispose();
-  sky.geometry = new BoxGeometry(1, 1, 1);
-  const m = sky.material;
-  Object.assign(m.uniforms, {
-    uGain: { value: 1 },
-    uNight: { value: 0 },
-    uStars: { value: 1 },
-    uHaze: { value: new Color() },
-  });
-  // The full disc is 60 000 units bright, which would flood the bloom pass.
-  m.uniforms.showSunDisc.value = 0.01;
-  m.uniforms.cloudDensity.value = 0.32;
-  m.fragmentShader =
-    'uniform float uGain;\nuniform float uNight;\nuniform float uStars;\nuniform vec3 uHaze;\n' +
-    m.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', NIGHT_GLSL);
-  return sky;
-}
+const COLORS = ['fogColor', 'groundColor', 'tint'] as const;
+const NUMBERS = ['gain', 'envIntensity', 'exposure', 'fogDensity', 'night'] as const;
 
 function cloneLook(l: Look): Look {
-  return { ...l, lightColor: l.lightColor.clone(), fogColor: l.fogColor.clone(), groundColor: l.groundColor.clone() };
+  return { ...l, light: l.light.clone(), fogColor: l.fogColor.clone(), groundColor: l.groundColor.clone(), tint: l.tint.clone() };
 }
 
 function copyLook(out: Look, l: Look): void {
   blendLooks(out, l, l, 1);
 }
 
-const PLAIN_KEYS = ['envIntensity', 'exposure', 'fogDensity', 'skyGain', 'rayleigh', 'mie', 'clouds', 'night', 'sunElevation', 'sunAzimuth'] as const;
-
 function blendLooks(out: Look, a: Look, b: Look, t: number): void {
-  for (const key of PLAIN_KEYS) out[key] = lerp(a[key], b[key], t);
-  out.fogColor.lerpColors(a.fogColor, b.fogColor, t);
-  out.groundColor.lerpColors(a.groundColor, b.groundColor, t);
+  for (const key of NUMBERS) out[key] = lerp(a[key], b[key], t);
+  for (const key of COLORS) out[key].lerpColors(a[key], b[key], t);
   // Dim the light, move it while it is dark, and bring it back. Sun and moon never sweep the campus.
   const half = t < 0.5 ? a : b;
-  const swing = a === b ? 1 : Math.abs(t * 2 - 1);
   out.lightElevation = half.lightElevation;
   out.lightAzimuth = half.lightAzimuth;
-  out.lightColor.copy(half.lightColor);
-  out.lightIntensity = half.lightIntensity * swing;
+  out.light.copy(half.light).multiplyScalar(a === b ? 1 : Math.abs(t * 2 - 1));
 }

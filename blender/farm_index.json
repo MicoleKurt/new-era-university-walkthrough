@@ -14,18 +14,20 @@
   "management",
   "unlad",
   "library",
-  "barn"
+  "barn",
+  "hall"
  ],
  "film": {
-  "gate": 120,
-  "covered-walk": 120,
-  "rotunda": 144,
-  "main": 144,
-  "school": 120,
-  "professional": 120,
-  "lokal": 144,
-  "management": 120,
-  "drone": 168
+  "gate": 108,
+  "covered-walk": 96,
+  "rotunda": 108,
+  "main": 120,
+  "gym": 96,
+  "school": 108,
+  "professional": 96,
+  "lokal": 120,
+  "management": 96,
+  "drone": 132
  },
  "light": [
   "main",

@@ -182,6 +182,23 @@ export class SettingsDialog extends Sheet {
   }
 }
 
+/** The film. It is fetched only when somebody opens it. */
+export class FilmDialog extends Sheet {
+  private readonly video = h('video', { class: 'film', controls: true, playsinline: true, preload: 'none' });
+
+  constructor(private readonly source: string, onToggle: () => void) {
+    super('Film', 'film-sheet', onToggle);
+    this.element.append(this.video);
+    this.element.addEventListener('close', () => this.video.pause());
+  }
+
+  override open(): void {
+    if (!this.video.src) this.video.src = this.source;
+    super.open();
+    void this.video.play().catch(() => undefined); // Some browsers wait for a tap on the controls.
+  }
+}
+
 export class HelpDialog extends Sheet {
   constructor(disclaimer: string, onToggle: () => void) {
     super('Help', 'help-sheet', onToggle);
@@ -213,7 +230,7 @@ export class HelpDialog extends Sheet {
           ['Move the camera closer', 'Pinch'],
           ['Run', 'Button on the right'],
         ]),
-        h('p', { class: 'help-about' }, 'Places marked “Artist’s interpretation” are filled in from general impressions of the campus, not from plans or photographs of that exact spot.'),
+        h('p', { class: 'help-about' }, 'Places marked “Artist’s interpretation” are filled in where no plan or photograph of that exact spot was found.'),
         h('p', { class: 'help-about' }, disclaimer),
       ),
     );

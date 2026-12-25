@@ -31,7 +31,7 @@ export const state = (page: Page) =>
     return {
       mode: w.mode, x: w.position[0], y: w.position[1], z: w.position[2], yaw: w.yaw, speed: w.speed, camera: w.camera,
       cameraDistance: w.cameraDistance, interior: w.interior, placedVisible: w.placedVisible, tour: w.tour, discovered: w.discovered, time: w.time,
-      quality: w.quality, paused: w.paused,
+      quality: w.quality, paused: w.paused, still: w.still,
     };
   });
 

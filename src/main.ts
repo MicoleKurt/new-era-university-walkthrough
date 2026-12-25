@@ -3,6 +3,7 @@ import { App } from './app';
 import { AssetError } from './core/campus-data';
 import { PARAMS } from './core/params';
 import { exposeDebug } from './debug';
+import { createRenderer } from './render/pipeline';
 import { errorScreen, LoadingScreen } from './ui/screens';
 import { loadCampusAssets } from './world/campus';
 
@@ -59,21 +60,23 @@ async function boot(): Promise<void> {
     return;
   }
 
-  const loading = new LoadingScreen();
+  const loading = new LoadingScreen(`${PARAMS.assetBase}stills/loading.webp`);
   root.append(loading.element);
   try {
-    const assets = await loadCampusAssets(PARAMS.assetBase, (p, stage) =>
+    const renderer = createRenderer(canvas);
+    const assets = await loadCampusAssets(PARAMS.assetBase, renderer, (p, stage) =>
       loading.set(stage === 'download' ? p.fraction : null, p.loadedBytes),
     );
     loading.set(null, 0);
     await nextPaint();
-    const app = new App(canvas, root, assets);
+    const app = new App(renderer, root, assets);
     watchContext();
     root.append(loading.element); // Keep it above the interface until the first picture is ready.
     await app.warmUp();
     exposeDebug(app);
     app.run();
     loading.element.remove();
+    void app.loadRest();
   } catch (error) {
     loading.element.remove();
     root.replaceChildren(

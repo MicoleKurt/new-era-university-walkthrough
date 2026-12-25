@@ -10,11 +10,18 @@ export class LoadingScreen {
     class: 'progress', role: 'progressbar', 'aria-label': 'Loading the campus', 'aria-valuemin': 0, 'aria-valuemax': 100,
   }, this.bar);
   private readonly note = h('p', { class: 'loading-note' }, 'Connecting');
-  readonly element = h(
-    'section',
-    { class: 'screen loading' },
-    h('div', { class: 'loading-sign' }, h('h1', {}, 'New Era University'), h('p', { class: 'lede' }, 'Campus walkthrough'), this.track, this.note),
-  );
+  readonly element: HTMLElement;
+
+  /** `picture`: a traced view of the campus to look at while the live one loads. */
+  constructor(picture: string) {
+    const image = h('img', { class: 'loading-picture', src: picture, alt: '', onError: () => image.remove() });
+    this.element = h(
+      'section',
+      { class: 'screen loading' },
+      image,
+      h('div', { class: 'loading-sign' }, h('h1', {}, 'New Era University'), h('p', { class: 'lede' }, 'Campus walkthrough'), this.track, this.note),
+    );
+  }
 
   /** `fraction` null: downloads are done and the scene is being prepared. */
   set(fraction: number | null, bytes: number): void {
@@ -45,6 +52,7 @@ export interface StartActions {
   onCharacter: (id: CharacterId) => void;
   onWalk: () => void;
   onTour: () => void;
+  onFilm: () => void;
 }
 
 /** Character choice and the two ways in. The students themselves stand in the 3D view beside it. */
@@ -53,7 +61,7 @@ export class StartScreen {
   private readonly choice: ReturnType<typeof radioGroup<CharacterId>>;
   private readonly walk: HTMLButtonElement;
 
-  constructor(stopCount: number, minutes: number, actions: StartActions) {
+  constructor(stopCount: number, minutes: number, hasFilm: boolean, actions: StartActions) {
     this.choice = radioGroup<CharacterId>(
       'character',
       'Who are you walking as?',
@@ -67,7 +75,7 @@ export class StartScreen {
       h(
         'button',
         { type: 'button', class: 'sign-row', onClick: run },
-        h('span', { class: `sign-arrow ${direction}` }, icon('arrow')),
+        h('span', { class: `sign-arrow ${direction}` }, icon(direction === 'film' ? 'play' : 'arrow')),
         h('span', { class: 'sign-text' }, h('strong', {}, title), h('span', {}, note)),
       );
     this.walk = row('ahead', 'Walk freely', 'Explore the campus at your own pace', actions.onWalk);
@@ -81,7 +89,7 @@ export class StartScreen {
         { class: 'start-panel' },
         h('header', {}, h('h1', {}, 'New Era University'), h('p', { class: 'lede' }, 'Walk the Quezon City campus')),
         this.choice.element,
-        h('div', { class: 'sign-rows' }, this.walk, tour),
+        h('div', { class: 'sign-rows' }, this.walk, tour, hasFilm && row('film', 'Watch the film', 'The campus, rendered in Blender', actions.onFilm)),
         h('p', { class: 'disclaimer' }, DISCLAIMER),
       ),
     );

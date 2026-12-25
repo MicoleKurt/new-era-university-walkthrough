@@ -68,6 +68,11 @@ export class Tour {
     this.go(this.index - 1);
   }
 
+  /** Leaves at least this many seconds, for example while the visitor looks around. */
+  linger(seconds: number): void {
+    if (!this.travelling && this.dwell > 0) this.dwell = Math.max(this.dwell, Math.min(seconds, this.dwellTotal));
+  }
+
   togglePause(): void {
     this.paused = !this.paused;
     this.events.onChange();

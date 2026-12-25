@@ -181,6 +181,24 @@ body:has(#view:focus-visible)::after {
 .loading-sign {
   max-width: 620px;
 }
+/* While loading, the sign stands where the start panel will be, and the picture where the live view will be. */
+.screen.loading {
+  padding: 0;
+  align-items: stretch;
+}
+.loading .loading-sign {
+  position: relative;
+  width: min(460px, 44vw);
+  padding: max(44px, env(safe-area-inset-top)) 40px max(28px, env(safe-area-inset-bottom)) max(44px, env(safe-area-inset-left));
+  background: var(--green);
+}
+.loading-picture {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: calc(100% - min(460px, 44vw));
+  height: 100%;
+  object-fit: cover;
+}
 .screen h1 {
   font-size: clamp(2.5rem, 1.6rem + 3.4vw, 4.25rem);
   font-weight: 800;
@@ -340,6 +358,10 @@ body:has(#view:focus-visible)::after {
 }
 .sign-arrow.right .icon {
   rotate: 90deg;
+}
+.sign-arrow.film .icon {
+  fill: currentColor;
+  stroke: none;
 }
 .sign-row .icon {
   transition: translate 0.2s var(--ease);
@@ -916,9 +938,37 @@ body:not(.has-touch) .help-touch {
   bottom: calc(var(--bottom) + 150px);
 }
 
+/* Film -------------------------------------------------------------------- */
+
+.film-sheet {
+  width: min(1100px, calc(100vw - 32px));
+}
+.film {
+  display: block;
+  width: 100%;
+  max-height: calc(100dvh - 130px);
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
 /* Small screens ----------------------------------------------------------- */
 
 @media (max-width: 760px) {
+  .screen.loading {
+    align-items: end;
+  }
+  .loading .loading-sign {
+    width: 100%;
+    max-width: none;
+    padding: 26px max(22px, env(safe-area-inset-right)) max(34px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+  }
+  .loading .progress {
+    margin-top: 26px;
+  }
+  .loading-picture {
+    inset: 0;
+    width: 100%;
+  }
   .start-panel {
     inset: auto 0 0 0;
     width: 100%;

@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import type { App } from './app';
 import type { CharacterId, QualityChoice, TimeOfDay } from './types';
 
@@ -25,6 +26,10 @@ function createDebug(app: App) {
     get camera() {
       return app.camera.position.toArray();
     },
+    /** Compass direction of the view, in radians. */
+    get look() {
+      return app.camera.rotation.reorder('YXZ').y;
+    },
     get cameraDistance() {
       return app.cameraDistance;
     },
@@ -42,6 +47,10 @@ function createDebug(app: App) {
       const { index, paused, travelling, stop } = app.tour;
       return { index, paused, travelling, stop: stop?.id ?? null };
     },
+    /** How far the traced picture of a stop covers the live view, 0 to 1. */
+    get still() {
+      return app.still.opacity;
+    },
     get time() {
       return app.environment.time;
     },
@@ -50,6 +59,9 @@ function createDebug(app: App) {
     },
     get fps() {
       return app.fps;
+    },
+    get complete() {
+      return app.complete;
     },
     get info() {
       const { render, memory, programs } = app.pipeline.renderer.info;
@@ -66,6 +78,8 @@ function createDebug(app: App) {
     /** Stops or resumes the frame loop, so `advance` alone moves time. */
     freeze: (on: boolean) => (on ? app.stop() : app.run()),
     draw: () => app.draw(),
+    photograph: (x: number, y: number, z: number, tx: number, ty: number, tz: number, fov = 50) =>
+      app.photograph(new Vector3(x, y, z), new Vector3(tx, ty, tz), fov),
     dispose: () => app.dispose(),
   };
 }
@@ -74,6 +88,7 @@ export type WalkDebug = ReturnType<typeof createDebug>;
 
 export function exposeDebug(app: App): void {
   window.__walk = createDebug(app);
+  if (import.meta.env.DEV) Object.assign(window, { __app: app });
 }
 
 declare global {

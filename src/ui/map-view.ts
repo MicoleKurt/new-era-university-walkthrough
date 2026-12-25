@@ -1,6 +1,6 @@
 import type { CampusMap, Stop } from '../types';
 
-const COLOR = { lawn: '#0e4531', path: '#7fa48f', building: '#e9efe9', edge: '#0a3a29', ink: '#0a3a29', white: '#ffffff', red: '#d4212f' };
+const COLOR = { lawn: '#0e4531', green: '#1b5a41', road: '#5f8571', walk: '#8fb09d', lot: '#4b715e', path: '#7fa48f', building: '#e9efe9', edge: '#0a3a29', ink: '#0a3a29', white: '#ffffff', red: '#d4212f' };
 
 export interface MapState {
   x: number;
@@ -55,6 +55,7 @@ export class MapView {
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = COLOR.lawn;
     c.fillRect(0, 0, width, height);
+    this.drawAreas(c);
     this.drawPaths(c);
     this.drawBuildings(c);
     this.drawStops(c, state);
@@ -91,6 +92,23 @@ export class MapView {
 
   private toPixels(x: number, z: number): [number, number] {
     return [x * this.scale + this.offsetX, z * this.scale + this.offsetY];
+  }
+
+  private drawAreas(c: CanvasRenderingContext2D): void {
+    const fill = { lawn: COLOR.green, road: COLOR.road, walk: COLOR.walk, lot: COLOR.lot };
+    for (const { kind, polygon, holes } of this.map.areas) {
+      c.fillStyle = fill[kind];
+      c.beginPath();
+      for (const ring of [polygon, ...holes]) {
+        ring.forEach(([x, z], i) => {
+          const [px, py] = this.toPixels(x, z);
+          if (i === 0) c.moveTo(px, py);
+          else c.lineTo(px, py);
+        });
+        c.closePath();
+      }
+      c.fill('evenodd');
+    }
   }
 
   private drawPaths(c: CanvasRenderingContext2D): void {

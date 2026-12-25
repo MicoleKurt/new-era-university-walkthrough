@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
+import { type Object3D, Vector3 } from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
 import { STEP_UP } from '../../src/actors/mover';
 import { parseCampusData } from '../../src/core/campus-data';
@@ -7,74 +9,53 @@ import { CollisionWorld } from '../../src/world/collision';
 
 const DATA = 'public/data/campus.json';
 const files = existsSync(DATA) ? parseCampusData(JSON.parse(readFileSync(DATA, 'utf8'))) : null;
-const ready = files !== null && existsSync('public/models/campus.glb') && files.models.every((m) => existsSync(`public/${m.url}`));
+const COLLISION = 'public/models/collision.glb';
+const ready = files !== null && existsSync(COLLISION);
 
-interface GltfNode { name?: string; mesh?: number; children?: number[]; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }
-
-/** Reads only the COL_* meshes of a GLB. GLTFLoader would need a browser for the textures. */
-function readColliders(path: string): Group {
+/** Reads a model without its pictures, which only a browser can decode. Collision needs shapes alone. */
+async function readShapes(path: string): Promise<Object3D> {
   const file = readFileSync(path);
-  const jsonLength = file.readUInt32LE(12);
-  const gltf = JSON.parse(file.toString('utf8', 20, 20 + jsonLength));
-  const binary = 28 + jsonLength;
-  const read = (id: number): { array: Float32Array | Uint32Array; size: number } => {
-    const a = gltf.accessors[id];
-    const view = gltf.bufferViews[a.bufferView];
-    const size = a.type === 'VEC3' ? 3 : 1;
-    const bytes = a.componentType === 5123 ? 2 : a.componentType === 5121 ? 1 : 4;
-    const stride = view.byteStride ?? size * bytes;
-    const start = binary + (view.byteOffset ?? 0) + (a.byteOffset ?? 0);
-    const array = a.componentType === 5126 ? new Float32Array(a.count * size) : new Uint32Array(a.count * size);
-    for (let i = 0; i < a.count; i++)
-      for (let k = 0; k < size; k++) {
-        const at = start + i * stride + k * bytes;
-        array[i * size + k] = a.componentType === 5126 ? file.readFloatLE(at) : file.readUIntLE(at, bytes);
-      }
-    return { array, size };
-  };
-  const root = new Group();
-  const visit = (id: number, parent: Matrix4): void => {
-    const node: GltfNode = gltf.nodes[id];
-    const local = node.matrix
-      ? new Matrix4().fromArray(node.matrix)
-      : new Matrix4().compose(
-          new Vector3(...(node.translation ?? [0, 0, 0])),
-          new Quaternion(...(node.rotation ?? [0, 0, 0, 1])),
-          new Vector3(...(node.scale ?? [1, 1, 1])),
-        );
-    const world = parent.clone().multiply(local);
-    if (node.mesh !== undefined && node.name?.startsWith('COL_')) {
-      for (const p of gltf.meshes[node.mesh].primitives) {
-        const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(read(p.attributes.POSITION).array, 3));
-        if (p.indices !== undefined) geometry.setIndex(new BufferAttribute(read(p.indices).array, 1));
-        const mesh = new Mesh(geometry.applyMatrix4(world));
-        mesh.name = node.name;
-        root.add(mesh);
-      }
-    }
-    for (const child of node.children ?? []) visit(child, world);
-  };
-  for (const id of gltf.scenes[gltf.scene ?? 0].nodes) visit(id, new Matrix4());
-  return root;
+  const length = file.readUInt32LE(12);
+  const { images, textures, materials, samplers, ...json } = JSON.parse(file.toString('utf8', 20, 20 + length));
+  for (const mesh of json.meshes) for (const primitive of mesh.primitives) delete primitive.material;
+  const text = Buffer.from(JSON.stringify(json));
+  const head = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, ' ')]);
+  const rest = file.subarray(20 + length);
+  const out = Buffer.alloc(20 + head.length + rest.length);
+  file.copy(out, 0, 0, 20);
+  out.writeUInt32LE(out.length, 8);
+  out.writeUInt32LE(head.length, 12);
+  head.copy(out, 20);
+  rest.copy(out, 20 + head.length);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  return (await loader.parseAsync(new Uint8Array(out).buffer as ArrayBuffer, '')).scene;
 }
 
 describe.skipIf(!ready)('the real campus', () => {
-  it('lets the player walk from the start to every stop', () => {
+  it('lets the player walk from the start to every stop', async () => {
     const data = files!;
-    const placed = data.models.map((m) => {
-      const root = readColliders(`public/${m.url}`);
-      root.position.set(...m.position);
-      root.rotation.y = m.yaw;
-      return root;
-    });
-    const world = CollisionWorld.extractFrom([readColliders('public/models/campus.glb'), ...placed]);
+    const models = await Promise.all(
+      data.models.map(async ({ url, position, yaw }) => {
+        const scene = await readShapes(`public/${url}`);
+        scene.position.set(...position);
+        scene.rotation.y = yaw;
+        return scene;
+      }),
+    );
+    const world = CollisionWorld.extractFrom(models);
 
     // Flood fill on a grid of half a metre, with the same capsule and step limits as the player.
     const CELL = 0.5;
     const key = (x: number, z: number, y: number): string => `${Math.round(x / CELL)},${Math.round(z / CELL)},${Math.round(y / 1.5)}`;
     const [sx, sy, sz] = data.spawn.position;
     const queue: [number, number, number][] = [[sx, world.ground(sx, sy + 1.2, sz, 6)!.y, sz]];
-    const seen = new Set([key(sx, sz, queue[0][1])]);
+    // Stairs that take the visitor to another floor lead on from there.
+    for (const { label, to: { position: [x, y, z] } } of data.portals) {
+      const floor = world.ground(x, y + 1.2, z, 6);
+      expect(floor, `there is a floor where "${label}" leads`).not.toBeNull();
+      queue.push([x, floor!.y, z]);
+    }
+    const seen = new Set(queue.map(([x, y, z]) => key(x, z, y)));
     const left = new Set(data.stops.map((s) => s.id));
     const p = new Vector3();
     for (let i = 0; i < queue.length && left.size > 0 && i < 900_000; i++) {

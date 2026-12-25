@@ -2,20 +2,45 @@ import {
   type AnimationAction,
   AnimationClip,
   AnimationMixer,
+  CustomBlending,
   Group,
   LoopOnce,
   type Material,
+  type Mesh,
   type Object3D,
+  OneFactor,
   type SkinnedMesh,
+  ZeroFactor,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { AssetError } from '../core/campus-data';
 import { clamp, damp } from '../core/math';
-import { disposeTree, isMesh, isStandard, materialsOf } from '../world/scene-utils';
+import { collectMaterials, disposeTree, isMesh, isStandard, materialsOf } from '../world/scene-utils';
 import { gaitFor } from './locomotion';
 
+const HAIR = /^hair/i;
+
+/** Hair is made of cards with strands on them. Soft edges and a duller shine keep them from looking like paper. */
+function dressHair(material: Material): void {
+  material.alphaToCoverage = true;
+  material.blending = CustomBlending;
+  material.blendSrc = OneFactor;
+  material.blendDst = ZeroFactor;
+  material.blendSrcAlpha = ZeroFactor;
+  material.blendDstAlpha = OneFactor;
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <aomap_fragment>',
+      '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.22;\nreflectedLight.indirectSpecular *= 0.35;',
+    );
+  };
+  material.customProgramCacheKey = () => 'hair';
+}
+
 type ClipName = 'Idle' | 'Walk' | 'Run' | 'Wave';
+/** How the crowd file names its people. */
+const PERSON = 'Crowd_';
 
 /** A loaded student model that can be cloned any number of times. Clones share geometry and textures. */
 export class CharacterAsset {
@@ -31,10 +56,28 @@ export class CharacterAsset {
       return clip;
     };
     this.clips = { Idle: find('Idle'), Walk: find('Walk'), Run: find('Run'), Wave: find('Wave') };
+    for (const m of collectMaterials(gltf.scene)) if (HAIR.test(m.name)) dressHair(m);
   }
 
-  create(tint = 0): Character {
-    return new Character(this, cloneSkinned(this.gltf.scene), tint);
+  /** `person`: in a file with several people, the one to keep. */
+  create(tint = 0, person: string | null = null): Character {
+    const model = cloneSkinned(this.gltf.scene);
+    if (person) this.others(model, person).forEach((o) => o.removeFromParent());
+    return new Character(this, model, tint);
+  }
+
+  has(person: string): boolean {
+    return this.gltf.scene.getObjectByName(PERSON + person) !== undefined;
+  }
+
+  /** Everybody else in the file. Neither the parts of a person nor the node that holds them all count as a person. */
+  private others(model: Object3D, person: string): Object3D[] {
+    const wanted = PERSON + person;
+    const out: Object3D[] = [];
+    model.traverse((o) => {
+      if (o.name.startsWith(PERSON) && !/_\d+$/.test(o.name) && !o.getObjectByName(wanted)) out.push(o);
+    });
+    return out;
   }
 
   dispose(): void {
@@ -125,6 +168,12 @@ export class Character {
     this.root.traverse((o) => (o as Partial<SkinnedMesh>).skeleton?.dispose());
   }
 
+  eachMesh(run: (mesh: Mesh) => void): void {
+    this.root.traverse((o) => {
+      if (isMesh(o)) run(o);
+    });
+  }
+
   /** Small colour shifts, so students who share a model do not look like copies. Skin is left alone. */
   private applyTint(model: Object3D, tint: number): void {
     const cache = new Map<Material, Material>();
@@ -137,6 +186,7 @@ export class Character {
         let copy = cache.get(source);
         if (!copy) {
           const own = source.clone();
+          if (HAIR.test(own.name)) dressHair(own); // A clone does not take shader changes along.
           own.color.getHSL(hsl);
           own.color.setHSL((hsl.h + shift * 0.05 + 1) % 1, hsl.s, clamp(hsl.l * (1 + shift * 0.3), 0, 1));
           copy = own;

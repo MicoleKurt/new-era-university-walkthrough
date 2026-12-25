@@ -5,7 +5,7 @@ import { defineConfig, type Plugin } from 'vite';
 
 const FIXTURE_DIR = join(import.meta.dirname, 'tests/fixtures/public');
 const FIXTURE_PREFIX = '/__fixtures__/';
-const TYPES: Record<string, string> = { '.json': 'application/json', '.glb': 'model/gltf-binary' };
+const TYPES: Record<string, string> = { '.json': 'application/json', '.glb': 'model/gltf-binary', '.webp': 'image/webp' };
 
 /** Serves tests/fixtures/public in dev and preview only. Fixtures never enter a build. */
 function fixtures(): Plugin {

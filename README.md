@@ -1,41 +1,56 @@
 # New Era University walkthrough
 
-A 3D walk through the main campus of New Era University in Quezon City, Philippines. It runs in the browser. The campus was modelled in Blender with Python scripts and is drawn live with three.js.
+A 3D walk through the main campus of New Era University in Quezon City, Philippines. It runs in the browser. Every building was modelled in Blender from photographs whose camera positions were worked out first, so that the model and the photo fall on top of each other.
 
 **[Open the walkthrough](https://micolekurt.github.io/new-era-university-walkthrough/)**
 
-![Main Building with two students in uniform](renders/campus/front.png)
+![The rotunda and the Main Building](renders/campus/rotunda.jpg)
 
-> Unofficial student project. Not affiliated with or endorsed by New Era University. The official seal is not used.
+![Students on the covered walk](renders/campus/covered-walk.jpg)
+
+*Rendered in Blender from the same model. The live walk uses light that was traced in Blender beforehand.*
+
+> Unofficial student project. Not affiliated with or endorsed by New Era University or the Iglesia ni Cristo. Signs and emblems appear only where they stand on the real buildings, in simplified form.
 
 ## What you can do
 
-- Walk freely as a student in uniform, or take a guided tour with seven stops
-- Go up the main steps, through the lobby and into University Hall
-- Switch between morning, golden hour and night
-- Open the map and jump to any stop
+- Walk freely as a student in uniform, or take a guided tour with 16 stops
+- Go up the main steps into the lobby, University Hall and the gym of the NEU Hunters
+- Switch between morning, golden hour and night, and jump to any stop on the map
 
 | Control | Desktop | Phone |
 |---|---|---|
 | Move | `W A S D` or arrow keys | Left joystick |
 | Run | `Shift` | Run button |
 | Look | Drag | Drag on the right |
-| Read about a stop | `E` | Tap the prompt |
+| Read about a stop, use stairs and doors | `E` | Tap the prompt |
 | Wave | `T` | |
+
+## Stops
+
+Main gate, rotunda, Main Building, University Hall, inner courtyard, NEU Gymnasium, NEU Covered Court, Integrated School, open field, Professional Schools Building, Central Recreation and Fitness Center, Lokal ng New Era University, School of Management, UNLAD Trade Center, NEU Library, The Barn Studio.
 
 ## How accurate is it?
 
 | Part | Based on |
 |---|---|
-| Building outlines, roads, rotunda, driveway, neighbouring houses | OpenStreetMap |
-| Facades, colours, roofs, window rhythm, uniforms, University Hall interior | Photographs published on [neu.edu.ph](https://neu.edu.ph/main/about-us) |
-| History and dates | [About us](https://neu.edu.ph/main/about-us), neu.edu.ph |
-| Which college is in which building | [Student services](https://neu.edu.ph/main/student-services), neu.edu.ph |
-| Heights, planting, furniture, rear facades, where University Hall sits inside the Main Building | Estimated |
+| Outlines of buildings, roads, walks, car parks, trees | OpenStreetMap, Google Open Buildings and the current satellite view, checked to about half a metre where a kerb is visible |
+| Heights, windows, columns, signs, colours | Published photographs with solved camera positions, usually within a few centimetres to 0.4 m |
+| Slopes | Copernicus and SRTM elevation data, corrected with levels measured in photographs, about ±1 m |
+| Interiors of the gym and University Hall | Photographs published by the university |
+| History and dates | [About us](https://neu.edu.ph/main/about-us) and the university's posts, linked at each stop |
 
-The front of the Main Building follows the repainted scheme seen in the university's 2026 photographs.
+Not everything has been photographed in public. These parts are estimates or still in work:
 
-The gym, the covered court and the dormitories are not modelled in detail. Corrections and photographs are welcome: open an issue.
+- University Hall: it is being rebuilt from photographs of 2024 to 2026 that turned up late. The present version still differs from the real hall
+- The inside of the UNLAD Trade Center
+- Rear facades and inner courts of the Main Building, the west ends and three courts of the Integrated School, the north wall of the gym
+- Both long sides and the inside of the Central Recreation and Fitness Center
+- What stands under dense tree crowns, and the houses around the campus, which follow the real outlines and roof colours but not their real fronts
+- The gate: the satellite view shows a white canopy that street photographs of July 2026 do not show yet. The model follows the satellite view
+- Species of single trees, stains and cracks, parked cars, and of course the people
+
+Corrections and photographs are welcome: open an issue.
 
 ## Run it
 
@@ -44,29 +59,22 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes a static site to `dist/`. Every push to `main` deploys it to GitHub Pages.
+`npm run build` writes a static site to `dist/`. Every push to `main` that changes the page deploys it to GitHub Pages.
 
 Tests: `npm run test:unit` and `npm run test:e2e`.
 
-## Rebuild the models
-
-The scripts need Blender 5.3 as a Python module and Python 3.13.
+## Rebuild the campus
 
 ```sh
-pip install bpy==5.3.1 shapely mapbox_earcut pillow numpy
-python blender/campus.py      # campus.glb and campus.json
-python blender/hall.py        # hall.glb
-python blender/props.py       # props.glb
-npm pack makehuman-data && tar xzf makehuman-data-0.0.2.tgz
-python blender/people.py package/public/data   # student_f.glb and student_m.glb
+pip install -r blender/requirements.txt        # Blender 5.3 as a Python module, Python 3.13
+python blender/shot.py --mods all --slopes --cam "rotunda 6.3 0.2 57.4 -1.6 4.7 28 72" --size 1280x720 --spp 40 --out renders/tmp
+python blender/campus.py --scale 0.25 --quality 0.1     # the page's files with coarse light
 ```
 
-`campus.py` also bakes the soft shading, which takes a few minutes. Pass `--no-bake` while editing.
+Full light, the tour pictures and the film need many hours on one computer. `.github/workflows/render.yml` spreads them over GitHub's runners, which are free for public repositories: say what you want in `blender/render.json` and push.
 
-`docs/CONTRACT.md` describes how the models and the app fit together.
+[docs/CONTRACT.md](docs/CONTRACT.md) describes how the parts fit together.
 
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. `blender/osm_context.json` is an extract of it and stays under that licence.
-
-The students' heads and hair derive from the MakeHuman project. See [NOTICE.md](NOTICE.md) for all third-party material.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License. Building outlines and heights: Google Open Buildings, CC BY 4.0. Scanned surfaces and skies: [Poly Haven](https://polyhaven.com), CC0. The students derive from the MakeHuman project. See [NOTICE.md](NOTICE.md) for all third-party material.

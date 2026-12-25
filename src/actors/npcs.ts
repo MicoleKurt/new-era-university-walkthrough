@@ -1,9 +1,8 @@
 import { Group, type Mesh, type Vector3 } from 'three';
 import { clamp, damp, turnToward, yawOf } from '../core/math';
-import type { CharacterId, NpcSpec } from '../types';
+import type { NpcSpec } from '../types';
 import type { CollisionWorld } from '../world/collision';
-import { isMesh } from '../world/scene-utils';
-import type { Character, CharacterAsset } from './character';
+import type { Character } from './character';
 import { LoopPath } from './npc-path';
 
 const GREET_RANGE = 2.6;
@@ -20,6 +19,8 @@ interface Npc {
   along: number;
   speed: number;
   walkSpeed: number;
+  /** Where a standing student looks when nobody is near. */
+  home: number;
   yaw: number;
   greeting: number;
   cooldown: number;
@@ -37,26 +38,24 @@ export class NpcCrowd {
   private range = 130;
   private shadowRange = 28;
 
-  constructor(
-    specs: NpcSpec[],
-    assets: Record<CharacterId, CharacterAsset>,
-    private readonly world: CollisionWorld,
-  ) {
+  constructor(private readonly world: CollisionWorld) {
     this.root.name = 'npcs';
+  }
+
+  /** `create` makes the person for a spec. */
+  add(specs: NpcSpec[], create: (model: string, tint: number) => Character): void {
     specs.forEach((spec, i) => {
       const path = new LoopPath(spec.path);
-      const character = assets[spec.model].create(clamp(spec.tint, 0.02, 1));
+      const character = create(spec.model, clamp(spec.tint, 0.02, 1));
       // Golden-ratio offsets spread students who share a path.
       const along = path.walkable ? (i * 0.618 * path.length) % path.length : 0;
       const [x, y, z] = path.walkable ? path.at(along) : (spec.path[0] ?? [0, 0, 0]);
       character.root.position.set(x, y, z);
       this.root.add(character.root);
       const meshes: Mesh[] = [];
-      character.root.traverse((o) => {
-        if (isMesh(o)) meshes.push(o);
-      });
+      character.eachMesh((mesh) => meshes.push(mesh));
       this.npcs.push({
-        character, meshes, path, along, walkSpeed: spec.speed, speed: 0, yaw: 0, greeting: 0, cooldown: 0,
+        character, meshes, path, along, walkSpeed: spec.speed, speed: 0, home: spec.yaw, yaw: spec.yaw, greeting: 0, cooldown: 0,
         greeted: false, y, groundTimer: i * 0.05, skipped: 0,
       });
     });
@@ -129,7 +128,7 @@ export class NpcCrowd {
     if (stopped && npc.speed < 0.02) npc.speed = 0;
 
     if (npc.path.walkable) this.advance(npc, dt);
-    let wantedYaw = npc.yaw;
+    let wantedYaw = npc.path.walkable ? npc.yaw : npc.home;
     if (npc.greeting > 0 && player) {
       wantedYaw = yawOf(player.x - position.x, player.z - position.z);
       if (!npc.greeted && npc.speed < 0.15) {

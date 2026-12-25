@@ -1,7 +1,8 @@
 {
- "assets": true,
- "views": [],
- "stills": [],
- "film": [],
- "web": false
+  "assets": false,
+  "web": false,
+  "stills": [],
+  "film": [],
+  "views": [],
+  "extra": []
 }

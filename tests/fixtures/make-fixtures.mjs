@@ -5,6 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { crc32, deflateSync } from 'node:zlib';
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -255,6 +256,7 @@ const data = {
     bench: [[-5, 0, 8, Math.PI / 2, 1], [5, 0, 4, -Math.PI / 2, 1], [-5, 0, -4, Math.PI / 2, 1]],
     lamp: [[-4.6, 0, 40, 0, 1], [4.6, 0, 24, 0, 1], [-4.6, 0, 10, 0, 1], [4.6, 0, -4, 0, 1], [-4.6, 0, -20, 0, 1], [4.6, 0, -26, 0, 1]],
   },
+  portals: [{ position: [-20, 0, -20], radius: 2, label: 'Go up to the room', to: { position: [-40, 0.1, 24], yaw: 0 } }],
   npcs: [
     { model: 'student_f', path: [[-2.5, 0.04, 30], [-2.5, 0.04, -6], [2, 0.04, -8], [2, 0.04, 28]], speed: 1.3, tint: 0.2 },
     { model: 'student_m', path: [[-12, 0.04, -9], [30, 0.04, -9], [30, 0.04, -11.5], [-12, 0.04, -11.5]], speed: 1.2, tint: 0.7 },
@@ -274,6 +276,63 @@ const data = {
     paths: [[[0, 50], [0, -28]], [[-50, -10], [50, -10]]],
   },
 };
+
+/* ---------------------------------------------------------------- pictures */
+
+/** A PNG with rows from top to bottom. The engine reads pictures by content, so the file names may say .webp. */
+function png(path, width, height, colorAt) {
+  const rows = [];
+  for (let y = 0; y < height; y++) {
+    rows.push(0);
+    for (let x = 0; x < width; x++) rows.push(...colorAt(x / (width - 1), y / (height - 1)).map((v) => Math.round(v * 255)));
+  }
+  const chunk = (type, body) => {
+    const out = Buffer.alloc(body.length + 12);
+    out.writeUInt32BE(body.length, 0);
+    out.write(type, 4, 'latin1');
+    body.copy(out, 8);
+    out.writeUInt32BE(crc32(out.subarray(4, body.length + 8)), body.length + 8);
+    return out;
+  };
+  const header = Buffer.from([0, 0, 0, 0, 0, 0, 0, 0, 8, 2, 0, 0, 0]);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  write(path, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(Buffer.from(rows))), chunk('IEND', Buffer.alloc(0))]));
+}
+
+/** A tiny Radiance picture without compression. */
+function hdr(path, top, bottom) {
+  const pixel = (c) => {
+    const e = Math.ceil(Math.log2(Math.max(...c)));
+    return [...c.map((v) => Math.min(255, Math.floor((v / 2 ** e) * 256))), e + 128];
+  };
+  write(path, Buffer.concat([Buffer.from('#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 2 +X 4\n', 'latin1'), Buffer.from([top, bottom].flatMap((c) => Array(4).fill(pixel(c)).flat()))]));
+}
+
+function write(path, body) {
+  const file = join(OUT, path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, body);
+}
+
+const skies = {
+  morning: { top: [0.5, 0.8, 1.3], low: [0.9, 0.95, 1], sun: [4.4, 4.4, 4], k: 2 },
+  golden: { top: [0.4, 0.5, 0.8], low: [1.3, 0.8, 0.4], sun: [2, 1.4, 0.7], k: 2 },
+  night: { top: [0.2, 0.25, 0.4], low: [0.3, 0.3, 0.4], sun: [0.4, 0.4, 0.5], k: 2 },
+};
+const info = {};
+for (const [time, { top, low, sun, k }] of Object.entries(skies)) {
+  const code = (v) => (1 - Math.exp(-k * v)) ** (1 / 2.2);
+  png(`sky/${time}.webp`, 8, 8, (_, y) => top.map((v, i) => code(v + (low[i] - v) * y)));
+  hdr(`sky/${time}.hdr`, top, low);
+  info[time] = { sun, sky: top.map((v, i) => ((v + low[i]) / 2) * Math.PI), haze: low, k, elevation: 45, azimuthInPicture: 180 };
+}
+write('sky/sky.json', JSON.stringify(info));
+png('stills/loading.webp', 16, 9, (x, y) => [0.4, 0.5 + 0.2 * x, 0.7 - 0.3 * y]);
+png('stills/main_around.webp', 16, 8, (x, y) => [0.2 + 0.4 * x, 0.5, 0.8 - 0.5 * y]);
+png('stills/main_front.webp', 16, 9, (x, y) => [0.7 - 0.4 * y, 0.6, 0.3 + 0.3 * x]);
+
+data.stops[2].render = { around: 'stills/main_around.webp', front: 'stills/main_front.webp', tan: [1, 0.5625], k: 2 };
 
 await save('models/campus.glb', campus());
 await save('models/room.glb', room());

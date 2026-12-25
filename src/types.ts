@@ -2,6 +2,19 @@ export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
 export type CharacterId = 'student_f' | 'student_m';
 
+/**
+ * A path-traced picture of a stop, taken from its camera position: all directions in one map, and a sharper picture of the
+ * main view on top of it.
+ */
+export interface StopRender {
+  around: string;
+  front: string;
+  /** Half width and half height of the main view at distance 1. */
+  tan: Vec2;
+  /** Light = -ln(1 - code^2.2) / k. */
+  k: number;
+}
+
 export interface Stop {
   id: string;
   title: string;
@@ -12,19 +25,26 @@ export interface Stop {
   camera: { position: Vec3; target: Vec3 };
   sourced: boolean;
   source: string | null;
+  render: StopRender | null;
 }
 
 export interface NpcSpec {
-  model: CharacterId;
+  /** A person in the crowd file, such as "f2", or one of the two main students. */
+  model: string;
+  /** A loop, or a single point for someone who stands. */
   path: Vec3[];
   speed: number;
   tint: number;
+  /** Where someone who stands looks. */
+  yaw: number;
 }
 
 export interface CampusMap {
   bounds: [number, number, number, number];
   buildings: { name: string; polygon: Vec2[] }[];
   paths: Vec2[][];
+  /** Filled shapes under the buildings, in drawing order. */
+  areas: { kind: 'lawn' | 'road' | 'walk' | 'lot'; polygon: Vec2[]; holes: Vec2[][] }[];
 }
 
 /** An extra GLB placed in the world, such as a building interior. */
@@ -32,6 +52,7 @@ export interface PlacedModel {
   url: string;
   position: Vec3;
   yaw: number;
+  scale: Vec3 | null;
 }
 
 export interface InteriorLight {
@@ -51,15 +72,48 @@ export interface Interior {
   lights: InteriorLight[];
 }
 
+/** A staircase that takes the visitor to another floor. */
+export interface Portal {
+  position: Vec3;
+  radius: number;
+  label: string;
+  to: { position: Vec3; yaw: number };
+}
+
+/** Which files hold the light that Blender traced. See world/baked-light.ts. */
+export interface LightFiles {
+  /** Group of meshes -> file name without ending, in public/light. `ground` is seen from above. */
+  maps: Record<string, string>;
+  /** The ground map covers minX, minZ, maxX, maxZ. */
+  bounds: [number, number, number, number];
+  /** Light = value^2 * scale, as the radiance of a white wall. */
+  scale: number;
+  /** Groups of meshes inside rooms, whose light does not follow the time of day. */
+  indoor: string[];
+}
+
+/** x, y, z, yaw, scale, and for vehicles the slope of the road along x and z. */
+export type Placement = [number, number, number, number, number, number?, number?];
+
 export interface CampusData {
   spawn: { position: Vec3; yaw: number };
   stops: Stop[];
   /** [x, y, z, yaw, scale] per instance, keyed by prop node name. */
-  instances: Record<string, [number, number, number, number, number][]>;
+  instances: Record<string, Placement[]>;
   npcs: NpcSpec[];
   models: PlacedModel[];
   interiors: Interior[];
   map: CampusMap;
+  portals: Portal[];
+  light: LightFiles | null;
+  /** Groups of fine parts and how far away they are still drawn, in metres. */
+  detail: Record<string, number>;
+  /** Further parts of the campus with their light maps, loaded in this order after the visitor can start walking. */
+  later: { model: string; maps: string[] }[];
+  /** A short film of the campus, or null. */
+  film: string | null;
+  /** Models with lighter students, one mesh Crowd_<name> for each. Without them the two main students stand in. */
+  crowd: string[];
 }
 
 export type TimeOfDay = 'morning' | 'golden' | 'night';

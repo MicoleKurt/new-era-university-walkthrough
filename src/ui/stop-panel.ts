@@ -13,14 +13,16 @@ export class StopPanel {
   private readonly pause: HTMLButtonElement;
   private readonly previous: HTMLButtonElement;
   private readonly next: HTMLButtonElement;
+  private readonly stills: HTMLButtonElement;
   private readonly controls: HTMLElement;
   private readonly close: HTMLButtonElement;
 
-  constructor(actions: { onClose: () => void; onPrevious: () => void; onNext: () => void; onPause: () => void }) {
+  constructor(actions: { onClose: () => void; onPrevious: () => void; onNext: () => void; onPause: () => void; onStills: () => void }) {
     this.close = iconButton('close', 'Close', actions.onClose, 'Esc');
     this.previous = iconButton('previous', 'Previous stop', actions.onPrevious);
     this.pause = iconButton('pause', 'Pause tour', actions.onPause);
     this.next = iconButton('next', 'Next stop', actions.onNext);
+    this.stills = h('button', { type: 'button', class: 'button quiet', 'aria-pressed': 'true', title: 'Pictures traced in Blender, or the live 3D view', onClick: actions.onStills }, 'Fine render');
     this.controls = h(
       'div',
       { class: 'tour-controls', role: 'group', 'aria-label': 'Tour controls' },
@@ -28,6 +30,7 @@ export class StopPanel {
       this.pause,
       this.next,
       this.counter,
+      this.stills,
       h('button', { type: 'button', class: 'button quiet', onClick: actions.onClose }, 'Exit tour'),
     );
     this.element = h(
@@ -58,13 +61,15 @@ export class StopPanel {
     if (focus) this.title.focus({ preventScroll: true });
   }
 
-  showTour(stop: Stop, index: number, count: number, paused: boolean): void {
+  showTour(stop: Stop, index: number, count: number, paused: boolean, stills: boolean): void {
     this.fill(stop);
     this.element.classList.add('is-tour');
     this.controls.hidden = false;
     this.close.hidden = true;
     this.element.hidden = false;
     this.counter.textContent = `${index + 1} of ${count}`;
+    this.stills.hidden = stop.render === null;
+    this.stills.setAttribute('aria-pressed', String(stills));
     // aria-disabled keeps focus on the button when the first or last stop is reached.
     this.previous.setAttribute('aria-disabled', String(index === 0));
     this.next.setAttribute('aria-label', index === count - 1 ? 'Finish tour' : 'Next stop');

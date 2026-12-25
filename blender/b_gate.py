@@ -31,7 +31,7 @@ for n, f, c, o in (
     ("hall_bars", "metal", "#cfccc2", dict(dirt=0.6)), ("gate_roof", "seam", "#e4e3dd", dict(dirt=0.7)), ("gate_roof_grey", "corrugated", "#8f9498", dict(dirt=0.7)), ("gate_white", "smooth", "#e8e6df", dict(dirt=0.45)),
     ("gate_awning", "plastic", "#ece6d2", dict(dirt=0.5)), ("cabin", "corrugated", "#dfe0dc", dict(dirt=0.6, streak=0.8)), ("isle_brick", "tilebrick", "#775650", dict(dirt=0.8)),
     ("isle_cap", "concrete", "#7d7a74", dict(dirt=1.0)), ("isle_turf", "lawn", "#567d36", dict(m=1.1)),
-    ("seat_steel", "steel", "#aeb3b6", {}), ("tube_light", "light", "#f4f7ff", dict(power=3.0)), ("gate_glass", "glass", "#141a1c", {}), ("gate_wood", "wood", "#7a5638", {}),
+    ("seat_steel", "steel", "#aeb3b6", {}), ("tube_light", "light", "#f4f7ff", dict(power=9.0)), ("gate_glass", "glass", "#141a1c", {}), ("gate_wood", "wood", "#7a5638", {}),
     ("walk_roof", "seam", "#dad9d2", dict(pitch=0.46, dirt=1.0)), ("walk_rust", "seam", "#cfc6ba", dict(pitch=0.46, dirt=1.0, rust=0.5)), ("walk_under", "corrugated", "#9a9e9d", dict(dirt=0.7)),
     ("walk_steel", "metal", "#c9c5b4", dict(dirt=0.8, rust=0.10)),
     ("walk_post", "metal", "#d9d6c9", dict(dirt=0.8, streak=0.6)), ("walk_base", "smooth", "#8d5347", dict(dirt=0.8)), ("walk_gutter", "concrete", "#5d5a53", dict(dirt=1.0)),
@@ -80,10 +80,10 @@ def block(K, pts, y0, y1, t=0.25):
     g, K.group = K.group, "COL"; K.prism("none", LineString(pts).buffer(t / 2, cap_style=2, join_style=2), y0, y1); K.group = g
 
 
-def bars(K, mat, a, b, y0, y1, pitch=0.115, r=0.010, rails=(), rail_mat=None, rr=0.018, foot=(0.0, 0.0)):
-    """Steel bars from a to b (x, z) with rails at the given heights. `foot` = ground level at both ends where the ground slopes."""
+def bars(K, mat, a, b, y0, y1, pitch=0.115, r=0.010, rails=(), rail_mat=None, rr=0.018, foot=(0.0, 0.0), ends=True):
+    """Steel bars from a to b (x, z) with rails at the given heights. `foot` = ground level at both ends where the ground slopes; no bars at the ends if posts stand there."""
     a, b = np.array(a, float), np.array(b, float); n = max(1, round(np.linalg.norm(b - a) / pitch)); f = lambda t: foot[0] + (foot[1] - foot[0]) * t
-    for i in range(n + 1): p = a + (b - a) * i / n; K.tube(mat, (p[0], f(i / n) + y0, p[1]), (p[0], f(i / n) + y1, p[1]), r, 4)
+    for i in range(n + 1) if ends else range(1, n): p = a + (b - a) * i / n; K.tube(mat, (p[0], f(i / n) + y0, p[1]), (p[0], f(i / n) + y1, p[1]), r, 4)
     for y in rails: beam(K, rail_mat or mat, (a[0], f(0) + y, a[1]), (b[0], f(1) + y, b[1]), rr * 2, rr * 2)
 
 
@@ -149,11 +149,13 @@ def no_sticker():
 
 
 def screen():
-    """Switched-off LED wall: cabinets with slightly different blacks and fine lamp rows."""
-    rng = np.random.default_rng(7); W, H, nx, ny = 1200, 800, 12, 8; a = np.full((H, W, 3), 90.0)
+    """Switched-off LED wall. In both photographs it is an even dark grey, about half as bright as its frame: cabinets with slightly different tones, thin joints, fine lamp rows."""
+    rng = np.random.default_rng(7); W, H, nx, ny = 1200, 800, 12, 8; a = np.full((H, W, 3), 66.0)
     for j in range(ny):
-        for i in range(nx): a[j * H // ny:(j + 1) * H // ny, i * W // nx:(i + 1) * W // nx] += rng.normal(0, 1.6)
-    a[:: H // ny] -= 12; a[:, :: W // nx] -= 12; a[1::4] -= 7; a += np.array([0, 1.5, 6]); a += rng.normal(0, 1.2, (H, W, 1)); return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+        for i in range(nx): a[j * H // ny:(j + 1) * H // ny, i * W // nx:(i + 1) * W // nx] += rng.normal(0, 2.0)
+    a[1::4] -= 6
+    for k in (0, 1): a[k :: H // ny] -= 13; a[:, k :: W // nx] -= 13
+    a += np.array([0, 1.5, 6]); a += rng.normal(0, 1.2, (H, W, 1)); return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
 def cladding(w, h, nx, ny, seed, runs=1.0, px=400):
@@ -166,15 +168,20 @@ def cladding(w, h, nx, ny, seed, runs=1.0, px=400):
         for _ in range(int(W / 5 * runs)):
             x = int(rng.integers(0, W)); L = int(rng.exponential(0.30) * px * (0.4 + soft[x])) + 4; k = rng.uniform(0.04, 0.30) * (0.3 + soft[x]); t = rng.integers(1, 5); q = a[y0 : y0 + L, x : x + t]
             q *= 1 - k * np.linspace(1, 0, L)[: q.shape[0], None, None]
-    for x in X[1:-1]: a[:, x - 2 : x + 2] *= 0.42; a[:, x + 2 : x + 4] *= 1.10
-    for y in Y[1:-1]: a[y - 2 : y + 2] *= 0.42; a[y + 2 : y + 4] *= 1.10
-    yy, xx = np.mgrid[-4:5, -4:5]; dot = np.clip(3.6 - np.hypot(xx, yy), 0, 1)[..., None]
+    a = (np.roll(a, 1, 1) + 2 * a + np.roll(a, -1, 1)) / 4
+    if h > 4 and w > 0.5:                                   # pale patch and run high on the side, as in fbgroup_sites.jpg
+        yy, xx = np.mgrid[0:H, 0:W]; yy, xx = yy / H, xx / W; patch = np.exp(-(((xx - 0.42 - 0.03 * np.sin(yy * 90)) / 0.10) ** 2 + ((yy - 0.32) / 0.028) ** 2))
+        run = np.exp(-(((xx - 0.45) / 0.07) ** 2)) * np.clip((yy - 0.31) * 30, 0, 1) * np.clip((0.62 - yy) * 5, 0, 1)
+        a *= 1 + 0.17 * patch[..., None] + 0.05 * run[..., None]
+    for x in X[1:-1]: a[:, x - 1 : x + 1] *= 0.62; a[:, x + 1 : x + 3] *= 1.05
+    for y in Y[1:-1]: a[y - 1 : y + 1] *= 0.62; a[y + 1 : y + 3] *= 1.05
+    yy, xx = np.mgrid[-4:5, -4:5]; dot = np.clip(2.5 - np.hypot(xx, yy), 0, 1)[..., None]
     for i in range(nx):
         for j in range(ny):
             x0, x1, y0, y1 = X[i] + 14, X[i + 1] - 14, Y[j] + 14, Y[j + 1] - 14; m, n = max(1, round((x1 - x0) / px / 0.36)), max(1, round((y1 - y0) / px / 0.36))
             for x, y in {(int(x0 + (x1 - x0) * u / m), y) for u in range(m + 1) for y in (y0, y1)} | {(x, int(y0 + (y1 - y0) * v / n)) for v in range(n + 1) for x in (x0, x1)}:
-                if 5 < x < W - 5 and 5 < y < H - 5: a[y - 4 : y + 5, x - 4 : x + 5] *= 1 - 0.45 * dot; a[y - 2, x - 1 : x + 1] *= 1.25
-    a[int(H * 0.94) :] *= 0.93; return Image.fromarray(np.clip(a + rng.normal(0, 1.3, (H, W, 1)), 0, 255).astype(np.uint8))
+                if 5 < x < W - 5 and 5 < y < H - 5: a[y - 4 : y + 5, x - 4 : x + 5] *= 1 - 0.28 * dot
+    a *= 1 - 0.09 * np.clip(np.linspace(-7, 1, H), 0, 1)[:, None, None]; return Image.fromarray(np.clip(a + rng.normal(0, 1.3, (H, W, 1)), 0, 255).astype(np.uint8))
 
 
 def fascia():
@@ -194,7 +201,7 @@ _MADE = []
 def pictures():
     if _MADE: return
     _MADE.append(1)
-    for n, im, o in (("gate_seal", seal(), {}), ("gate_directory", directory(), {}), ("gate_sticker", no_sticker(), {}), ("led_screen", screen(), dict(roughness=0.55)),
+    for n, im, o in (("gate_seal", seal(), {}), ("gate_directory", directory(), {}), ("gate_sticker", no_sticker(), {}), ("led_screen", screen(), dict(roughness=0.42)),
             ("led_side", cladding(0.85, 4.42, 2, 4, 3), dict(roughness=0.4)), ("led_edge", cladding(6.5, 0.27, 12, 1, 5, 2.2), dict(roughness=0.4)),
             ("led_jamb", cladding(0.27, 3.88, 1, 5, 8), dict(roughness=0.4)), ("walk_fascia", fascia(), dict(roughness=0.45))):
         look.define(n, "image", image=picture(n, im), **o)
@@ -245,7 +252,7 @@ def led(K, b):
         for u in (1.32, L - 1.32): K.box("led_post", u - 0.33, u + 0.33, b, y0 - 0.10, -t + 0.1, -0.12, "yY")
         K.group = "gate_d"
         # corner trims, head plates of the posts with their bolts, welded seams, a plywood box left on one post
-        for u in (0.0, L): K.box("alu", u - 0.012, u + 0.012, y0, y1, -0.012, 0.012)
+        for u in (0.0, L): K.box("alu", u - 0.012, u + 0.012, y0 - 0.004, y1 + 0.004, -0.012, 0.012)
         for u in (1.32, L - 1.32):
             K.box("led_post", u - 0.42, u + 0.42, y0 - 0.10, y0 - 0.055, -t + 0.02, -0.04); K.box("led_back", u - 0.36, u + 0.36, y0 - 0.055, y0, -t + 0.05, -0.08, "yY")
             K.box("gate_dark", u - 0.332, u + 0.332, b + 2.52, b + 2.535, -t + 0.098, -0.118, "yY")
@@ -370,7 +377,7 @@ def hall(K, D, b):
     K.poly("hall_edge", [(x0, top + 0.10, z0), (x0, top + 0.10, z1), (x0, ya + 0.02, z1), (x0, yb + 0.02, z0)], (-1, 0, 0))
     # walls: closed towards the block next door, wide doorway to the walk, panel above the stained wall
     K.box("hall_clad", 20.12, 20.30, f, top, 152.4, 169.3, "yYX"); K.box("hall_clad", 12.75, 20.12, f, top, 152.4, 152.6, "yYX"); K.box("hall_clad", 8.5, 9.15, f, top, 152.4, 152.6, "yYx")
-    K.box("hall_clad", 9.15, 12.75, f + 2.55, top, 152.4, 152.6, "YxX"); K.box("hall_clad", 7.62, 8.14, b + 2.5, top, 169.3, 169.42, "Y")
+    K.box("hall_clad", 9.15, 12.75, f + 2.55, top, 152.4, 152.6, "YxX"); K.box("hall_clad", 7.625, 8.14, b + 2.5, top, 169.3, 169.42, "Y")
     col(K, 20.1, 20.4, b, top, 152.4, 172.0); col(K, 12.75, 20.2, b, top, 152.35, 152.65); col(K, 8.2, 9.15, b, top, 152.35, 152.65)
     K.box("hall_clad", 8.24, 8.40, f, f + 0.85, 152.75, 164.4, "yzZ", "gate_cap"); K.box("hall_clad", 8.24, 8.40, f, f + 0.85, 166.6, 169.2, "yzZ", "gate_cap"); col(K, 8.2, 8.45, b, b + 2.9, 152.7, 164.4); col(K, 8.2, 8.45, b, b + 2.9, 166.6, 169.3)
     # bars, lights, benches and a guard's table
@@ -433,7 +440,7 @@ def east_block(K, b):
     K.box("gate_white", 17.92, 18.10, b + 0.1, b + 1.0, 172.05, 177.45, "y", "gate_cap"); col(K, 17.9, 18.12, b, b + 1.1, 172.05, 177.45); col(K, x0, x1, b, b + 4, z0, z1); col(K, 20.72, 25.35, b, b + 3, z1, 179.0)
     K.group = "gate_d"
     for F, ho in ((E, we), (S, ws), (A, [(2.6, 4.1, 1.05, 2.25)])):
-        for a, c, u, v in ho: window(K, F, a, c, u, v, 2, 1, "alu", "gate_glass", 0.09, 0.05, "gate_cap")
+        for a, c, u, v in ho: window(K, F, a, c, u, v, 2, 1, "alu", "gate_glass", 0.09, 0.05, None); F.box("gate_cap", a - 0.08, c + 0.08, u - 0.07, u + 0.006, -0.09, 0.07)
     window(K, A, 0.7, 2.0, 0.02, 2.25, 2, 1, "alu", "gate_glass", 0.09, 0.07, None)
 
 
@@ -551,7 +558,7 @@ def rail(K):
     """White steel fence on the kerb between the queue and the rotunda; it follows the fall of the road."""
     pts = [(17.25, 40.6), (16.55, 44.4), (14.6, 48.75), (11.7, 51.95), (9.0, 53.95), (7.75, 55.8), (7.15, 58.4), (6.95, 61.8)]; K.group = "walk_d"
     h = [float(level(*p)) for p in pts]
-    for i in range(len(pts) - 1): bars(K, "fence_white", pts[i], pts[i + 1], 0.12, 1.08, 0.125, 0.009, (0.12, 1.08), foot=(h[i], h[i + 1])); block(K, pts[i : i + 2], min(h[i : i + 2]) - 0.2, max(h[i : i + 2]) + 1.1, 0.1)
+    for i in range(len(pts) - 1): bars(K, "fence_white", pts[i], pts[i + 1], 0.12, 1.08, 0.125, 0.009, (0.12, 1.08), foot=(h[i], h[i + 1]), ends=False); block(K, pts[i : i + 2], min(h[i : i + 2]) - 0.2, max(h[i : i + 2]) + 1.1, 0.1)
     for p, y in zip(pts, h): K.tube("fence_white", (p[0], y - 0.05, p[1]), (p[0], y + 1.1, p[1]), 0.025, 6)
 
 

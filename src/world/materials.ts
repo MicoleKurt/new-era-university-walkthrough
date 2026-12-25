@@ -1,6 +1,6 @@
 import { Color, FrontSide, type Material, type Mesh, type MeshDepthMaterial, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D } from 'three';
 import { isMesh, isStandard, materialsOf } from './scene-utils';
-import { addWind, createWindDepthMaterial, isFoliage } from './wind';
+import { createFoliageDepthMaterial, dressFoliage, isFoliage } from './foliage';
 
 const LAMP_GAIN = 2.4;
 const WARM = new Color('#ffcf94');
@@ -10,7 +10,28 @@ export class MaterialLibrary {
   private readonly lamps = new Map<MeshStandardMaterial, number>();
   private readonly glass = new Map<MeshStandardMaterial, number>();
   private readonly seen = new Set<Material>();
-  private readonly windDepth: MeshDepthMaterial = createWindDepthMaterial();
+  private readonly shared = new Map<string, Material>();
+  private readonly foliageDepth: MeshDepthMaterial = createFoliageDepthMaterial();
+
+  /** Takes the materials that several models share. They are named S_ and then the name used in the models. */
+  share(source: Object3D): void {
+    source.traverse((o) => {
+      if (!isMesh(o)) return;
+      for (const m of materialsOf(o)) {
+        m.name = m.name.replace(/^S_/, '');
+        if (isStandard(m)) m.vertexColors = true; // Every wall brings its own paint.
+        this.shared.set(m.name, m);
+      }
+    });
+  }
+
+  /** Puts shared materials on a model whose own ones carry only a name. */
+  dress(root: Object3D): void {
+    root.traverse((o) => {
+      if (!isMesh(o) || Array.isArray(o.material)) return;
+      o.material = this.shared.get(o.material.name) ?? o.material;
+    });
+  }
 
   /** `indoor` models keep their lamps lit by day. */
   prepare(root: Object3D, anisotropy: number, indoor = false): void {
@@ -18,15 +39,14 @@ export class MaterialLibrary {
       if (!isMesh(o)) return;
       const materials = materialsOf(o);
       for (const m of materials) this.prepareMaterial(m, anisotropy, indoor);
-      const glazing = materials.every((m) => m.name.startsWith('GLASS_'));
-      o.castShadow = !glazing;
+      o.castShadow = !materials.every((m) => m.transparent);
       o.receiveShadow = true;
-      this.useWindShadow(o, materials);
+      this.useFoliageShadow(o, materials);
     });
   }
 
-  useWindShadow(mesh: Mesh, materials = materialsOf(mesh)): void {
-    if (materials.some(isFoliage)) mesh.customDepthMaterial = this.windDepth;
+  useFoliageShadow(mesh: Mesh, materials = materialsOf(mesh)): void {
+    if (materials.some(isFoliage)) mesh.customDepthMaterial = this.foliageDepth;
   }
 
   /** `level`: 0 by day, 1 at night. */
@@ -36,13 +56,13 @@ export class MaterialLibrary {
   }
 
   dispose(): void {
-    this.windDepth.dispose();
+    this.foliageDepth.dispose();
   }
 
   private prepareMaterial(m: Material, anisotropy: number, indoor: boolean): void {
     if (this.seen.has(m)) return;
     this.seen.add(m);
-    if (isFoliage(m)) addWind(m);
+    if (isFoliage(m)) dressFoliage(m);
     if (!isStandard(m)) return;
     for (const map of [m.map, m.normalMap, m.roughnessMap]) if (map) map.anisotropy = anisotropy;
 

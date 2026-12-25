@@ -1,5 +1,5 @@
-import { PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
-import type { Character } from './actors/character';
+import { Euler, PerspectiveCamera, Quaternion, Scene, Vector3, type WebGLRenderer } from 'three';
+import type { Character, CharacterAsset } from './actors/character';
 import { Mover } from './actors/mover';
 import { NpcCrowd } from './actors/npcs';
 import { CharacterStage } from './actors/stage';
@@ -13,13 +13,14 @@ import { isOneOf, load, save } from './core/storage';
 import { type Action, Input } from './input/input';
 import { Joystick } from './input/joystick';
 import { Pipeline } from './render/pipeline';
+import { StillDome } from './render/still-dome';
 import { Tour } from './tour/tour';
-import type { CharacterId, Mode, QualityChoice, Stop, TimeOfDay } from './types';
+import type { CharacterId, Mode, Portal, QualityChoice, Stop, TimeOfDay, Vec3 } from './types';
 import type { MapState } from './ui/map-view';
 import { Ui } from './ui/ui';
 import { Campus, type CampusAssets } from './world/campus';
 import { Environment } from './world/environment';
-import { windUniforms } from './world/wind';
+import { windUniforms } from './world/foliage';
 
 const FOV = 50;
 const MAX_FRAME = 0.1;
@@ -32,6 +33,8 @@ const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
 export class App {
   mode: Mode = 'start';
   paused = false;
+  /** All parts of the campus are there. */
+  complete = false;
   readonly mover: Mover;
   readonly pipeline: Pipeline;
   readonly camera = new PerspectiveCamera(FOV, 1, 0.15, 1600);
@@ -39,6 +42,7 @@ export class App {
   readonly campus: Campus;
   readonly tour: Tour;
   readonly npcs: NpcCrowd;
+  readonly still: StillDome;
   fps = 0;
 
   private readonly scene = new Scene();
@@ -54,13 +58,18 @@ export class App {
   private readonly abort = new AbortController();
 
   private character: Character;
+  private crowd: CharacterAsset[] = [];
   private characterId: CharacterId;
   private quality: QualityChoice;
   private readonly auto: AutoQuality;
   private flight: Flight | null = null;
   private handover: { position: Vector3; rotation: Quaternion; t: number } | null = null;
   private readonly shift = { x: 0, y: 0 };
+  /** Where the tour camera looks: the stop's view, a slow pan, and what the visitor adds by dragging. */
+  private readonly glance = { yaw: 0, pitch: 0, pan: 0, own: false };
+  private stills: boolean;
   private currentStop: Stop | null = null;
+  private currentPortal: Portal | null = null;
   private stageDistance = 0;
   private stageReach = 0;
   private stageYaw = 0;
@@ -73,13 +82,14 @@ export class App {
   private readonly ahead = new Vector3();
 
   constructor(
-    canvas: HTMLCanvasElement,
+    renderer: WebGLRenderer,
     uiRoot: HTMLElement,
     private readonly assets: CampusAssets,
   ) {
     const { data } = assets;
-    this.pipeline = new Pipeline(canvas, this.scene, this.camera);
-    const { renderer } = this.pipeline;
+    const canvas = renderer.domElement;
+    this.pipeline = new Pipeline(renderer, this.scene, this.camera);
+    this.pipeline.calm(this.reducedMotion.matches);
     this.campus = new Campus(assets, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
     this.scene.add(this.campus.root);
 
@@ -87,15 +97,20 @@ export class App {
     this.mover = new Mover(this.campus.collision, this.spawn, () => this.ui.hud.say('Back on solid ground'));
     this.spawn.copy(this.mover.position);
     this.follow = new FollowCamera(this.camera, this.campus.collision);
-    this.environment = new Environment(renderer, this.scene, Math.min(this.spawn.y, 0) - 0.35);
+    this.environment = new Environment(renderer, this.scene, assets.skies, Math.min(this.spawn.y, 0) - 6);
     this.environment.setTime(PARAMS.time ?? load('time', 'morning', isOneOf('morning', 'golden', 'night')), true);
 
-    this.npcs = new NpcCrowd(data.npcs, assets.characters, this.campus.collision);
+    this.npcs = new NpcCrowd(this.campus.collision);
     this.scene.add(this.npcs.root);
+    if (data.crowd.length === 0) this.fillCampus();
     this.characterId = load('character', 'student_f', isOneOf('student_f', 'student_m'));
     this.stage = new CharacterStage(assets.characters, this.spawn, data.spawn.yaw, this.campus.collision, this.characterId);
     this.scene.add(this.stage.root);
+    for (const c of Object.values(this.stage.characters)) c.eachMesh((mesh) => assets.light.stand(mesh));
     this.character = this.stage.characters[this.characterId];
+
+    this.still = new StillDome(assets.base);
+    this.scene.add(this.still.mesh);
 
     this.discovery = new Discovery(data.stops);
     this.tour = new Tour(data.stops, {
@@ -108,6 +123,7 @@ export class App {
     this.input.runToggle = load('run', false, isBoolean);
     this.input.pointerLock = load('lock', false, isBoolean);
     this.joystick = new Joystick(this.input.stick);
+    this.stills = load('stills', true, isBoolean);
     this.ui = this.createUi(uiRoot);
     this.ui.hud.setTime(this.environment.time);
     this.ui.hud.setRun(this.input.runToggle);
@@ -126,7 +142,7 @@ export class App {
     return [...this.discovery.found];
   }
   private get dialogOpen(): boolean {
-    return this.ui.map.isOpen || this.ui.settings.isOpen || this.ui.help.isOpen;
+    return this.ui.map.isOpen || this.ui.settings.isOpen || this.ui.help.isOpen || (this.ui.film?.isOpen ?? false);
   }
   get cameraDistance(): number {
     return this.follow.distance;
@@ -141,6 +157,49 @@ export class App {
       new Promise((resolve) => window.setTimeout(resolve, 6000)),
     ]);
     this.draw();
+  }
+
+  /** Brings in the parts of the campus that are not needed to start. */
+  async loadRest(): Promise<void> {
+    if (this.assets.data.crowd.length > 0) {
+      this.crowd = await this.assets.loadCrowd().catch((error: unknown) => (console.warn('The other students did not load.', error), []));
+      this.fillCampus();
+      await this.pipeline.renderer.compileAsync(this.npcs.root, this.camera, this.scene);
+      this.auto.hold();
+    }
+    await this.campus.loadRest(async (part) => {
+      await this.pipeline.renderer.compileAsync(part, this.camera, this.scene);
+      this.auto.hold();
+    });
+    this.complete = true;
+  }
+
+  /** Puts the other students on the campus. Without crowd files the two main students stand in for them. */
+  private fillCampus(): void {
+    const { characters, data, light } = this.assets;
+    this.npcs.add(data.npcs, (model, tint) => {
+      const crowd = this.crowd.find((asset) => asset.has(model));
+      const person = crowd ? crowd.create(tint, model) : characters[/(^|_)m/.test(model) ? 'student_m' : 'student_f'].create(tint);
+      person.eachMesh((mesh) => light.stand(mesh));
+      return person;
+    });
+  }
+
+  /** Draws the campus from any point, to compare it with photographs and with Blender. `fov` is the vertical angle in degrees. */
+  photograph(position: Vector3, target: Vector3, fov: number): void {
+    this.camera.clearViewOffset();
+    this.camera.position.copy(position);
+    this.camera.lookAt(target);
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
+    this.chest.copy(position);
+    this.focusAhead(position, 0.6);
+    this.focus.y = position.y - 1.6;
+    for (let i = 0; i < 40; i++) this.updateWorld(0.1);
+    for (let i = 0; i < 3; i++) {
+      this.pipeline.cut();
+      this.draw();
+    }
   }
 
   run(): void {
@@ -168,7 +227,7 @@ export class App {
     const { interiors } = this.campus;
     const { state } = this.environment;
     this.scene.environmentIntensity = lerp(state.envIntensity, interiors.envIntensity, interiors.blend);
-    this.pipeline.render(lerp(state.exposure, interiors.exposure, interiors.blend), state.night);
+    this.pipeline.render(lerp(state.exposure, interiors.exposure, interiors.blend), state.night, this.still.opacity);
   }
 
   setTime(time: TimeOfDay, instant = false): void {
@@ -177,6 +236,7 @@ export class App {
     save('time', time);
     this.ui.hud.setTime(time);
     this.auto.hold();
+    this.showStill();
   }
 
   setQuality(quality: QualityChoice): void {
@@ -196,6 +256,7 @@ export class App {
     this.follow.reset(yaw);
     this.character.root.rotation.y = yaw;
     this.handover = null;
+    this.pipeline.cut();
   }
 
   /** Fades out, moves the player to a stop and fades in. */
@@ -218,6 +279,8 @@ export class App {
     this.stage.dispose();
     this.campus.dispose();
     for (const c of Object.values(this.assets.characters)) c.dispose();
+    for (const c of this.crowd) c.dispose();
+    this.still.dispose();
     this.environment.dispose();
     this.pipeline.dispose();
   }
@@ -277,6 +340,7 @@ export class App {
 
   private leaveTour(): void {
     this.flight = null;
+    this.still.hide();
     this.ui.curtain.cancel();
     this.ui.hud.setTour(false);
   }
@@ -387,8 +451,9 @@ export class App {
   }
 
   private updateTour(dt: number): void {
-    this.input.takeLook(dt);
-    if (this.flight && !this.tour.paused) {
+    const look = this.input.takeLook(dt);
+    if (!this.tour.travelling) this.lookAround(dt, look.x, look.y);
+    else if (this.flight && !this.tour.paused) {
       if (this.flight.update(dt, this.camera)) {
         this.flight = null;
         this.arriveTour();
@@ -400,14 +465,30 @@ export class App {
     this.focusAhead(this.camera.position, 0.6);
   }
 
+  private lookAround(dt: number, x: number, y: number): void {
+    const g = this.glance;
+    const sway = (): number => 0.09 * Math.sin(g.pan * 0.2);
+    if (x !== 0 || y !== 0) {
+      if (!g.own) g.yaw += sway();
+      g.own = true;
+      g.yaw -= x;
+      g.pitch = clamp(g.pitch - y, -1.3, 1.3);
+      this.tour.linger(10);
+    } else if (!this.tour.paused && !this.reducedMotion.matches) {
+      g.pan += dt;
+    }
+    this.camera.rotation.set(g.pitch, g.own ? g.yaw : g.yaw + sway(), 0, 'YXZ');
+  }
+
   private updateWorld(dt: number): void {
     const { campus, environment, camera } = this;
+    this.still.update(dt, camera.position);
     campus.interiors.update(dt, this.chest);
     const { shadowSize, shadowRange } = QUALITY[this.tuning.level];
     // Tour views look across the campus, so their shadows reach further and are a little softer.
     environment.setShadow(shadowSize, this.mode === 'tour' ? shadowRange * 1.35 : shadowRange);
-    environment.update(dt, this.focus, camera.position, this.clock);
-    campus.update(dt, this.chest, camera.position, environment.state.night);
+    environment.update(dt, this.focus, camera.position);
+    campus.update(dt, this.chest, camera, environment, environment.state.night);
     this.npcs.update(dt, this.mode === 'walk' ? this.mover.position : null, camera.position);
   }
 
@@ -433,6 +514,7 @@ export class App {
 
   private updatePlaces(): void {
     const { x, y, z } = this.mover.position;
+    this.currentPortal = this.assets.data.portals.find(({ position: [px, py, pz], radius }) => Math.hypot(px - x, pz - z) < radius && Math.abs(py - y) < 2) ?? null;
     // A margin on the way out stops the prompt from flickering at the edge of a stop.
     const stays = this.currentStop && this.discovery.stopAt(x, y, z, 1.5) === this.currentStop;
     const stop = stays ? this.currentStop : this.discovery.stopAt(x, y, z);
@@ -455,17 +537,29 @@ export class App {
     const { hud, panel, minimap } = this.ui;
     const target = this.currentStop ?? this.discovery.next(x, z);
     if (target) {
-      const dx = target.position[0] - x;
-      const dz = target.position[2] - z;
+      const [tx, , tz] = this.wayTo(target);
+      const dx = tx - x;
+      const dz = tz - z;
       const bearing = this.currentStop ? null : -angleDelta(this.follow.yaw, yawOf(dx, dz));
       hud.setSign(target.title, Math.hypot(dx, dz), bearing);
     } else {
       hud.setSign(null, 0, null);
     }
-    if (this.currentStop && !panel.isOpen) hud.setPrompt(`Read about ${this.currentStop.title}`);
+    if (this.currentPortal) hud.setPrompt(this.currentPortal.label);
+    else if (this.currentStop && !panel.isOpen) hud.setPrompt(`Read about ${this.currentStop.title}`);
     else if (!this.currentStop && this.npcs.nearestTo(this.mover.position) >= 0 && !this.character.isWaving) hud.setPrompt('Wave hello');
     else hud.setPrompt(null);
     minimap.draw(this.mapState());
+  }
+
+  /** Where to walk for a stop: the stop itself, the stairs to its floor, or first the way out of the room. */
+  private wayTo(stop: Stop): Vec3 {
+    const { portals } = this.assets.data;
+    const apart = ([x, y, z]: Vec3, [a, b, c]: Vec3): number => Math.hypot(x - a, (y - b) * 3, z - c);
+    const here = this.mover.position.toArray();
+    if (apart(here, stop.position) < 40) return stop.position;
+    if (this.campus.interiors.current) return portals.find((p) => apart(here, p.position) < 40)?.position ?? stop.position;
+    return portals.find((p) => apart(p.to.position, stop.position) < 16)?.position ?? stop.position;
   }
 
   private mapState(): MapState {
@@ -483,6 +577,15 @@ export class App {
 
   private interact(): void {
     if (this.mode !== 'walk') return;
+    const { currentPortal } = this;
+    if (currentPortal) {
+      const { position, yaw } = currentPortal.to;
+      void this.ui.curtain.through(() => {
+        this.teleport(...position, yaw);
+        this.auto.hold();
+      });
+      return;
+    }
     if (this.ui.panel.isOpen) return this.closePanel();
     if (this.currentStop) {
       this.ui.panel.showStop(this.currentStop, true);
@@ -510,6 +613,8 @@ export class App {
     const { stop } = this.tour;
     const view = viewFrom(stop.camera);
     this.flight = null;
+    this.still.hide();
+    if (this.stills && stop.render) void this.still.preload(stop.render).catch(() => undefined);
     this.ui.curtain.cancel();
     this.ui.announce(`Stop ${this.tour.index + 1} of ${this.assets.data.stops.length}: ${stop.title}. ${stop.body}`);
     if (!this.reducedMotion.matches) {
@@ -521,6 +626,7 @@ export class App {
         if (this.mode !== 'tour' || this.tour.stop !== stop) return;
         this.camera.position.copy(view.position);
         this.camera.quaternion.copy(view.rotation);
+        this.pipeline.cut();
         this.arriveTour();
       });
     }
@@ -530,11 +636,29 @@ export class App {
     this.discovery.add(this.tour.stop.id);
     this.tour.arrived();
     this.auto.hold();
+    const { x, y } = new Euler().setFromQuaternion(this.camera.quaternion, 'YXZ');
+    Object.assign(this.glance, { yaw: y, pitch: x, pan: 0, own: false });
+    this.showStill();
+  }
+
+  /** Puts the traced picture of the stop over the live scene. The pictures were made in morning light. */
+  private showStill(): void {
+    if (this.mode !== 'tour' || this.tour.travelling) return;
+    const { render, camera } = this.tour.stop;
+    if (render && this.stills && this.environment.time === 'morning') this.still.show(render, viewFrom(camera).rotation);
+    else this.still.hide();
+  }
+
+  private setStills(on: boolean): void {
+    this.stills = on;
+    save('stills', on);
+    this.showStill();
+    this.showTourPanel();
   }
 
   private showTourPanel(): void {
     if (this.mode !== 'tour') return;
-    this.ui.panel.showTour(this.tour.stop, this.tour.index, this.assets.data.stops.length, this.tour.paused);
+    this.ui.panel.showTour(this.tour.stop, this.tour.index, this.assets.data.stops.length, this.tour.paused, this.stills);
   }
 
   /* View framing ---------------------------------------------------------- */
@@ -602,6 +726,7 @@ export class App {
     this.campus.lights.setCount(settings.lampLights);
     this.campus.grass.configure(settings.grassDensity, settings.grassRadius);
     this.campus.props.detail = settings.propDetail;
+    this.campus.parts.detail = 0.3 + 0.7 * settings.propDetail;
     this.npcs.setRange(settings.crowdRange, settings.crowdShadows);
     this.auto.hold();
     this.syncSettings();
@@ -615,7 +740,7 @@ export class App {
   }
 
   private createUi(root: HTMLElement): Ui {
-    return new Ui(root, this.assets.data, this.joystick.element, {
+    return new Ui(root, this.assets.data, this.assets.base, this.joystick.element, {
       mapState: () => this.mapState(),
       onCharacter: (id) => this.chooseCharacter(id),
       onWalk: () => this.enterWalk(),
@@ -625,6 +750,7 @@ export class App {
       onPrevious: () => this.tour.previous(),
       onNext: () => this.tour.next(),
       onPause: () => this.tour.togglePause(),
+      onStills: () => this.setStills(!this.stills),
       onTime: () => this.cycleTime(),
       onSetTime: (time) => this.setTime(time),
       onQuality: (quality) => this.setQuality(quality),

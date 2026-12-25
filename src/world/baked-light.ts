@@ -1,0 +1,238 @@
+import {
+  Color,
+  type Material,
+  type Mesh,
+  type MeshStandardMaterial,
+  ShaderChunk,
+  type SkinnedMesh,
+  type Texture,
+  Vector4,
+  type WebGLProgramParametersWithUniforms,
+} from 'three';
+import { imageTexture } from '../core/images';
+import type { CampusData, LightFiles } from '../types';
+import { inGroup, isStandard, materialsOf } from './scene-utils';
+
+/*
+ * Light that Blender traced in advance: how much light from the sky and from sunlit surroundings reaches each spot, and
+ * whether the sun does. Large surfaces read it from maps, small parts from their vertices, and movable things from the
+ * map of the ground they stand on. The sun itself stays a real-time light, so everything casts shadows; the baked sun
+ * takes over where the shadow map ends. The maps' alpha channel holds the wear of each surface: dirt, rain streaks, stains.
+ */
+
+export const lightUniforms = {
+  uBakeTint: { value: new Color(1, 1, 1) },
+  /** 1 while the baked sun direction is the real one. */
+  uBakeSun: { value: 1 },
+  uBakeScale: { value: 1 },
+  uBakeGround: { value: null as Texture | null },
+  uBakeBounds: { value: new Vector4(0, 0, 1, 1) },
+  /** Light of an open sky on level ground, to turn baked light into a share. */
+  uBakeOpen: { value: new Color(1, 1, 1) },
+  /** 1 where surfaces reflect the sky, 0 in rooms, where they reflect the light of the room. */
+  uBakeSky: { value: 1 },
+};
+
+type Mode = 'map' | 'vertex' | 'ground';
+
+const VERTEX_PARS: Record<Mode, string> = {
+  map: '',
+  vertex: 'attribute vec2 aLightA;\nattribute vec2 aLightB;\nvarying vec4 vLight;\n',
+  ground: 'varying vec2 vGroundUv;\nuniform vec4 uBakeBounds;\n',
+};
+const VERTEX_MAIN: Record<Mode, string> = {
+  map: '',
+  vertex: 'vLight = vec4( aLightA, aLightB );\n',
+  ground: /* glsl */ `{
+    vec4 lightAnchor = vec4( transformed, 1.0 );
+    #ifdef USE_INSTANCING
+      lightAnchor = instanceMatrix * lightAnchor;
+    #endif
+    lightAnchor = modelMatrix * lightAnchor;
+    vGroundUv = ( lightAnchor.xz - uBakeBounds.xy ) / ( uBakeBounds.zw - uBakeBounds.xy );
+  }\n`,
+};
+const FRAGMENT_PARS: Record<Mode, string> = {
+  map: /* glsl */ `
+    uniform sampler2D uBakeSunMap;
+    vec4 bakeTexel;
+    vec4 bakedLight() { return vec4( bakeTexel.rgb * bakeTexel.rgb * uBakeScale, texture2D( uBakeSunMap, vLightMapUv ).r ); }`,
+  vertex: /* glsl */ `
+    varying vec4 vLight;
+    vec4 bakedLight() { return vec4( vLight.rgb * vLight.rgb * uBakeScale, vLight.a ); }`,
+  ground: /* glsl */ `
+    varying vec2 vGroundUv;
+    uniform sampler2D uBakeGround;
+    uniform float uBakePerson;
+    vec4 bakedLight() {
+      vec3 c = textureLod( uBakeGround, vGroundUv, 4.0 ).rgb;
+      // The map is black where a building stands. On its floors half the light of the open sky is a fair guess.
+      vec3 light = mix( uBakeOpen * 0.5, c * c * uBakeScale, smoothstep( 0.04, 0.12, max( c.r, c.g ) ) );
+      return vec4( mix( uBakeOpen, light, step( 0.0, vGroundUv.x ) * step( vGroundUv.x, 1.0 ) * step( 0.0, vGroundUv.y ) * step( vGroundUv.y, 1.0 ) ), 1.0 );
+    }`,
+};
+const COMMON = /* glsl */ `
+uniform vec3 uBakeTint;
+uniform vec3 uBakeOpen;
+uniform float uBakeSun;
+uniform float uBakeScale;
+uniform float uBakeSky;
+`;
+
+// Dirt is brown, so what darkens a surface also warms it.
+const WEAR = /* glsl */ `#include <color_fragment>
+bakeTexel = texture2D( lightMap, vLightMapUv );
+float bakeWear = bakeTexel.a * 2.0;
+diffuseColor.rgb *= bakeWear * mix( vec3( 1.0, 0.93, 0.82 ), vec3( 1.0 ), smoothstep( 0.35, 0.95, bakeWear ) );`;
+
+const SHADOW_CALL = 'vDirectionalShadowCoord[ i ] ) : 1.0;';
+const LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin
+  .replace('vec3 geometryPosition = - vViewPosition;', 'vec4 bakeLight = bakedLight();\nvec3 geometryPosition = - vViewPosition;')
+  .replace(
+    SHADOW_CALL,
+    `${SHADOW_CALL}
+      {
+        // Past the edge of the shadow map the baked sun decides.
+        vec2 bakeEdge = abs( vDirectionalShadowCoord[ i ].xy / vDirectionalShadowCoord[ i ].w * 2.0 - 1.0 );
+        directLight.color *= mix( 1.0, bakeLight.a, uBakeSun * smoothstep( 0.86, 0.99, max( bakeEdge.x, bakeEdge.y ) ) );
+      }`,
+  );
+const IRRADIANCE = 'irradiance += getIBLIrradiance( geometryNormal );';
+const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
+  // Traced light replaces the sky's even glow. Reflections fade in the same places.
+  fixed: ShaderChunk.lights_fragment_maps
+    .replace('irradiance += lightMapIrradiance;', '')
+    .replace(IRRADIANCE, 'irradiance += bakeLight.rgb * uBakeTint * PI;')
+    .replace('radiance += iblRadiance;', 'radiance += mix( bakeLight.rgb * 0.2, iblRadiance * clamp( dot( bakeLight.rgb, vec3( 0.6 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) + 0.12, 0.0, 1.0 ), uBakeSky );'),
+  // Things that move or stand in a crowd keep the direction of the sky's light and take only its strength from the ground.
+  moving: ShaderChunk.lights_fragment_maps.replace(
+    IRRADIANCE,
+    /* glsl */ `
+    vec3 bakeShare = bakeLight.rgb / uBakeOpen;
+    // Under a roof the floor sees little sky, but a person still sees all of it that is near the horizon. For a roof that leaves
+    // the share g on the floor, this is what remains for something upright.
+    float bakeFloor = clamp( dot( bakeShare, vec3( 0.3333 ) ), 0.001, 1.0 );
+    float bakeUpright = 0.6366 * ( asin( sqrt( bakeFloor ) ) + sqrt( bakeFloor * ( 1.0 - bakeFloor ) ) );
+    float bakeSide = 1.0 - max( inverseTransformDirection( geometryNormal, viewMatrix ).y, 0.0 );
+    bakeShare *= mix( 1.0, bakeUpright / bakeFloor, uBakePerson * bakeSide );
+    irradiance += getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) );`,
+  ),
+};
+
+function patch(material: Material, mode: Mode, extra: Record<string, { value: unknown }>): void {
+  const before = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
+    before.call(material, shader, renderer);
+    Object.assign(shader.uniforms, lightUniforms, extra);
+    shader.vertexShader = VERTEX_PARS[mode] + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX_MAIN[mode]}`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${COMMON}${FRAGMENT_PARS[mode]}`)
+      .replace('#include <lights_fragment_begin>', LIGHTS_BEGIN)
+      .replace('#include <lights_fragment_maps>', LIGHTS_MAPS[mode === 'ground' ? 'moving' : 'fixed'])
+      // A glint of the sun in one sample of a pixel would turn into a white dot.
+      .replace('#include <opaque_fragment>', 'outgoingLight = min( outgoingLight, vec3( 14.0 ) );\n#include <opaque_fragment>');
+    if (mode === 'map') shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', WEAR);
+  };
+  material.customProgramCacheKey = () => `${key}|light-${mode}`;
+  material.needsUpdate = true;
+}
+
+const names = (map: string): string[] => [`light/${map}.webp`, `light/${map}_sun.webp`];
+
+/** Files of the maps that are needed from the start. */
+export const lightFiles = (data: Pick<CampusData, 'light' | 'later'>): string[] => {
+  const later = new Set(data.later.flatMap((part) => part.maps));
+  const files = Object.entries(data.light?.maps ?? {}).filter(([group]) => !later.has(group)).map(([, map]) => map);
+  return [...new Set(files)].flatMap(names);
+};
+
+export class BakedLight {
+  private readonly cache = new Map<string, MeshStandardMaterial>();
+  private readonly textures = new Map<string, Texture>();
+  private readonly standing = new WeakSet<Material>();
+  /** Longest names first, because ground_wall is not part of ground. */
+  private readonly groups: string[] = [];
+
+  constructor(private readonly files: LightFiles | null) {
+    if (!files) return;
+    this.groups = [...Object.keys(files.maps), ...files.indoor].sort((a, b) => b.length - a.length);
+    lightUniforms.uBakeScale.value = files.scale;
+    lightUniforms.uBakeBounds.value.set(...files.bounds);
+  }
+
+  /** Decodes the maps of these groups. `file` returns the downloaded bytes of a file named by lightFiles() or mapFiles(). */
+  async add(groups: string[], file: (name: string) => ArrayBuffer): Promise<void> {
+    // Phones have little graphics memory, and their screens hide the difference.
+    const halve = window.matchMedia('(pointer: coarse)').matches ? 1 : 0;
+    for (const group of groups) {
+      for (const [i, name] of this.mapFiles([group]).entries()) {
+        if (this.textures.has(name)) continue; // Several groups can share a map.
+        const t = await imageTexture(file(name), name, { grey: i === 1, halve });
+        t.channel = 1;
+        t.anisotropy = 4;
+        this.textures.set(name, t);
+      }
+      if (group === 'ground') lightUniforms.uBakeGround.value = this.textures.get(this.mapFiles(['ground'])[0]) ?? null;
+    }
+  }
+
+  mapFiles(groups: string[]): string[] {
+    return [...new Set(groups.map((group) => this.files?.maps[group] ?? ''))].filter((map) => map !== '').flatMap(names);
+  }
+
+  /** Meshes are named group_material. Small parts carry their light in two texture coordinates, large ones read the group's map. */
+  light(mesh: Mesh): void {
+    if (!this.files) return;
+    const { geometry } = mesh;
+    const group = this.groups.find((g) => inGroup(mesh, g));
+    const [a, b] = [geometry.getAttribute('uv1'), geometry.getAttribute('uv2')];
+    const mode: Mode | null = a && b ? 'vertex' : a && group && this.files.maps[group] ? 'map' : null;
+    if (!mode) return;
+    if (mode === 'vertex') {
+      geometry.setAttribute('aLightA', a);
+      geometry.setAttribute('aLightB', b);
+      geometry.deleteAttribute('uv1');
+      geometry.deleteAttribute('uv2');
+    }
+    const swap = (m: Material): Material => (isStandard(m) ? this.variant(m, mode, group ?? '') : m);
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
+  }
+
+  /** For trees, cars, people and other things that stand on the ground. */
+  stand(mesh: Mesh): void {
+    if (!lightUniforms.uBakeGround.value) return;
+    for (const m of materialsOf(mesh)) {
+      if (!isStandard(m) || this.standing.has(m)) continue;
+      this.standing.add(m);
+      patch(m, 'ground', { uBakePerson: { value: (mesh as Partial<SkinnedMesh>).isSkinnedMesh ? 1 : 0 } });
+    }
+  }
+
+  dispose(): void {
+    this.textures.forEach((t) => t.dispose());
+    this.cache.forEach((m) => m.dispose());
+    lightUniforms.uBakeGround.value = null;
+  }
+
+  private variant(source: MeshStandardMaterial, mode: Mode, group: string): MeshStandardMaterial {
+    const indoor = this.files?.indoor.includes(group) ?? false;
+    // Parts with light in their vertices can share a material across groups, which saves draw calls.
+    const key = `${source.uuid}|${mode}|${mode === 'map' ? group : indoor}`;
+    const known = this.cache.get(key);
+    if (known) return known;
+    const m = source.clone();
+    m.name = source.name;
+    const extra: Record<string, { value: unknown }> = {};
+    // Rooms keep their lamps on at every time of day.
+    if (indoor) Object.assign(extra, { uBakeTint: { value: new Color(1, 1, 1) }, uBakeSky: { value: 0 } });
+    if (mode === 'map' && this.files) {
+      const [light, sun] = this.mapFiles([group]);
+      m.lightMap = this.textures.get(light) ?? null;
+      extra.uBakeSunMap = { value: this.textures.get(sun) ?? null };
+    }
+    patch(m, mode, extra);
+    this.cache.set(key, m);
+    return m;
+  }
+}

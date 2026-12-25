@@ -12,7 +12,7 @@ import type { Stop } from '../../src/types';
 
 const stop = (id: string): Stop => ({
   id, title: id, subtitle: '', body: 'Five words of body text.', position: [0, 0, 0], radius: 4,
-  camera: { position: [0, 2, 5], target: [0, 1, 0] }, sourced: false, source: null,
+  camera: { position: [0, 2, 5], target: [0, 1, 0] }, sourced: false, source: null, render: null,
 });
 
 describe('angles', () => {

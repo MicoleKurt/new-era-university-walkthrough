@@ -13,6 +13,15 @@ export function matchesName(object: Object3D, pattern: RegExp): boolean {
   return false;
 }
 
+/**
+ * Meshes are named group_material, or group@tile@tile_material where a group is cut into map tiles. A packed file keeps that
+ * name on a node above the mesh.
+ */
+export function inGroup(object: Object3D, group: string): boolean {
+  for (let o: Object3D | null = object; o; o = o.parent) if (o.name.startsWith(`${group}_`) || o.name.startsWith(`${group}@`)) return true;
+  return false;
+}
+
 export const materialsOf = (mesh: Mesh): Material[] => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]);
 
 export function collectMaterials(root: Object3D): Set<Material> {

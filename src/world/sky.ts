@@ -1,0 +1,150 @@
+import { BackSide, Color, DataTexture, LinearFilter, Mesh, RepeatWrapping, RGBAFormat, ShaderMaterial, SphereGeometry, type Texture, Vector3 } from 'three';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { imageTexture } from '../core/images';
+import type { TimeOfDay } from '../types';
+
+/** What blender/skies.py measured in each scanned sky. */
+export interface SkyInfo {
+  azimuthInPicture: number;
+  elevation: number;
+  sun: [number, number, number];
+  sky: [number, number, number];
+  /** Radiance just above the horizon. */
+  haze: [number, number, number];
+  /** Radiance = -ln(1 - code^2.2) / k. */
+  k: number;
+}
+export interface SkyFiles {
+  info: SkyInfo;
+  picture: Texture;
+  light: Texture;
+}
+export type SkySet = Record<TimeOfDay, SkyFiles>;
+
+const TIMES: TimeOfDay[] = ['morning', 'golden', 'night'];
+/** Share of the picture's full height that the file holds, from the zenith down. */
+const COVER = 0.56;
+
+export const SKY_FILES = ['sky/sky.json', ...TIMES.flatMap((t) => [`sky/${t}.webp`, `sky/${t}.hdr`])];
+
+/** `file` returns the downloaded bytes of one of SKY_FILES. */
+export async function readSkies(file: (name: string) => ArrayBuffer): Promise<SkySet> {
+  const info = JSON.parse(new TextDecoder().decode(file('sky/sky.json'))) as Record<TimeOfDay, SkyInfo>;
+  const halve = window.matchMedia('(pointer: coarse)').matches ? 1 : 0; // Phones have little graphics memory.
+  const entries = await Promise.all(
+    TIMES.map(async (time) => {
+      const picture = await imageTexture(file(`sky/${time}.webp`), `${time}.webp`, { wrap: true, halve });
+      const raw = new HDRLoader().parse(file(`sky/${time}.hdr`));
+      const light = new DataTexture(raw.data, raw.width, raw.height, RGBAFormat, raw.type);
+      light.wrapS = RepeatWrapping;
+      light.minFilter = light.magFilter = LinearFilter;
+      light.needsUpdate = true;
+      return [time, { info: info[time], picture, light }] as const;
+    }),
+  );
+  return Object.fromEntries(entries) as unknown as SkySet;
+}
+
+const VERTEX = /* glsl */ `
+varying vec3 vDirection;
+void main() {
+  vDirection = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+}`;
+
+const FRAGMENT = /* glsl */ `
+#include <common>
+uniform sampler2D uA;
+uniform sampler2D uB;
+uniform float uMix;
+uniform vec2 uK;
+uniform vec2 uTurn;
+uniform vec2 uGain;
+uniform vec3 uHaze;
+uniform float uHazeTop;
+uniform vec3 uSunDirection;
+uniform vec3 uSunGlow;
+varying vec3 vDirection;
+
+vec3 radiance( sampler2D map, vec3 d, float turn, float k ) {
+  // North is -Z. The picture's left edge stands at the angle 'turn', and it runs clockwise.
+  float azimuth = atan( d.x, - d.z );
+  vec2 uv = vec2( ( azimuth - turn ) * RECIPROCAL_PI2, 0.5 - asin( clamp( d.y, -1.0, 1.0 ) ) * RECIPROCAL_PI );
+  #ifdef PICTURE
+    // Explicit derivatives, because the wrap at the picture's edge would pick the smallest mip there.
+    vec2 dx = dFdx( uv ), dy = dFdy( uv );
+    dx.x -= floor( dx.x + 0.5 ); dy.x -= floor( dy.x + 0.5 );
+    uv.y = min( uv.y / COVER, 0.996 ); dx.y /= COVER; dy.y /= COVER;
+    vec3 c = pow( textureGrad( map, uv, dx, dy ).rgb, vec3( 2.2 ) );
+    return - log( 1.0 - min( c, vec3( 0.995 ) ) ) / k;
+  #else
+    return texture2D( map, uv ).rgb;
+  #endif
+}
+
+void main() {
+  vec3 d = normalize( vDirection );
+  vec3 color = radiance( uA, d, uTurn.x, uK.x ) * uGain.x;
+  if ( uMix > 0.0 ) color = mix( color, radiance( uB, d, uTurn.y, uK.y ) * uGain.y, uMix );
+  #ifdef PICTURE
+    float toSun = dot( d, uSunDirection );
+    color += uSunGlow * ( smoothstep( 0.99996, 0.999985, toSun ) * 40.0 + pow( max( toSun, 0.0 ), 900.0 ) * 0.9 );
+    color = mix( uHaze, color, smoothstep( -0.012, uHazeTop, d.y ) );
+  #endif
+  gl_FragColor = vec4( color, 1.0 );
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+/** A dome that shows a scanned sky, or feeds it to the image-based light. Fades between two skies. */
+export class SkyDome {
+  readonly mesh: Mesh<SphereGeometry, ShaderMaterial>;
+
+  constructor(
+    private readonly skies: SkySet,
+    private readonly kind: 'picture' | 'light',
+    radius: number,
+  ) {
+    const material = new ShaderMaterial({
+      name: 'sky',
+      side: BackSide,
+      depthWrite: false,
+      fog: false,
+      toneMapped: kind === 'picture',
+      defines: { COVER: COVER.toFixed(2), ...(kind === 'picture' ? { PICTURE: '' } : {}) },
+      uniforms: {
+        uA: { value: null }, uB: { value: null }, uMix: { value: 0 }, uK: { value: [1, 1] }, uTurn: { value: [0, 0] }, uGain: { value: [1, 1] },
+        uHaze: { value: new Color() }, uHazeTop: { value: 0.16 }, uSunDirection: { value: new Vector3(0, 1, 0) }, uSunGlow: { value: new Color(0) },
+      },
+      vertexShader: VERTEX,
+      fragmentShader: FRAGMENT,
+    });
+    this.mesh = new Mesh(new SphereGeometry(radius, 48, 24), material);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -10;
+    this.mesh.name = 'sky';
+  }
+
+  /** `turn`: compass angle at the picture's left edge, in radians. */
+  set(a: TimeOfDay, b: TimeOfDay, mix: number, turn: Record<TimeOfDay, number>, gain: Record<TimeOfDay, number>): void {
+    const u = this.mesh.material.uniforms;
+    u.uA.value = this.skies[a][this.kind];
+    u.uB.value = this.skies[b][this.kind];
+    u.uMix.value = mix;
+    u.uK.value = [this.skies[a].info.k, this.skies[b].info.k];
+    u.uTurn.value = [turn[a], turn[b]];
+    u.uGain.value = [gain[a], gain[b]];
+  }
+
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
+
+export function disposeSkies(skies: SkySet): void {
+  for (const { picture, light } of Object.values(skies)) {
+    picture.dispose();
+    light.dispose();
+  }
+}

@@ -84,7 +84,16 @@
     ]
    },
    "sourced": false,
-   "source": null
+   "source": null,
+   "render": {
+    "around": "stills/main_around.webp",
+    "front": "stills/main_front.webp",
+    "tan": [
+     1,
+     0.5625
+    ],
+    "k": 2
+   }
   },
   {
    "id": "gym",
@@ -270,6 +279,25 @@
    ]
   ]
  },
+ "portals": [
+  {
+   "position": [
+    -20,
+    0,
+    -20
+   ],
+   "radius": 2,
+   "label": "Go up to the room",
+   "to": {
+    "position": [
+     -40,
+     0.1,
+     24
+    ],
+    "yaw": 0
+   }
+  }
+ ],
  "npcs": [
   {
    "model": "student_f",

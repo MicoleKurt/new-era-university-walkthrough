@@ -46,3 +46,31 @@ test('with reduced motion the tour cuts instead of flying', async ({ page }) => 
   await expect.poll(async () => (await state(page)).tour.travelling).toBe(false);
   expect((await state(page)).camera[0]).toBeCloseTo(8, 3);
 });
+
+test('a stop dissolves into its traced picture, which can be turned off and looked around in', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /Guided tour/ }).click();
+  await page.getByRole('button', { name: 'Next stop' }).click();
+  await page.getByRole('button', { name: 'Next stop' }).click();
+  await page.getByRole('button', { name: 'Pause tour' }).click();
+  await page.getByRole('button', { name: 'Resume tour' }).click();
+  await advance(page, 7.5);
+  await expect.poll(async () => {
+    await advance(page, 0.5);
+    return (await state(page)).still;
+  }).toBe(1);
+
+  const box = (await page.locator('#view').boundingBox())!;
+  const before = await page.evaluate(() => window.__walk!.look);
+  await page.mouse.move(box.width - 60, 80);
+  await page.mouse.down();
+  await page.mouse.move(box.width - 160, 90, { steps: 4 });
+  await page.mouse.up();
+  await advance(page, 0.1);
+  const after = await page.evaluate(() => window.__walk!.look);
+  expect(Math.abs(after - before)).toBeGreaterThan(0.2);
+
+  await page.getByRole('button', { name: 'Fine render' }).click();
+  await advance(page, 1);
+  expect((await state(page)).still).toBe(0);
+});

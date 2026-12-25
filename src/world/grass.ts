@@ -13,16 +13,22 @@ import {
   Vector3,
 } from 'three';
 import { isMesh, materialsOf } from './scene-utils';
-import { windUniforms } from './wind';
+import { windUniforms } from './foliage';
 
 const CELL = 0.5;
 const TILE = 3;
 const HAIR = 3; // blades per tuft are drawn as this many triangles tall
 const UP = new Vector3(0, 1, 0);
 
-/** Height of the lawn on a fine grid, taken from every triangle whose material is grass. */
+const LAWN = /^(grass|lawn|wildgrass)/;
+/** Average brightness of the lawn pictures that look.py makes. The paint of the lawn is relative to it. */
+const LAWN_MEAN = 0.478;
+const PLAIN_LAWN = new Color(0.32, 0.41, 0.095);
+
+/** Height and paint of the lawn on a fine grid, taken from every triangle whose material is grass. */
 export class LawnMap {
   private readonly heights: Float32Array;
+  private readonly paint: Uint8Array;
 
   constructor(
     root: Object3D,
@@ -34,9 +40,10 @@ export class LawnMap {
     this.columns = Math.ceil((maxX - minX) / CELL);
     this.rows = Math.ceil((maxZ - minZ) / CELL);
     this.heights = new Float32Array(this.columns * this.rows).fill(Number.NaN);
+    this.paint = new Uint8Array(this.columns * this.rows * 3);
     root.updateMatrixWorld(true);
     root.traverse((o) => {
-      if (isMesh(o) && materialsOf(o).every((m) => m.name.startsWith('grass'))) this.addMesh(o);
+      if (isMesh(o) && materialsOf(o).every((m) => LAWN.test(m.name))) this.addMesh(o);
     });
   }
 
@@ -50,18 +57,27 @@ export class LawnMap {
     return c < 0 || r < 0 || c >= this.columns || r >= this.rows ? Number.NaN : this.heights[r * this.columns + c];
   }
 
+  /** Colour of the lawn at a point where at() found one. */
+  color(x: number, z: number, out: Color): Color {
+    const i = (Math.floor((z - this.minZ) / CELL) * this.columns + Math.floor((x - this.minX) / CELL)) * 3;
+    return out.setRGB(this.paint[i] / 255, this.paint[i + 1] / 255, this.paint[i + 2] / 255).multiplyScalar(LAWN_MEAN);
+  }
+
   private addMesh(mesh: Mesh): void {
     const position = mesh.geometry.getAttribute('position');
+    const tint = mesh.geometry.getAttribute('color');
     const index = mesh.geometry.getIndex();
     const count = index ? index.count : position.count;
     const p = [new Vector3(), new Vector3(), new Vector3()];
+    const color = PLAIN_LAWN.clone();
     for (let i = 0; i < count; i += 3) {
       for (let k = 0; k < 3; k++) p[k].fromBufferAttribute(position, index ? index.getX(i + k) : i + k).applyMatrix4(mesh.matrixWorld);
-      this.addTriangle(p[0], p[1], p[2]);
+      if (tint) color.fromBufferAttribute(tint, index ? index.getX(i) : i);
+      this.addTriangle(p[0], p[1], p[2], color);
     }
   }
 
-  private addTriangle(a: Vector3, b: Vector3, c: Vector3): void {
+  private addTriangle(a: Vector3, b: Vector3, c: Vector3, color: Color): void {
     const area = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
     if (Math.abs(area) < 1e-6) return;
     const c0 = Math.max(0, Math.floor((Math.min(a.x, b.x, c.x) - this.minX) / CELL));
@@ -75,7 +91,10 @@ export class LawnMap {
         const u = ((b.x - x) * (c.z - z) - (c.x - x) * (b.z - z)) / area;
         const v = ((c.x - x) * (a.z - z) - (a.x - x) * (c.z - z)) / area;
         const w = 1 - u - v;
-        if (u >= 0 && v >= 0 && w >= 0) this.heights[r * this.columns + q] = u * a.y + v * b.y + w * c.y;
+        if (u < 0 || v < 0 || w < 0) continue;
+        const i = r * this.columns + q;
+        this.heights[i] = u * a.y + v * b.y + w * c.y;
+        this.paint.set([color.r * 255, color.g * 255, color.b * 255], i * 3);
       }
     }
   }
@@ -90,21 +109,21 @@ function* randoms(x: number, z: number): Generator<number, never> {
   }
 }
 
-/** A tuft of curved blades. Colour runs from the shaded root to a lighter tip. */
+/** A tuft of curved blades. Its colour is relative to the lawn's and runs from a shaded root to a lighter, yellower tip. */
 function tuftGeometry(): BufferGeometry {
   const position: number[] = [];
   const color: number[] = [];
   const index: number[] = [];
   const random = randoms(7, 11);
-  const root = new Color('#3a4d1a');
-  const tip = new Color('#93ad4c');
+  const root = new Color(0.62, 0.66, 0.6);
+  const tip = new Color(1.5, 1.42, 1.25);
   const shade = new Color();
-  for (let b = 0; b < 7; b++) {
+  for (let b = 0; b < 8; b++) {
     const angle = random.next().value * Math.PI * 2;
-    const height = 0.055 + random.next().value * 0.06;
+    const height = 0.035 + random.next().value * 0.06;
     const lean = 0.02 + random.next().value * 0.05;
-    const x0 = (random.next().value - 0.5) * 0.16;
-    const z0 = (random.next().value - 0.5) * 0.16;
+    const x0 = (random.next().value - 0.5) * 0.24;
+    const z0 = (random.next().value - 0.5) * 0.24;
     const wide = 0.0045 + random.next().value * 0.003;
     const start = position.length / 3;
     for (let i = 0; i <= HAIR; i++) {
@@ -113,7 +132,7 @@ function tuftGeometry(): BufferGeometry {
       const half = wide * (1 - t * 0.95);
       for (const side of [-1, 1]) {
         position.push(x0 + Math.cos(angle) * reach - Math.sin(angle) * half * side, height * t, z0 + Math.sin(angle) * reach + Math.cos(angle) * half * side);
-        shade.lerpColors(root, tip, t * 0.85 + 0.1).multiplyScalar(0.85 + random.next().value * 0.1);
+        shade.lerpColors(root, tip, t).multiplyScalar(0.92 + random.next().value * 0.16);
         color.push(shade.r, shade.g, shade.b);
       }
       if (i > 0) {
@@ -146,6 +165,7 @@ export class Grass {
   private readonly q = new Quaternion();
   private readonly p = new Vector3();
   private readonly s = new Vector3();
+  private readonly c = new Color();
 
   constructor(private readonly lawn: LawnMap, private readonly capacity = 26000) {
     const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: DoubleSide });
@@ -214,11 +234,13 @@ export class Grass {
           if (Number.isNaN(y)) continue;
           this.q.setFromAxisAngle(UP, turn);
           this.m.compose(this.p.set(x, y, z), this.q, this.s.set(size, size, size));
+          this.mesh.setColorAt(n, this.lawn.color(x, z, this.c));
           this.mesh.setMatrixAt(n++, this.m);
         }
       }
     }
     this.mesh.count = n;
     this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 }
