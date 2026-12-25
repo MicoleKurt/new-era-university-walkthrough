@@ -1,0 +1,26 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+medium 1280x720 started after 7456 ms
+complete after 10673 ms
+morning_medium_rotunda.png {"calls":736,"triangles":2235046,"geometries":508,"textures":756,"programs":72}
+morning_medium_main.png {"calls":550,"triangles":1777399,"geometries":530,"textures":765,"programs":72}
+morning_medium_hall.png {"calls":187,"triangles":491698,"geometries":556,"textures":775,"programs":73}
+golden_medium_rotunda.png {"calls":814,"triangles":2953442,"geometries":640,"textures":899,"programs":73}
+golden_medium_main.png {"calls":634,"triangles":2388822,"geometries":641,"textures":901,"programs":74}
+golden_medium_hall.png {"calls":187,"triangles":491698,"geometries":641,"textures":901,"programs":74}
+night_medium_rotunda.png {"calls":755,"triangles":2290142,"geometries":643,"textures":909,"programs":75}
+night_medium_main.png {"calls":582,"triangles":1861844,"geometries":645,"textures":909,"programs":75}
+night_medium_hall.png {"calls":187,"triangles":491698,"geometries":645,"textures":909,"programs":75}
+memory MB 588
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+high 1280x720 started after 3721 ms
+complete after 13922 ms
+morning_high_rotunda.png {"calls":833,"triangles":2789897,"geometries":559,"textures":803,"programs":75}
+morning_high_main.png {"calls":626,"triangles":2249795,"geometries":583,"textures":817,"programs":76}
+morning_high_hall.png {"calls":209,"triangles":536624,"geometries":609,"textures":827,"programs":77}
+golden_high_rotunda.png {"calls":914,"triangles":3603302,"geometries":699,"textures":959,"programs":77}
+golden_high_main.png {"calls":705,"triangles":3051646,"geometries":701,"textures":960,"programs":77}
+golden_high_hall.png {"calls":194,"triangles":512149,"geometries":701,"textures":960,"programs":77}
+night_high_rotunda.png {"calls":845,"triangles":2850857,"geometries":703,"textures":966,"programs":78}
+night_high_main.png {"calls":640,"triangles":2413375,"geometries":705,"textures":966,"programs":78}
+night_high_hall.png {"calls":209,"triangles":536624,"geometries":705,"textures":966,"programs":78}
+memory MB 588
