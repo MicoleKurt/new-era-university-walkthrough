@@ -19,6 +19,7 @@ import { Grade } from './grade';
 import { Occlusion } from './gtao';
 import { LightMeter } from './meter';
 import { buffer } from './screen';
+import { Temporal } from './temporal';
 
 /** The canvas only shows the finished picture. Samples and depth belong to the target that the scene is drawn into. */
 export const createRenderer = (canvas: HTMLCanvasElement): WebGLRenderer =>
@@ -81,6 +82,9 @@ export class Pipeline {
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     renderer.info.reset();
+    // The matrices the camera has now belong to this frame: three.js would refresh them only while drawing.
+    camera.updateMatrixWorld();
+    p.temporal?.shake(camera, p.view.width, p.view.height);
     renderer.setRenderTarget(p.view);
     renderer.render(this.scene, camera);
     const contact = p.occlusion && p.view.depthTexture && still < 0.5 ? p.occlusion : null;
@@ -92,12 +96,17 @@ export class Pipeline {
       renderer, p.picture, { scene: p.view.texture, meter: p.meter.texture, glare: p.glare.texture, areas: p.areas.texture }, exposure, night,
       contact && { texture: contact.texture, depth: p.view.depthTexture!, size: contact.size, range: [camera.near, camera.far], strength: 0.8 },
     );
-    p.finish.render(renderer, p.picture, p.large, dt);
+    if (p.temporal && p.view.depthTexture) {
+      p.temporal.steady(camera);
+      p.temporal.render(renderer, p.picture, p.view.depthTexture, camera, still >= 0.5);
+    }
+    p.finish.render(renderer, p.temporal?.target ?? p.picture, p.large, dt, p.temporal !== null);
   }
 
   /** Sets the exposure for a new place at once instead of easing to it. */
   cut(): void {
     this.parts?.meter.snap();
+    this.parts?.temporal?.cut();
   }
 
   /** Stops the film grain from moving, for people who ask for less motion. */
@@ -121,7 +130,9 @@ export class Pipeline {
 
   private build(settings: QualitySettings) {
     const view = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, generateMipmaps: false });
-    if (settings.ao) view.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
+    // Weak devices keep the plain way: 4 samples in a pixel and scaling along edges.
+    const temporal = settings.bloom ? new Temporal() : null;
+    if (settings.ao || temporal) view.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
     return {
       view,
       picture: buffer(UnsignedByteType),
@@ -131,6 +142,7 @@ export class Pipeline {
       areas: new Areas(),
       meter: new LightMeter(),
       grade: new Grade(),
+      temporal,
       finish: new Finish(),
     };
   }
@@ -149,6 +161,7 @@ export class Pipeline {
     p.view.setSize(w, h);
     p.picture.setSize(w, h);
     p.large.setSize(width, height);
+    p.temporal?.setSize(width, height);
     p.occlusion?.setSize(w, h);
     p.glare.setSize(w, h);
     p.areas.setSize(w, h);

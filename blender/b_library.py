@@ -22,7 +22,7 @@ R = random.Random(2024)
 for _n, _f, _c, _o in (
     ("lib_panel", "metal", "#b4b5bb", dict(dirt=0.35, streak=0.5)), ("lib_panel_b", "metal", "#adaeb5", dict(dirt=0.45, streak=0.5)), ("lib_panel_c", "metal", "#babbc0", dict(dirt=0.3, streak=0.4)), ("lib_spot", "light", "#d9d6cc", dict(power=0.1)), ("lib_navy", "metal", "#423f71", dict(dirt=0.6, streak=1.0)), ("lib_soffit", "metal", "#10173a", dict(dirt=0.15, streak=0.0)), ("lib_plinth", "smooth", "#404457", dict(dirt=1.0, streak=0.5)),
     ("lib_joint", "metal", "#7d7f86", dict(dirt=0.2)), ("lib_navy_joint", "metal", "#2b2a4e", dict(dirt=0.2)), ("lib_beige", "metal", "#b4ada5", dict(dirt=0.3, streak=0.3)), ("lib_mirror", "mirror", "#97a5a8", {}), ("lib_glass", "glass", "#0c1516", {}), ("lib_glass2", "glass", "#15262a", {}),
-    ("lib_frame", "metal", "#c4c7ca", dict(dirt=0.2)), ("lib_dark", "metal", "#1a1c20", {}), ("lib_green", "plastic", "#176560", dict(dirt=0.2)), ("lib_white", "plastic", "#c9d0d8", dict(dirt=0.2)), ("lib_red", "plastic", "#c8202a", dict(dirt=0.2)),
+    ("lib_frame", "metal", "#c4c7ca", dict(dirt=0.2)), ("lib_dark", "metal", "#1a1c20", {}), ("lib_green", "plastic", "#176560", dict(dirt=0.2)), ("lib_white", "plastic", "#c9d0d8", dict(dirt=0.2)), ("lib_red", "plastic", "#e0131b", dict(dirt=0.05, rough=(0.55, 0.75))),
     ("lib_clear", "clear", "#dfe9e8", {}), ("lib_frost", "plastic", "#dfe2e3", dict(dirt=0.15)), ("lib_letter", "metal", "#e4e4e4", dict(dirt=0.25, streak=0.3)), ("lib_roof", "seam", "#50836f", dict(pitch=0.32, dirt=0.35)), ("lib_teal", "metal", "#2c8784", dict(dirt=0.4)), ("lib_step", "slab", "#aaa59b", dict(dirt=0.5)), ("lib_floor", "tile", "#b3ada4", dict(dirt=0.3)),
     ("lib_rail", "steel", "#c6c9cb", {}), ("lib_cream", "smooth", "#cdbf9f", dict(dirt=0.45, streak=0.4)), ("lib_inside", "smooth", "#d6d0c0", dict(dirt=0.2, streak=0.0)), ("lib_yellow", "plastic", "#d9b21c", dict(dirt=0.4)), ("lib_brass", "metal", "#4b2a22", dict(dirt=0.4)),
 ): look.define(_n, _f, _c, **_o)
@@ -31,7 +31,7 @@ XW, XE, ZN, ZS = 84.0, 124.5, 37.0, 69.3                       # outer faces
 SOFFIT, BAND, TOP, OUT = 8.76, (8.95, 10.75), 14.55, 0.62      # navy band all round, parapet
 FLOOR, SILL, HEAD, LEDGE, UPPER = 1.42, 1.85, 3.70, (5.08, 5.50), (5.72, 7.67)
 RECESS, FRONT, RISE = 0.78, 0.15, 1.6 / 32.3                   # windows and columns behind the face, slope of the pavement
-OPEN = False                                                  # True lets visitors in: b_library_open.py builds the hall of b_library_in.py as well
+OPEN = True                                                   # lets visitors in: brings the hall of b_library_in.py; False closes the doors behind a picture of the lobby
 SLOTS = ((1.30, 2.20, 6.33, "lib_green"), (3.70, 4.55, 5.17, "lib_white"), (6.05, 6.88, 3.97, "lib_red"))
 
 

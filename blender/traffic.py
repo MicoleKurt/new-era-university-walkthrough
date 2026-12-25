@@ -50,7 +50,7 @@ def shapes():
 
 # ------------------------------------------------------------------ the roads, as points (x, z) the middle of a vehicle passes
 _C = ((-700, 200.6), (-500, 198.8), (-420, 197.75), (-345, 197.0), (-305, 196.7), (-255, 196.1), (-180, 195.2), (-100, 194.5), (-50, 193.9), (0, 193.6), (50, 193.2), (100, 192.85), (150, 192.4), (200, 192.15), (240, 191.05), (390, 192.4), (534, 193.1))
-EAST, WEST = 384.0, -398.0        # where vehicles come into being, before the first houses of the town model that reach into the road
+EAST, WEST = 430.0, -470.0
 
 
 def avenue(x, off):
@@ -79,7 +79,7 @@ FRONT = [(11.6, 28.9), (17, 26.6), (24, 25.6), (34, 25.4), (60, 25.4), (100, 25.
 SCHOOL = [(-6, 28.8), (-14, 28.2), (-23, 28.2), (-30.0, 26.6), (-32.6, 22.6), (-35.8, 19.4), (-42, 18.4), (-60, 18.3), (-92, 18.1), (-110, 17.6), (-150, 17.2), (-196, 14.8), (-206.6, 14.8), (-211.4, 19.6), (-208.0, 28.5), (-207.2, 36), (-208.4, 46), (-212.0, 60), (-214.6, 74), (-216.0, 88), (-217.0, 104), (-217.0, 150), (-216.4, 166), (-216.1, 172), (-215.6, 178), (-215.5, 184), (-215.7, 187.2), (-218.2, 190.2), (-224, 190.8), (-234, 190.4), *stretch(-250, WEST, -OUTER)]
 MANAGEMENT = [*stretch(EAST, -140, -OUTER), (-157, 189.9), (-165.2, 189.9), (-167.0, 187.4), (-165.8, 183.0), (-165.3, 179.0), (-161.6, 174.0), (-159.1, 168), (-159.2, 163), (-161.4, 158.4), (-166.5, 156.5), (-176, 156.1), (-196, 156.1), (-205.5, 155.6), (-210.0, 151), (-210.9, 144), (-210.9, 126), (-209.2, 121.8), (-203.5, 119.0), (-190, 118.9), (-150, 119.0), (-131, 119.0), (-124.8, 121.4), (-122.6, 127), (-122.6, 148), (-123.6, 154.2), (-129, 157.0), (-140, 157.0), (-155, 157.0), (-160.4, 159.0), (-162.7, 164), (-162.9, 170.5), (-164.6, 175.0), (-167.2, 180), (-167.4, 183.0), (-168.8, 187.2), (-171.6, 190.2), (-179, 190.3), *stretch(-196, WEST, -OUTER)]
 JEEPNEYS = ("jeepney",)
-RESTING = ("management",)      # journeys nobody makes for now: the gate of the School of Management is only 1.7 m open
+RESTING = ()
 
 
 def journeys():
@@ -143,11 +143,17 @@ def routes():
                 k = i
                 while k + 1 < len(near) and near[k + 1] and k - i < 9: k += 1
                 before = max(0, i - 4); j0, j1 = int(D[i].argmin()), int(D[k].argmin()); j0, j1 = min(j0, j1), max(j0, j1); bb = max(0, j0 - 4)
-                if rank(a, before) < rank(b, bb) or (rank(a, before) == rank(b, bb) and j0 - bb > 2 and D[before].min() > 2.3 and a["id"] > b["id"] and rank(a, before) < 3): a["yield"].append(dict(at=int(i) - 1, to=b["id"], span=(int(j0), int(j1) + 1), way=int(k - i) + 2))
+                if rank(a, before) < rank(b, bb) or (rank(a, before) == rank(b, bb) and j0 - bb > 2 and D[before].min() > 2.3 and a["id"] > b["id"] and rank(a, before) < 3): a["yield"].append(dict(at=int(i) - 2, to=b["id"], span=(int(j0), int(j1) + 1), way=int(k - i) + 3))
         # nobody waits between two lanes that belong together: all of them have to be free before the first
         a["yield"].sort(key=lambda y: y["at"])
         for y, z in zip(a["yield"], a["yield"][1:]):
             if z["at"] - y["at"] < 14: z["way"] += z["at"] - y["at"]; z["at"] = y["at"]
+    # the gate of the School of Management is as wide as one car: whoever is in it goes first
+    m = out.get("management")
+    if m:
+        k = lambda x, z, a, b: a + int(np.hypot(*(m["p"][a:b] - (x, z)).T).argmin()); n = len(m["p"]); half = int(np.hypot(*(m["p"] - (-150, 119)).T).argmin())
+        into, inside, back, gone = k(-157.0, 189.9, 0, half), k(-159.8, 169.2, 0, half), k(-162.7, 166.0, half, n), k(-170.8, 188.9, half, n)
+        m["yield"] += [dict(at=into, to="management", span=(back + 6, gone), way=inside - into), dict(at=back, to="management", span=(into + 6, inside), way=gone - back)]; m["yield"].sort(key=lambda y: y["at"])
     _routes.update(out); return _routes
 
 
@@ -246,7 +252,7 @@ class Traffic:
             if not -0.8 < left < 28: continue
             # metres until the tail is out of the way, and the seconds that takes from the present speed
             o_ = routes()[y["to"]]; d = max(left, 0) + y["way"] + c.L + 1; clear = 1.4 + min(d / max(2.5, c.v), (math.sqrt(c.v**2 + 2 * c.pull * 0.8 * d) - c.v) / (c.pull * 0.8))
-            if any(o.route is o_ and y["span"][0] - max(o.v, 1.0) * clear - o.L / 2 - 2 < o.at < y["span"][1] + o.L / 2 + 0.5 and not (o.v < 0.2 and o.at < y["span"][0] - 6) for o in self.cars if o is not c): a = min(a, self.pull(c, max(left, 0.05) + room - 0.4, 0.0, want))
+            if any(o.route is o_ and y["span"][0] - max(o.v, 1.0) * clear - o.L / 2 - 2 < o.at < y["span"][1] + o.L / 2 + 0.5 and not (o.v < 0.2 and (o.at < y["span"][0] - 6 or c.idle > o.idle > 8)) for o in self.cars if o is not c): a = min(a, self.pull(c, max(left, 0.05) + room - 0.4, 0.0, want))
         c.calm -= RATE
         if r["beside"] and c.calm < 0 and not c.stops and c.v < want * 0.75 and gap < 30 and (c.v > 1.5 or gap > 6) and 30 < c.at < len(r["p"]) - 60: self.change(c, a, want)
         c.side_to = c.side if self.beside(c, aside) else aside; c.a += (max(a, -7.0) - c.a) * 0.55

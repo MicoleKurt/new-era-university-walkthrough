@@ -14,7 +14,7 @@ A 3D walk through the main campus of New Era University in Quezon City, Philippi
 
 ## What you can do
 
-- Walk freely as a student in uniform, or take a guided tour with 19 stops
+- Walk freely as a student in uniform, or take a guided tour with 23 stops
 - Go up the main steps into the lobby, University Hall and the gym of the NEU Hunters, and into the shops, the cafe and the food hall of UTC
 - Watch a volleyball game in the covered court, a program on the field stage, a forum in University Hall, and people eating at UTC
 - Switch between morning, golden hour and night, and jump to any stop on the map

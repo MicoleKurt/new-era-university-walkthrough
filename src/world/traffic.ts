@@ -390,7 +390,7 @@ export class Drivers {
       const pull = c.kind.pull * 0.8;
       const clear = 1.4 + Math.min(d / Math.max(2.5, c.v), (Math.sqrt(c.v ** 2 + 2 * pull * d) - c.v) / pull);
       const taken = this.vehicles.some(
-        (o) => o !== c && o.road === g.to && o.at > g.span[0] - Math.max(o.v, 1) * clear - o.length / 2 - 2 && o.at < g.span[1] + o.length / 2 + 0.5 && !(o.v < 0.2 && o.at < g.span[0] - 6),
+        (o) => o !== c && o.road === g.to && o.at > g.span[0] - Math.max(o.v, 1) * clear - o.length / 2 - 2 && o.at < g.span[1] + o.length / 2 + 0.5 && !(o.v < 0.2 && (o.at < g.span[0] - 6 || (o.idle > 8 && c.idle > o.idle))), // when both stand still, whoever waits longer goes first
       );
       if (taken) a = Math.min(a, this.pull(c, Math.max(left, 0.05) + room - 0.4, 0, want));
     }

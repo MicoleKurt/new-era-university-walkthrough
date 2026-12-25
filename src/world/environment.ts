@@ -16,6 +16,7 @@ import {
 import { lerp, smootherstep } from '../core/math';
 import type { TimeOfDay } from '../types';
 import { lightUniforms } from './baked-light';
+import { SHADOW_FAR, SHADOW_NEAR } from './soft-shadows';
 import { disposeSkies, SkyDome, type SkyInfo, type SkySet } from './sky';
 
 // Humid air takes the same share of the light on every metre. three.js offers only a fog that is too clear nearby and too thick far away.
@@ -85,6 +86,8 @@ function looks(skies: SkySet): Record<TimeOfDay, Look> {
 const TRANSITION_SECONDS = 3.2;
 const ENV_INTERVAL = 0.22;
 const SKY_SIZE = 1400;
+/** Tangent of half the apparent size of the sun, with the glow of thin cloud around it. */
+const SOFTNESS = 0.008;
 
 /** Sky, sun or moon, haze and image-based light. Blends between the three times of day. */
 export class Environment implements ShadowBox {
@@ -105,6 +108,7 @@ export class Environment implements ShadowBox {
   private from: Look | null = null;
   private fromTime: TimeOfDay = 'morning';
   private progress = 1;
+  private frame = 0;
   private envTimer = 0;
   private readonly lightDirection = new Vector3();
   readonly center = new Vector3();
@@ -145,7 +149,6 @@ export class Environment implements ShadowBox {
 
     scene.fog = this.fog;
     this.sun.castShadow = true;
-    this.sun.shadow.radius = 1.2;
     scene.add(this.sky.mesh, this.plain, this.sun, this.sun.target);
     const open = skies.morning.info.sky;
     lightUniforms.uBakeOpen.value.setRGB(open[0] / Math.PI, open[1] / Math.PI, open[2] / Math.PI);
@@ -181,10 +184,12 @@ export class Environment implements ShadowBox {
       const c = shadow.camera;
       c.left = c.bottom = -range;
       c.right = c.top = range;
-      c.near = 1;
-      c.far = 420;
+      c.near = SHADOW_NEAR;
+      c.far = SHADOW_FAR;
       c.updateProjectionMatrix();
     }
+    // Half the width of the sun with its bright surroundings is about 0.45 degrees: an edge widens by 8 millimetres on every metre to each side.
+    shadow.radius = (SOFTNESS * size) / (2 * range);
     // Margins against speckles. The first, along the light, stays at two centimetres, because whatever is closer to a wall than that
     // is lit as if the wall were not there. The second moves the point off its surface by about a pixel of the shadow map.
     shadow.bias = -0.02 / (shadow.camera.far - shadow.camera.near);
@@ -193,6 +198,9 @@ export class Environment implements ShadowBox {
 
   /** `focus`: where shadows matter most. `eye`: the camera, which the sky follows. */
   update(dt: number, focus: Vector3, eye: Vector3): void {
+    // Only where the picture is gathered from several frames. On the low level turning reads would flicker. See soft-shadows.ts.
+    this.frame = this.sun.shadow.mapSize.x > 1024 ? (this.frame + 1) % 16 : 0;
+    this.sun.shadow.intensity = 1 + this.frame;
     if (this.progress < 1 && this.from) {
       this.progress = Math.min(1, this.progress + dt / TRANSITION_SECONDS);
       blendLooks(this.state, this.from, this.looks[this.time], smootherstep(this.progress));

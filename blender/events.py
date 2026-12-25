@@ -153,6 +153,17 @@ def food():
     return s
 
 
+def library():
+    """Readers at the tables of the library hall and visitors along its shelves."""
+    s = Scene("library", 60.0); r = s.r; import b_library
+    if not b_library.OPEN: return s
+    import relief; from b_library_in import SEATS, INSIDE; low = lambda x, z: places.P.LOW + float(relief.lift(x, z))
+    for x, z, w, h in SEATS:
+        if r.random() < 0.6: s.add(s.who("uniform"), ("=", x, low(x, z) + h, z), w, "Sit", "SitTalk")
+    for x, z, w, h in INSIDE: s.add(s.who("uniform", "shirt"), ("=", x, low(x, z) + h, z), w, "Idle", "Phone", "Talk", tint=r.choice(SHIRTS))
+    return s
+
+
 # ------------------------------------------------------------------ entrance, covered walk, gate
 def welcome():
     s = Scene("welcome", 60.0)
@@ -164,7 +175,7 @@ def welcome():
 
 def everything():
     out = []
-    for make in (volleyball, program, forum, food, welcome):
+    for make in (volleyball, program, forum, food, library, welcome):
         s = make()
         if s.people: out.append(s.json())
     return out

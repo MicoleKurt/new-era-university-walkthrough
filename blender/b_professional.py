@@ -98,14 +98,14 @@ def room(name, w, h, seed, blind=0.0, tone=1.0, tint=(255, 250, 240)):
 
 # ------------------------------------------------------------------ surfaces
 for _n, _f, _c, _o in (
-    ("psb_blue", "smooth", "#2f4b79", dict(dirt=0.85, streak=0.9)), ("psb_faded", "smooth", "#3d5a83", dict(dirt=0.7, streak=0.7)), ("psb_patch", "smooth", "#294573", dict(dirt=0.5, streak=0.4)), ("psb_white", "smooth", "#dfe0de", dict(dirt=0.8, streak=1.0)), ("psb_wall", "smooth", "#d5d2c9", dict(dirt=0.7, streak=1.0)),
+    ("psb_blue", "smooth", "#2f4b79", dict(dirt=0.15, streak=0.12)), ("psb_faded", "smooth", "#3d5a83", dict(dirt=0.7, streak=0.7)), ("psb_patch", "smooth", "#294573", dict(dirt=0.5, streak=0.4)), ("psb_white", "smooth", "#dfe0de", dict(dirt=0.15, streak=0.12)), ("psb_wall", "smooth", "#d5d2c9", dict(dirt=0.35, streak=0.4)),
     ("psb_roof", "seam", "#345a97", dict(pitch=0.30, dirt=0.35)), ("psb_shed", "seam", "#4d5363", dict(pitch=0.25, dirt=0.8)), ("psb_eave", "smooth", "#78726f", dict(dirt=0.7, streak=0.7)),
-    ("psb_acp", "metal", "#b3b5b8", dict(dirt=0.8, streak=0.9)), ("psb_joint", "metal", "#55575b", dict(dirt=0.2)), ("psb_soffit", "smooth", "#c9cbcc", dict(dirt=0.3, streak=0.0)),
+    ("psb_acp", "metal", "#b3b5b8", dict(dirt=0.25, streak=0.2)), ("psb_joint", "metal", "#55575b", dict(dirt=0.2)), ("psb_soffit", "smooth", "#c9cbcc", dict(dirt=0.3, streak=0.0)),
     ("psb_frame", "metal", "#d5d9dc", dict(dirt=0.25)), ("psb_glass", "glass", "#0c151c", {}), ("psb_glass2", "glass", "#0f1b28", {}), ("psb_glass3", "glass", "#142536", {}), 
     ("psb_unit", "metal", "#b3a99c", dict(dirt=0.6)), ("psb_dark", "metal", "#2b2d2f", dict(dirt=0.3)), ("psb_tank", "steel", "#d3d6d8", dict(rough=(0.16, 0.34), dirt=0.3)), ("psb_rail", "steel", "#a9adaf", dict(dirt=0.3)),
     ("psb_deck", "slab", "#a7a49b", dict(dirt=0.8)), ("psb_floor", "tile", "#a8a29b", dict(dirt=0.4)), ("psb_step", "slab", "#c4b9a6", dict(dirt=0.5)), ("psb_pipe", "plastic", "#8fb0d6", dict(dirt=0.4)),
     ("psb_pot", "castcrete", "#8a4a38", dict(dirt=0.7)), ("psb_soil", "soil", "#6c5a45", {}), ("psb_door", "metal", "#d9dad4", dict(dirt=0.5)), ("psb_mat", "fabric", "#1d2220", {}),
-    ("psb_board", "smooth", "#a9a8a2", dict(dirt=0.6, streak=0.7)), ("psb_pale", "smooth", "#6f8b9c", dict(dirt=0.5, streak=0.5)), ("psb_seam", "smooth", "#3d5768", dict(dirt=0.3)), ("psb_red", "metal", "#9c2320", dict(dirt=0.4)), ("psb_void", "plain", "#0b0c0d", {}), ("psb_duct", "metal", "#c6bca9", dict(dirt=0.6, streak=0.6)), ("psb_park", "slab", "#8f8b82", dict(dirt=0.9)), ("psb_tube", "light", "#dcdcd6", dict(power=0.3)),
+    ("psb_board", "smooth", "#a9a8a2", dict(dirt=0.6, streak=0.7)), ("psb_pale", "smooth", "#6f8b9c", dict(dirt=0.5, streak=0.5)), ("psb_seam", "smooth", "#3d5768", dict(dirt=0.3)), ("psb_red", "metal", "#9c2320", dict(dirt=0.4)), ("psb_void", "plain", "#0b0c0d", {}), ("psb_duct", "metal", "#c6bca9", dict(dirt=0.6, streak=0.6)), ("psb_park", "slab", "#8f8b82", dict(dirt=0.9)), ("psb_tube", "light", "#dcdcd6", dict(power=0.1)),
 ): look.define(_n, _f, _c, **_o)
 
 
@@ -438,7 +438,7 @@ def build(K, D):
 def weather(K):
     """Repaired spots and faded fields in the blue paint near eye level, a hair in front of the walls."""
     r = random.Random(23); g, K.group = K.group, "professional_d"; N, W, E, C = Face(K, (XE, 0, ZF), "z"), Face(K, (XW, 0, ZF), "x"), Face(K, (XE, 0, ZB), "X"), Face(K, (MW - (MW - XW) + 0.32, 0, ZR), "x")
-    for F, u, v, w, h, m in ((N, 4.4, 1.3, 1.9, 1.1, "psb_faded"), (N, 27.7, 2.6, 2.4, 1.3, "psb_faded"), (N, 29.3, 0.8, 0.9, 0.7, "psb_patch"), (W, 1.2, 1.2, 1.7, 1.2, "psb_faded"), (W, 5.6, 0.7, 0.8, 0.6, "psb_patch"), (C, 7.5, 2.0, 2.4, 1.3, "psb_faded"), (C, 12.6, 0.9, 1.0, 0.8, "psb_patch"), (E, -7.4, 2.8, 1.2, 1.0, "psb_faded"), (E, -6.6, 0.8, 1.3, 0.7, "psb_patch")):
+    for F, u, v, w, h, m in ((N, 29.3, 0.8, 0.9, 0.7, "psb_patch"), (W, 5.6, 0.7, 0.8, 0.6, "psb_patch"), (C, 12.6, 0.9, 1.0, 0.8, "psb_patch"), (E, -6.6, 0.8, 1.3, 0.7, "psb_patch")):
         F.poly(m, [(u + w / 2 * math.cos(t) * q, v + h / 2 * math.sin(t) * q) for t, q in ((2 * math.pi * i / 14, r.uniform(0.84, 1.0)) for i in range(14))], 0.004)
     K.group = g
 

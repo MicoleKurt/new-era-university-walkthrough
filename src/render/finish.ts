@@ -44,8 +44,8 @@ export class Finish {
   /** Grain that moves is distracting for people who ask for less motion. */
   still = false;
 
-  /** `large`: a picture with the canvas's size, needed only if `from` is smaller. */
-  render(renderer: WebGLRenderer, from: WebGLRenderTarget, large: WebGLRenderTarget, dt: number): void {
+  /** `gathered`: the picture comes from several frames, which softens it a little. `large`: a picture with the canvas's size, needed only if `from` is smaller. */
+  render(renderer: WebGLRenderer, from: WebGLRenderTarget, large: WebGLRenderTarget, dt: number, gathered = false): void {
     const grown = from.width !== large.width || from.height !== large.height;
     if (grown) {
       const u = this.enlarge.uniforms;
@@ -55,7 +55,7 @@ export class Finish {
     }
     const u = this.finish.uniforms;
     u.tFrom.value = (grown ? large : from).texture;
-    u.uSharp.value = grown ? 0.8 : 0.35;
+    u.uSharp.value = gathered ? 0.45 : grown ? 0.8 : 0.35;
     if (!this.still) u.uTime.value = (u.uTime.value + dt) % 1;
     this.finish.draw(renderer, null);
   }
