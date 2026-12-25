@@ -309,7 +309,7 @@ def cover(outlines, camera, reach=60.0, seed=0, amount=1.0):
             P = P[slow(P, 4.5, 5) * 0.7 + slow(P, 1.1, 6) * 0.5 < rng.uniform(0.85, 1.35, len(P)) / worn]
         if not len(P): return
         Y = np.asarray(level(P[:, 0], P[:, 1])) + lift(P[:, 0], P[:, 1]); M = model(kind); T = rng.uniform(-math.pi, math.pi, len(P)); Z = s * rng.uniform(1 - spread, 1 + spread, len(P)); W = rng.integers(0, len(M), len(P))
-        if kind.startswith("turf"): dry = thirst + 0.30 * slow(P, 16.0, 1) + 0.24 * slow(P, 3.4, 2) + 0.12 * slow(P, 0.9, 3) + rng.normal(0, 0.10, len(P)); W = np.clip(dry * len(M), 0, len(M) - 1).astype(int); Z = Z * (1 + 0.22 * slow(P, 2.6, 4)).clip(0.6, 1.5)
+        if kind.startswith("turf"): dry = thirst + 0.30 * slow(P, 16.0, 1) + 0.24 * slow(P, 3.4, 2) + 0.12 * slow(P, 0.9, 3) + rng.normal(0, 0.10, len(P)); W = np.clip(dry * len(M), 0, (len(M) - 1) * worn).astype(int); Z = Z * (1 + 0.22 * slow(P, 2.6, 4)).clip(0.6, 1.5)
         for (x, z), y, t, q, w in zip(P, Y, T, Z, W): o = bpy.data.objects.new("c", M[w]); o.location = (x, -z, y); o.rotation_euler = (0, 0, t); o.scale = (q, q, q * (1 - flat)); C.objects.link(o)
         made += len(P)
     lawn, wild, field, bed = (outlines.get(k, Polygon()) for k in ("lawns", "wild", "field", "soil")); up = max(0.0, ey - 1.6); mid, end = min(14.0 + up, reach), reach
@@ -429,6 +429,13 @@ def cards():
     """The photographs' places and sizes. Takes them first if they are missing, then tones them so that light and detailed plants match."""
     from PIL import Image
     f = os.path.join(trees.CACHE, f"cards{CARDS}.json")
+    ready = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cards")
+    if not CARDS and os.path.isdir(ready):          # photographs that were looked at and found right; without this folder they are taken again
+        import shutil
+        for sheet in SHEETS:
+            png = os.path.join(trees.CACHE, f"cards_{sheet}.png"); source = os.path.join(ready, sheet + ".webp")
+            if not os.path.exists(f) or not os.path.exists(png) or not np.array_equal(np.asarray(Image.open(png)), np.asarray(Image.open(source))): os.makedirs(trees.CACHE, exist_ok=True); Image.open(source).save(png); os.utime(png)
+        shutil.copy(os.path.join(ready, "places.json"), f)
     if not os.path.exists(f): import subprocess; subprocess.run([sys.executable, os.path.abspath(__file__), "photographs"], check=True)
     B = json.load(open(f)); key = hashlib.md5((repr(sorted(TONE.items())) + inspect.getsource(cards)).encode()).hexdigest()[:8]
     for sheet, (_, _, cells) in SHEETS.items():
@@ -436,7 +443,7 @@ def cards():
         if os.path.exists(out) and os.path.exists(mark) and os.path.getmtime(mark) >= os.path.getmtime(src): continue
         a = np.asarray(Image.open(src).convert("RGBA"), np.float32) / 255; n = a.shape[0]; a = a.copy()
         for c in cells:
-            u0, v0, u1, v1 = B[c]["rect"]; x0, x1, y0, y1 = (int(round(v)) for v in (u0 * n, u1 * n, (1 - v1) * n, (1 - v0) * n)); k = np.clip(TONE.get(_owner(c), (1, 1, 1)), 0.35, 2.2) * [1, 1, 0.7]
+            u0, v0, u1, v1 = B[c]["rect"]; x0, x1, y0, y1 = (int(round(v)) for v in (u0 * n, u1 * n, (1 - v1) * n, (1 - v0) * n)); k = np.clip(TONE.get(_owner(c), (1, 1, 1)), 0.35, 2.2)
             if c == "mast":          # a few loose strings of leaves become one dense curtain: mirrored and shifted copies behind, darker with depth
                 p = Image.fromarray((a[y0:y1, x0:x1] * 255).astype(np.uint8), "RGBA"); w, h = p.size; full = Image.new("RGBA", p.size)
                 for dx, dy, turn, dim in ((-0.24, 0.05, 1, 0.42), (0.25, 0.02, 0, 0.42), (-0.12, -0.08, 0, 0.6), (0.13, 0.08, 1, 0.6), (-0.19, 0.12, 1, 0.8), (0.19, -0.05, 1, 0.8), (0, 0, 0, 1)):

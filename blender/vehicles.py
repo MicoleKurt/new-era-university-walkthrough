@@ -498,7 +498,7 @@ PLAIN = {      # colour, roughness, metal
     "gloss": ("#08090a", 0.06, 0), "trim": ("#1c1d1f", 0.55, 0), "rubber": ("#121213", 0.75, 0), "under": ("#0d0d0d", 0.9, 0), "chrome": ("#d5d8da", 0.09, 1), "alloy": ("#a6a9ac", 0.28, 0.85), "alloy_dark": ("#3a3c3f", 0.32, 0.7),
     "disc": ("#77787a", 0.35, 1), "cast": ("#6e6f70", 0.6, 0.6), "reflector": ("#dfe2e4", 0.12, 1), "facet": ("#e3e5e6", 0.30, 0.55), "cabin": ("#1d1c1c", 0.8, 0), "seat": ("#57514a", 0.9, 0), "foil": ("#c9ccd0", 0.28, 0.9), "toy": ("#b98a5a", 0.9, 0), "sticker_a": ("#d9b43a", 0.5, 0), "sticker_b": ("#e6e6e2", 0.5, 0), "bag": ("#7d2f3a", 0.6, 0), "skin2": ("#8a5a40", 0.6, 0), "hair": ("#14110f", 0.6, 0), "cloth_a": ("#d9dadb", 0.9, 0), "cloth_b": ("#3b4a63", 0.9, 0), "cloth_c": ("#7a3a35", 0.9, 0), "cloth_d": ("#5c6b52", 0.9, 0), "jeans": ("#262c38", 0.9, 0), "dash": ("#161616", 0.7, 0), "liner": ("#6d6860", 0.95, 0), "white_metal": ("#d8d9d6", 0.4, 0), "hubcap": ("#8f9396", 0.35, 0.35),
     "exhaust": ("#8b8c8d", 0.3, 0.95), "black_steel": ("#17181a", 0.45, 0.2), "gold": ("#a9812c", 0.35, 0.8), "red_plastic": ("#8d1016", 0.35, 0), "orange_rim": ("#b9601b", 0.35, 0.3), "blue_plastic": ("#1a3c80", 0.35, 0), "white_plastic": ("#dcdcd8", 0.35, 0), "grey_plastic": ("#4b4d50", 0.45, 0),
-    "tarp": ("#2b2c2e", 0.7, 0), "alu_box": ("#c9cccd", 0.38, 0.7), "steelplate": ("#c2c5c6", 0.22, 0.95), "paint2": ("#5b8fb0", 0.35, 0), "wood": ("#5b4530", 0.7, 0), "cable": ("#101011", 0.6, 0), "amber_plastic": ("#d9730f", 0.25, 0), "liner_black": ("#191a1b", 0.8, 0),
+    "tarp": ("#2b2c2e", 0.7, 0), "alu_box": ("#c9cccd", 0.38, 0.7), "steelplate": ("#a7abad", 0.24, 0.95), "paint2": ("#5b8fb0", 0.35, 0), "wood": ("#5b4530", 0.7, 0), "cable": ("#101011", 0.6, 0), "amber_plastic": ("#d9730f", 0.25, 0), "liner_black": ("#191a1b", 0.8, 0),
 }
 LAMPS = {"lens_red": ("#c00d12", 0.05), "lens_amber": ("#e07a10", 0.05), "lens_clear": ("#ffffff", 0.0), "glass_front": ("#aebfb8", 0.0), "glass_side": ("#4f5a57", 0.0), "glass_dark": ("#161a1a", 0.0), "globe": ("#f4f5f2", 0.0)}
 _M = {}
@@ -1358,10 +1358,12 @@ def jeepney():
     M.box("trim", (-0.31, 0.14, 0.68), (0.31, 0.16, 1.15)); M.box("chrome", (-0.95, -0.02, 0.44), (0.95, 0.09, 0.60), 0.03); mc_plate(M, (0, -0.026, 0.52), 0, w=0.39, h=0.14, front=True); [M.lathe("lens_clear", [(0, 0.03), (0.05, 0.02), (0.065, 0)], (x, -0.02, 0.68), (0, -1, 0), 18) for x in (-0.62, 0.62)]
     # windscreen, sides, roof
     y = 1.78; M.box(steel, (-X, y, 0.95), (X, y + 0.05, 1.36), 0.01); M.box("trim", (-0.02, y - 0.01, 1.36), (0.02, y + 0.04, 1.98)); [M.box(steel, (a, y, 1.36), (a + 0.06, y + 0.05, 2.02), 0.01) for a in (-X, X - 0.06)]; M.box(steel, (-X, y, 1.96), (X, y + 0.05, 2.06), 0.01); M.flat("glass_front", [[(-X + 0.06, y + 0.02, 1.37), (X - 0.06, y + 0.02, 1.37), (X - 0.06, y + 0.02, 1.97), (-X + 0.06, y + 0.02, 1.97)]])
-    M.blob(col, lambda P: smax(smax(np.abs(P[:, 0]) - X - 0.05, np.abs(P[:, 1] - 3.93) - 2.42, 0.10), np.maximum(P[:, 2] - 2.24 + 0.10 * P[:, 0] ** 2, 2.05 - P[:, 2]), 0.05), (-1.06, 1.42, 1.98), (1.06, 6.42, 2.32), 0.085); M.box("trim", (-X, 1.45, 2.02), (X, 1.75, 2.045)); M.box("white_plastic", (-0.70, 1.50, 2.24), (0.70, 1.56, 2.44), 0.02)
+    M.blob(col, lambda P: smax(smax(np.abs(P[:, 0]) - X - 0.05, np.abs(P[:, 1] - 3.93) - 2.42, 0.10), np.maximum(P[:, 2] - 2.24 + 0.10 * P[:, 0] ** 2, 2.05 - P[:, 2]), 0.05), (-1.06, 1.42, 1.98), (1.06, 6.42, 2.32), 0.085); M.box("trim", (-X, 1.45, 2.02), (X, 1.75, 2.045)); M.box("trim", (-0.82, 1.74, 1.86), (0.82, 1.775, 1.97), 0.01); M.box(col, (-0.78, 1.50, 2.23), (0.78, 1.56, 2.40), 0.02); M.box("sticker_a", (-0.66, 1.494, 2.265), (0.66, 1.50, 2.365)); [M.box("trim", (-0.60 + 0.21 * i, 1.490, 2.285), (-0.60 + 0.21 * i + (0.15 if i % 3 else 0.10), 1.494, 2.345)) for i in range(6)]
     for s in (1, -1):
-        x0, x1 = sorted((s * (X - 0.035), s * X)); M.box(steel, (x0, 2.62, 0.62), (x1, 6.05, 1.32), 0.012); M.box(steel, (x0, 1.80, 0.62), (x1, 1.98, 1.36), 0.01); M.box(steel, (x0, 1.95, 0.62), (x1, 2.65, 0.98), 0.01); q = sorted((s * X, s * (X + 0.006)))
-        M.box(col, (q[0], 2.66, 1.02), (q[1], 6.02, 1.26)); M.box("red_plastic", (q[0], 2.66, 0.96), (q[1], 6.02, 0.995)); M.box("gold", (q[0], 2.66, 0.90), (q[1], 6.02, 0.930)); M.box("blue_plastic", (q[0], 2.66, 0.70), (q[1], 6.02, 0.86))
+        x0, x1 = sorted((s * (X - 0.035), s * X)); M.box(steel, (x0, 2.62, 0.62), (x1, 6.05, 1.32), 0.012); M.box(steel, (x0, 1.80, 0.62), (x1, 1.98, 1.36), 0.01); M.box(col, (x0, 1.95, 0.62), (x1, 2.65, 0.98), 0.01); q = sorted((s * X, s * (X + 0.006)))
+        M.box(col, (q[0], 2.66, 0.68), (q[1], 6.02, 1.27)); w0, w1 = sorted((s * (X + 0.006), s * (X + 0.012)))      # painted side between steel strips, with fields in other colours
+        for z, h, m in ((0.70, 0.022, "chrome"), (0.80, 0.030, "gold"), (0.845, 0.018, "red_plastic"), (1.235, 0.022, "chrome")): M.box(m, (w0, 2.70, z), (w1, 5.98, z + h))
+        for k, m in enumerate(("red_plastic", "white_plastic", "gold", "blue_plastic")): M.flat(m, [[(s * (X + 0.010), 2.86 + k * 0.80, 0.92), (s * (X + 0.010), 3.36 + k * 0.80, 0.92), (s * (X + 0.010), 3.52 + k * 0.80, 1.18), (s * (X + 0.010), 3.02 + k * 0.80, 1.18)][::s]])
         for yy in np.linspace(2.64, 6.03, 6): M.box(steel, (x0, yy - 0.025, 1.30), (x1, yy + 0.025, 2.10), 0.008)
         for a, b in zip(np.linspace(2.64, 6.03, 6)[:-1], np.linspace(2.64, 6.03, 6)[1:]): M.tube("tarp", [(s * (X - 0.02), a + 0.05, 1.985), (s * (X - 0.02), b - 0.05, 1.985)], 0.045, 10); M.tube("chrome", [(s * (X - 0.01), a, 1.46), (s * (X - 0.01), b, 1.46)], 0.009, 6)
         M.box("seat", (s * 0.66 - 0.21, 2.70, 0.92), (s * 0.66 + 0.21, 6.00, 1.02), 0.03); M.box("seat", (s * 0.86 - 0.035, 2.70, 1.04), (s * 0.86 + 0.035, 6.00, 1.38), 0.02); M.tube("chrome", [(s * 0.35, 2.7, 1.98), (s * 0.35, 6.0, 1.98)], 0.014, 6); M.box("red_plastic", (s * 0.80 - 0.06, 6.06, 0.98), (s * 0.80 + 0.06, 6.085, 1.12), 0.01); M.box("amber_plastic", (s * 0.80 - 0.06, 6.06, 1.14), (s * 0.80 + 0.06, 6.085, 1.22), 0.01); M.box(steel, (s * 0.72 - 0.21, 6.02, 0.60), (s * 0.72 + 0.21, 6.06, 1.34), 0.01); M.tube("chrome", [(s * 0.46, 6.08, 0.75), (s * 0.46, 6.10, 1.95)], 0.013, 8); M.seat(s * 0.42, 2.25, 0.98, 0.26) if hasattr(M, "seat") else M.box("seat", (s * 0.42 - 0.25, 2.05, 0.86), (s * 0.42 + 0.25, 2.48, 0.98), 0.04); M.box("seat", (s * 0.42 - 0.25, 2.46, 0.95), (s * 0.42 + 0.25, 2.56, 1.50), 0.04)
@@ -1407,7 +1409,7 @@ def paint_sheet(kind, c):
     """Picture of the paintwork: panel gaps, handles and road film. Side view, half a plan and half of each end. Returns path, scale and the places of the views."""
     from PIL import Image, ImageDraw, ImageFilter
     from kit import TEX
-    L, H, W = c["L"], c["H"] + 0.06, max(x for x, _ in c["plan"]) + 0.03; k = min(1000 / (L + 0.04), 1000 / (2 * H + W)); at = dict(side=(12, 12), top=(12, 18 + H * k), front=(12, 24 + (H + W) * k), rear=(30 + W * k, 24 + (H + W) * k)); p = os.path.join(TEX, f"paint_{kind}.jpg")
+    L, H, W = c["L"], c["H"] + 0.06, max(x for x, _ in c["plan"]) + 0.03; k = min(1000 / (L + 0.04), 1000 / (2 * H + W)); at = dict(side=(12, 12), top=(12, 18 + H * k), front=(12, 24 + (H + W) * k), rear=(30 + W * k, 24 + (H + W) * k)); p = os.path.join(TEX, f"paint3_{kind}.jpg")
     if not os.path.exists(p):
         q = 2; im = Image.new("RGB", (1024 * q, 1024 * q), "white"); d = ImageDraw.Draw(im); ink = (66, 66, 68); line = max(2, round(k * q * 0.0075)); place = lambda view, pts: [((at[view][0] + a * k) * q, (at[view][1] + b * k) * q) for a, b in pts]; sv = lambda pts: place("side", [(y, H - z) for y, z in pts]); clamp = lambda pts: [(min(max(a, -0.02), L + 0.02), min(max(b, 0.0), H)) for a, b in pts]
         for o in list(c["doors"]) + list(c.get("seams", ())): e = sv(soft(o)); d.line(e + e[:1], fill=ink, width=line)
@@ -1418,8 +1420,10 @@ def paint_sheet(kind, c):
         if "lid" in c:
             z0, e = c["lid"]["z"], fn(*c["lid"]["edge"]); zs = np.linspace(z0, H, 20); d.line(place("rear", [(0, H - z0)] + [(float(e(z)), H - z) for z in zs]), fill=ink, width=line); d.line(place("top", [(L, float(e(z0))), (c["lid"]["y"], float(e(H * 0.7))), (c["lid"]["y"], 0)]), fill=ink, width=line)
         im = im.resize((1024, 1024), Image.LANCZOS); a = np.asarray(im, np.float32) / 255; yy = np.mgrid[0:1024, 0:1024][0]
-        for view in ("side", "front", "rear"):      # road film grows towards the sills
-            x0, y0 = at[view]; w = L if view == "side" else W; z = H - (yy - y0) / k; m = np.zeros((1024, 1024), bool); m[int(y0) : int(y0 + H * k) + 2, int(x0) - 3 : int(x0 + w * k) + 4] = True; g = np.clip((0.62 - z) / 0.5, 0, 1)[..., None] * m[..., None] * 0.34; a = a * (1 - g) + a * np.array([0.66, 0.60, 0.52]) * g
+        rng = np.random.default_rng(sum(map(ord, kind))); cloud = lambda sy, sx, k: (lambda n: (n - n.min()) / np.ptp(n))(gaussian_filter1d(gaussian_filter1d(rng.random((1024, 1024)), sy, axis=0, mode="wrap"), sx, axis=1, mode="wrap")) * k; soft_, run_ = np.clip(cloud(14, 14, 2.4) - 0.7, 0, 1), np.clip(cloud(38, 1.6, 2.6) - 0.95, 0, 1)
+        a = a * (1 - 0.05 * soft_[..., None])
+        for view in ("side", "front", "rear"):      # road film grows towards the sills, in clouds and with the stripes that water left
+            x0, y0 = at[view]; w = L if view == "side" else W; z = H - (yy - y0) / k; m = np.zeros((1024, 1024), bool); m[int(y0) : int(y0 + H * k) + 2, int(x0) - 3 : int(x0 + w * k) + 4] = True; g = (np.clip((0.66 - z) / 0.46, 0, 1) ** 1.3 * (0.35 + 0.65 * soft_) * 0.5 + np.clip((1.2 - z) / 0.8, 0, 1) * run_ * 0.16)[..., None] * m[..., None]; a = a * (1 - g) + a * np.array([0.66, 0.60, 0.52]) * g
         Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).save(p, quality=88)
     return p, k, at, H
 
@@ -1480,7 +1484,7 @@ def light_car(kind, target=2550):
     d, tw, rim = c["tyre"]; W = light_wheel(d, tw, rim, "DETAIL", disc); S.wheels = [(W, s, a, c["track"], d / 2 - 0.004) for a in S.axles for s in (1, -1)]; S.length = c["L"]; S.pictures = {"paint": picture, "detail": path}; LIGHT[0] = was; return S
 
 
-WEB_EXTRA = {"lens_clear": ("#d3d8d9", 0.12, 0.2), "lens_red": ("#8a0f14", 0.15, 0), "lens_amber": ("#c8690f", 0.15, 0), "facet": ("#c9ccce", 0.2, 0.4), "reflector": ("#c9ccce", 0.15, 0.5), "chrome": ("#c4c8ca", 0.16, 0.7), "tyre": ("#171717", 0.9, 0), "page_glass": ("#0c0f10", 0.05, 0)}      # colours of the page that differ from the render list
+WEB_EXTRA = {"lens_clear": ("#d3d8d9", 0.12, 0.2), "lens_red": ("#8a0f14", 0.15, 0), "lens_amber": ("#c8690f", 0.15, 0), "facet": ("#c9ccce", 0.2, 0.4), "reflector": ("#c9ccce", 0.15, 0.5), "chrome": ("#c4c8ca", 0.16, 0.7), "tyre": ("#171717", 0.9, 0), "page_glass": ("#59636a", 0.05, 1.2)}      # colours of the page that differ from the render list
 BODIES = ("sedan", "hatch", "mpv", "suv", "pickup", "van", "vanlow", "truck")      # their places in the shared pictures
 CELLS, PLATES = (1640, 1216, 24, 8), {False: (12, 48, 170, 61, 1424), True: (16, 32, 128, 66, 1672)}      # plain colours: corner and size of a cell; plates (car, bike): per row, number, size, top
 _page = []
@@ -1574,8 +1578,8 @@ def light(kind, variant=0):
             was, LIGHT[0] = LIGHT[0], True
             try:
                 if kind in CARS: M = light_car(kind)
-                elif kind in HEAVY: M = slim(HEAVY[kind](), {"truck": 3100, "bus": 3600, "jeepney": 3200}[kind])
-                else: f, V, L, mid = BIKES[kind]; M = slim(f(V[variant % len(V)]), {"tricycle": 2700, "bicycle": 700}.get(kind, 1480))
+                elif kind in HEAVY: M = slim(HEAVY[kind](), {"truck": 3100, "bus": 3600, "jeepney": 5200}[kind])
+                else: f, V, L, mid = BIKES[kind]; M = slim(f(V[variant % len(V)]), {"tricycle": 3600, "bicycle": 700}.get(kind, 1480))
                 for w, s, a, track, r in getattr(M, "wheels", ()): i = M.mark(); M.merge(w); M.move(i, turn("x", 40 * a + 20 * s) if s > 0 else turn("z", 180) @ turn("x", 40 * a), (s * track, a, r))
             finally: LIGHT[0] = was
             return M
