@@ -344,7 +344,7 @@ def shirt(M, ease=.15, long=.70, sleeve=.235, sleeve_w=.70, hem_w=.93, neck_d=.0
 
 
 @again
-def trousers(M, rise=.205, ease_hip=.055, knee=.415, hem=.345, hem_z=.030, waist_ease=.004, h=.009):
+def trousers(M, rise=.205, ease_hip=.055, knee=.415, hem=.345, hem_z=.056, waist_ease=.004, h=.009):
     """Two legs, each a front and a back panel, pressed down the middle; the waist is as long as the body is round where it sits."""
     zc = M.crotch - .012; zw = zc + rise; Wp = M.girth(zw) + waist_ease; hq = (max(M.hip, M.girth(zw - .10)) + ease_hip) / 4; fe, be = M.hip * .050, M.hip * .098; Li = zc - hem_z; H0, K0, F0 = (M.J[n][0] for n in ("upperleg01.L", "lowerleg01.L", "foot.L")); top = H0 + (K0 - H0) * (H0[2] - zc) / (H0[2] - K0[2]); ky = -(top[2] - K0[2]) * .96
     def axis(y): a = np.linalg.norm(K0 - top); d = -y; u = (K0 - top) / a; w = (F0 - K0) / np.linalg.norm(F0 - K0); return np.where((d < a)[:, None], top + u * np.minimum(d, a)[:, None], K0 + w * np.maximum(d - a, 0)[:, None])

@@ -177,6 +177,23 @@ def smooth(a, rects, rounds):
     return a
 
 
+def fill_hidden(light, seen, rects):
+    """Texels right behind something that touches the surface get no light at all. They take the light around them, or they would
+    show as a dark rim beside it."""
+    from scipy.ndimage import gaussian_filter
+    dark = light.max(-1) < 2e-4
+    for (x, y), (w, h) in zip(*rects):
+        at = np.s_[y + 1 : y + h - 1, x + 1 : x + w - 1]; todo = dark[at].copy()
+        if not todo.any() or todo.all(): continue
+        lit = (~todo).astype(np.float32); L, s = light[at], seen[at]; L0, s0 = L * lit[..., None], s * lit
+        for sigma in (1.5, 5, 16, 50, 200):
+            share = gaussian_filter(lit, sigma, mode="nearest"); k = todo & (share > 0.02)
+            if k.any():
+                for c in range(3): L[..., c][k] = gaussian_filter(L0[..., c], sigma, mode="nearest")[k] / share[k]
+                s[k] = gaussian_filter(s0, sigma, mode="nearest")[k] / share[k]; todo &= ~k
+            if not todo.any(): break
+
+
 def paint(j, slots, flat, side):
     """Plain colour of every texel of a map seen from above."""
     im = Image.new("F", (side, side), 0.5); d = ImageDraw.Draw(im); me = j.data; uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers["Light"].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2) * side
@@ -260,7 +277,7 @@ class Baker:
         print(f"  traced in {time.time() - t:.0f} s", flush=True); return sky + far, direct.max(-1)
 
     def known(self, name, objs):
-        f = os.path.join(self.store, name + ".json"); return os.path.exists(f) and json.load(open(f)) == [fingerprint(objs), self.quality]
+        f = os.path.join(self.store, name + ".json"); return os.path.exists(f) and json.load(open(f)) == [fingerprint(objs), self.quality] and os.path.exists(f[:-5] + ".npz")
 
     def sign(self, name, objs):
         json.dump([fingerprint(objs), self.quality], open(os.path.join(self.store, name + ".json"), "w"))
@@ -269,8 +286,13 @@ class Baker:
     def layout(self, name):
         group, side, above = self.jobs[name]; return from_above(group, self.bounds) if above else atlas(group, side)
 
+    def light_uv(self, o):
+        uv = np.empty(len(o.data.loops) * 2, np.float32); o.data.uv_layers["Light"].data.foreach_get("uv", uv); return uv.reshape(-1, 2)
+
     def trace_map(self, name):
         group, side, above = self.jobs[name]; print("map", name, flush=True); rects = self.layout(name); _, _, toward, power = self.prepare()
+        # kept with the light, because another processor may round differently and arrive at another layout
+        np.savez_compressed(os.path.join(self.store, name + ".npz"), uv=np.concatenate([self.light_uv(o) for o in group]))
         img = bpy.data.images.new("bake_" + name, side, side, alpha=False, float_buffer=True); img.colorspace_settings.name = "Non-Color"; mats = {o.data.materials[0].name: o.data.materials[0] for o in group}
         for m in mats.values(): t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; m.node_tree.nodes.active = t
         for o in group: o.data.uv_layers.active = o.data.uv_layers["Light"]
@@ -285,7 +307,9 @@ class Baker:
             k = 0
             for o in group:
                 for c in corners(o.data)[4] @ toward: (x, y), (w, h) = rects[0][k], rects[1][k]; facing[y : y + h, x : x + w] = c; k += 1
-        seen = np.where(facing > 0.04, np.clip(direct / np.maximum(facing * power / math.pi, 1e-4), 0, 1), 0); light = smooth(light, rects, 2 if above else 3); seen = smooth(seen, rects, 1)
+        seen = np.where(facing > 0.04, np.clip(direct / np.maximum(facing * power / math.pi, 1e-4), 0, 1), 0)
+        if not above: fill_hidden(light, seen, rects)
+        light = smooth(light, rects, 2 if above else 3); seen = smooth(seen, rects, 1)
         t = time.time(); tone, flat = wear(j, img, self.spp(16), read); base = np.full((side, side), 0.5, np.float32); slots = np.empty(len(j.data.polygons), np.int32); j.data.polygons.foreach_get("material_index", slots)
         if above: base = paint(j, slots, flat, side)
         else:
@@ -335,8 +359,9 @@ class Baker:
         """Traces what is missing, then writes texture coordinates, vertex colours and public/light."""
         for name in self.all(): self.trace(name)
         self.restore(); out = os.path.join(self.root, "public/light"); shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
-        for name in self.jobs:
-            self.layout(name)
+        for name, (group, *_) in self.jobs.items():
+            uv = np.load(os.path.join(self.store, name + ".npz"))["uv"]; k = 0
+            for o in group: n = len(o.data.loops); set_uv(o.data, uv[k : k + n]); k += n
             for end in (".webp", "_sun.webp"): shutil.copy(os.path.join(self.store, name + end), out)
         for name, group in self.chunks.items():
             if not group: continue

@@ -160,7 +160,7 @@ def ministry(K, D):
         pane(K, F, m - 2.0, m + 2.0, 1.8, 27.2, 4, 18, d=0.73, bar=0.06)
         # ---- ends of the wings
         for z0, z1, a, c in ((N0, N1, 101.3, 116.8), (S0, S1, 131.0, 146.5)):
-            for x, f, s in ((xe, "X", 1), (xw, "x", -1)): K.poly("ar_blush", [(x, 0, z0), (x, 0, z1), (x, T, z1), (x, T, z0)], (s, 0, 0)); stair_tower(K, x, a, c, s)
+            for x, f, s in ((xe, "X", 1), (xw, "x", -1)): [K.poly("ar_blush", [(x, 0, p), (x, 0, q), (x, T, q), (x, T, p)], (s, 0, 0)) for p, q in ((z0, a), (c, z1))]; stair_tower(K, x, a, c, s)
         for z0, z1 in ((N0, N1), (S0, S1)):                                                          # plinth, reaches below the ground
             K.box("ar_stone", xw - 0.06, xe + 0.06, -1.0, 0.35, z1 - 0.3, z1 + 0.06, "yz"); K.box("ar_stone", xw - 0.06, xe + 0.06, -1.0, 0.35, z0 - 0.06, z0 + 0.3, "yZ"); [K.box("ar_stone", min(x, x + s * 3.56), max(x, x + s * 3.56), -1.0, 0.02, a - 0.05, c + 0.05, "yY") for x, s in ((xe, 1), (xw, -1)) for a, c in (((101.3, 116.8),) if z0 == N0 else ((131.0, 146.5),))]
         # ---- cornice, screens and roofs
@@ -247,7 +247,10 @@ def hall_lokal(K, D):
     with Shift(K, -142, 60):
         n = 7; w = (z1 - z0) / n
         for x, f, s in ((x0, "x", -1), (x1, "X", 1)):
-            W = Wall(K, x, 0, z0 if s < 0 else z1, f); W.quad("ar_clad", 0, z1 - z0, 0.9, e); W.quad("ar_clad_base", 0, z1 - z0, -0.6, 0.9, 0.03)
+            W = Wall(K, x, 0, z0 if s < 0 else z1, f); a0, a1 = (z1 - b["annex"][3], z1 - b["annex"][1]) if s > 0 else (0.0, 0.0)          # the annex stands in front of a part of the east wall
+            for p, q in ((0, a0), (a1, z1 - z0)):
+                if q - p > 0.1: W.quad("ar_clad", p, q, 0.9, e); W.quad("ar_clad_base", p, q, -0.6, 0.9, 0.03)
+            if a1 > a0: W.quad("ar_clad", a0, a1, 8.5, e)
             for i in range(n + 1): u = min(max(w * i, 0.06), z1 - z0 - 0.06); W.box("ar_clad_trim", u - 0.05, u + 0.05, 0.9, e, 0.0, 0.05, "yY")
             slab(W, "ar_clad_trim", -0.3, z1 - z0 + 0.3, e - 0.10, e + 0.16, -0.1, 0.42, True)          # gutter
             g = K.group; fine(K); [parts.downspout(K, x + s * 0.12, z0 + w * i + 0.4, 0, e, 0.07, "ar_clad_trim") for i in range(0, n + 1, 2) if z0 + w * i + 0.4 < z1]; K.group = g
@@ -286,7 +289,7 @@ def brown(K, D):
         for x0, z0, x1, z1 in b["roofs"]:
             w = (x0 + 1.3, z0 + 1.3, x1 - 1.3, z1 - 1.3); K.box("ar_white_old", w[0], w[2], -0.8, e, w[1], w[3], "yY"); parts.hip(K, "ar_roof_brown", x0, x1, z0, z1, e + 0.05, 3.4, soffit="ar_white_old", thick=0.22)
             for f, x, z, L in (("Z", w[0], w[3], w[2] - w[0]), ("z", w[2], w[1], w[2] - w[0]), ("X", w[2], w[3], w[3] - w[1]), ("x", w[0], w[1], w[3] - w[1])): rows(K, Wall(K, x, 0, z, f), 0.6, L - 0.6, 4, 0, 3.7, 3.6, 2.1, 1.5, 1.0, 3, 2, ac=0.35, rnd=rnd, ledge="ar_tan")
-        K.box("ar_white_old", -311.0, -302.4, -0.8, 18.2, az1 - 5.5, bz0 + 5.5, "y", "ar_deck"); parts.ring(K, "ar_white_old", -311.0, -302.4, az1 - 5.5, bz0 + 5.5, 18.2, 19.0, 0.18); [K.cyl("ar_tank", (x, -9.8), 0.9, 18.3, 20.4, 14) for x in (-309.2, -306.6, -304.2)]
+        K.box("ar_white_old", -311.0, -302.4, -0.8, e, az1 - 1.3, bz0 + 1.3, "yYzZ"); K.box("ar_white_old", -311.0, -302.4, e, 18.2, az1 - 5.5, bz0 + 5.5, "y", "ar_deck"); parts.ring(K, "ar_white_old", -311.0, -302.4, az1 - 5.5, bz0 + 5.5, 18.2, 19.0, 0.18); [K.cyl("ar_tank", (x, -9.8), 0.9, 18.3, 20.4, 14) for x in (-309.2, -306.6, -304.2)]
 
 
 def warehouse(K, D):
@@ -390,7 +393,7 @@ def dish(K, x, y, z, r, yaw, tilt):
     for p, q in zip(A, A[1:]):
         for i in range(n):
             j = (i + 1) % n
-            for s in (1, -1): f = [p[i], q[i], q[j], p[j]] if q is not A[1] else [p[0], q[i], q[j]]; K.poly("ar_white", f, d * s, smooth=True)
+            for s in (1, -1): f = [w + d * (0 if s > 0 else -0.02) for w in ([p[i], q[i], q[j], p[j]] if q is not A[1] else [p[0], q[i], q[j]])]; K.poly("ar_white", f, d * s, smooth=True)
     K.tube("ar_steel", (x, y, z), c, 0.09, 6); [K.tube("ar_steel", c + d * 0.32 * r + (u * math.cos(k) + v * math.sin(k)) * r, c + d * r * 0.95, 0.025, 4) for k in (0.5, 2.6, 4.7)]
 
 
@@ -468,7 +471,7 @@ def houses_east(K, D):
         # red roof
         K.box("ar_ivory", 80.4, 98.4, -1.6, 9.8, 150.4, 177.8, "yY"); gable(K, "ar_roof_red", 80.0, 98.8, 150.0, 178.2, 9.8, 2.0, along="z", soffit="ar_white_old"); [K.poly("ar_ivory", [(80.4, 9.8, z), (98.4, 9.8, z), (89.4, 11.7, z)], (0, 0, s)) for z, s in ((150.4, -1), (177.8, 1))]
         for f, x, z, L in (("x", 80.4, 150.4, 27.4), ("X", 98.4, 177.8, 27.4), ("z", 98.4, 150.4, 18.0)): rows(K, Wall(K, x, 0, z, f), 0.8, L - 0.8, 3, 0, 3.2, 3.8, 1.8, 1.3, 1.0, 2, 2, ac=0.35, rnd=rnd)
-        K.box("ar_ivory", 82.4, 93.4, -1.6, 7.0, 167.6, 179.4, "yz", "ar_roof_cream"); W = Wall(K, 82.4, 0, 179.4, "Z"); W.quad("ar_glass_grey", 0.8, 10.2, 0.2, 2.8, 0.03); W.quad("ar_sign_white", 0.4, 10.6, 3.0, 4.1, 0.06); rows(K, W, 0.6, 10.4, 1, 4.0, 3, 3.2, 1.9, 1.2, 0.9, 2, 1)
+        K.box("ar_ivory", 82.4, 93.4, -1.6, 7.0, 177.8, 179.4, "yz", "ar_roof_cream"); W = Wall(K, 82.4, 0, 179.4, "Z"); W.quad("ar_glass_grey", 0.8, 10.2, 0.2, 2.8, 0.03); W.quad("ar_sign_white", 0.4, 10.6, 3.0, 4.1, 0.06); rows(K, W, 0.6, 10.4, 1, 4.0, 3, 3.2, 1.9, 1.2, 0.9, 2, 1)
     groups(K, "house_north")
     with Shift(K, 85, 122):
         for q, h, m, r in (((82.0, 107.6, 98.0, 118.0), 7.2, "ar_roof_slate", 2.0), ((82.8, 118.0, 96.6, 126.8), 7.0, "ar_roof_red", 2.4), ((73.2, 128.2, 92.8, 140.2), 6.0, "ar_roof_blue", 2.6)):
@@ -499,8 +502,8 @@ def tall_house(K, D):
     """Narrow white house of five floors beside the main gate, blank towards the south and east, a roof terrace in the north."""
     groups(K, "tall_house")
     with Shift(K, -53, 151):
-        x0, x1, z0, m, z1 = -57.2, -48.8, 144.6, 151.0, 157.4; K.box("ar_white", x0, x1, -1, 14.6, z0, m, "yZ", "ar_deck"); K.box("ar_white", x0, x1, -1, 18.4, m, z1, "y", "ar_deck"); parts.ring(K, "ar_white", x0, x1, m, z1, 18.4, 19.0, 0.15)
-        K.box("ar_white", x0, x1, 14.6, 15.5, z0, z0 + 0.15, "y"); K.box("ar_white", x0, x0 + 0.15, 14.6, 15.5, z0, m, "yZ"); K.box("ar_white", x1 - 0.15, x1, 14.6, 15.5, z0, m, "yZ")
+        x0, x1, z0, m, z1 = -57.2, -48.8, 144.6, 151.0, 157.4; K.box("ar_white", x0, x1, -1, 14.6, z0, m, "yZ", "ar_deck"); K.box("ar_white", x0, x1, -1, 18.4, m, z1, "yz", "ar_deck"); K.poly("ar_white", [(x0, 14.6, m), (x1, 14.6, m), (x1, 18.4, m), (x0, 18.4, m)], (0, 0, -1)); parts.ring(K, "ar_white", x0, x1, m, z1, 18.4, 19.0, 0.15)
+        K.box("ar_white", x0, x1, 14.6, 15.5, z0, z0 + 0.15, "y"); K.box("ar_white", x0, x0 + 0.15, 14.6, 15.5, z0 + 0.15, m, "yzZ"); K.box("ar_white", x1 - 0.15, x1, 14.6, 15.5, z0 + 0.15, m, "yzZ")
         W = Wall(K, x0, 0, z0, "x")
         for k in range(1, 5):
             for a, b in ((0.6, 2.0), (2.6, 5.3), (5.8, 7.0)): pane(K, W, a, b, 3.0 * k + 0.9, 3.0 * k + 2.2, 2, 1, "ar_glass_grey", d=0.03)
@@ -564,7 +567,7 @@ def north_sheds(K, D):
             z0, z1 = q[0][1], q[2][1]; y = lambda x, z: 5.0 + 0.9 * (z1 - z) / (z1 - z0); parts.slope(K, "ar_roof_zinc", [(x, y(x, z), z) for x, z in (q[3], q[2], q[1], q[0])]); n = len(q)
             for (a, b), (c, d) in zip(q, q[1:] + q[:1]): nx, nz = (d - b), -(c - a); s = 1 if nx * ((a + c) / 2 + 84) + nz * ((b + d) / 2 + (90 if False else -(z0 + z1) / 2)) > 0 else -1; K.poly("ar_clad_old", [(a, -1, b), (c, -1, d), (c, y(c, d) - 0.03, d), (a, y(a, b) - 0.03, b)], (nx * s, 0, nz * s))
         W = Wall(K, -99.6, 0, -89.4, "x"); W.quad("ar_shutter", 4, 9, 0, 3.6, 0.05); W = Wall(K, -99.6, 0, -103.6, "x"); W.quad("ar_shutter", 3, 8, 0, 3.6, 0.05)
-        for i, (x, z, w, d) in enumerate(((-95.5, -113.5, 8, 6), (-86.5, -112.0, 8, 8))): K.box("ar_white_old", x - w / 2, x + w / 2, -1, 3.2, z - d / 2, z + d / 2, "yY"); parts.slope(K, "ar_roof_zinc", [(x - w / 2 - 0.4, 3.2, z + d / 2 + 0.4), (x + w / 2 + 0.4, 3.2, z + d / 2 + 0.4), (x + w / 2 + 0.4, 3.9, z - d / 2 - 0.4), (x - w / 2 - 0.4, 3.9, z - d / 2 - 0.4)])
+        K.box("ar_clad_base", 21.2, 34.6, -1.5, 0.5, -62.4, -56.3, "y", "ar_deck")                       # concrete slab behind the campus wall
         K.box("ar_white_old", -113.5, -102.4, -1, 5.6, -130.5, -119.0, "y", "ar_deck"); rows(K, Wall(K, -113.5, 0, -130.5, "x"), 0.5, 11, 2, 0, 2.8, 3.4, 1.6, 1.2, 0.9, 2, 1); rows(K, Wall(K, -113.5, 0, -119.0, "Z"), 0.5, 10.6, 2, 0, 2.8, 3.4, 1.6, 1.2, 0.9, 2, 1)
 
 
@@ -573,10 +576,10 @@ def striped(K, D):
     """Office building south of the avenue, on the axis of the driveway: grey and black upright stripes on six floors."""
     groups(K, "striped"); x0, x1, z0, z1 = 2.0, 68.0, 227.0, 268.6; H = 21.0
     with Shift(K, 35, 247):
-        K.box("ar_glass_grey", x0, x1, -1, H, z0, z1, "y", "ar_deck"); seq = (1.6, 3.0, 1.0, 2.2, 1.6, 3.6, 2.4, 1.2, 2.0, 2.8, 1.4, 3.8)
+        K.box("ar_deck", x0, x1, -1, H, z0, z1, "yxXzZ"); seq = (1.6, 3.0, 1.0, 2.2, 1.6, 3.6, 2.4, 1.2, 2.0, 2.8, 1.4, 3.8)
         for f, x, z, L in (("z", x1, z0, x1 - x0), ("Z", x0, z1, x1 - x0), ("x", x0, z0, z1 - z0), ("X", x1, z1, z1 - z0)):
             F = Wall(K, x, 0, z, f); u = 0.0; i = 0
-            while u < L - 0.4: w = min(seq[i % len(seq)], L - u); slab(F, "ar_panel_light" if i % 3 else "ar_panel", u, u + w, 0.0, H + 0.4, 0, 0.35, True); u += w + (0.9, 1.6, 2.4, 1.2)[i % 4]; i += 1
+            while u < L - 0.4: w = min(seq[i % len(seq)], L - u); slab(F, "ar_panel_light" if i % 3 else "ar_panel", u, u + w, 0.0, H + 0.4, 0, 0.35, True); q = min(L, u + w + (0.9, 1.6, 2.4, 1.2)[i % 4]); q - u - w < 0.05 or F.quad("ar_glass_grey", u + w, q, -1, H); u += w + (0.9, 1.6, 2.4, 1.2)[i % 4]; i += 1
         K.box("ar_panel", 8, 30, H, H + 3.2, 236, 256, "y", "ar_deck")
 
 

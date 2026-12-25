@@ -88,7 +88,17 @@ def _moment(kind, clip, phase):
         g = next(q for q in objs if q.name.split(".")[0] == o.name.split(".")[0][:-5] + "_guides"); d = shape[g.name] - get(g.data.attributes["rest"].data, "vector", 3); at = o.data.attributes; x = get(at["position"].data, "vector", 3)
         for k in range(3): i = np.empty(len(x), "i4"); at[f"g{k}"].data.foreach_get("value", i); x = x + d[i] * get(at[f"w{k}"].data, "value")[:, None]
         at["position"].data.foreach_set("vector", x.astype("f4").ravel()); o.modifiers.remove(m); o.data.update_tag()
-    keep = [o for o in objs if not o.name.split(".")[0].endswith("_guides")]; _moments[key] = keep, root; return _moments[key]
+    keep = []
+    for o in objs:                                       # stills show many people from a few metres: no subdivision, half the hairs at half the points
+        kind_ = o.name.split(".")[0]
+        if kind_.endswith("_guides"): continue
+        if o.type == "MESH": [o.modifiers.remove(m) for m in list(o.modifiers)]
+        if o.type == "CURVES":
+            n = np.empty(len(o.data.curves), "i4"); o.data.curves.foreach_get("points_length", n); x = get(o.data.attributes["position"].data, "vector", 3); r = get(o.data.attributes["radius"].data, "value"); at = np.r_[0, np.cumsum(n)[:-1]]; rows = []
+            for k in np.unique(n): j = np.arange(k) if k < 8 else np.unique(np.r_[np.arange(0, k, 2), k - 1]); c = at[n == k][::2]; rows.append((x[c[:, None] + j[None]], float(r[c].mean()) * 1.42))
+            q = S.hair(kind_, rows, o.data.materials[0], o.parent); q.matrix_parent_inverse = o.matrix_parent_inverse; [u.objects.unlink(q) for u in list(q.users_collection)]; o = q
+        keep.append(o)
+    _moments[key] = keep, root; return _moments[key]
 
 
 def place(rows):
@@ -111,7 +121,7 @@ STILLS = {
     "student_m_walk": [[M1], [M2], [M3], [M5], [M4]],
     "student_phone": [[("f4", "Idle", .30)], [("m5", "Idle", .60)]],
     "student_umbrella": [[F5], [("f5", "Idle", .50)]],
-    "student_sit": [[("m4", "Sit", .20)], [("f1", "Sit", .60)], [("m3", "Sit", .75)]],
+    "student_sit": [[("m4", "Sit", .20)], [("m3", "Sit", .75)]],
     "pair_talking": [
         [("f1", "Talk", .06, -.44, 0, 68), ("f3", "Idle", .40, .44, -.04, -74)], [("m1", "Talk", .10, -.46, 0, 72), ("m4", "Idle", .80, .46, .05, -66)],
         [("f2", "Talk", .12, .42, 0, -70), ("m3", "Idle", .60, -.48, -.02, 78)], [("m1", "Idle", .20, -.52, .0, 60), ("f1", "Idle", .15, .36, -.10, -62), ("m2", "Idle", .45, .02, .62, 4)],
@@ -124,6 +134,7 @@ STILLS = {
 
 def hires(kind):
     if kind not in STILLS: return None
+    if not _moments: _file(*sorted({f"{r[0]}:{r[1]}" for v in STILLS.values() for g in v for r in g}))          # whatever is missing is made at once, several people side by side
     return [place(v) for v in STILLS[kind]]
 
 
@@ -134,21 +145,21 @@ PLACES = [
     ("student_f_walk", 1.9, 11.09, N_, .83), ("student_m_walk", -2.7, 9.05, S_, 1.70), ("student_sit", 5.35, 8.78, .1, 1.48), ("student_sit", 4.45, 8.78, -.15, 1.48), ("student_phone", -5.3, 10.35, .5, 1.05),
     ("pair_talking", -3.7, 5.6, .3, 1.92), ("pair_talking", 3.9, 5.0, -.6, 1.92), ("student_f_stand", -5.1, 7.7, .4, 1.92), ("student_m_stand", 5.3, 7.2, -.5, 1.92), ("group_walk", .4, 4.3, N_, 1.92), ("student_m_walk", -1.3, -1.6, S_, 2.40), ("student_f_walk", 1.5, -3.4, N_, 2.40),
     # upper road and its two kerbed walks
-    ("student_f_walk", -14.5, 12.2, W_), ("student_m_walk", 19.0, 12.1, E_), ("student_m_walk", 27.5, 12.2, W_), ("student_umbrella", 41.0, 12.2, E_), ("group_walk", 24.0, 20.7, W_), ("student_f_walk", 52.0, 12.2, W_), ("student_m_walk", 60.0, 20.7, E_),
+    ("student_f_walk", -14.5, 12.2, W_), ("student_m_walk", 19.0, 12.1, E_), ("student_m_walk", 27.5, 12.2, W_), ("student_umbrella", 41.0, 12.2, E_), ("group_walk", 24.0, 20.0, W_), ("student_f_walk", 52.0, 12.2, W_), ("student_m_walk", 60.0, 20.7, E_),
     # crossing and road beside the rotunda
-    ("group_walk", 8.6, 21.8, N_ + .1), ("student_m_walk", 9.7, 26.4, N_), ("student_phone", 11.2, 58.6, W_), ("pair_talking", 14.4, 57.6, .3),
+    ("group_walk", 9.4, 24.6, N_ + .1), ("student_m_walk", 9.7, 28.6, N_), ("student_phone", 11.2, 58.6, W_), ("pair_talking", 14.4, 57.6, .3),
     # covered walk from the gate
-    ("student_f_walk", 10.0, 65.5, N_), ("student_m_walk", 11.7, 70.5, S_), ("group_walk", 10.6, 77.5, N_), ("student_m_walk", 11.8, 84.0, S_), ("student_f_walk", 9.9, 90.5, N_), ("pair_talking", 11.4, 97.0, 1.2), ("group_walk", 10.5, 104.5, S_), ("student_f_walk", 9.9, 112.0, N_), ("student_m_walk", 11.8, 118.0, S_), ("student_umbrella", 5.2, 109.0, N_), ("student_m_walk", 10.0, 126.5, N_), ("group_walk", 10.7, 134.5, N_), ("student_f_walk", 11.7, 142.0, S_),
+    ("student_f_walk", 10.0, 65.5, N_), ("student_m_walk", 12.4, 70.5, S_), ("group_walk", 9.4, 77.5, N_), ("student_m_walk", 12.3, 84.0, S_), ("student_f_walk", 9.9, 90.5, N_), ("pair_talking", 12.6, 97.0, 1.2), ("group_walk", 12.6, 104.5, S_), ("student_f_walk", 9.9, 112.0, N_), ("student_m_walk", 12.4, 118.0, S_), ("student_umbrella", 5.2, 109.0, N_), ("student_m_walk", 10.0, 126.5, N_), ("group_walk", 9.4, 134.5, N_), ("student_f_walk", 12.4, 142.0, S_),
     # gate hall and forecourt
-    ("student_m_stand", 12.8, 152.5, W_), ("group_walk", 9.6, 158.5, N_), ("student_f_walk", 11.6, 163.5, S_), ("student_phone", 13.0, 167.5, W_ - .4), ("student_m_walk", 9.2, 174.8, N_), ("pair_talking", 12.6, 176.4, -.8), ("student_umbrella", 6.6, 178.6, N_ - .6),
+    ("student_m_stand", 12.0, 150.6, W_), ("group_walk", 9.6, 158.5, N_), ("student_f_walk", 11.6, 163.5, S_), ("student_phone", 12.2, 167.9, W_ - .4), ("student_m_walk", 9.2, 174.8, N_), ("pair_talking", 12.6, 176.4, -.8), ("student_umbrella", 6.6, 178.6, N_ - .6),
     # beside the school: covered walk, lane, edge of the lawn, canteen stalls
     ("student_f_walk", -100.3, 6.0, N_), ("group_walk", -100.0, -14.0, S_), ("student_m_walk", -99.6, -31.0, N_), ("student_m_walk", -107.6, -24.0, S_), ("pair_talking", -132.9, -47.4, 1.3), ("student_f_stand", -133.0, -43.6, W_), ("student_sit", -133.1, -53.0, W_),
     ("student_m_stand", -157.0, .4, S_), ("pair_talking", -149.4, .2, .7), ("student_phone", -143.6, -.2, S_ + .5), ("student_f_stand", -136.6, -.1, S_), ("student_m_stand", -131.4, .0, S_ - .3), ("group_walk", -124.0, .3, W_),
     # courts, library, Lokal, School of Management, trade centre
-    ("group_walk", -103.6, -54.5, E_), ("pair_talking", -102.7, -59.5, .9), ("student_m_walk", 77.0, 44.5, N_), ("pair_talking", 78.6, 50.8, -1.2), ("student_f_walk", 75.6, 58.0, S_), ("student_umbrella", -192.8, 81.0, E_), ("group_walk", -183.6, 79.3, W_), ("student_f_stand", -188.2, 71.6, S_), ("student_m_walk", -168.5, 154.6, E_), ("pair_talking", -160.6, 152.2, .4), ("student_f_walk", -151.0, 156.0, W_), ("pair_talking", -119.6, 175.0, .2), ("student_m_walk", -125.5, 177.5, E_),
+    ("group_walk", -100.8, -53.4, E_), ("pair_talking", -101.5, -59.5, .9), ("student_m_walk", 77.0, 44.5, N_), ("pair_talking", 78.6, 50.8, -1.2), ("student_f_walk", 75.6, 58.0, S_), ("student_umbrella", -192.8, 81.0, E_), ("group_walk", -183.6, 79.3, W_), ("student_f_stand", -188.2, 71.6, S_), ("student_m_walk", -168.5, 157.2, E_), ("pair_talking", -160.6, 152.2, .4), ("student_f_walk", -151.0, 156.0, W_), ("pair_talking", -119.6, 175.0, .2), ("student_m_walk", -125.5, 178.5, E_),
 ]
 
 
 def build(K, D):
-    """About 130 people in 80 natural groups: densest at the entrance, on the covered walk and at the canteen, as in the photographs."""
+    """About 110 people in 77 places: densest at the entrance, on the covered walk and at the canteen, as in the photographs."""
     for kind, x, z, yaw, *y in PLACES: D.put(kind, x, z, yaw, 1.0, *y)

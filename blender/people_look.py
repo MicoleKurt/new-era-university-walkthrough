@@ -35,7 +35,7 @@ def strips(P, width, normal=None):
 # ---- head, scalp and hair
 class Scalp:
     """Skin of the head as it is rendered, in the rest pose, with a hairline."""
-    LINE = dict(m=[(0, .60), (15, .60), (28, .585), (40, .56), (50, .49), (58, .36), (65, .20), (70, .02), (78, .0), (85, .19), (96, .25), (106, .22), (116, .05), (126, -.25), (140, -.42), (160, -.50), (180, -.52)],
+    LINE = dict(m=[(0, .60), (15, .60), (28, .585), (40, .56), (50, .49), (58, .40), (65, .33), (70, .26), (78, .20), (85, .20), (96, .25), (106, .22), (116, .05), (126, -.25), (140, -.42), (160, -.50), (180, -.52)],
                 f=[(0, .585), (15, .58), (28, .565), (40, .53), (50, .46), (58, .33), (64, .12), (70, .0), (78, -.02), (85, .19), (96, .25), (106, .22), (116, .03), (126, -.28), (140, -.45), (160, -.54), (180, -.56)])
 
     def __init__(s, p):
@@ -57,19 +57,19 @@ def clump(P, size, amount, rng, power=1.4):
     n, k = P.shape[:2]; c = rng.choice(n, max(8, n // size), replace=False); _, i = cKDTree(P[c, 0]).query(P[:, 0]); t = np.linspace(0, 1, k) ** power; j = rng.normal(0, .0011, (n, 1, 3)) * t[None, :, None]; return P + (P[c][i] - P + j) * (amount * t)[None, :, None] * (.75 + .5 * rng.random((n, 1, 1)))
 
 
-def grow(s, P0, N0, L, K, aim, lift, floor, rng, jitter=.12):
-    """Hairs that leave the skin at an angle and bend towards aim(points, share of length) while staying `floor` above it."""
+def grow(s, P0, N0, L, K, aim, lift, floor, rng, jitter=.12, ceil=9.0):
+    """Hairs that leave the skin at an angle and bend towards aim(points, share of length) while staying `floor` above it and, if combed down, not much higher than `ceil`."""
     n = len(P0); P = np.empty((n, K, 3)); P[:, 0] = P0; seg = (L / (K - 1))[:, None]; J = rng.normal(0, jitter, (n, 3))
     for k in range(1, K):
-        t = (k - 1) / (K - 2) if K > 2 else 0; h, N, _ = s.height(P[:, k - 1]); a = aim(P[:, k - 1], t) + J; a = a - np.minimum((a * N).sum(1, keepdims=True), 0) * N * .9; a /= np.linalg.norm(a, axis=1, keepdims=True) + 1e-9; l = lift(t); d = (N0 if k == 1 else N) * l + a * (1 - l); d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9; q = P[:, k - 1] + d * seg; h, N, _ = s.height(q); m = np.maximum(floor * min(1, k / 2) - h, 0)[:, None]; P[:, k] = q + N * m
+        t = (k - 1) / (K - 2) if K > 2 else 0; h, N, _ = s.height(P[:, k - 1]); a = aim(P[:, k - 1], t) + J; a = a - np.minimum((a * N).sum(1, keepdims=True), 0) * N * .9; a /= np.linalg.norm(a, axis=1, keepdims=True) + 1e-9; l = lift(t); d = (N0 if k == 1 else N) * l + a * (1 - l); d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9; q = P[:, k - 1] + d * seg; h, N, _ = s.height(q); m = (np.maximum(floor * min(1, k / 2) - h, 0) - np.maximum(h - ceil, 0) * .75)[:, None]; P[:, k] = q + N * m
     return P
 
 
 CUTS = {  # men: length on top, how it is combed, how it stands, and where the fade ends (share of the height from eye to crown)
     "crop": dict(top=.036, aim=(.22, -1, -.10), lift=(.62, .10), fade=(-.05, .62), side=.0045, messy=.55, clump=(42, .72), floor=.0050),
-    "side": dict(top=.058, aim=(.95, -.30, -.05), lift=(.72, .04), fade=(-.10, .66), side=.0065, messy=.16, clump=(60, .55), floor=.0100, part=-.030),
+    "side": dict(top=.058, aim=(.95, -.30, -.05), lift=(.72, .04), fade=(-.10, .66), side=.0065, messy=.16, clump=(60, .55), floor=.0085, part=-.030, ceil=.0150),
     "quiff": dict(top=.056, aim=(.25, .55, .55), lift=(.80, .10), fade=(-.02, .68), side=.0040, messy=.22, clump=(55, .62), floor=.0120, up=True),
-    "curtain": dict(top=.102, aim=(1.0, -.62, -.50), lift=(.62, .02), fade=(-.15, .56), side=.0100, messy=.14, clump=(70, .60), floor=.0085, part=.008, both=True),
+    "curtain": dict(top=.102, aim=(1.0, -.62, -.50), lift=(.62, .02), fade=(-.15, .56), side=.0100, messy=.14, clump=(70, .60), floor=.0080, part=.008, both=True, ceil=.0135),
     "short": dict(top=.019, aim=(.10, -.80, .25), lift=(.70, .40), fade=(-.12, .58), side=.0060, messy=.40, clump=(30, .40), floor=.0030),
 }
 
@@ -81,9 +81,9 @@ def hair_m(s, cut, n_top, n_side, rng, radius=.00007):
     def aim(X, u):
         a = np.tile(a0, (len(X), 1)); a[:, 0] *= sg; a[:, 1] = np.where(back > 0, a[:, 1] * (1 - back) + .55 * back, a[:, 1]); a[:, 2] -= back * .7 * u
         if c.get("up"): a[:, 2] += (1 - u) * .7 - u * .5; a[:, 1] -= (1 - u) * .45
-        if c.get("both"): a[:, 2] -= u * .9
+        if c.get("both"): a[:, 2] -= 1.9 * u ** .8
         w = th * c["messy"]; cs, sn = np.cos(w), np.sin(w); return np.stack([a[:, 0] * cs - a[:, 1] * sn, a[:, 0] * sn + a[:, 1] * cs, a[:, 2]], 1)
-    front = ss(.03, -.02, y); L = (c["side"] * 1.6 * (1 - t) + c["top"] * t * (.50 + .50 * ss(hi - .02, hi + .24, s.polar(P)[1]))) * (.80 + .32 * rng.random(len(P))) * (1 + .18 * front) * (1 - .35 * back); l0, l1 = c["lift"]; A = grow(s, P, N, L, 9, aim, lambda u: l0 + (l1 - l0) * u ** .7, c["floor"] * (.25 + .75 * rng.random(len(P)) ** .7) * t + .0008, rng, .10 + .10 * c["messy"]); A = clump(A, *c["clump"], rng)
+    front = ss(.03, -.02, y); L = (c["side"] * 1.6 * (1 - t) + c["top"] * t * (.50 + .50 * ss(hi - .02, hi + .24, s.polar(P)[1]))) * (.80 + .32 * rng.random(len(P))) * (1 + .18 * front) * (1 - .35 * back); l0, l1 = c["lift"]; A = grow(s, P, N, L, 9, aim, lambda u: l0 + (l1 - l0) * u ** .7, c["floor"] * (.25 + .75 * rng.random(len(P)) ** .7) * t + .0008, rng, .10 + .10 * c["messy"], c.get("ceil", 9.0)); A = clump(A, *c["clump"], rng)
     P, N = s.roots(n_side, rng, lambda q: 1 - .9 * topness(q)); z = s.polar(P)[1]; g = ss(lo, hi, z); L = (.0003 + (c["side"] - .0003) * g ** 1.5) * (.8 + .4 * rng.random(len(P))); down = lambda X, u: np.stack([0 * X[:, 0], .35 + 0 * X[:, 0], -1 + 0 * X[:, 0]], 1); B = grow(s, P, N, L, 4, down, lambda u: .62 - .15 * u, .0002, rng, .22)
     return [(A, radius), (B, radius * .8)]
 
@@ -94,7 +94,7 @@ def shade_m(s, cut, P):
 
 
 STYLES = {  # women: length from the root, parting, how far the front falls forward of the ear, short front hair
-    "long": dict(length=.50, part=.006, front=67), "long_side": dict(length=.54, part=.032, front=76), "tucked": dict(length=.46, part=-.010, front=104), "bangs": dict(length=.48, part=.0, front=74, bangs=.092),
+    "long": dict(length=.50, part=.006, front=67), "long_side": dict(length=.54, part=.032, front=76), "tucked": dict(length=.46, part=-.010, front=104), "bangs": dict(length=.48, part=.0, front=74, bangs=.068),
     "bob": dict(length=.245, part=-.024, front=70, curl=.35), "shoulder": dict(length=.335, part=.020, front=74, curl=.15), "pony": dict(length=.36, part=.0, front=110, tie=(.158, .030)),
 }
 
@@ -141,7 +141,7 @@ def mix(G, i, w, o): return (G[i] * w[:, :, None, None]).sum(1) + o
 
 def bangs_f(s, L, rng, n=1500):
     """See-through fringe over the forehead."""
-    P, N = s.roots(n * 3, rng, lambda q: ((np.abs(q[:, 0] - s.E[0]) < .040) & (q[:, 1] - s.E[1] < .035) & (s.polar(q)[1] > .55)) * 1.0 + 1e-9); P, N = P[:n], N[:n]; x = P[:, 0] - s.E[0]; aim = lambda X, u: np.stack([x * 7 * (.4 + u), -1.0 + .7 * u, -.35 - 1.5 * u], 1); A = grow(s, P, N, L * (.86 + .2 * rng.random(len(P))) * (1 + 6 * np.abs(x)), 10, aim, lambda u: .55 * (1 - u) ** 2, .0045, rng, .07); return clump(A, 26, .72, rng)
+    P, N = s.roots(n * 3, rng, lambda q: ((np.abs(q[:, 0] - s.E[0]) < .040) & (q[:, 1] - s.E[1] < .035) & (s.polar(q)[1] > .55)) * 1.0 + 1e-9); P, N = P[:n], N[:n]; x = P[:, 0] - s.E[0]; aim = lambda X, u: np.stack([x * 7 * (.4 + u), 0 * x - 1.0 + .7 * u, 0 * x - .35 - 1.5 * u], 1); A = grow(s, P, N, L * (.86 + .2 * rng.random(len(P))) * (1 + 6 * np.abs(x)), 10, aim, lambda u: .55 * (1 - u) ** 2, .0045, rng, .07); return clump(A, 26, .72, rng)
 
 
 # ---- face details in the rest pose
