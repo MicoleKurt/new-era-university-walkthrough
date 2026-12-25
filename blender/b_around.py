@@ -19,8 +19,8 @@ ONLY = [n for n in os.environ.get("NEU_AROUND", "").split(",") if n]        # bu
 
 for _n, _f, _c, _o in (
     ("ar_white", "stucco", "#e8e2d9", dict(dirt=0.45, streak=0.5)), ("ar_white_old", "stucco", "#d9d5cb", dict(dirt=0.8, streak=0.8)), ("ar_blush", "stucco", "#d6c3b4", dict(dirt=0.5, streak=0.45)), ("ar_tan", "stucco", "#cdb995", dict(dirt=0.5, streak=0.5)),
-    ("ar_terra", "granite", "#a87152", dict(keep=0.04, m=2.6, rough=(0.35, 0.7), dirt=0.4, streak=0.35)), ("ar_terra_dark", "smooth", "#7d4433", {}), ("ar_stone", "stucco", "#aaa59b", dict(dirt=0.6, streak=0.5)),
-    ("ar_gold", "tile", "#94762f", dict(m=1.1, keep=0.04, rough=(0.22, 0.5), dirt=0.5, streak=0.6)), ("ar_gold_top", "tile", "#6e4a3a", dict(m=1.1, keep=0.04, dirt=0.4)),
+    ("ar_terra", "granite", "#9b6b53", dict(keep=0.04, m=2.6, rough=(0.35, 0.7), dirt=0.4, streak=0.35)), ("ar_terra_dark", "smooth", "#7d4433", {}), ("ar_stone", "stucco", "#aaa59b", dict(dirt=0.6, streak=0.5)),
+    ("ar_gold", "tile", "#8a7230", dict(m=1.1, keep=0.04, rough=(0.22, 0.5), dirt=0.5, streak=0.6)), ("ar_gold_top", "tile", "#6e4a3a", dict(m=1.1, keep=0.04, dirt=0.4)),
     ("ar_glass", "glass", "#14352f", {}), ("ar_glass_grey", "glass", "#1b2226", {}), ("ar_screen", "glass", "#4b626c", {}), ("ar_frame", "metal", "#dcdad4", {}), ("ar_dark", "metal", "#24262a", {}), ("ar_letters", "metal", "#2b2a2b", {}),
     ("ar_roof_pale", "seam", "#cfcdc6", dict(pitch=0.45, dirt=0.6)), ("ar_roof_grey", "seam", "#8d8a88", dict(pitch=0.5, dirt=0.7)), ("ar_roof_teal", "seam", "#4f7a75", dict(pitch=0.45)), ("ar_deck", "concrete", "#a39d92", dict(dirt=0.8)), ("ar_porch", "smooth", "#bfa99a", dict(dirt=0.5)),
     ("ar_step", "castcrete", "#b79f84", {}), ("ar_step_dark", "granite", "#5b4238", {}), ("ar_door", "smooth", "#7e2f28", {}), ("ar_pool", "clear", "#2f6f70", {}), ("ar_steel", "metal", "#c9ccd0", {}), ("ar_concrete", "concrete", "#aaa59c", dict(dirt=0.9, streak=0.9)),
@@ -146,6 +146,8 @@ def ministry(K, D):
         # ---- ends of the wings
         for z0, z1, a, c in ((N0, N1, 101.3, 116.8), (S0, S1, 131.0, 146.5)):
             for x, f, s in ((xe, "X", 1), (xw, "x", -1)): K.poly("ar_blush", [(x, 0, z0), (x, 0, z1), (x, T, z1), (x, T, z0)], (s, 0, 0)); stair_tower(K, x, a, c, s)
+        for z0, z1 in ((N0, N1), (S0, S1)):                                                          # plinth, reaches below the ground
+            K.box("ar_stone", xw - 0.06, xe + 0.06, -1.0, 0.35, z1 - 0.3, z1 + 0.06, "yz"); K.box("ar_stone", xw - 0.06, xe + 0.06, -1.0, 0.35, z0 - 0.06, z0 + 0.3, "yZ"); [K.box("ar_stone", min(x, x + s * 3.56), max(x, x + s * 3.56), -1.0, 0.02, a - 0.05, c + 0.05, "yY") for x, s in ((xe, 1), (xw, -1)) for a, c in (((101.3, 116.8),) if z0 == N0 else ((131.0, 146.5),))]
         # ---- cornice, screens and roofs
         for z0, z1 in ((N0, N1), (S0, S1)):
             K.box("ar_terra_dark", xw - 0.12, xe + 0.12, T, T + 0.2, z0 - 0.12, z1 + 0.12, "Y"); K.box("ar_stone", xw - 0.05, xe + 0.05, T + 0.2, 25.62, z0 - 0.05, z1 + 0.05, "y", "ar_deck")
@@ -289,34 +291,34 @@ def lattice(K, mat, legs, ys, r=0.07, brace=0.035, seg=5, cross=True):
     P_ = [[np.array(q, float) for q in legs(y)] for y in ys]; n = len(P_[0])
     for a, b in zip(P_, P_[1:]):
         for i in range(n):
-            j = (i + 1) % n; K.tube(mat, a[i], b[i], r, seg); K.tube(mat, b[i], b[j], brace * 1.2, 4)
-            if cross: K.tube(mat, a[i], b[j], brace, 4); K.tube(mat, a[j], b[i], brace, 4)
+            j = (i + 1) % n; K.tube(mat, a[i], b[i], r, seg); K.tube(mat, b[i], b[j], brace * 1.2, min(4, seg)); K.tube(mat, a[i], b[j], brace, min(4, seg))
+            if cross: K.tube(mat, a[j], b[i], brace, min(4, seg))
 
 
 def water_tower(K, D):
     b = B["water_tower"]; groups(K, "tower"); x, z = b["at"]; r = b["tank"]; n = 28
     with Shift(K, x, z):
-        K.cyl("ar_tank_paint", (x, z), r, 18.6, 23.9, n, caps=False)
-        for i in range(5): a, c = i / 5 * math.pi / 2, (i + 1) / 5 * math.pi / 2; K.cyl("ar_tank_paint", (x, z), r * math.cos(a), 23.9 + 1.5 * math.sin(a), 23.9 + 1.5 * math.sin(c), n, max(0.02, r * math.cos(c)), caps=False)
-        for i in range(3): a, c = i / 3 * math.pi / 2, (i + 1) / 3 * math.pi / 2; K.cyl("ar_tank_paint", (x, z), r * math.cos(c) if i < 2 else 0.4, 18.6 - 0.9 * math.sin(c), 18.6 - 0.9 * math.sin(a), n, r * math.cos(a), caps=False)
-        for y in (19.7, 21.6, 23.4): K.cyl("ar_tank_paint", (x, z), r + 0.03, y, y + 0.06, n, caps=False)
+        K.cyl("ar_tank_paint", (x, z), r, 19.3, 23.7, n, caps=False)
+        for i in range(5): a, c = i / 5 * math.pi / 2, (i + 1) / 5 * math.pi / 2; K.cyl("ar_tank_paint", (x, z), r * math.cos(a), 23.7 + 1.4 * math.sin(a), 23.7 + 1.4 * math.sin(c), n, max(0.02, r * math.cos(c)), caps=False)
+        for i in range(3): a, c = i / 3 * math.pi / 2, (i + 1) / 3 * math.pi / 2; K.cyl("ar_tank_paint", (x, z), r * math.cos(c) if i < 2 else 0.4, 19.3 - 0.7 * math.sin(c), 19.3 - 0.7 * math.sin(a), n, r * math.cos(a), caps=False)
+        for y in (20.3, 21.9, 23.4): K.cyl("ar_tank_paint", (x, z), r + 0.03, y, y + 0.06, n, caps=False)
         q = [(x + 4.35 * math.cos(2 * math.pi * i / n), z + 4.35 * math.sin(2 * math.pi * i / n)) for i in range(n)]; p = [(x + r * math.cos(2 * math.pi * i / n), z + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
         for i in range(n):
             j = (i + 1) % n
-            for y, s in ((19.0, 1), (18.94, -1)): K.poly("ar_steel", [(p[i][0], y, p[i][1]), (q[i][0], y, q[i][1]), (q[j][0], y, q[j][1]), (p[j][0], y, p[j][1])], (0, s, 0))
-        g = K.group; fine(K); parts.rail(K, "ar_steel", [(a, 19.0, c) for a, c in q[::2] + q[:1]], 1.0, 0.022, 1, 4)
+            for y, s in ((19.75, 1), (19.69, -1)): K.poly("ar_steel", [(p[i][0], y, p[i][1]), (q[i][0], y, q[i][1]), (q[j][0], y, q[j][1]), (p[j][0], y, p[j][1])], (0, s, 0))
+        g = K.group; fine(K); parts.rail(K, "ar_steel", [(a, 19.75, c) for a, c in q[::2] + q[:1]], 1.0, 0.022, 1, 4)
         # words run round the tank
-        for word, mid in (("NEW ERA", math.radians(75)), ("NEW ERA", math.radians(255))):
+        for word, mid in (("NEW ERA", math.radians(35)), ("NEW ERA", math.radians(155)), ("NEW ERA", math.radians(275))):
             for i, ch in enumerate(word):
                 if ch == " ": continue
                 t = mid - (i - 3) * 0.265; me = [(px, py) for px, py in GLYPH[ch]]
                 for stroke in me:
                     (u0, v0), (u1, v1) = stroke; d = math.hypot(u1 - u0, v1 - v0); ox, oy = -(v1 - v0) / d * 0.11, (u1 - u0) / d * 0.11; quad = []
-                    for u, v in ((u0 + ox, v0 + oy), (u0 - ox, v0 - oy), (u1 - ox, v1 - oy), (u1 + ox, v1 + oy)): a = t - (u - 0.4) / r; quad.append((x + (r + 0.05) * math.cos(a), 21.75 + v, z + (r + 0.05) * math.sin(a)))
+                    for u, v in ((u0 + ox, v0 + oy), (u0 - ox, v0 - oy), (u1 - ox, v1 - oy), (u1 + ox, v1 + oy)): a = t - (u - 0.4) / r; quad.append((x + (r + 0.05) * math.cos(a), 21.45 + v, z + (r + 0.05) * math.sin(a)))
                     K.poly("ar_letter_blue", quad, (math.cos(t), 0, math.sin(t)))
         K.group = g
-        legs = lambda y: [(x + (3.1 + (18.5 - y) * 0.055) * math.cos(math.pi / 4 + i * math.pi / 3), y, z + (3.1 + (18.5 - y) * 0.055) * math.sin(math.pi / 4 + i * math.pi / 3)) for i in range(6)]
-        lattice(K, "ar_steel", legs, (-1.0, 4.4, 9.2, 13.9, 18.5), 0.13, 0.055, 6); K.cyl("ar_steel", (x, z), 0.28, -1, 18, 8, caps=False)
+        legs = lambda y: [(x + (3.1 + (19.0 - y) * 0.055) * math.cos(math.pi / 4 + i * math.pi / 3), y, z + (3.1 + (19.0 - y) * 0.055) * math.sin(math.pi / 4 + i * math.pi / 3)) for i in range(6)]
+        lattice(K, "ar_steel", legs, (-1.0, 4.4, 9.4, 14.3, 19.0), 0.13, 0.055, 6); K.cyl("ar_steel", (x, z), 0.28, -1, 18, 8, caps=False)
         fine(K); lx, lz = x - r - 0.55, z + 0.6
         for s in (-0.22, 0.22): K.tube("ar_steel", (lx, 0, lz + s), (lx, 25.2, lz + s), 0.028, 4)
         for y in np.arange(0.4, 25, 0.6): K.tube("ar_steel", (lx, y, lz - 0.22), (lx, y, lz + 0.22), 0.014, 3)
@@ -394,7 +396,7 @@ def dorm(K, x0, z0, x1, z1, floors, fh, rnd, upper="ar_white", lower="ar_cream",
         v = k * fh; m = lower if k < split else upper; slab(W, m, e, L - e, v - 0.16, v + 0.95, bal - 0.12, bal); W.k.poly("ar_white_old", [W.p(e, v, 0), W.p(L - e, v, 0), W.p(L - e, v, bal - 0.12), W.p(e, v, bal - 0.12)], (0, 1, 0)); W.k.poly("ar_white_old", [W.p(e, v + fh - 0.16, 0), W.p(L - e, v + fh - 0.16, 0), W.p(L - e, v + fh - 0.16, bal), W.p(e, v + fh - 0.16, bal)], (0, -1, 0))
         for i in range(n):
             u = e + w * i; W.quad("ar_door_dark", u + 0.35, u + 1.15, v, v + 2.05, 0.02); W.quad("ar_glass_grey", u + 1.5, u + w - 0.4, v + 0.9, v + 2.05, 0.02)
-            if rnd.random() < 0.55:
+            if rnd.random() < 0.34:
                 fine(K); q = u + 0.4
                 while q < u + w - 0.7: h = rnd.uniform(0.5, 0.95); c = rnd.uniform(0.35, 0.6); W.quad(rnd.choice(CLOTHES), q, q + c, v + 2.1 - h, v + 2.1, bal - 0.35); q += c + rnd.uniform(0.05, 0.3)
                 K.group = g
@@ -404,7 +406,7 @@ def dorm(K, x0, z0, x1, z1, floors, fh, rnd, upper="ar_white", lower="ar_cream",
     if roof: parts.hip(K, roof, x0 - bal - 0.7, x1 + 0.7, z0 - 0.7, z1 + 0.7, H + 0.25, 3.0, soffit="ar_white_old", thick=0.25)
 
 
-CLOTHES = ["flag_blue", "flag_red", "flag_white", "ar_cloth_a", "ar_cloth_b", "ar_cloth_c", "ar_cloth_d"]
+CLOTHES = ["flag_white", "ar_cloth_a", "ar_cloth_b", "ar_cloth_c", "ar_cloth_d", "ar_cloth_e", "flag_white"]
 
 
 def dorms_east(K, D):
@@ -470,8 +472,8 @@ def tall_house(K, D):
             for a, b in ((0.6, 2.0), (2.6, 5.3), (5.8, 7.0)): pane(K, W, a, b, 3.0 * k + 0.9, 3.0 * k + 2.2, 2, 1, "ar_glass_grey", d=0.03)
         W = Wall(K, x0, 0, z1, "Z"); [pane(K, W, 3.8 + 1.4 * i, 4.9 + 1.4 * i, 16.6, 17.7, 1, 1, "ar_glass_grey", d=0.03) for i in range(3)]; W = Wall(K, x1, 0, z1, "X"); W.quad("ar_glass_grey", 0.6, 4.4, 17.0, 17.9, 0.03); W = Wall(K, x1, 0, z0, "z"); rows(K, W, 0.5, 7.9, 4, 2.7, 3.0, 2.6, 1.4, 1.2, 0.9, 2, 1)
         K.cyl("ar_steel", (-55.0, 147.4), 0.05, 14.6, 17.0, 5); [K.cyl("ar_steel", (x, z), 0.05, 14.6, 16.8, 5) for x in (-56, -52.6) for z in (145.6, 148.6)]; parts.hip(K, "ar_roof_slate", -56.6, -52.0, 145.0, 149.2, 16.8, 0.9, thick=0.05)
-        with K.transform(lambda x, y, z: (-51.2 + y, 20.0 + x, 154.4 + z)): K.cyl("ar_tank", (0, 0), 0.8, -1.4, 1.4, 14)            # tank lying on the roof
-        for z in (153.2, 155.6): K.box("ar_steel", -52.4, -50.0, 18.4, 19.3, z, z + 0.08)
+        with K.transform(lambda x, y, z: (-50.6 + z, 20.3 + x, 154.3 + y)): K.cyl("ar_tank", (0, 0), 0.62, -1.3, 1.3, 14)            # tank lying on the roof
+        for z in (153.4, 155.1): K.box("ar_steel", -51.2, -50.0, 18.4, 19.7, z, z + 0.08)
 
 
 # ------------------------------------------------------------------ north side: Dorm 4 and the blocks with light blue roofs
@@ -552,28 +554,28 @@ def ministry_wall_south(K, D):
         for i in range(n):
             u, v = a + (c - a) * i / n, a + (c - a) * (i + 1) / n; K.box("ar_wall_drab", u, v, LOW - 0.5, LOW + 1.75, z(u), z(u) + 0.16, "yxX", "ar_stone"); K.box("ar_stone", u - 0.17, u + 0.17, LOW - 0.5, LOW + 2.5, z(u) - 0.08, z(u) + 0.24, "y"); K.cyl("ar_stone", (u, z(u) + 0.08), 0.16, LOW + 2.5, LOW + 2.78, 8, 0.05)
             fine(K); [K.poly("ar_dark", [(q - 0.014, LOW + 1.75, z(u) + 0.08), (q + 0.014, LOW + 1.75, z(u) + 0.08), (q + 0.014, LOW + 2.4, z(u) + 0.08), (q - 0.014, LOW + 2.4, z(u) + 0.08)], (0, 0, -1)) for q in np.arange(u + 0.25, v - 0.1, 0.19)]; K.box("ar_dark", u, v, LOW + 2.2, LOW + 2.25, z(u) + 0.06, z(u) + 0.11, "xX"); K.group = g
-    for a, c in ((-330, -262.5), (-258.0, -217.5), (-212.5, -98.0), (-80.0, -12.0)): run(a, c)
-    # gate with brick piers, guard house and lettering
-    x = -89.0; q = z(x)
-    for a in (-94.6, -84.4): K.box("ar_stone", a, a + 1.9, LOW - 0.5, LOW + 3.5, q, q + 0.8, "y"); K.box("ar_brick", a + 0.35, a + 0.85, LOW, LOW + 3.3, q - 0.04, q, "yZ"); K.box("ar_brick", a + 1.05, a + 1.55, LOW, LOW + 3.3, q - 0.04, q, "yZ"); K.box("ar_terra_dark", a - 0.1, a + 2.0, LOW + 3.5, LOW + 3.62, q - 0.1, q + 0.9)
-    K.box("ar_stone", -88.2, -86.4, LOW, LOW + 2.9, q + 0.2, q + 2.0, "y"); K.box("ar_brick", -88.4, -86.2, LOW, LOW + 0.9, q, q + 2.2, "y"); K.box("ar_glass_grey", -87.9, -86.7, LOW + 1.2, LOW + 2.2, q + 0.16, q + 0.2, "Z"); parts.hip(K, "ar_roof_brown", -88.8, -85.8, q - 0.4, q + 2.6, LOW + 2.9, 1.5, thick=0.3)
-    K.box("ar_stone", -98.0, -94.6, LOW - 0.5, LOW + 2.1, q, q + 0.2, "y"); K.box("ar_brick", -104.0, -94.6, LOW - 0.3, LOW + 0.75, q - 1.0, q - 0.75, "y"); K.box("ar_leaf", -104.0, -94.6, LOW, LOW + 1.0, q - 0.75, q - 0.1, "yZ")
-    parts.text(K, "PHILIPPINE NUCLEAR RESEARCH INSTITUTE", -100.2, LOW + 1.62, q - 0.03, 0.36, "ar_letter_blue", 0.62, 0.03, face="z", font="serif"); parts.text(K, "DEPARTMENT OF SCIENCE AND TECHNOLOGY", -100.2, LOW + 1.28, q - 0.03, 0.26, "ar_letters", 0.7, 0.03, face="z", font="serif")
-    g = K.group; fine(K)
-    for a, c in ((-92.7, -88.4), (-86.2, -84.4)):
-        for u in np.arange(a, c, 0.16): K.box("ar_dark", u - 0.013, u + 0.013, LOW + 0.1, LOW + 2.3, q + 0.4, q + 0.43, "yYZ")
-        for v in (0.12, 2.2): K.box("ar_dark", a, c, LOW + v, LOW + v + 0.06, q + 0.38, q + 0.45)
-    K.group = g
+    for a, c in ((-330, -262.5), (-258.0, -217.5), (-212.5, -95.6), (-74.0, -12.0)): run(a, c)
+    # gate as seen from the avenue: lettering on the left, drive with a boom, guard house, steel gate
+    x = -89.0; q = z(x); g = K.group
+    for a in (-85.3, -95.5): K.box("ar_stone", a, a + 1.9, LOW - 0.5, LOW + 3.5, q, q + 0.8, "y"); K.box("ar_brick", a + 0.35, a + 0.85, LOW, LOW + 3.3, q - 0.04, q, "yZ"); K.box("ar_brick", a + 1.05, a + 1.55, LOW, LOW + 3.3, q - 0.04, q, "yZ"); K.box("ar_terra_dark", a - 0.1, a + 2.0, LOW + 3.5, LOW + 3.62, q - 0.1, q + 0.9)
+    K.box("ar_stone", -91.4, -89.6, LOW, LOW + 2.9, q + 0.2, q + 2.0, "y"); K.box("ar_brick", -91.6, -89.4, LOW - 0.4, LOW + 0.9, q, q + 2.2, "y"); K.box("ar_glass_grey", -91.1, -89.9, LOW + 1.2, LOW + 2.2, q + 0.16, q + 0.2, "Z"); parts.hip(K, "ar_roof_brown", -92.0, -89.0, q - 0.4, q + 2.6, LOW + 2.9, 1.5, thick=0.3)
+    K.box("ar_brick", -83.4, -74.0, LOW - 0.4, LOW + 0.75, q - 1.0, q - 0.75, "y"); K.box("ar_leaf", -83.4, -74.0, LOW, LOW + 1.0, q - 0.75, q - 0.1, "yZ"); K.box("ar_stone", -83.4, -74.0, LOW - 0.5, LOW + 2.1, q, q + 0.2, "y")
+    im = Image.new("RGB", (1024, 128), "#aaa395"); d = ImageDraw.Draw(im); f = "/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf"
+    d.text((512, 44), "PHILIPPINE NUCLEAR RESEARCH INSTITUTE", fill="#2a5a94", font=ImageFont.truetype(f, 45), anchor="mm"); d.text((512, 96), "DEPARTMENT OF SCIENCE AND TECHNOLOGY", fill="#2b2a2b", font=ImageFont.truetype(f, 32), anchor="mm")
+    look.define("ar_sign_pnri", "image", image=parts.picture("ar_sign_pnri", im)); W = Wall(K, -74.6, 0, q - 0.02, "z"); W.quad("ar_sign_pnri", 0, 8.4, LOW + 1.0, LOW + 2.02, 0, uv=parts.UV); fine(K)
+    for u in np.arange(-93.5, -91.7, 0.16): K.poly("ar_dark", [(u - 0.014, LOW + 0.1, q + 0.4), (u + 0.014, LOW + 0.1, q + 0.4), (u + 0.014, LOW + 2.3, q + 0.4), (u - 0.014, LOW + 2.3, q + 0.4)], (0, 0, -1))
+    for v in (0.12, 2.2): K.box("ar_dark", -93.6, -91.6, LOW + v, LOW + v + 0.06, q + 0.38, q + 0.45)
+    K.box("ar_white", -89.3, -85.4, LOW + 0.95, LOW + 1.03, q + 1.0, q + 1.06); K.box("ar_door", -89.6, -89.3, LOW, LOW + 1.1, q + 0.9, q + 1.2, "y"); K.group = g
 
 
 for _n, _f, _c, _o in (
     ("ar_shed_cream", "seam", "#cdc3b6", dict(pitch=0.4, dirt=0.7)), ("ar_roof_cream", "seam", "#d8d0ba", dict(pitch=0.35, dirt=0.7)), ("ar_roof_mauve", "seam", "#a59d9e", dict(pitch=0.6, dirt=0.5)), ("ar_roof_shed", "seam", "#8e9294", dict(pitch=0.3, dirt=0.9)), ("ar_roof_zinc", "seam", "#b9b7ae", dict(pitch=0.25, dirt=1.0, rust=0.12)), ("ar_sky", "plastic", "#c4c8c0", {}),
-    ("ar_roof_brown", "seam", "#5c4a42", dict(pitch=0.45)), ("ar_roof_brick", "seam", "#97634a", dict(pitch=0.4, dirt=0.6)), ("ar_roof_red", "seam", "#8f3f39", dict(pitch=0.4, dirt=0.6)), ("ar_roof_slate", "seam", "#55656f", dict(pitch=0.4, dirt=0.7)), ("ar_roof_blue", "seam", "#4d7ea6", dict(pitch=0.4, dirt=0.6)), ("ar_roof_green", "seam", "#4c7a5c", dict(pitch=0.45, dirt=0.7)), ("ar_roof_sky", "seam", "#7ba3bd", dict(pitch=0.45, dirt=0.5)),
+    ("ar_roof_brown", "seam", "#5c4a42", dict(pitch=0.45)), ("ar_roof_brick", "seam", "#876150", dict(pitch=0.4, dirt=0.6)), ("ar_roof_red", "seam", "#8f3f39", dict(pitch=0.4, dirt=0.6)), ("ar_roof_slate", "seam", "#55656f", dict(pitch=0.4, dirt=0.7)), ("ar_roof_blue", "seam", "#4d7ea6", dict(pitch=0.4, dirt=0.6)), ("ar_roof_green", "seam", "#4c7a5c", dict(pitch=0.45, dirt=0.7)), ("ar_roof_sky", "seam", "#7ba3bd", dict(pitch=0.45, dirt=0.5)),
     ("ar_clad", "seam", "#b9c0c8", dict(pitch=0.9, dirt=0.5)), ("ar_clad_pale", "seam", "#ccd5d8", dict(pitch=0.35, dirt=0.45)), ("ar_clad_old", "seam", "#9ba0a0", dict(pitch=0.25, dirt=0.9, rust=0.1)), ("ar_clad_base", "stucco", "#a6a8a8", dict(dirt=0.9, streak=0.7)), ("ar_clad_trim", "metal", "#c3c8cd", {}), ("ar_shutter", "shutter", "#a9adb0", dict(dirt=0.7)),
     ("ar_tank", "steel", "#c4c8cb", {}), ("ar_tank_paint", "metal", "#ccd1d6", dict(dirt=0.7)), ("ar_letter_blue", "metal", "#2f5f8f", {}), ("ar_door_dark", "wood", "#4c3a30", {}), ("ar_cream", "stucco", "#dccb9c", dict(dirt=0.6, streak=0.7)), ("ar_apricot", "stucco", "#e0ab5c", dict(dirt=0.5, streak=0.5)), ("ar_peach", "stucco", "#e3cbb4", dict(dirt=0.5, streak=0.6)), ("ar_sky_blue", "stucco", "#6fb0dd", dict(dirt=0.45, streak=0.5)), ("ar_navy", "glass", "#1b2f63", {}),
     ("ar_ivory", "stucco", "#dcd3bd", dict(dirt=0.8, streak=0.9)), ("ar_pale_blue", "stucco", "#a5bdd6", dict(dirt=0.7, streak=0.7)), ("ar_rose", "stucco", "#d9a9a0", dict(dirt=0.7, streak=0.7)), ("ar_rose_white", "stucco", "#ddd0cd", dict(dirt=0.6, streak=0.6)), ("ar_sky_dark", "metal", "#2d4c5e", {}), ("ar_sign_white", "smooth", "#e9e6df", {}),
     ("ar_panel", "smooth", "#6f747b", {}), ("ar_panel_light", "smooth", "#b3b5b8", {}), ("ar_wall_drab", "stucco", "#aaa395", dict(dirt=0.9, streak=0.9)), ("ar_brick", "tilebrick", "#b9774f", {}), ("ar_leaf", "lawn", "#4e6b30", {}),
-    ("ar_cloth_a", "fabric", "#d9a441", {}), ("ar_cloth_b", "fabric", "#7a9a5a", {}), ("ar_cloth_c", "fabric", "#c96f8b", {}), ("ar_cloth_d", "fabric", "#8a8fa6", {}),
+    ("ar_cloth_a", "fabric", "#b89a63", {}), ("ar_cloth_b", "fabric", "#7d8a70", {}), ("ar_cloth_c", "fabric", "#a87f86", {}), ("ar_cloth_d", "fabric", "#7a7f92", {}), ("ar_cloth_e", "fabric", "#46597c", {}),
 ): look.define(_n, _f, _c, **_o)
 
 LOW = P.LOW
@@ -588,3 +590,4 @@ def build(K, D):
     for n, f in TIER_A.items():
         if ONLY and n not in ONLY: continue
         a = count(K); f(K, D); print(f"  around {n:12s} {count(K) - a:6d} triangles")
+    if not ONLY or "town" in ONLY: import around_town; a = count(K); around_town.build(K, D); print(f"  around town         {count(K) - a:6d} triangles")

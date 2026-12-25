@@ -30,13 +30,15 @@ DOME = dict(size=(0.92, 0.88, 0.62), n=21000, leaf=(0.042, 0.062), col=("#41672a
 HEDGE = dict(kind="hedge", size=(0.55, 0.70), n=15000, bumps=0.03, shoots=25)
 SANTAN = dict(H=0.95, R=0.6, stems=18, leaf=(0.06, 0.10), lw=0.42, col=("#33591f", "#74983a"), fresh=0.1, flowers=("#d4401c", 0.055, 0.35, 26))
 WILD = dict(H=1.3, R=0.9, stems=26, col=("#4a6e2c", "#8fa84a"), leaf=(0.07, 0.13), wild=0.5, mat="leaf_matt", bare=0.10, per=(6, 10), nodes=7)
+TI = dict(H=1.9, R=0.42, stems=8, leaf=(0.26, 0.40), lw=0.17, cell="long", col=("#3d2a22", "#7c2f36"), fresh=0.35, per=(12, 18), nodes=4, shape="lance", sag=0.7, spread=(0.35, 1.7), bare=0.35, stalk=0.22)
+WILLOW = dict(H=2.75, R=1.15, stems=30, leaf=(0.10, 0.16), lw=0.17, cell="long", col=("#4c7030", "#8fae4c"), fresh=0.3, per=(12, 18), nodes=8, sag=1.5, curl=0.9, bare=0.12, stalk=0.22, wild=0.35)
 COVER_GOLD = dict(H=0.24, n=260, leaf=(0.028, 0.045), lw=0.5, cell="gloss", col=("#8f9f2a", "#d8d04a"), fresh=0.4)
 COVER_GREEN = dict(H=0.30, n=240, leaf=(0.05, 0.08), lw=0.42, cell="gloss", col=("#3f6a28", "#86a83c"), fresh=0.2)
 
 # kind -> recipe, options of each variant, and the kind that supplies its boughs
 KINDS = {
     "mango": (trees.mango, [dict(), dict(H=8.6, R=5.0, trunk=0.22), dict(H=9.8, R=5.9, fork=2.0, trunk=0.28)], "mango_bough"),
-    "mango_big": (trees.mango, [dict(H=12.2, R=8.3, fork=1.3, trunk=0.42), dict(H=11.4, R=7.8, fork=1.0, trunk=0.38)], "mango_bough"),
+    "mango_big": (trees.mango, [dict(H=12.6, R=8.3, fork=2.0, trunk=0.42, floor=3.4, low=-0.5), dict(H=11.8, R=7.8, fork=1.4, trunk=0.38, floor=3.2, low=-0.5)], "mango_bough"),
     "mango_young": (trees.mango, [dict(H=5.6, R=3.1, fork=1.1, trunk=0.12), dict(H=6.2, R=3.5, fork=1.3, trunk=0.14)], "mango_bough"),
     "rain_tree": (trees.rain_tree, [dict(), dict(H=11.5, R=8.0, trunk=0.36)], "rain_bough"),
     "narra": (trees.narra, [dict(), dict(H=9.6, R=5.4, trunk=0.26)], "narra_bough"),
@@ -55,6 +57,7 @@ KINDS = {
     "palm_foxtail": (trees.palm_foxtail, [dict(), dict(H=3.4, n=9), dict(H=5.6, n=11)], None),
     "palm_coconut": (trees.palm_coconut, [dict(), dict(H=7.2, n=24)], None),
     "palm_triangle": (trees.palm_triangle, [dict(), dict(L=2.4, n=18)], None),
+    "palm_triangle_tall": (trees.palm_triangle, [dict(H=2.2, L=3.1, n=24), dict(H=1.9, L=3.0, n=22)], None),
     "palm_fan": (trees.palm_fan, [dict(), dict(H=1.3, n=22)], None),
     "palm_clump": (trees.palm_clump, [dict(), dict(stems=6, H=1.8)], None),
     # clipped shapes: a ball is about a metre wide, a hedge piece a metre long; sizes come from the scale
@@ -62,6 +65,7 @@ KINDS = {
     "ball_gold": (trees.clipped, [dict(BALL_GOLD), dict(BALL_GOLD, size=(0.48, 0.52, 0.40))], None),
     "ball_red": (trees.clipped, [dict(BALL_RED), dict(BALL_RED, size=(0.5, 0.46, 0.55))], None),
     "dome_green": (trees.clipped, [dict(DOME, lift=0.55), dict(DOME, lift=0.75, size=(0.98, 0.82, 0.56))], None),
+    "dome_gold": (trees.clipped, [dict(DOME, **{**GOLD, "leaf": (0.036, 0.055)}, size=(0.80, 0.80, 0.34), lift=1.25, n=11000, stems=6)], None),
     "dome_pale": (trees.clipped, [dict(DOME, lift=1.05, size=(0.72, 0.68, 0.42), n=9000, col=("#8fa047", "#e4e6a8"), fresh=0.55, cell="small", mat="leaf_matt", stems=2, core="#262b14", leaf=(0.032, 0.048))], None),
     "hedge_green": (trees.clipped, [dict(HEDGE), dict(HEDGE, thin=0.6)], None),
     "hedge_low": (trees.clipped, [dict(HEDGE, size=(0.42, 0.38), n=9500), dict(HEDGE, size=(0.42, 0.38), n=9500, thin=0.6)], None),
@@ -72,6 +76,10 @@ KINDS = {
     "bush_gold": (trees.bush, [dict(H=0.75, R=0.5, stems=16, leaf=(0.045, 0.07), col=("#93a02c", "#d6cf4a"), fresh=0.5), dict(H=1.0, R=0.6, stems=20, leaf=(0.045, 0.07), col=("#8a9c2c", "#d2cc48"), fresh=0.4)], None),
     "bush_pale": (trees.bush, [dict(H=0.95, R=0.65, stems=22, leaf=(0.06, 0.09), col=("#7e9a52", "#e2e4b0"), fresh=0.6, mat="leaf_matt", cell="broad")], None),
     "bush_wild": (trees.bush, [dict(WILD), dict(WILD, H=1.8, R=1.1, stems=34), dict(WILD, H=1.0, R=0.9, stems=20, cell="broad", leaf=(0.10, 0.17), lw=0.55)], None),
+    "ti_plant": (trees.bush, [dict(TI), dict(TI, H=1.75, R=0.45, stems=9)], None),
+    "bush_willow": (trees.bush, [dict(WILLOW), dict(WILLOW, H=2.5, R=1.0, stems=24)], None),
+    "bush_lance": (trees.bush, [dict(WILLOW, H=1.8, R=0.8, stems=20, col=("#33561f", "#6f9336"), sag=0.7)], None),
+    "grass_clump": (trees.tallgrass, [dict(H=0.70, R=0.75, n=520, col=("#5f8a2c", "#a6bd4c"), dry=0.06, heads_=4)], None),
     "croton": (trees.croton, [dict(), dict(cells=(2, 4, 3), H=0.85), dict(cells=(1, 1, 0), H=0.6, stems=7)], None),
     "swordplant": (trees.swordplant, [dict(), dict(heads_=3, H=0.9)], None),
     "agave": (trees.agave, [dict(), dict(n=20, L=0.5)], None),
@@ -175,7 +183,7 @@ def _grown(kind, i):
     fn, opt = (KINDS.get(kind) or PARTS.get(kind) or GROUND[kind])[:2]; o = opt[i]
     key = hashlib.md5((inspect.getsource(fn) + repr(sorted(o.items(), key=str)) + str(CORE)).encode()).hexdigest()[:10]; path = os.path.join(trees.CACHE, f"{kind}.{i}.{key}.npz")
     if not os.path.exists(path):
-        t = time.time(); G = fn(np.random.default_rng([sum(map(ord, kind)), i]), **o); G, at = G if isinstance(G, tuple) else (G, np.zeros((0, 8))); os.makedirs(trees.CACHE, exist_ok=True); D = {"at": at}
+        t = time.time(); G = fn(np.random.default_rng([sum(map(ord, kind)), i]), **o); G, at = G if isinstance(G, tuple) else (G, np.zeros((0, 8))); bad = [m for m, q in G.merged().items() if not all(np.isfinite(a).all() for a in q)]; assert not bad and np.isfinite(at).all(), f"{kind} {i}: not a number in {bad}"; os.makedirs(trees.CACHE, exist_ok=True); D = {"at": at}
         for m, (v, f, u, c) in G.merged().items(): D |= {f"{m}|v": v, f"{m}|f": f, f"{m}|u": u.astype(np.float32), f"{m}|c": (np.clip(trees._srgb(np.clip(c, 0, 1)), 0, 1) * 255 + 0.5).astype(np.uint8)}
         for f in os.listdir(trees.CACHE):          # older versions of the same variant
             if f.startswith(f"{kind}.{i}."): os.remove(os.path.join(trees.CACHE, f))
@@ -203,6 +211,7 @@ def hires(kind):
     """Variants of a plant, each a list of objects standing at the origin. None for a name that is not a plant."""
     if kind not in KINDS: return None
     out = []; put = bpy.context.scene.collection.objects.link
+    if os.environ.get("NEU_COVER", "1") == "1" and _cover_now not in bpy.app.handlers.render_pre and "b_ground" in sys.modules: bpy.app.handlers.render_pre.append(_cover_now)
     for i in range(len(KINDS[kind][1])):
         me, at = _model(kind, i); o = bpy.data.objects.new(f"{kind}.{i}", me); put(o); g = [o]
         for k, x, y, z, yaw, tilt, s, flip in at:
@@ -238,8 +247,11 @@ def cover(outlines, camera, reach=60.0, seed=0, amount=1.0):
     from shapely.geometry import Polygon
     try: from b_ground import level
     except ImportError: from site_plan import ground; level = np.vectorize(ground)
-    ex, ez, ey, dx, dz, half = _view(camera); a0 = math.atan2(dz, dx); rng = np.random.default_rng(seed + 77); wall = _walls(); C = bpy.data.collections.new("cover"); bpy.context.scene.collection.children.link(C); models, made = {}, 0
+    ex, ez, ey, dx, dz, half = _view(camera); a0 = math.atan2(dz, dx); rng = np.random.default_rng(seed + 77); wall = _walls(); old = bpy.data.collections.get("cover")
+    if old: [bpy.data.objects.remove(o) for o in list(old.objects)]; bpy.data.collections.remove(old)
+    C = bpy.data.collections.new("cover"); C["camera"] = getattr(camera, "name", ""); bpy.context.scene.collection.children.link(C); models, made = {}, 0
     if math.hypot(dx, dz) < 1e-6: half = math.pi
+    hill = sys.modules.get("terrain"); lift = (lambda x, z: hill.ground(x, z)) if hill else (lambda x, z: 0 * np.asarray(x, float)); ey -= float(level(ex, ez)) + float(np.ravel(lift(np.array([ex]), np.array([ez])))[0])      # height above the ground from here on
     def cone(r): t = np.linspace(-min(math.pi, half + 0.12), min(math.pi, half + 0.12), 40) + a0; back = 1.5; return Polygon([(ex - math.cos(a0) * back, ez - math.sin(a0) * back)] + [(ex + r * math.cos(q), ez + r * math.sin(q)) for q in t]).buffer(1.0)
     def model(k):
         if k not in models: models[k] = _scan(k) if k in SCANS else [_model(k, i)[0] for i in range(len((GROUND.get(k) or KINDS[k])[1]))]
@@ -251,7 +263,7 @@ def cover(outlines, camera, reach=60.0, seed=0, amount=1.0):
         if shape.is_empty or shape.area < 0.05: return
         n = shape.area * per * amount; x0, z0, x1, z1 = shape.bounds; P = rng.uniform((x0, z0), (x1, z1), (int(n * (x1 - x0) * (z1 - z0) / shape.area) + 4, 2)); P = P[shapely.contains_xy(shape, P[:, 0], P[:, 1])]
         if not len(P): return
-        Y = np.asarray(level(P[:, 0], P[:, 1])); M = model(kind); T = rng.uniform(-math.pi, math.pi, len(P)); Z = s * rng.uniform(1 - spread, 1 + spread, len(P)); W = rng.integers(0, len(M), len(P))
+        Y = np.asarray(level(P[:, 0], P[:, 1])) + lift(P[:, 0], P[:, 1]); M = model(kind); T = rng.uniform(-math.pi, math.pi, len(P)); Z = s * rng.uniform(1 - spread, 1 + spread, len(P)); W = rng.integers(0, len(M), len(P))
         for (x, z), y, t, q, w in zip(P, Y, T, Z, W): o = bpy.data.objects.new("c", M[w]); o.location = (x, -z, y); o.rotation_euler = (0, 0, t); o.scale = (q, q, q * (1 - flat)); C.objects.link(o)
         made += len(P)
     lawn, wild, field, bed = (outlines.get(k, Polygon()) for k in ("lawns", "wild", "field", "soil")); up = max(0.0, ey - 1.6); mid, end = min(14.0 + up, reach), reach
@@ -263,6 +275,14 @@ def cover(outlines, camera, reach=60.0, seed=0, amount=1.0):
     hard = shapely.union_all([outlines.get(k, Polygon()) for k in ("roads", "walks", "yards", "lots")]); strew("fallen", hard, 0.010, 0, mid * 1.4, 0.8, 0.3)      # blown on to the paving
     edge = shapely.union_all([lawn, wild, bed]).boundary.buffer(0.35).intersection(hard); strew("fallen", edge, 0.25, 0, mid * 1.6, 0.8, 0.3); strew("tuft", edge, 0.35, 0, mid * 1.6, 0.35, 0.4)      # gathered along the kerbs
     print("ground cover:", made, "pieces", flush=True); return made
+
+
+def _cover_now(scene, *_):
+    """Runs before every render: strews the ground in front of the camera in use, once for each camera."""
+    old = bpy.data.collections.get("cover")
+    if scene.camera and not (old and old.get("camera") == scene.camera.name):
+        import b_ground
+        cover(b_ground.outlines(), scene.camera); bpy.context.view_layer.update()
 
 
 # ------------------------------------------------------------------ web
@@ -281,30 +301,33 @@ SHEETS = dict(
     trees=(512, 512, dict(mango_a=_bunch("mango_bough", 4, 0.62), mango_b=_bunch("mango_bough", 5, 0.62), mango_t=_bunch("mango_bough", 1, 0.62), narra_a=_bunch("narra_bough", 4, 0.72), narra_t=_bunch("narra_bough", 1, 0.72), mahogany_a=_bunch("mahogany_bough", 4, 0.62), mahogany_t=_bunch("mahogany_bough", 1, 0.62),
         rain_a=_bunch("rain_bough", 4, 1.05), rain_t=_bunch("rain_bough", 1, 1.05), small_a=_bunch("small_bough", 4, 0.36), small_t=_bunch("small_bough", 1, 0.36), airy_a=_bunch("airy_bough", 4, 0.66), talisay_a=(lambda r: trees.talisay_branch(r, 0, 1.05), (0.25, -1, 0.45)), talisay_p=(lambda r: trees.talisay_branch(r, 1), "plate"), mantaly_p=(lambda r: trees.mantaly_branch(r, 1), "plate"), mast=(trees.hanging, SIDE))),
     palms=(512, 1024, dict(royal=("palm_royal", 5), foxtail=("palm_foxtail", 3), coconut=("palm_coconut", 8), coconut_dry=("palm_coconut", -1), triangle=("palm_triangle", 7), clump=("palm_clump", 3), banana=("banana", 3), fan=("palm_fan", 0))),
-    shrubs=(256, 256, dict(skin_green=(_skin(5200), "skin"), skin_broad=(_skin(2700, leaf=(0.042, 0.062), col=("#41672a", "#8fb03c"), fresh=0.28, bumps=0.05, fuzz=0.035), "skin"), skin_gold=(_skin(3600, **GOLD), "skin"), skin_red=(_skin(3600, **{k: v for k, v in BALL_RED.items() if k != "n"}), "skin"), skin_purple=(_skin(4300, **PURPLE), "skin"), skin_pale=(_skin(2600, col=("#8fa047", "#e4e6a8"), fresh=0.55, cell="small", mat="leaf_matt", core="#262b14", leaf=(0.032, 0.048)), "skin"), leaves=(None, "leaves"),
+    shrubs=(256, 256, dict(skin_green=(_skin(7600), "skin"), skin_broad=(_skin(4200, leaf=(0.042, 0.062), col=("#41672a", "#8fb03c"), fresh=0.28, bumps=0.05, fuzz=0.035), "skin"), skin_gold=(_skin(6500, **GOLD), "skin"), skin_red=(_skin(5600, **{k: v for k, v in BALL_RED.items() if k != "n"}), "skin"), skin_purple=(_skin(7300, **PURPLE), "skin"), skin_pale=(_skin(4200, col=("#8fa047", "#e4e6a8"), fresh=0.55, cell="small", mat="leaf_matt", core="#262b14", leaf=(0.032, 0.048)), "skin"), leaves=(None, "leaves"),
         sprig_green=(_sprig(("#35561f", "#7f9d35"), (0.026, 0.040)), SIDE), sprig_broad=(_sprig(("#41672a", "#8fb03c"), (0.042, 0.062)), SIDE), sprig_gold=(_sprig(("#8f9f2a", "#dcd24c"), (0.032, 0.05), mat="leaf_matt"), SIDE), sprig_red=(_sprig(("#a5482a", "#c46a35"), (0.034, 0.05), 0.36), SIDE), sprig_purple=(_sprig(("#3a1726", "#7a3550"), (0.03, 0.048), cell="small", mat="leaf_matt"), SIDE), sprig_pale=(_sprig(("#8fa047", "#e4e6a8"), (0.032, 0.048), cell="small", mat="leaf_matt"), SIDE),
-        bush_green_a=(_tuft(), SIDE), bush_green_b=(_tuft(per=(9, 14)), SIDE), bush_santan_a=(_tuft(**SANTAN), SIDE), bush_santan_b=(_tuft(**SANTAN), SIDE), bush_gold_a=(_tuft(leaf=(0.045, 0.07), col=("#93a02c", "#d6cf4a"), fresh=0.5), SIDE), bush_pale_a=(_tuft(leaf=(0.06, 0.09), col=("#7e9a52", "#e2e4b0"), fresh=0.6, mat="leaf_matt", cell="broad"), SIDE), bush_wild_a=(_tuft(**WILD), SIDE), bush_wild_b=(_tuft(**{**WILD, "cell": "broad", "leaf": (0.10, 0.17), "lw": 0.55}), SIDE),
+        bush_green_a=(_tuft(), SIDE), bush_green_b=(_tuft(per=(9, 14)), SIDE), bush_santan_a=(_tuft(**SANTAN), SIDE), bush_santan_b=(_tuft(**SANTAN), SIDE), ti_plant_a=(lambda r: trees.bush(r, **{**TI, "H": 0.75, "R": 0.16, "stems": 3}), SIDE), bush_willow_a=(_tuft(**{**WILLOW, "nodes": 4}), SIDE), bush_lance_a=(_tuft(**{**WILLOW, "nodes": 4, "col": ("#33561f", "#6f9336"), "sag": 0.7}), SIDE), grass_clump_a=(lambda r: trees.tallgrass(r, H=0.62, R=0.22, n=120, col=("#5f8a2c", "#a6bd4c"), dry=0.06), SIDE), bush_gold_a=(_tuft(leaf=(0.045, 0.07), col=("#93a02c", "#d6cf4a"), fresh=0.5), SIDE), bush_pale_a=(_tuft(leaf=(0.06, 0.09), col=("#7e9a52", "#e2e4b0"), fresh=0.6, mat="leaf_matt", cell="broad"), SIDE), bush_wild_a=(_tuft(**WILD), SIDE), bush_wild_b=(_tuft(**{**WILD, "cell": "broad", "leaf": (0.10, 0.17), "lw": 0.55}), SIDE),
         cover_purple_a=(lambda r: trees.patch(r, W=0.42, D=0.3, n=34), SIDE), cover_gold_a=(lambda r: trees.patch(r, **{**COVER_GOLD, "W": 0.36, "D": 0.3, "n": 40}), SIDE), cover_green_a=(lambda r: trees.patch(r, **{**COVER_GREEN, "W": 0.42, "D": 0.3, "n": 34}), SIDE), rotunda_green_a=(lambda r: trees.patch(r, **{**COVER_GREEN, "H": 0.52, "W": 0.5, "D": 0.35, "n": 40, "leaf": (0.06, 0.10)}), SIDE), weeds_a=(lambda r: trees.weeds(r, 0.30, 0.5, 70), SIDE), weeds_b=(lambda r: trees.weeds(r, 0.30, 0.62, 70, broad=0.2), SIDE), bamboo_a=(trees.bamboo_tuft, SIDE), flowers_a=(_tuft(leaf=(0.035, 0.05), flowers=("#c2267e", 0.05, 0.9, 14)), SIDE))),
 )
 
 
-def _photograph():
-    """Takes every picture and writes the sheets. Runs in its own Blender."""
+def _photograph(only=()):
+    """Takes every picture, or the ones named, and writes the sheets. Runs in its own Blender."""
     import shot
     from mathutils import Vector
     from PIL import Image
     from scipy import ndimage
-    size = 2048; book = {}
+    size = 2048; f = os.path.join(trees.CACHE, "cards.json"); book = json.load(open(f)) if only else {}
     for sheet, (cw, ch, cells) in SHEETS.items():
-        big = np.zeros((size, size, 4), np.float32); col = row = 0; gx = size // 256; used = np.zeros((gx, gx), bool)
+        if only and not set(only) & set(cells): continue
+        big = np.asarray(Image.open(os.path.join(trees.CACHE, f"cards_{sheet}.png")), np.float32) / 255 if only else np.zeros((size, size, 4), np.float32); gx = size // 256; used = np.zeros((gx, gx), bool)
         for name, (make, view) in cells.items():
-            bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; rng = np.random.default_rng(sum(map(ord, name))); w, h = (512, 512) if view in ("skin", "leaves") else (cw, ch); i, j = w // 256, h // 256
-            y, x = next((y, x) for y in range(gx - j + 1) for x in range(gx - i + 1) if not used[y : y + j, x : x + i].any()); used[y : y + j, x : x + i] = True; x, y = x * 256, y * 256; rect = [(x + 2) / size, 1 - (y + h - 2) / size, (x + w - 2) / size, 1 - (y + 2) / size]
+            w, h = (512, 512) if view in ("skin", "leaves") else (cw, ch); i, j = w // 256, h // 256
+            y, x = next((y, x) for y in range(gx - j + 1) for x in range(gx - i + 1) if not used[y : y + j, x : x + i].any()); used[y : y + j, x : x + i] = True
+            if only and name not in only: continue
+            bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; rng = np.random.default_rng(sum(map(ord, name))); x, y = x * 256, y * 256; rect = [(x + 2) / size, 1 - (y + h - 2) / size, (x + w - 2) / size, 1 - (y + 2) / size]
             if view == "leaves":
                 a = np.asarray(Image.open(trees.atlas()).convert("RGB").resize((w, h), Image.LANCZOS), np.float32) / 255; big[y : y + h, x : x + w] = np.dstack([trees._srgb(np.clip(trees._lin(a) * 2 * 0.5, 0, 1)), np.ones((h, w))]); book[name] = dict(rect=[x / size, 1 - (y + h) / size, (x + w) / size, 1 - y / size], w=1, h=1); continue
             if sheet == "palms":
                 trees.SHOTS = []; KINDS[make][0](np.random.default_rng(4), **KINDS[make][1][0]); a = trees.SHOTS[view if view >= 0 else len(trees.SHOTS) - 1] if trees.SHOTS else {}; trees.SHOTS = None; G = trees.Geo()
-                if name == "fan": trees.fan_leaf(G, rng, np.array([0, -0.62, 0.0]), math.pi / 2, 0.30, 0.001, 0.60, trees.lin("#3f6a2c"), 0.25); W, H, c = 1.30, 2.60, np.array([0, 0.62, 0.0])
+                if name == "fan": trees.fan_leaf(G, rng, np.array([0, -0.03, 0.0]), math.pi / 2, 0.30, 0.001, 0.60, trees.lin("#3f6a2c"), 0.25); W, H, c = 1.30, 2.60, np.array([0, 0.62, 0.0])
                 else: trees.frond(G, rng, np.zeros(3), math.pi / 2, 0.0, bend=0.0, **{k: v for k, v in a.items() if k != "sag"}, sag=0.15); W, H, c = a["L"] / 2, a["L"], np.array([0, a["L"] / 2, 0]); 
                 eye, up = Vector((0, 0, 1)), Vector((0, 1, 0))
                 book[name] = dict(base=(trees.lin(a["col"]) if isinstance(a.get("col"), str) else np.asarray(a.get("col", trees.lin("#3f6a2c")))).tolist())
@@ -318,14 +341,14 @@ def _photograph():
             for m in bpy.data.materials:
                 for n in m.node_tree.nodes if m.node_tree else ():
                     if n.type == "BSDF_PRINCIPLED": n.inputs["Specular IOR Level"].default_value = 0
-            shot.engine(w, h, 48, int(os.environ.get("NEU_THREADS", 2))); S.view_settings.view_transform = "Standard"; S.view_settings.look = "None"; S.render.film_transparent = True; S.render.image_settings.color_mode = "RGBA"; W_ = bpy.data.worlds.new("w"); S.world = W_; W_.use_nodes = True; W_.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1)
+            shot.engine(w, h, 14, int(os.environ.get("NEU_THREADS", 2))); C = S.cycles; C.max_bounces, C.diffuse_bounces, C.transmission_bounces, C.adaptive_threshold = 3, 2, 2, 0.1; S.render.use_persistent_data = False; S.view_settings.view_transform = "Standard"; S.view_settings.look = "None"; S.render.film_transparent = True; S.render.image_settings.color_mode = "RGBA"; W_ = bpy.data.worlds.new("w"); S.world = W_; W_.use_nodes = True; W_.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1)
             cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); S.collection.objects.link(cam); cam.data.type = "ORTHO"; cam.data.ortho_scale = max(W, H); right = up.cross(eye); from mathutils import Matrix
             cam.matrix_world = Matrix.Translation(Vector(c) + eye * 12) @ Matrix((right, up, eye)).transposed().to_4x4(); S.camera = cam; tmp = os.path.join(trees.CACHE, f"photo.{os.getpid()}.png"); S.render.filepath = tmp; bpy.ops.render.render(write_still=True); a = np.asarray(Image.open(tmp).convert("RGBA"), np.float32) / 255; os.remove(tmp)
-            solid = a[..., 3] > 0.5; near = ndimage.distance_transform_edt(~solid, return_indices=True, return_distances=False); rgb = trees._lin(a[..., :3])[near[0], near[1]] * 1.35; al = np.ones_like(a[..., 3]) if view == "skin" else a[..., 3]
+            solid = a[..., 3] > 0.5; near = ndimage.distance_transform_edt(~solid, return_indices=True, return_distances=False); rgb = trees._lin(a[..., :3])[near[0], near[1]] * (1.9 if view == "skin" else 1.35); al = np.ones_like(a[..., 3]) if view == "skin" else a[..., 3]
             if view != "skin": al = al.copy(); al[:2] = al[-2:] = 0; al[:, :2] = al[:, -2:] = 0
             big[y : y + h, x : x + w] = np.dstack([trees._srgb(np.clip(rgb, 0, 1)), al]); book[name] |= dict(rect=rect, w=round(W, 3), h=round(H, 3)); print("photographed", name, round(W, 2), "m", flush=True)
         Image.fromarray((np.clip(big, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(trees.CACHE, f"cards_{sheet}.png"))
-    json.dump(book, open(os.path.join(trees.CACHE, "cards.json"), "w"))
+    json.dump(book, open(f, "w"))
 
 
 def cards():
@@ -355,19 +378,20 @@ def _light(kind, i, B):
     fn, opt, boughs = KINDS[kind]; o = opt[i]; rng = np.random.default_rng([sum(map(ord, kind)), i]); again = np.random.default_rng(i + 11); r = lambda *n: [B[k]["rect"] for k in n]; base = kind.split("_")[0]
     crowns = {"mango": (1.35, 1, ("mango_a", "mango_b"), ("mango_t",)), "rain": (2.2, 0.55, ("rain_a",), ("rain_t",)), "narra": (1.6, 1, ("narra_a",), ("narra_t",)), "mahogany": (1.3, 1, ("mahogany_a",), ("mahogany_t",)), "small": (0.68, 1, ("small_a",), ("small_t",)), "airy": (1.15, 1, ("airy_a",), ("airy_a",))}
     if base in crowns and boughs:
-        r0, flat, side, top = crowns[base]; G, at = fn(rng, **o); H = at[:, 3].max(); card = B[side[0]]["w"] * (1.25 if kind == "mango_big" else 1.12); most = {"mango_big": 620, "rain_tree": 520, "mango_young": 300, "small_tree": 300, "airy_tree": 300, "narra_young": 320}.get(kind, 480)
+        r0, flat, side, top = crowns[base]; G, at = fn(rng, **o); H = at[:, 3].max(); card = B[side[0]]["w"] * (1.25 if kind == "mango_big" else 1.12); most = {"mango_big": 1000, "rain_tree": 900, "mango_young": 480, "small_tree": 420, "airy_tree": 480, "narra_young": 520, "mahogany_young": 480}.get(kind, 820)
         return trees.light_crown(again, G, at, r0, flat, H, (r(*side), r(*top), r(*side)), card, most)
-    if kind in ("talisay", "mantaly"): G, at = fn(rng, **o); return trees.light_tiers(again, G, at, 3.2 if kind == "talisay" else 1.4, B[kind + "_p"]["rect"], r("talisay_a"), B["talisay_a"]["w"], 5 if kind == "talisay" else 0)
+    if kind in ("talisay", "mantaly"): G, at = fn(rng, **o); return trees.light_tiers(again, G, at, 3.2 if kind == "talisay" else 1.4, B[kind + "_p"]["rect"], r("talisay_a"), B["talisay_a"]["w"] * 0.95, 11 if kind == "talisay" else 0, kind != "talisay")
     if kind.startswith("mast"):
-        H, R = o.get("H", 7.0), o.get("R", 0.62); G = trees.Geo(); pos, _ = trees.stem(rng, H * 0.985, 0.02, 0.8, 0.03); G.tube("bark_grey", pos, np.linspace(o.get("trunk", 0.075) * 1.2, 0.008, len(pos)), 9, tile=0.5); return trees.light_column(again, G, H, R, r("mast"), int(np.clip(150 * R * H / 4.3, 60, 220)), 0.62 if H > 4 else 0.50)
+        H, R = o.get("H", 7.0), o.get("R", 0.62); G = trees.Geo(); pos, _ = trees.stem(rng, H * 0.985, 0.02, 0.8, 0.03); G.tube("bark_grey", pos, np.linspace(o.get("trunk", 0.075) * 1.2, 0.008, len(pos)), 9, tile=0.5); return trees.light_column(again, G, H, R, r("mast"), int(np.clip(230 * R * H / 2.85, 90, 260)), 0.52 if H > 4 else 0.42)
     if kind.startswith("palm") or kind == "banana":
-        n = "banana" if kind == "banana" else kind[5:]; f = n if n != "fan" else "royal"; u0, v0, u1, v1 = B["fan"]["rect"]; trees.PIC = dict(frond=B[f]["rect"], base=np.array(B[n]["base"]), fan=(u0, (v0 + v1) / 2, u1, v1)) | (dict(dry=B["coconut_dry"]["rect"]) if n in ("coconut", "triangle", "banana") else {}); G = fn(rng, **o); return G
+        n = "banana" if kind == "banana" else kind.split("_")[1]; f = n if n != "fan" else "royal"; u0, v0, u1, v1 = B["fan"]["rect"]; trees.PIC = dict(frond=B[f]["rect"], base=np.array(B[n]["base"]), fan=(u0, (v0 + v1) / 2, u1, v1)) | (dict(dry=B["coconut_dry"]["rect"]) if n in ("coconut", "triangle", "banana") else {}); G = fn(rng, **o); return G
     if fn is trees.clipped:
-        tag = {"ball_green": "green", "hedge_green": "green", "hedge_low": "green", "dome_green": "broad", "dome_pale": "pale"}.get(kind, base if base not in ("ball", "hedge") else kind.split("_")[1]); size = o.get("size", (0.5, 0.5, 0.46)); hedge = o.get("kind") == "hedge"
-        return trees.light_skin(again, "hedge" if hedge else "ball", size, B["skin_" + tag]["rect"], r("sprig_" + tag), 1.0, o.get("lift", 0.0), o.get("stems", 0), 70 if hedge else 130 if size[0] < 0.7 else 200, B["sprig_" + tag]["w"] * (0.9 if size[0] < 0.7 else 1.3), 4 if not hedge else 2)
+        tag = {"ball_green": "green", "hedge_green": "green", "hedge_low": "green", "dome_green": "broad", "dome_pale": "pale", "dome_gold": "gold"}.get(kind, base if base not in ("ball", "hedge") else kind.split("_")[1]); size = o.get("size", (0.5, 0.5, 0.46)); hedge = o.get("kind") == "hedge"
+        return trees.light_skin(again, "hedge" if hedge else "ball", size, B["skin_" + tag]["rect"], r("sprig_" + tag), 1.0, o.get("lift", 0.0), o.get("stems", 0), 40 if hedge else 110 if size[0] < 0.7 else 170, B["sprig_" + tag]["w"] * (0.72 if size[0] < 0.7 else 1.0), 4 if not hedge else 2)
     if fn is trees.bush:
         H, R = o.get("H", 1.1), o.get("R", 0.6); n = [k for k in B if k.startswith(kind + "_")]; w = B[n[0]]["w"]; return trees.light_bush(again, H, R, r(*n), int(np.clip(46 * H * R / 0.6, 30, 80)), w)
     if fn is trees.patch: n = kind + "_a"; W, D = o.get("W", 1.0), o.get("D", 0.6); return trees.light_bush(again, o.get("H", 0.30) * 1.05, D / 2, r(n), 42 if kind != "rotunda_green" else 60, B[n]["w"], flat=True, aspect=W / D)
+    if fn is trees.tallgrass: return trees.light_bush(again, 0.75, 0.75, r("grass_clump_a"), 34, B["grass_clump_a"]["w"])
     if fn is trees.weeds: return trees.light_bush(again, o.get("H", 0.65), o.get("R", 1.0), r("weeds_a", "weeds_b"), 60, B["weeds_a"]["w"] * 1.1, flat=True)
     if fn is trees.bougainvillea: return trees.light_bush(again, o.get("H", 2.2), o.get("R", 1.4) * 0.85, r("flowers_a"), 90, B["flowers_a"]["w"] * 1.1)
     if kind == "bamboo":
@@ -398,6 +422,14 @@ def web(kind):
         z = np.load(path); names = sorted({k.split("|")[0] for k in z.files}); g = {m: [z[m + "|v"], z[m + "|f"], z[m + "|u"], (np.clip(trees._srgb(np.clip(z[m + "|c"], 0, 1)), 0, 1) * 255 + 0.5).astype(np.uint8)] for m in names}
         nor = np.concatenate([z[m + "|n"] for m in names]); me = mesh(f"web.{kind}.{i}", g, [web_material(m) for m in names], nor / np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-6)); me.color_attributes.active_color_index = 0; me.color_attributes.render_color_index = 0
         o = bpy.data.objects.new(kind if i == 0 else f"{kind}.{i}", me); bpy.context.scene.collection.objects.link(o); out.append([o])
+    return out
+
+
+def for_web(instances):
+    """The same planting with less undergrowth: a share of the small wild plants, each a little larger."""
+    share = {"weeds": (0.35, 1.45), "bush_wild": (0.6, 1.15), "bush_green": (0.7, 1.1), "rotunda_green": (0.55, 1.3)}; out = {}
+    for k, rows in instances.items():
+        keep, grow = share.get(k, (1, 1)); out[k] = [[*r[:4], round(r[4] * grow, 3)] for i, r in enumerate(rows) if int((i + 1) * keep) > int(i * keep)]
     return out
 
 
@@ -439,12 +471,13 @@ class Site:
     def __init__(self):
         from shapely.geometry import Polygon
         from shapely.ops import unary_union
-        self.walls = _walls().buffer(0.7); self.clear = unary_union([Polygon(p) for p in plan().get("clear", ())])
+        from shapely.geometry import box
+        self.free = unary_union([box(*q) if not isinstance(q[0], tuple) else Polygon(q) for q in FREE]); self.walls = _walls().buffer(0.7); self.clear = unary_union([Polygon(p) for p in plan().get("clear", ())])
         try:
             import b_ground
             o = b_ground.outlines(); self.names = {}
             for a in b_ground.areas(): self.names[a["n"]] = a["g"]
-            self.soft = unary_union([o[k] for k in SOFT if k in o]).buffer(-0.12).difference(self.walls).difference(self.clear); self.hard = unary_union([o[k] for k in ("roads", "lots") if k in o]).buffer(0.3).union(self.walls); self.paved = unary_union([o[k] for k in ("walks", "yards") if k in o])
+            self.soft = unary_union([o[k] for k in SOFT if k in o]).buffer(-0.12).difference(self.walls).difference(self.clear).difference(self.free); self.hard = unary_union([o[k] for k in ("roads", "lots") if k in o]).buffer(0.3).union(self.walls); self.paved = unary_union([o[k] for k in ("walks", "yards") if k in o])
         except ImportError:
             self.names, self.soft, self.hard, self.paved = {}, Polygon(), self.walls, Polygon()
 
@@ -475,39 +508,51 @@ def _inside(rng, shape, n):
     return np.array(out).reshape(-1, 2)
 
 
-ROTUNDA_SOIL = 0.80       # soil above the road inside the ring wall of the rotunda
+# nothing may be planted here: (x0, z0, x1, z1) or an outline. Stairs, doors and gates with the way up to them
+FREE = [(-10.3, -1, 10.3, 21), (-8.4, 21, 8.4, 27), (-12.6, 9.4, -10.2, 11.4), (10.2, 9.4, 12.6, 11.4), (-174.4, 147, -155.7, 158), [(-183.9, 64.0), (-180.6, 64.5), (-183.7, 81.5), (-187.1, 81.0)], [(-201.5, 44.5), (-196.0, 45.5), (-197.5, 55.5), (-203.5, 54.5)], (-105, -26, -91, -18), (-104.6, 8, -92, 16), (76, 36, 86, 60), (-165.0, 176, -153.4, 192), (-321, 160, -312, 190), (-262, 150.2, -240, 150.4)]
 SOLID = {"ball_green": 0.42, "dome_green": 0.30, "dome_pale": 0.12, "palm_triangle": 0.30, "mantaly": 0.10, "palm_foxtail": 0.12, "swordplant": 0.2}
 
 
 def build(K, D):
     import parts
-    from shapely.geometry import Point, Polygon
-    P, S = plan(), Site(); rng = np.random.default_rng(1975); lost = []
+    from shapely.geometry import Point, Polygon, box
+    P, S = plan(), Site(); rng = np.random.default_rng(1975); lost = []; gone = np.array(P.get("gone") or [[1e6, 1e6]]); free = lambda x, z: S.free.contains(Point(x, z)) or ((gone - (x, z)) ** 2).sum(1).min() < 0.09      # `gone`: spots found to run into walls
     try: from b_ground import level
     except ImportError: from site_plan import ground as level
     turn = lambda: rng.uniform(-math.pi, math.pi)
     def trunk(x, z, r, h=2.4): y = level(x, z); parts.col(K, x - r, x + r, y, y + h, z - r, z + r)
+    K.group = "plants"
+    for x0, z0, x1, z1 in P["troughs"]:          # low kerbed beds on paving
+        y = level((x0 + x1) / 2, (z0 + z1) / 2); parts.ring(K, "concrete", x0, x1, z0, z1, y - 0.05, y + 0.13, 0.11); K.poly("soil", [(x0 + 0.11, y + 0.09, z0 + 0.11), (x1 - 0.11, y + 0.09, z0 + 0.11), (x1 - 0.11, y + 0.09, z1 - 0.11), (x0 + 0.11, y + 0.09, z1 - 0.11)], (0, 1, 0))
     for kind, x, z, w, sure in P["trees"]:
-        k, s = _sized(kind, w * rng.uniform(0.97, 1.03))
+        k, s = _sized(kind, w * rng.uniform(0.97, 1.03)); a = turn()          # drawn for every plant, placed or not, so that nothing else moves
         if sure < 2: x -= 0.17 * 0.62 * SIZE[k][1] * s          # crowns lean east on the picture
         at = S.stand(x, z, max(3.4, 0.45 * w)) if sure < 2 else (x, z)
-        if at is None: lost.append((kind, round(x, 1), round(z, 1))); continue
-        D.put(k, *at, turn(), s); trunk(*at, 0.15 if not k.startswith(("mango_big", "rain")) else 0.3)
-    for kind, x, z, a, s in P["singles"]:
-        y = level(x, z) + (ROTUNDA_SOIL if Point(x, z).distance(Point(-0.4, 41.9)) < 7.4 else 0); D.put(kind, x, z, math.radians(a), s, y)
+        if at is None or free(*at): lost.append((kind, round(x, 1), round(z, 1))); continue
+        D.put(k, *at, a, s); trunk(*at, 0.15 if not k.startswith(("mango_big", "rain")) else 0.3)
+    for kind, x, z, a, s, *up in P["singles"]:
+        if free(x, z) and not up: lost.append((kind, x, z)); continue
+        D.put(kind, x, z, math.radians(a), s, level(x, z) + up[0] if up and up[0] else None)
         if kind in SOLID: trunk(x, z, SOLID[kind] * s, 1.6)
     for kind, x0, z0, x1, z1, step, s, scatter in P["rows"]:
         L = math.hypot(x1 - x0, z1 - z0); n = max(1, round(L / (step * s))); a = math.atan2(-(z1 - z0), x1 - x0)
-        for i in range(n): t = (i + 0.5) / n; x, z = x0 + (x1 - x0) * t + rng.normal(0, scatter), z0 + (z1 - z0) * t + rng.normal(0, scatter); D.put(kind, x, z, a + (math.pi if rng.random() < 0.5 else 0), s * rng.uniform(0.95, 1.06)); trunk(x, z, 0.24 * s, 1.0)
+        for i in range(n):
+            t = (i + 0.5) / n; x, z = x0 + (x1 - x0) * t + rng.normal(0, scatter), z0 + (z1 - z0) * t + rng.normal(0, scatter)
+            b, q = a + (math.pi if rng.random() < 0.5 else 0), s * rng.uniform(0.95, 1.06)
+            if not free(x, z): D.put(kind, x, z, b, q); trunk(x, z, 0.24 * s, 1.0)
     for kind, area, per, s, spread in P["beds"]:
-        shape = (S.names.get(area) if isinstance(area, str) else Polygon(area)) or Point(-0.4, 41.9).buffer(7.75); up = 0.0
-        if area == "rotunda": shape = Point(-0.4, 41.9).buffer(6.75); up = ROTUNDA_SOIL
-        for x, z in _inside(rng, shape, int(shape.area * per)): D.put(kind, x, z, turn(), s * rng.uniform(1 - spread, 1 + spread), level(x, z) + up)
+        shape = (S.names.get(area) if isinstance(area, str) else Polygon(area)) or Point(-0.4, 41.9).buffer(7.33)
+        if area == "rotunda": shape = Point(-0.4, 41.9).buffer(6.85)       # half a patch inside the ring wall
+        for x, z in _inside(rng, shape.difference(S.free), int(shape.area * per)):
+            a, q = turn(), s * rng.uniform(1 - spread, 1 + spread)
+            if not free(x, z): D.put(kind, x, z, a, q)
     wild = S.names and __import__("shapely").union_all([S.soft.intersection(g) for n, g in S.names.items() if n in ("mid road bank", "rear bank", "garden", "west bank", "west garden", "field trees", "dorm strip", "psb palms")])
     for kind, per, s, spread in P["wild"] if wild else ():
-        for x, z in _inside(rng, wild, int(wild.area * per)): D.put(kind, x, z, turn(), s * rng.uniform(1 - spread, 1 + spread))
-    if lost: print(len(lost), "trees dropped, no ground for them:", lost)
+        for x, z in _inside(rng, wild, int(wild.area * per)):
+            a, q = turn(), s * rng.uniform(1 - spread, 1 + spread)
+            if not free(x, z): D.put(kind, x, z, a, q)
+    if lost: print(len(lost), "plants left out, they would stand in a way or in a wall:", lost)
 
 
-if __name__ == "__main__" and sys.argv[1:] == ["photographs"]:
-    _photograph()
+if __name__ == "__main__" and sys.argv[1:2] == ["photographs"]:
+    _photograph(sys.argv[2:])

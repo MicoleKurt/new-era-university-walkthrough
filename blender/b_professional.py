@@ -202,7 +202,7 @@ def plant_floor(K, back):
     K.poly("psb_wall", [(x1, DECK, z1), (ME, DECK, z1), (ME, 20.9, z1), (x1, 20.9, z1)], (0, 0, -1))
     K.group = "professional_d"
     for i in range(3): F.box("psb_white", x1 - 5.6 + i * 3.6, x1 - 5.35 + i * 3.6, y1 - 0.26, y1, 0.05, 0.30)
-    q = [(TX, y1 + 0.14, z0 - 0.33), (x1 + 0.6, y1 + 0.14, z0 - 0.33), (x1 + 0.6, y1 + 0.14, z1 - 0.2)]; rail(K, "psb_rail", q, 1.05, 0.022, 4, 1.5)
+    q = [(TX, y1 + 0.14, z0 - 0.33), (x1 - 0.55, y1 + 0.14, z0 - 0.33), (x1 - 0.55, y1 + 0.14, z1 - 0.2)]; rail(K, "psb_rail", q, 1.05, 0.022, 4, 1.5)
     if not back:
         for i in range(8): fan_unit(K, 5.05 - i * 1.22, z0 + 1.65, y1 + 0.24, "psb_unit", "psb_dark")
         K.box("metal", -4.6, 5.8, y1 + 0.14, y1 + 0.24, z0 + 1.35, z0 + 1.45); K.box("metal", -4.6, 5.8, y1 + 0.14, y1 + 0.24, z0 + 1.85, z0 + 1.95)
@@ -218,7 +218,7 @@ def plant_floor(K, back):
 def tanks(K):
     """Two polished steel water tanks lying on saddles at the east corner."""
     for z in (-40.25, -36.75):
-        x0, x1, r, y = 10.55, 15.25, 1.13, 18.72; n = 28; rings = [(x0 - 0.20, 0.0), (x0 - 0.16, r * 0.55), (x0 - 0.07, r * 0.88), (x0, r), (x1, r), (x1 + 0.07, r * 0.88), (x1 + 0.16, r * 0.55), (x1 + 0.20, 0.0)]
+        x0, x1, r, y = 10.45, 14.95, 1.10, 18.70; n = 28; rings = [(x0 - 0.20, 0.0), (x0 - 0.16, r * 0.55), (x0 - 0.07, r * 0.88), (x0, r), (x1, r), (x1 + 0.07, r * 0.88), (x1 + 0.16, r * 0.55), (x1 + 0.20, 0.0)]
         for (a, p), (b, q) in zip(rings, rings[1:]):
             for i in range(n):
                 s, t = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n; v = [(a, y + p * math.sin(s), z + p * math.cos(s)), (a, y + p * math.sin(t), z + p * math.cos(t)), (b, y + q * math.sin(t), z + q * math.cos(t)), (b, y + q * math.sin(s), z + q * math.cos(s))]

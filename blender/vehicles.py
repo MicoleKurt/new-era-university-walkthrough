@@ -5,10 +5,10 @@ fillets. The shell is meshed once and then cut along real panel lines, so doors,
 across them. Vehicle frame in metres: x to the left of the driver, y from the front bumper backwards, z up. Finished objects stand on
 their origin at mid length and face -y in Blender, which is south (+z) in the campus frame at yaw 0.
 """
-import hashlib
+import heapq
 import math
 import os
-import sys
+import random
 
 import bpy
 import numpy as np
@@ -17,6 +17,7 @@ from scipy.ndimage import gaussian_filter1d, map_coordinates, spline_filter
 from scipy.spatial import cKDTree
 
 TAU = 2 * math.pi
+LIGHT = [False]      # True while the light models for the web page are built
 
 
 # ------------------------------------------------------------------ curves and fields
@@ -240,6 +241,59 @@ def grid_faces(n, m, wrap_n=False, wrap_m=False):
     return np.vstack([np.stack([a, b, c], 1), np.stack([a, c, d], 1)])
 
 
+def keep_shape(P, tol):
+    """Points of a line that matter for its shape (Douglas-Peucker), always with both ends."""
+    P = np.asarray(P, float); keep = np.zeros(len(P), bool); keep[[0, -1]] = True; todo = [(0, len(P) - 1)]
+    while todo:
+        a, b = todo.pop()
+        if b - a < 2: continue
+        d = P[b] - P[a]; w = P[a + 1 : b] - P[a]; L = d @ d; q = w - np.outer(np.clip(w @ d / L, 0, 1) if L > 1e-12 else np.zeros(len(w)), d); e = (q * q).sum(1); i = int(e.argmax())
+        if e[i] > tol * tol: keep[a + 1 + i] = True; todo += [(a, a + 1 + i), (a + 1 + i, b)]
+    return keep
+
+
+def thin(V, T, tag, target):
+    """Collapses edges until `target` triangles are left. Open edges and lines where `tag` changes keep their course, and points only ever
+    move onto other points, so what remains still lies on the original surface."""
+    P = np.asarray(V, float); f = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); area = np.linalg.norm(f, axis=1); n = f / np.maximum(area, 1e-15)[:, None]; pl = np.column_stack([n, -(n * P[T[:, 0]]).sum(1)]); K = pl[:, :, None] * pl[:, None, :] * area[:, None, None]
+    Q = np.zeros((len(P), 4, 4)); [np.add.at(Q, T[:, i], K) for i in range(3)]; tri = {i: list(map(int, t)) for i, t in enumerate(T)}; at = [set() for _ in P]
+    for i, t in tri.items(): [at[v].add(i) for v in t]
+    E = {}
+    for i, t in tri.items():
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])): E.setdefault((min(a, b), max(a, b)), []).append(i)
+    line = [set() for _ in P]
+    for (a, b), ts in E.items():
+        if len(ts) == 2 and tag[ts[0]] == tag[ts[1]]: continue
+        line[a].add(b); line[b].add(a); e = P[b] - P[a]
+        for i in ts: m = np.cross(e, n[i]); l = np.linalg.norm(m); m = m / max(l, 1e-12); q = np.r_[m, -(m @ P[a])]; Q[a] += np.outer(q, q) * l * l * 3; Q[b] += np.outer(q, q) * l * l * 3
+    H = np.column_stack([P, np.ones(len(P))]); ver = [0] * len(P); fixed = [len(l) not in (0, 2) for l in line]; heap = []
+    def push(u, v):
+        for a, b in ((u, v), (v, u)):
+            if fixed[a] or (line[a] and b not in line[a]): continue
+            d = P[a] - P[b]; heapq.heappush(heap, (float(H[b] @ (Q[a] + Q[b]) @ H[b]) + 1e-7 * float(d @ d), a, b, ver[a], ver[b]))
+    [push(*e) for e in E]; left = len(tri)
+    while left > target and heap:
+        c, u, v, x, y = heapq.heappop(heap)
+        if ver[u] != x or ver[v] != y or not at[u]: continue
+        shared = at[u] & at[v]; nu, nv = {w for i in at[u] for w in tri[i]}, {w for i in at[v] for w in tri[i]}
+        if not shared or len((nu & nv) - {u, v}) != len(shared): continue
+        ok = True
+        for i in at[u] - shared:
+            t = tri[i]; a, b, d = (P[w] for w in t); a2, b2, d2 = (P[v if w == u else w] for w in t); o, k = np.cross(b - a, d - a), np.cross(b2 - a2, d2 - a2); lo, lk = math.sqrt(o @ o), math.sqrt(k @ k)
+            if lk < 1e-9 or (o @ k) < 0.35 * lo * lk or lk < 0.03 * max((b2 - a2) @ (b2 - a2), (d2 - a2) @ (d2 - a2), (d2 - b2) @ (d2 - b2)): ok = False; break
+        if not ok: continue
+        for i in shared: [at[w].discard(i) for w in tri[i]]; del tri[i]; left -= 1
+        for i in at[u]: tri[i] = [v if w == u else w for w in tri[i]]; at[v].add(i)
+        at[u] = set(); Q[v] += Q[u]
+        if line[u]:
+            line[v].discard(u)
+            for w in line[u] - {v}: line[w].discard(u); line[w].add(v); line[v].add(w)
+            line[u] = set()
+        ver[u] += 1; ver[v] += 1
+        for w in {w for i in at[v] for w in tri[i]} - {v}: push(v, w)
+    ids = sorted(tri); T2 = np.array([tri[i] for i in ids]); used, inv = np.unique(T2, return_inverse=True); return P[used], inv.reshape(-1, 3), np.asarray(tag)[ids]
+
+
 class Model:
     """Collects triangles by material. Points that need two normals are stored twice."""
 
@@ -280,7 +334,9 @@ class Model:
 
     def box(self, mat, lo, hi, r=0.0, M=None):
         """Box between two corners with rounded edges."""
-        lo, hi = np.array(lo, float), np.array(hi, float); c, h = (lo + hi) / 2, np.abs(hi - lo) / 2; r = min(r, h.min() * 0.999); V, T, N = [], [], []; M = np.eye(3) if M is None else M
+        lo, hi = np.array(lo, float), np.array(hi, float); c, h = (lo + hi) / 2, np.abs(hi - lo) / 2; r = 0 if LIGHT[0] else min(r, h.min() * 0.999)
+        if LIGHT[0] and h.max() < 0.03: return
+        V, T, N = [], [], []; M = np.eye(3) if M is None else M
         for a in range(3):
             b, d = (a + 1) % 3, (a + 2) % 3; gb, gd = ([-h[b], -h[b] + r, h[b] - r, h[b]], [-h[d], -h[d] + r, h[d] - r, h[d]]) if r else ([-h[b], h[b]], [-h[d], h[d]])
             for s in (-1, 1):
@@ -293,7 +349,11 @@ class Model:
 
     def tube(self, mat, path, r, seg=8, caps=True, squash=None, up=(0, 0, 1)):
         """Round bar along points; r may change along it. squash = (a, b) makes it oval."""
-        P = np.asarray(path, float); n = len(P); r = np.broadcast_to(np.asarray(r, float), n); d = unit(np.gradient(P, axis=0)); u = np.array(up, float); u = u if abs(d[0] @ u) < 0.95 else np.array([0, 1.0, 0]) if abs(d[0][1]) < 0.9 else np.array([1.0, 0, 0])
+        P = np.asarray(path, float); r = np.broadcast_to(np.asarray(r, float), len(P))
+        if LIGHT[0]:
+            if r.max() < 0.0045 or np.ptp(P, axis=0).max() < 0.03: return
+            k = keep_shape(np.column_stack([P, r]), max(0.007, r.max() * 0.35)); P, r = P[k], r[k]; seg = min(seg, 3 if r.max() < 0.012 else 4 if r.max() < 0.032 else 6 if r.max() < 0.09 else 8); caps = caps and r.max() > 0.028
+        n = len(P); d = unit(np.gradient(P, axis=0)); u = np.array(up, float); u = u if abs(d[0] @ u) < 0.95 else np.array([0, 1.0, 0]) if abs(d[0][1]) < 0.9 else np.array([1.0, 0, 0])
         A = []; s = unit(np.cross(d[0], u))
         for i in range(n): s = unit(s - (s @ d[i]) * d[i]); A.append(s)
         A = np.array(A); B = np.cross(d, A); t = np.arange(seg) * TAU / seg; ca, sa = np.cos(t), np.sin(t); k = squash or (1, 1)
@@ -306,7 +366,12 @@ class Model:
 
     def lathe(self, mat, prof, at=(0, 0, 0), axis=(0, 0, 1), seg=24, sharp=32, arc=None):
         """Profile of (radius, height) spun about an axis; corners sharper than `sharp` degrees stay crisp."""
-        a = unit(np.array(axis, float)); e = unit(np.cross(a, (0, 0, 1) if abs(a[2]) < 0.9 else (0, 1, 0))); f = np.cross(a, e); P = np.asarray(prof, float); d = unit(np.diff(P, axis=0)); full = arc is None
+        a = unit(np.array(axis, float)); e = unit(np.cross(a, (0, 0, 1) if abs(a[2]) < 0.9 else (0, 1, 0))); f = np.cross(a, e); P = np.asarray(prof, float)
+        if LIGHT[0]:
+            m = P[:, 0].max()
+            if m < 0.018: return
+            P = P[keep_shape(P, 0.004 + m * 0.03)]; seg = min(seg, 5 if m < 0.04 else 7 if m < 0.09 else 10 if m < 0.2 else 14)
+        d = unit(np.diff(P, axis=0)); full = arc is None
         rows = [(P[0], d[0])]
         for i in range(1, len(P) - 1):
             if d[i - 1] @ d[i] > math.cos(math.radians(sharp)): rows.append((P[i], unit(d[i - 1] + d[i])))
@@ -325,7 +390,9 @@ class Model:
 
     def loft(self, mat, rings, caps=True, closed=True):
         """Skin over rings of points with equal counts."""
-        R = np.asarray(rings, float); n, m = R.shape[:2]; V = R.reshape(-1, 3); T = grid_faces(n, m, wrap_m=closed); N = smooth_normals(V, T); c = V.mean(0)
+        R = np.asarray(rings, float)
+        if LIGHT[0]: R = R[keep_shape(R.reshape(len(R), -1), 0.03)]; R = R[:, :: 2 if R.shape[1] > 7 else 1] if closed else R[:, keep_shape(R.transpose(1, 0, 2).reshape(R.shape[1], -1), 0.02)]
+        n, m = R.shape[:2]; V = R.reshape(-1, 3); T = grid_faces(n, m, wrap_m=closed); N = smooth_normals(V, T); c = V.mean(0)
         self.add(mat, V, T, N)
         if caps:
             for i, s in ((0, 1), (n - 1, -1)): f = np.array([(0, j, j + 1) for j in range(1, m - 1)]); self.add(mat, R[i], f[:, ::s])
@@ -338,7 +405,8 @@ class Model:
 
     def blob(self, mat, F, lo, hi, h, cut=None):
         """Closed smooth solid from a field."""
-        V, T = net(F, lo, hi, h); V = relax(F, settle(F, V), T, 3)
+        V, T = net(F, lo, hi, h * (1.5 if LIGHT[0] else 1)); V = relax(F, settle(F, V), T, 3)
+        if LIGHT[0]: V, T, _ = thin(V, T, np.zeros(len(T), int), max(24, len(T) // 6))
         if cut is not None: V, T = clip(V, T, cut(V))
         self.add(mat, V, T, unit(grad(F, V)))
 
@@ -360,10 +428,11 @@ class Shell(Model):
     """A smooth body that is cut up into panels."""
 
     def __init__(self, F, lo, hi, h):
-        super().__init__(); self.F = F; V, T = net(F, lo, hi, h); self.V = relax(F, settle(F, V), T); self.T = T
+        super().__init__(); self.F = F; V, T = net(F, lo, hi, h * (1.3 if LIGHT[0] else 1)); self.V = relax(F, settle(F, V), T); self.T = T
 
     def cut(self, R, gap=0.004, fine=0.0):
         """Takes out the region R < 0 and leaves half the gap on both sides. `fine` refines the mesh along the cut first, for small shapes."""
+        if LIGHT[0]: gap = fine = 0
         if fine: self.V, self.T = refine(self.V, self.T, R, fine); self.V = settle(self.F, self.V, 1)
         r = R(self.V); a = clip(self.V, self.T, r + gap / 2); self.V, self.T = clip(self.V, self.T, gap / 2 - r)
         return a
@@ -375,7 +444,8 @@ class Shell(Model):
     def panel(self, mat, part, inset=0.0, lip=0.012, lipmat=None, lipdir=None, keep=None):
         """Adds a piece of the body: sunk by `inset`, with its edges folded inwards by `lip`."""
         V, T = part
-        if not len(T): return
+        if not len(T) or (LIGHT[0] and mat == "lens_clear"): return
+        if LIGHT[0]: V, T, _ = thin(V, T, np.zeros(len(T), int), max(6, len(T) // 7)); lip = 0
         N = unit(grad(self.F, V)); V = V - N * inset; self.add(mat, V, T, N)
         if lip:
             E = rims(T); E = E if keep is None else E[keep(V[E].mean(1))]
@@ -396,11 +466,14 @@ class Shell(Model):
 
     def bucket(self, part, depth, wall="gloss", back="reflector", d=None):
         """Housing behind a lamp or grille opening."""
-        V, T = part; N = unit(grad(self.F, V)); d = -N if d is None else np.tile(unit(np.array(d, float)), (len(V), 1)); B = V + d * depth; self.add(back, B, T, N)
+        V, T = part
+        if LIGHT[0]: return self.panel(back, part)
+        N = unit(grad(self.F, V)); d = -N if d is None else np.tile(unit(np.array(d, float)), (len(V), 1)); B = V + d * depth; self.add(back, B, T, N)
         E = rims(T); A = np.vstack([V[E[:, 0]], V[E[:, 1]], B[E[:, 1]], B[E[:, 0]]]); n = len(E); i = np.arange(n); self.add(wall, A, np.vstack([np.stack([i + n, i, i + 3 * n], 1), np.stack([i + n, i + 3 * n, i + 2 * n], 1)]))
 
     def slats(self, part, zs, h, inset, depth, mat):
         """Horizontal bars across an opening, following the body."""
+        if LIGHT[0]: return
         for z in zs:
             V, T = band(*part, lambda V: V[:, 2], z - h / 2, z + h / 2)
             if len(T): self.panel(mat, (V, T), inset, depth)
@@ -424,7 +497,7 @@ PLAIN = {      # colour, roughness, metal
     "exhaust": ("#8b8c8d", 0.3, 0.95), "black_steel": ("#17181a", 0.45, 0.2), "gold": ("#a9812c", 0.35, 0.8), "red_plastic": ("#8d1016", 0.35, 0), "orange_rim": ("#b9601b", 0.35, 0.3), "blue_plastic": ("#1a3c80", 0.35, 0), "white_plastic": ("#dcdcd8", 0.35, 0), "grey_plastic": ("#4b4d50", 0.45, 0),
     "tarp": ("#2b2c2e", 0.7, 0), "alu_box": ("#c9cccd", 0.38, 0.7), "steelplate": ("#c2c5c6", 0.22, 0.95), "paint2": ("#5b8fb0", 0.35, 0), "wood": ("#5b4530", 0.7, 0), "cable": ("#101011", 0.6, 0), "amber_plastic": ("#d9730f", 0.25, 0), "liner_black": ("#191a1b", 0.8, 0),
 }
-LAMPS = {"lens_red": ("#c00d12", 0.05), "lens_amber": ("#e07a10", 0.05), "lens_clear": ("#ffffff", 0.0), "glass_front": ("#aebfb8", 0.0), "glass_side": ("#4f5a57", 0.0), "glass_dark": ("#161a1a", 0.0)}
+LAMPS = {"lens_red": ("#c00d12", 0.05), "lens_amber": ("#e07a10", 0.05), "lens_clear": ("#ffffff", 0.0), "glass_front": ("#aebfb8", 0.0), "glass_side": ("#4f5a57", 0.0), "glass_dark": ("#161a1a", 0.0), "globe": ("#f4f5f2", 0.0)}
 _M = {}
 
 
@@ -454,12 +527,12 @@ def surface(name):
             base = n.mix(n.math("MULTIPLY", fl.outputs[0], 0.22), base, tuple(min(1, c * 1.7 + 0.02) for c in base[:3]) + (1,))
         n.put(b.inputs["Base Color"], n.mix(g, base, dust)); n.put(b.inputs["Metallic"], n.math("MULTIPLY", n.math("SUBTRACT", 1.0, g), metal)); n.put(b.inputs["Roughness"], n.ramp(g, 0.0, 0.5, 0.42 if metal > 0.3 else 0.5, 0.9, False))
         n.put(b.inputs["Coat Weight"], n.ramp(g, 0.0, 0.42, 1.0, 0.12, False)); n.put(b.inputs["Coat Roughness"], n.ramp(g, 0.0, 0.3, 0.02, 0.25, False)); b.inputs["Coat IOR"].default_value = 1.5
-    elif name in ("lens_red", "lens_amber", "lens_clear", "glass_front", "glass_side", "glass_dark"):
+    elif name in LAMPS:
         # one thin sheet: tinted see-through plus a mirror image that grows towards grazing angles
         tint, _ = LAMPS[name]; tr = nt.nodes.new("ShaderNodeBsdfTransparent"); tr.inputs[0].default_value = lin(tint); gl = nt.nodes.new("ShaderNodeBsdfAnisotropic"); fr = nt.nodes.new("ShaderNodeFresnel"); fr.inputs["IOR"].default_value = 1.62
         g = grime(0.10, 0.10) if name.startswith("glass") else 0.0; n.put(gl.inputs["Roughness"], 0.015); mx = nt.nodes.new("ShaderNodeMixShader"); n.put(mx.inputs[0], fr.outputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(gl.outputs[0], mx.inputs[2]); last = mx
-        if name in ("lens_red", "lens_amber"):
-            df = nt.nodes.new("ShaderNodeBsdfDiffuse"); df.inputs[0].default_value = tuple(c * 0.55 for c in lin(tint)[:3]) + (1,); m2 = nt.nodes.new("ShaderNodeMixShader"); m2.inputs[0].default_value = 0.30; nt.links.new(tr.outputs[0], m2.inputs[1]); nt.links.new(df.outputs[0], m2.inputs[2]); nt.links.new(m2.outputs[0], mx.inputs[1])
+        if name in ("lens_red", "lens_amber", "globe"):
+            df = nt.nodes.new("ShaderNodeBsdfDiffuse"); df.inputs[0].default_value = tuple(c * 0.55 for c in lin(tint)[:3]) + (1,); m2 = nt.nodes.new("ShaderNodeMixShader"); m2.inputs[0].default_value = 0.62 if name == "globe" else 0.30; nt.links.new(tr.outputs[0], m2.inputs[1]); nt.links.new(df.outputs[0], m2.inputs[2]); nt.links.new(m2.outputs[0], mx.inputs[1])
         if name.startswith("glass"):
             df = nt.nodes.new("ShaderNodeBsdfDiffuse"); df.inputs[0].default_value = dust; m2 = nt.nodes.new("ShaderNodeMixShader"); n.put(m2.inputs[0], g); nt.links.new(mx.outputs[0], m2.inputs[1]); nt.links.new(df.outputs[0], m2.inputs[2]); last = m2
         nt.links.new(last.outputs[0], out.inputs[0]); m.use_backface_culling = False
@@ -468,6 +541,11 @@ def surface(name):
         lug = n.math("PINGPONG", n.math("MULTIPLY_ADD", U.outputs[0], 66.0, n.math("MULTIPLY", n.math("PINGPONG", U.outputs[1], 0.5), 5.0)), 0.5); tread = n.math("LESS_THAN", n.math("ABSOLUTE", n.math("SUBTRACT", U.outputs[1], 0.5)), 0.2)
         bump = n("Bump", i_Strength=0.9, i_Distance=0.004, i_Height=n.math("MULTIPLY", n.ramp(lug, 0.05, 0.12), tread)); n.put(b.inputs["Normal"], bump)
         dirt = n.ramp(n.noise(obj, 9.0, 5.0), 0.3, 0.75, 0.10, 0.5); n.put(b.inputs["Base Color"], n.mix(dirt, (0.012, 0.012, 0.012, 1), (0.085, 0.074, 0.06, 1))); b.inputs["Roughness"].default_value = 0.85
+    elif name in ("plate_car", "plate_bike"):
+        uv = nt.nodes.new("ShaderNodeSeparateXYZ"); n.put(uv.inputs[0], nt.nodes.new("ShaderNodeUVMap").outputs[0]); frac = lambda k: n.math("FRACT", n.math("MULTIPLY", rnd, k)); old = n.math("GREATER_THAN", frac(57.31), 0.8)
+        cell = lambda q: n.math("FLOOR", n.math("MULTIPLY_ADD", q, n.math("MULTIPLY_ADD", old, -128.0, 191.99), n.math("MULTIPLY", old, 192.0))); left = n.math("LESS_THAN", uv.outputs[0], 0.4775); k = n.math("MULTIPLY_ADD", left, n.math("SUBTRACT", cell(frac(311.7)), cell(frac(7919.3))), cell(frac(7919.3)))
+        q = nt.nodes.new("ShaderNodeCombineXYZ"); n.put(q.inputs[0], n.math("DIVIDE", n.math("ADD", n.math("MODULO", k, 8.0), uv.outputs[0]), 8.0)); n.put(q.inputs[1], n.math("DIVIDE", n.math("ADD", n.math("FLOOR", n.math("DIVIDE", k, 8.0)), uv.outputs[1]), 32.0))
+        n.put(b.inputs["Base Color"], n.mix(grime(0.25, 0.1), n.image(plate_sheet(name == "plate_bike"), q.outputs[0], box=False), dust)); b.inputs["Roughness"].default_value = 0.4
     elif name.startswith("img_"):
         t = n.image(IMAGES[name[4:]], nt.nodes.new("ShaderNodeUVMap").outputs[0], box=False); n.put(b.inputs["Base Color"], n.mix(grime(0.3, 0.1), t, dust)); b.inputs["Roughness"].default_value = 0.4
     else:
@@ -487,7 +565,7 @@ IMAGES = {}
 # ------------------------------------------------------------------ wheels
 def rim_face(M, mat, R, style, depth, lip=0.03):
     """Wheel face in the plane x = 0 looking towards +x: a dished disc with real openings between the spokes."""
-    n, m = (10, 110) if style != "steel" else (10, 80); r = np.r_[0.0, np.linspace(0.028, R, n - 1)]; t = np.arange(m) * TAU / m
+    n, m = (9, 96) if style != "steel" else (9, 70); r = np.r_[0.0, np.linspace(0.028, R, n - 1)]; t = np.arange(m) * TAU / m
     if style == "steel": prof = fn((0, depth - 0.045), (0.05, depth - 0.045), (0.075, depth - 0.028), (R * 0.62, depth - 0.022), (R * 0.8, depth - 0.05), (R * 0.93, depth - 0.045), (R, depth - 0.004))
     elif style == "cap": prof = fn((0, depth + 0.004), (0.05, depth + 0.004), (R * 0.5, depth + 0.006), (R * 0.8, depth + 0.0), (R * 0.97, depth - 0.012), (R, depth - 0.018))
     else: prof = fn((0, depth - 0.022), (0.045, depth - 0.022), (R * 0.45, depth - 0.012), (R * 0.8, depth - 0.003), (R * 0.94, depth - 0.006), (R, depth + 0.002))
@@ -503,7 +581,7 @@ def rim_face(M, mat, R, style, depth, lip=0.03):
     E = rims(T); E = E[np.hypot(V[E[:, 0], 1], V[E[:, 0], 2]) < R - 1e-3]; W = np.vstack([V[E[:, 0]], V[E[:, 1]], V[E[:, 1]] - (lip, 0, 0), V[E[:, 0]] - (lip, 0, 0)]); k = len(E); i = np.arange(k); M.add(mat, W, np.vstack([np.stack([i + k, i, i + 3 * k], 1), np.stack([i + k, i + 3 * k, i + 2 * k], 1)]))
 
 
-def wheel(D, w, rim, style="ten", mat="alloy", nuts=5, seg=44):
+def wheel(D, w, rim, style="ten", mat="alloy", nuts=5, seg=36):
     """Tyre of diameter D and width w on a rim, standing at the origin with its face towards +x."""
     M = Model(); R, h, s = D / 2, w / 2, rim * 0.0254 / 2; ax = (1, 0, 0)
     side = [(s - 0.004, h - 0.022), (s + 0.010, h - 0.006), (s + 0.016, h - 0.009), (s + 0.30 * (R - s), h + 0.004), (s + 0.34 * (R - s), h + 0.0065), (s + 0.55 * (R - s), h + 0.006), (s + 0.60 * (R - s), h + 0.004), (R - 0.028, h - 0.004), (R - 0.020, h - 0.012), (R - 0.006, h - 0.030)]
@@ -530,8 +608,8 @@ def caliper(M, D, w, rim):
 class Car(Shell):
     """Builds a car from a table of curves and outlines (see SEDAN for the meaning of every entry)."""
 
-    def __init__(self, c, h=0.05):
-        self.c = c; self.wall = w = Wall(c["plan"], c["walls"], c["H"] + 0.6); f = {k: fn(*c[k]) for k in ("top", "crown", "belt_k", "ws", "glass", "pinch", "roof", "floor", "arch_k") if k in c}
+    def __init__(self, c, h=0.056):
+        h = c.get("mesh", h); self.c = c; self.wall = w = Wall(c["plan"], c["walls"], c["H"] + 0.6); f = {k: fn(*c[k]) for k in ("top", "crown", "belt_k", "ws", "glass", "pinch", "roof", "floor", "arch_k") if k in c}
         f.setdefault("belt_k", fn((0, 0.09), (1, 0.09))); f.setdefault("arch_k", fn((0, 1), (1, 1))); self.f = f
         self.axles = (c["front"], c["front"] + c["base"]); self.zc = c["tyre"][0] / 2 - 0.004; self.ra = c["arch"]
         bk = fn(*c["back"]) if "back" in c else None; kw, kb, rc = c.get("ws_k", 0.26), c.get("back_k", 0.22), c.get("roof_c", 0.17); g_ws, g_gl, g_rf, g_bk = c.get("fillets", (0.07, 0.10, 0.16, 0.10))
@@ -628,7 +706,7 @@ class Car(Shell):
     def front(self):
         c = self.c
         for o in c.get("openings", ()):
-            part = self.cut(self.rwall(o["at"], o.get("r", 0.02)), 0.003, 0.028); self.bucket(part, o.get("depth", 0.05), o.get("wall", "trim"), o.get("back", "under"), d=(0, -1, 0) if o.get("rear") else (0, 1, 0))
+            part = self.cut(self.rwall(o["at"], o.get("r", 0.02)), 0.003, 0.036); self.bucket(part, o.get("depth", 0.05), o.get("wall", "trim"), o.get("back", "under"), d=(0, -1, 0) if o.get("rear") else (0, 1, 0))
             if "slats" in o: a, b, n, h = o["slats"]; self.slats(part, np.linspace(a, b, n), h, o.get("inset", 0.012), 0.018, o.get("mat", "trim"))
             if "mesh" in o: self.grid(part, o["mesh"], o.get("inset", 0.02), o.get("mat", "trim"))
             if "bar" in o: z, h, m = o["bar"]; self.slats(part, [z], h, -0.003, 0.012, m)
@@ -647,7 +725,7 @@ class Car(Shell):
 
     def lamp(self, o):
         """A lamp unit: outer lens, housing, and inside it whatever `in` lists."""
-        part = lens = self.cut(self.rwall(o["at"], o.get("r", 0.02)), 0.004, 0.028)
+        part = lens = self.cut(self.rwall(o["at"], o.get("r", 0.02)), 0.004, 0.036)
         for q in o.get("fields", ()): z = self.rwall(q["at"], q.get("r", 0.01)); f = clip(*lens, z(lens[0]) + 0.001); lens = clip(*lens, 0.001 - z(lens[0])); self.panel(q["mat"], f, 0.001, 0.004)
         self.panel(o.get("lens", "lens_clear"), lens, 0.001, 0.004); d = o.get("depth", 0.06); front = not o.get("rear"); dy = np.array((0, 1.0 if front else -1.0, 0)); self.bucket(part, d, o.get("wall", "gloss"), o.get("back", "alloy_dark"), d=dy)
         r = self.rwall(o["at"], o.get("r", 0.02))
@@ -665,7 +743,7 @@ class Car(Shell):
         c = self.c
         for lamp in c.get("taillamps", ()): self.lamp({**lamp, "rear": True})
         for o in c.get("openings_r", ()):
-            part = self.cut(self.rwall(o["at"], o.get("r", 0.02)), o.get("gap", 0.003), 0.02)
+            part = self.cut(self.rwall(o["at"], o.get("r", 0.02)), o.get("gap", 0.003), 0.026)
             if o.get("flush"): self.panel(o["mat"], part, o.get("inset", 0.002), 0.012)
             else: self.bucket(part, o.get("depth", 0.03), o.get("wall", "trim"), o.get("back", "trim"), d=(0, -1, 0))
 
@@ -692,7 +770,7 @@ class Car(Shell):
             cushion = smax(smax(side - w, np.abs(Y + 0.02) - 0.26, 0.08), np.abs(Z + 0.02 + 0.12 * Y - 0.05 * step(w * 0.6, w, side)) - 0.09, 0.07); b = Y - 0.20 - lean * np.maximum(Z, -0.1); back = smax(smax(side - w * (1 - 0.18 * step(0.25, 0.6, Z)), np.abs(b + 0.02 * step(w * 0.6, w, side)) - 0.075, 0.07), np.abs(Z - 0.27) - 0.32, 0.09)
             head = smax(smax(side - 0.125, np.abs(b) - 0.05, 0.05), np.abs(Z - 0.70) - 0.085, 0.07) if w < 0.4 else smax(smax(np.abs(side - w * 0.55) - 0.12, np.abs(b) - 0.045, 0.05), np.abs(Z - 0.67) - 0.07, 0.06)
             return np.minimum(smin(cushion, back, 0.03), head)
-        self.blob("seat", F, (x - w - 0.04, y - 0.34, hip - 0.16), (x + w + 0.04, y + 0.68, hip + 0.82), 0.065)
+        self.blob("seat", F, (x - w - 0.04, y - 0.34, hip - 0.16), (x + w + 0.04, y + 0.68, hip + 0.82), 0.078)
 
     def fittings(self, paint):
         c = self.c
@@ -721,9 +799,9 @@ class Car(Shell):
         """Arm and blade lying on the windscreen between two places seen from above."""
         P = [self.above(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) for t in np.linspace(0, 1, 9)]; q = np.array([p + n * 0.012 for p, n in P]); self.tube("trim", q, 0.0055, 6); k = np.array([p + n * (0.028 if i < 5 else 0.02) for i, (p, n) in enumerate(P[:6])]) + (0, -0.02, 0); self.tube("trim", k, [0.010, 0.009, 0.008, 0.007, 0.006, 0.005], 6)
 
-    def number_plate(self, x, z, front, tilt=0.0, image="plate_a", w=0.39, h=0.14):
+    def number_plate(self, x, z, front, tilt=0.0, w=0.39, h=0.14):
         p, n = self.on((x, -0.5 if front else self.c["L"] + 0.5, z), (0, 1 if front else -1, 0)); s = -1 if front else 1; o = np.array((x, p[1] + s * 0.012, z)); a = np.array((-s * w / 2, 0, 0)); b = turn("x", tilt * s) @ (0, 0, h / 2)
-        self.plate("img_" + image, [o - a - b, o + a - b, o + a + b, o - a + b], (0, -s * 0.006, 0), [(0, 0), (1, 0), (1, 1), (0, 1)], "white_plastic")
+        self.plate("plate_car", [o - a - b, o + a - b, o + a + b, o - a + b], (0, -s * 0.006, 0), [(0, 0), (1, 0), (1, 1), (0, 1)], "white_plastic")
 
 
 # ------------------------------------------------------------------ two wheels
@@ -745,7 +823,7 @@ def bike_wheel(M, y, z, R, w, rim, mat="alloy", style="five", disc=None, hub=0.0
     if drum: M.lathe("cast", [(0.018, 0.050), (0.058, 0.044), (0.064, 0.036), (0.064, -0.030), (0.03, -0.036)], at, ax, 28)
     c = np.array(at, float)
     if style == "wire":
-        n = 36
+        n = 0 if LIGHT[0] else 36
         for i in range(n):
             a = TAU * i / n; b = a + (0.42 if i % 4 < 2 else -0.42); x = 0.030 if i % 2 else -0.030; M.tube("chrome", [c + (x, hub * math.sin(b), hub * math.cos(b)), c + (0, (rim - 0.012) * math.sin(a), (rim - 0.012) * math.cos(a))], 0.0014, 4, caps=False)
     else:
@@ -758,15 +836,17 @@ def bike_wheel(M, y, z, R, w, rim, mat="alloy", style="five", disc=None, hub=0.0
 
 def mudguard(M, mat, y, z, R, w, a0, a1, drop=0.03, taper=(0.55, 0.8)):
     """Curved guard around a wheel between two angles, 0 is straight up and positive runs backwards."""
-    t = np.linspace(math.radians(a0), math.radians(a1), 22); e = np.linspace(-1, 1, 11); k = 1 - (1 - np.array(taper)[(t > t.mean()).astype(int)]) * np.clip(np.abs(t - t.mean()) / (t[-1] - t[0]) * 2.0 - 0.45, 0, 1) ** 1.5; rows = []
+    t = np.linspace(math.radians(a0), math.radians(a1), 6 if LIGHT[0] else 22); e = np.linspace(-1, 1, 5 if LIGHT[0] else 11); k = 1 - (1 - np.array(taper)[(t > t.mean()).astype(int)]) * np.clip(np.abs(t - t.mean()) / (t[-1] - t[0]) * 2.0 - 0.45, 0, 1) ** 1.5; rows = []
     for a, q in zip(t, k): r = R + 0.004 - drop * np.abs(e) ** 2.6; rows.append(np.stack([e * w * q, y + r * np.sin(a), z + r * np.cos(a)], 1))
     V = np.array(rows).reshape(-1, 3); T = grid_faces(len(t), len(e)); N = smooth_normals(V, T); N = N if (N * (V - (0, y, z))).sum() > 0 else -N; T = T if (np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]) * N[T[:, 0]]).sum() > 0 else T[:, ::-1]
-    M.add(mat, V, T, N); M.add("trim", V - N * 0.003, T[:, ::-1], -N)
+    M.add(mat, V, T, N); LIGHT[0] or M.add("trim", V - N * 0.003, T[:, ::-1], -N)
 
 
 def shock(M, a, b, coil="gold", r=0.024):
     """Spring and damper between two eyes."""
-    a, b = np.array(a, float), np.array(b, float); d = unit(b - a); L = np.linalg.norm(b - a); s = unit(np.cross(d, (1, 0, 0))); u = np.cross(d, s); M.tube("chrome", [a, b], 0.008, 8); M.tube("black_steel", [a + d * L * 0.0, a + d * L * 0.30], 0.015, 10)
+    a, b = np.array(a, float), np.array(b, float); d = unit(b - a); L = np.linalg.norm(b - a)
+    if LIGHT[0]: return M.tube(coil, [a + d * L * 0.12, b], r * 0.95, 5)
+    s = unit(np.cross(d, (1, 0, 0))); u = np.cross(d, s); M.tube("chrome", [a, b], 0.008, 8); M.tube("black_steel", [a + d * L * 0.0, a + d * L * 0.30], 0.015, 10)
     t = np.linspace(0, 1, 90); q = t * TAU * 8; M.tube(coil, a + d * (L * (0.14 + 0.72 * t))[:, None] + (s * np.cos(q)[:, None] + u * np.sin(q)[:, None]) * r, 0.0045, 5); [M.lathe("black_steel", [(0, -0.008), (r * 1.15, -0.008), (r * 1.15, 0.008), (0, 0.008)], a + d * L * f, d, 14) for f in (0.12, 0.88)]
 
 
@@ -781,8 +861,9 @@ def handlebar(M, y, z, w=0.33, sweep=0.09, rise=0.02, cover=True, lever="alloy")
     i = M.mark(); one(); M.mirror(i)
 
 
-def mc_plate(M, p, tilt, image="plate_a", w=0.225, h=0.115):
-    r = turn("x", tilt) @ (0, 0, 1.0); a, b, o = np.array((-w / 2, 0, 0)), r * h / 2, np.array(p, float); M.plate("img_" + image, [o - a - b, o + a - b, o + a + b, o - a + b], (0, -0.003, 0), [(0, 0), (1, 0), (1, 1), (0, 1)], "white_plastic")
+def mc_plate(M, p, tilt, w=0.225, h=0.115, front=False):
+    """Number plate standing at p, facing the rear or the front."""
+    f = -1 if front else 1; b = turn("x", tilt * f) @ (0, 0, h / 2); a, o = np.array((-f * w / 2, 0, 0)), np.array(p, float); M.plate("plate_car" if w > 0.3 else "plate_bike", [o - a - b, o + a - b, o + a + b, o - a + b], (0, -f * 0.003, 0), [(0, 0), (1, 0), (1, 1), (0, 1)], "white_plastic")
 
 
 def top_box(M, y, z, mat="trim"):
@@ -838,7 +919,7 @@ def scooter(v):
     bike_wheel(M, ry, rz, 0.260, 0.100, 0.184, rim, v.get("spokes", "five"), drum=True); cv = lambda P: smax(capsule(P * (0, 1, 1), (0, 1.10, 0.285), (0, 1.56, 0.262), 0.098), np.abs(P[:, 0] - 0.105) - 0.042, 0.03); M.blob("cast", cv, (0.04, 0.97, 0.15), (0.17, 1.70, 0.41), 0.022); M.lathe("trim", [(0, 0.012), (0.045, 0.010), (0.055, 0)], (0.146, 1.12, 0.285), (1, 0, 0), 20); M.lathe("cast", [(0, 0.010), (0.035, 0.008), (0.042, 0)], (0.146, 1.53, 0.262), (1, 0, 0), 18)
     M.box("cast", (-0.09, 0.985, 0.215), (0.07, 1.22, 0.42), 0.03); M.box("trim", (-0.02, 1.06, 0.39), (0.135, 1.34, 0.52), 0.03); shock(M, (0.115, 1.560, 0.330), (0.105, 1.430, 0.660), v.get("coil", "black_steel")); M.tube("exhaust", [(-0.05, 1.05, 0.25), (-0.10, 1.08, 0.175), (-0.145, 1.18, 0.185), (-0.155, 1.28, 0.235)], 0.014, 8)
     M.tube("black_steel", [(-0.160, 1.24, 0.225), (-0.165, 1.32, 0.250), (-0.172, 1.70, 0.350), (-0.172, 1.745, 0.362)], [0.030, 0.052, 0.056, 0.044], 18); M.tube(v.get("shield", "exhaust"), [(-0.196, 1.36, 0.275), (-0.206, 1.62, 0.345)], [0.030, 0.034], 10, squash=(1.4, 0.6), up=(1, 0, 0)); M.tube("exhaust", [(-0.172, 1.74, 0.361), (-0.172, 1.765, 0.368)], 0.013, 8)
-    mudguard(M, "trim", ry, rz, 0.300, 0.075, 20, 62, 0.03, (1, 0.8)); M.box("trim", (-0.055, 1.765, 0.590), (0.055, 1.800, 0.730), 0.012); M.box("trim", (-0.085, 1.80, 0.470), (0.085, 1.815, 0.640), 0.006, turn("x", -12)); mc_plate(M, (0, 1.840, 0.555), -14, v.get("plate", "plate_a"))
+    mudguard(M, "trim", ry, rz, 0.300, 0.075, 20, 62, 0.03, (1, 0.8)); M.box("trim", (-0.055, 1.765, 0.590), (0.055, 1.800, 0.730), 0.012); M.box("trim", (-0.085, 1.80, 0.470), (0.085, 1.815, 0.640), 0.006, turn("x", -12)); mc_plate(M, (0, 1.840, 0.555), -14)
     for x in (-0.135, 0.135): M.tube("trim", [(x * 0.3, 1.78, 0.655), (x * 0.75, 1.79, 0.655)], 0.007, 6); M.lathe("amber_plastic", [(0, 0.032), (0.014, 0.024), (0.019, 0.006), (0.017, -0.012), (0, -0.018)], (x, 1.79, 0.655), (0, 1, 0), 12)
     M.tube("black_steel", [(0.095, 1.03, 0.235), (0.215, 1.09, 0.036)], 0.0085, 7); M.box("black_steel", (0.200, 1.065, 0.026), (0.245, 1.115, 0.036), 0.003); M.tube("black_steel", [(-0.11, 1.10, 0.19), (-0.14, 1.27, 0.13), (0.14, 1.27, 0.13), (0.11, 1.10, 0.19)], 0.009, 6)
     if v.get("box"): top_box(M, 1.80, 0.850)
@@ -876,7 +957,7 @@ def underbone(v):
     M.tube(v.get("pipe", "exhaust"), [(-0.150, 1.17, 0.238), (-0.155, 1.26, 0.262), (-0.165, 1.72, 0.392), (-0.165, 1.755, 0.402)], [0.022, 0.043, 0.047, 0.036], 16); M.tube("black_steel", [(-0.165, 1.752, 0.401), (-0.165, 1.775, 0.408)], 0.014, 8); M.tube("black_steel", [(-0.190, 1.32, 0.300), (-0.197, 1.56, 0.366)], 0.022, 8, squash=(1.3, 0.5), up=(1, 0, 0))
     bike_wheel(M, ry, rz, 0.284, 0.084, 0.222, rim, spokes, drum=True)
     for x in (-0.082, 0.082): M.tube("black_steel", [(x, 1.10, 0.36), (x, ry, rz)], 0.017, 8, squash=(0.7, 1.2)); shock(M, (x * 1.32, 1.520, 0.330), (x * 1.22, 1.360, 0.665), v.get("coil", "gold"), 0.022)
-    M.box("trim", (0.060, 1.09, 0.270), (0.082, 1.60, 0.345), 0.012, turn("x", 6)); M.box("trim", (0.060, 1.10, 0.330), (0.080, 1.58, 0.372), 0.01, turn("x", 6)); mudguard(M, "trim", ry, rz, 0.318, 0.060, -20, 66, 0.03, (1, 0.85)); M.box("trim", (-0.075, 1.838, 0.500), (0.075, 1.850, 0.680), 0.005, turn("x", -10)); mc_plate(M, (0, 1.870, 0.585), -12, v.get("plate", "plate_a"))
+    M.box("trim", (0.060, 1.09, 0.270), (0.082, 1.60, 0.345), 0.012, turn("x", 6)); M.box("trim", (0.060, 1.10, 0.330), (0.080, 1.58, 0.372), 0.01, turn("x", 6)); mudguard(M, "trim", ry, rz, 0.318, 0.060, -20, 66, 0.03, (1, 0.85)); M.box("trim", (-0.075, 1.838, 0.500), (0.075, 1.850, 0.680), 0.005, turn("x", -10)); mc_plate(M, (0, 1.870, 0.585), -12)
     for x in (-0.125, 0.125): M.tube("trim", [(x * 0.3, 1.80, 0.690), (x * 0.75, 1.81, 0.690)], 0.006, 6); M.lathe("amber_plastic", [(0, 0.030), (0.016, 0.022), (0.022, 0.004), (0.018, -0.014), (0, -0.018)], (x, 1.81, 0.690), (0, 1, 0), 12)
     for s in (1, -1): M.tube("rubber", [(s * 0.10, 0.985, 0.225), (s * 0.245, 0.985, 0.232)], 0.013, 8); M.tube("rubber", [(s * 0.11, 1.33, 0.345), (s * 0.215, 1.35, 0.352)], 0.011, 8)
     M.tube("chrome", [(-0.115, 1.09, 0.37), (-0.165, 1.13, 0.40), (-0.185, 1.13, 0.52)], 0.008, 6); M.tube("black_steel", [(0.090, 1.00, 0.220), (0.205, 1.06, 0.036)], 0.0085, 7); M.box("black_steel", (0.190, 1.035, 0.026), (0.235, 1.085, 0.036), 0.003)
@@ -1055,7 +1136,7 @@ HATCH = warp(MPV, fx=through((0, 0), (0.55, 0.50), (0.915, 0.832)), fy=through((
     headlamps=[dict(at=[("f", 0.405, 0.640, 0.02), ("f", 0.575, 0.585, 0.08), ("s", 0.22, 0.610, 0.08), ("s", 0.52, 0.770, 0.05), ("s", 0.68, 0.868, 0.02), ("s", 0.36, 0.835, 0.12), ("f", 0.60, 0.780, 0.1), ("f", 0.415, 0.722, 0.02)], depth=0.07, back="chrome", **{"in": [(0.585, 0.690, 0.056, "bowl")]}, zones=[dict(at=[("s", 0.33, 0.5), ("s", 0.33, 0.95), ("s", 0.8, 0.95), ("s", 0.8, 0.5)], mat="lens_amber", inset=0.028)])],
     taillamps=[dict(at=[("r", 0.565, 0.745, 0.03), ("r", 0.560, 0.965, 0.03), ("s", 3.44, 1.045, 0.05), ("s", 3.28, 1.035, 0.03), ("s", 3.33, 0.880, 0.08), ("s", 3.43, 0.740, 0.04)], lens="lens_red", back="facet", wall="reflector", depth=0.045, fields=[dict(at=[("r", 0.3, 0.80), ("r", 0.3, 0.875), ("s", 3.2, 0.875), ("s", 3.2, 0.80)], mat="lens_clear")], **{"in": [(0.655, 0.935, 0.034, "bowl"), (0.655, 0.838, 0.026, "amber")]})],
     lid=dict(edge=[(0.50, 0.620), (0.75, 0.630), (0.95, 0.635), (1.20, 0.600), (1.40, 0.560), (1.55, 0.52)], y=3.32, z=0.650, k=0.06), seats=[(1.83, [(0.34, 0.24), (-0.34, 0.24)]), (2.62, [(0.0, 0.58)])])
-SUV = warp(MPV, fx=through((0, 0), (0.55, 0.57), (0.915, 0.930)), fy=through((0, 0), (0.88, 0.94), (1.30, 1.40), (2.03, 2.08), (2.49, 2.50), (3.18, 3.12), (3.63, 3.685), (4.30, 4.38), (4.735, 4.80)), fz=through((0.14, 0.24), (0.225, 0.335), (0.72, 0.830), (1.10, 1.195), (1.65, 1.705), (1.775, 1.835)),
+SUV = warp(MPV, mesh=0.060, fx=through((0, 0), (0.55, 0.57), (0.915, 0.930)), fy=through((0, 0), (0.88, 0.94), (1.30, 1.40), (2.03, 2.08), (2.49, 2.50), (3.18, 3.12), (3.63, 3.685), (4.30, 4.38), (4.735, 4.80)), fz=through((0.14, 0.24), (0.225, 0.335), (0.72, 0.830), (1.10, 1.195), (1.65, 1.705), (1.775, 1.835)),
     L=4.80, H=1.835, track=0.785, tyre=(0.772, 0.255, 18), arch=0.432, rim="six", lip=(0.020, 0.07), clad=(0.052, 0.47), rails=(2.05, 4.20, 0.60), steps=(1.45, 3.16, 0.385), hip=0.76, antenna=(0, 4.15),
     top=[(-0.1, 0.92), (0.05, 1.000), (0.20, 1.050), (0.45, 1.095), (0.80, 1.135), (1.10, 1.165), (1.35, 1.185), (1.7, 1.195), (2.6, 1.205), (3.6, 1.230), (4.9, 1.255)],
     side_glass=[(1.485, 1.180, 0.03), (1.80, 1.415, 0.12), (2.08, 1.605, 0.18), (2.42, 1.676, 0.12), (2.95, 1.688, 0.2), (3.62, 1.680, 0.2), (4.12, 1.635, 0.08), (4.33, 1.390, 0.06), (3.70, 1.330, 0.12), (3.42, 1.235, 0.12), (2.4, 1.192, 0.2)],
@@ -1069,7 +1150,7 @@ SUV = warp(MPV, fx=through((0, 0), (0.55, 0.57), (0.915, 0.930)), fy=through((0,
     headlamps=[dict(at=[("f", 0.520, 0.850, 0.02), ("f", 0.69, 0.838, 0.08), ("s", 0.27, 0.858, 0.08), ("s", 0.62, 0.985, 0.04), ("s", 0.72, 1.045, 0.02), ("s", 0.42, 1.030, 0.12), ("f", 0.70, 0.995, 0.1), ("f", 0.505, 0.972, 0.02)], depth=0.08, back="alloy_dark", **{"in": [(0.605, 0.915, 0.042, "lens"), (0.715, 0.920, 0.040, "lens")]}, zones=[dict(at=[("f", 0.50, 0.848), ("s", 0.70, 0.865), ("s", 0.70, 0.880), ("f", 0.50, 0.862)], mat="white_plastic", inset=0.02), dict(at=[("s", 0.40, 0.75), ("s", 0.40, 1.1), ("s", 0.9, 1.1), ("s", 0.9, 0.75)], mat="lens_amber", inset=0.030)])],
     taillamps=[dict(at=[("r", 0.545, 1.030, 0.03), ("r", 0.535, 1.160, 0.03), ("s", 4.62, 1.205, 0.05), ("s", 4.30, 1.185, 0.03), ("s", 4.36, 1.060, 0.05), ("s", 4.60, 1.020, 0.04)], lens="lens_red", back="facet", wall="reflector", depth=0.045, fields=[dict(at=[("r", 0.3, 0.98), ("r", 0.3, 1.075), ("r", 0.72, 1.075), ("r", 0.72, 0.98)], mat="lens_clear")], **{"in": [(0.665, 1.130, 0.030, "bowl")]})],
     lid=dict(edge=[(0.75, 0.735), (0.95, 0.745), (1.20, 0.760), (1.45, 0.720), (1.66, 0.665), (1.85, 0.62)], y=4.38, z=0.835, k=0.06))
-PICKUP = warp(SUV, fy=through((0, 0), (0.94, 0.98), (1.40, 1.44), (2.50, 2.50), (3.12, 3.04), (3.20, 3.12), (3.685, 4.065), (4.38, 4.90), (4.80, 5.33)),
+PICKUP = warp(SUV, mesh=0.056, fy=through((0, 0), (0.94, 0.98), (1.40, 1.44), (2.50, 2.50), (3.12, 3.04), (3.20, 3.12), (3.685, 4.065), (4.38, 4.90), (4.80, 5.33)),
     L=5.33, H=1.815, rails=None, rim="six", rim_mat="alloy", steps=(1.50, 3.10, 0.385), antenna=(-0.45, 1.30), bed=(0.695, 3.395, 5.215, 0.44), rear_glass=[(-1, 1.300), (0.56, 1.300, 0.05), (0.500, 1.640, 0.06), (-1, 1.670)],
     plan=[(0, 0), (0.33, 0.0), (0.60, 0.030), (0.80, 0.13), (0.895, 0.36), (0.920, 0.75), (0.927, 1.4), (0.930, 2.4), (0.930, 3.5), (0.930, 4.6), (0.925, 5.05), (0.900, 5.24), (0.80, 5.32), (0.40, 5.33), (0, 5.33)],
     top=[(-0.1, 0.92), (0.05, 1.000), (0.20, 1.050), (0.45, 1.095), (0.80, 1.135), (1.10, 1.165), (1.35, 1.185), (1.7, 1.195), (2.6, 1.205), (3.2, 1.225), (3.8, 1.245), (5.5, 1.255)], crown=[(0, 0.025), (0.5, 0.045), (1.1, 0.045), (1.6, 0.02), (3.0, 0.01), (5.4, 0.0)], belt_k=[(0, 0.09), (2.5, 0.09), (3.3, 0.045), (5.4, 0.045)],
@@ -1086,7 +1167,7 @@ PICKUP = warp(SUV, fy=through((0, 0), (0.94, 0.98), (1.40, 1.44), (2.50, 2.50), 
     taillamps=[dict(at=[("r", 0.765, 0.790, 0.02), ("r", 0.765, 1.190, 0.02), ("s", 5.12, 1.195, 0.03), ("s", 5.10, 0.800, 0.03)], lens="lens_red", back="facet", wall="reflector", depth=0.045, fields=[dict(at=[("r", 0.3, 0.86), ("r", 0.3, 0.965), ("s", 4.9, 0.965), ("s", 4.9, 0.86)], mat="lens_clear")])],
     openings_r=[dict(at=[("r", -1, 0.990), ("r", 0.13, 0.990, 0.02), ("r", 0.13, 1.075, 0.02), ("r", -1, 1.075)], depth=0.025)], plates=[(0, 0.620, True, -4), (0, 0.560, False, 0)])
 PICKUP.pop("rails"); SUV.pop("rear_k", None)
-VANLOW = warp(MPV, fx=through((0, 0), (0.55, 0.56), (0.915, 0.960)), fy=through((0, 0), (0.88, 0.90), (1.30, 1.24), (2.03, 1.80), (2.49, 2.22), (3.18, 3.30), (3.63, 4.10), (4.30, 4.74), (4.735, 5.125)), fz=through((0.14, 0.12), (0.225, 0.205), (0.72, 0.72), (1.10, 1.13), (1.65, 1.785), (1.775, 1.925)),
+VANLOW = warp(MPV, mesh=0.060, fx=through((0, 0), (0.55, 0.56), (0.915, 0.960)), fy=through((0, 0), (0.88, 0.90), (1.30, 1.24), (2.03, 1.80), (2.49, 2.22), (3.18, 3.30), (3.63, 4.10), (4.30, 4.74), (4.735, 5.125)), fz=through((0.14, 0.12), (0.225, 0.205), (0.72, 0.72), (1.10, 1.13), (1.65, 1.785), (1.775, 1.925)),
     L=5.125, H=1.925, track=0.815, tyre=(0.690, 0.215, 16), arch=0.385, rim="seven", hip=0.72, lip=(0.012, 0.05), ws=[(0.95, 0.56), (1.13, 0.90), (1.30, 1.16), (1.50, 1.45), (1.68, 1.74), (1.83, 2.02), (2.00, 2.40)],
     side_glass=[(1.215, 1.105, 0.03), (1.50, 1.350, 0.12), (1.78, 1.585, 0.2), (2.18, 1.730, 0.14), (2.60, 1.752, 0.2), (3.90, 1.748, 0.3), (4.52, 1.700, 0.10), (4.66, 1.420, 0.12), (4.63, 1.185, 0.05), (3.4, 1.140, 0.3), (2.2, 1.115, 0.2)],
     panes=[[(1.335, 1.125, 0.03), (1.54, 1.332, 0.12), (1.80, 1.557, 0.2), (2.100, 1.690, 0.05), (2.145, 1.135, 0.03)], [(2.255, 1.137, 0.04), (2.220, 1.712, 0.04), (3.310, 1.732, 0.04), (3.330, 1.150, 0.04)], [(3.430, 1.153, 0.04), (3.410, 1.732, 0.04), (4.48, 1.684, 0.09), (4.610, 1.420, 0.12), (4.580, 1.200, 0.05)]],
@@ -1128,19 +1209,27 @@ CARS = dict(sedan=SEDAN, mpv=MPV, hatch=HATCH, suv=SUV, pickup=PICKUP, van=VAN, 
 
 
 # ------------------------------------------------------------------ finished models
-def plate_image(text, style="new"):
-    """Number plate. The letters I, O and Q are not used on real private plates, so these cannot belong to anybody."""
-    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+def plate_text(i, bike=False):
+    """Invented number i: letters, digits and whether it is the older green lettering. The first letter is always I or O, which published
+    descriptions say the older series left out, so the numbers look unlike issued ones. None is taken from a photograph."""
+    r = random.Random(f"plate {i} {bike}"); a = r.choice("IO") + "".join(r.choice("ABCDEFGHJKLMNPRSTUVWXYZ") for _ in range(2)); old = i >= 192
+    return a, f"{r.randrange(1000 if bike or old else 10000):0{3 if bike or old else 4}d}", old
+
+
+def plate_sheet(bike):
+    """8 x 32 plates in one picture. The renderer takes the letters of one and the digits of another, so practically every copy has its own number."""
+    from PIL import Image, ImageDraw, ImageFont
     from kit import TEX
-    p = os.path.join(TEX, f"plate_{text.replace(' ', '_')}.png")
+    p = os.path.join(TEX, f"plates_{'bike' if bike else 'car'}.png")
     if not os.path.exists(p):
-        W, H = 780, 280; ink = (22, 24, 26) if style == "new" else (18, 92, 52); im = Image.new("RGB", (W, H), (232, 233, 228)); d = ImageDraw.Draw(im); d.rounded_rectangle((10, 10, W - 10, H - 10), 26, outline=ink, width=7)
-        f = ImageFont.truetype("/usr/share/fonts/truetype/crosextra/Carlito-Bold.ttf", 172); w = d.textlength(text, font=f); d.text(((W - w) / 2, 30), text, font=f, fill=ink); s = ImageFont.truetype("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf", 30); t = "PILIPINAS"; d.text(((W - d.textlength(t, font=s)) / 2, H - 54), t, font=s, fill=ink)
+        w, h = 256, 131 if bike else 92; im = Image.new("RGB", (8 * w, 32 * h), (228, 229, 224)); d = ImageDraw.Draw(im); f = ImageFont.truetype("/usr/share/fonts/truetype/crosextra/Carlito-Bold.ttf", 66 if bike else 60); g = ImageFont.truetype("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf", 11)
+        for i in range(256):
+            x, y = i % 8 * w, (31 - i // 8) * h; let, dig, old = plate_text(i, bike); ink = (20, 88, 50) if old else (24, 26, 28); d.rounded_rectangle((x + 3, y + 3, x + w - 4, y + h - 4), 9, outline=ink, width=3); l, r = (dig, let) if bike else (let, dig); ty = y + (22 if bike else 6)
+            d.text((x + w * 0.45 - d.textlength(l, font=f), ty), l, font=f, fill=ink); d.text((x + w * 0.505, ty), r, font=f, fill=ink); t = "PILIPINAS"; d.text((x + (w - d.textlength(t, font=g)) / 2, y + h - 21), t, font=g, fill=ink)
         im.save(p)
     return p
 
 
-PLATES = ("QIO 1975", "OQI 4102", "IOQ 7316", "QQO 2683", "OIQ 5190", "IQI 8247")
 CAB = dict(
     L=1.78, H=2.235, front=1.10, base=3.36, track=0.82, tyre=(0.775, 0.205, 16), arch=0.475, sill=0.42, rim="steel", rim_mat="black_steel", belt=1.24, dash=0.62, hip=1.12, lip=(0.006, 0.04), fillets=(0.06, 0.08, 0.10, 0.08), roof_c=0.05, handle_mat="trim", gloss_pillars=False, wheel_tilt=55, mirror_in=False,
     plan=[(0, 0), (0.55, 0.0), (0.80, 0.035), (0.945, 0.13), (0.985, 0.34), (0.990, 0.80), (0.990, 1.30), (0.985, 1.66), (0.955, 1.765), (0.70, 1.78), (0, 1.78)],
@@ -1222,7 +1311,7 @@ def bus():
     for x0, x1 in ((0.95, 0.08), (-0.10, -0.98)): p = [S.on((x0 + (x1 - x0) * t, -0.5, 1.42 + 0.04 * t), (0, 1, 0)) for t in np.linspace(0, 1, 7)]; S.tube("trim", [q + n * 0.02 for q, n in p], 0.009, 6)
     for i, y in enumerate(np.arange(2.3, 9.6, 0.86)):
         for x in (-0.80, 0.80): S.seat(x, y, 1.12, 0.40) if hasattr(S, "seat") else S.box("seat", (x - 0.42, y - 0.2, 0.95), (x + 0.42, y + 0.25, 1.12), 0.05); S.box("seat", (x - 0.42, y + 0.18, 1.05), (x + 0.42, y + 0.28, 1.78), 0.04)
-    S.box("cabin", (-1.16, 0.4, 0.90), (1.16, L - 0.3, 0.94)); S.box("dash", (-1.05, 0.12, 0.95), (1.05, 0.55, 1.28), 0.06); t = np.linspace(0, TAU, 25); S.tube("dash", np.stack([0.66 + 0.24 * np.cos(t), 0.72 + 0.10 * np.sin(t), 1.45 - 0.21 * np.sin(t)], 1), 0.016, 6, caps=False); mc_plate(S, (0, -0.012, 0.64), 0, w=-0.39, h=0.14); W = wheel(0.98, 0.28, 22.5, "steel", "alloy", 8); S.wheels = [(W, s, a, 1.075, 0.486) for a in (fa, ra) for s in (1, -1)]; S.length = L
+    S.box("cabin", (-1.16, 0.4, 0.90), (1.16, L - 0.3, 0.94)); S.box("dash", (-1.05, 0.12, 0.95), (1.05, 0.55, 1.28), 0.06); t = np.linspace(0, TAU, 25); S.tube("dash", np.stack([0.66 + 0.24 * np.cos(t), 0.72 + 0.10 * np.sin(t), 1.45 - 0.21 * np.sin(t)], 1), 0.016, 6, caps=False); mc_plate(S, (0, -0.012, 0.64), 0, w=0.39, h=0.14, front=True); W = wheel(0.98, 0.28, 22.5, "steel", "alloy", 8); S.wheels = [(W, s, a, 1.075, 0.486) for a in (fa, ra) for s in (1, -1)]; S.length = L
     return S
 
 
@@ -1236,7 +1325,7 @@ def jeepney():
         M.lathe("chrome", [(0, -0.10), (0.085, -0.06), (0.108, 0.0), (0.118, 0.012), (0.112, 0.022), (0.10, 0.010)], (s * 0.40, 0.10, 0.97), (0, -1, 0), 28); M.lathe("lens_clear", [(0, 0.03), (0.06, 0.022), (0.10, 0.006)], (s * 0.40, 0.10, 0.97), (0, -1, 0), 24); M.lathe("amber_plastic", [(0, 0.03), (0.04, 0.02), (0.05, 0)], (s * 0.62, 0.20, 0.98), (0, -1, 0), 16); M.lathe("chrome", [(0, 0.22), (0.012, 0.20), (0.02, 0.10), (0.05, 0.02), (0.055, 0)], (s * 0.22, 0.45, 1.27), (0, -1, 0), 14)
         M.box("trim", (s * 1.10 - 0.09, 1.62, 1.55), (s * 1.10 + 0.09, 1.66, 1.82), 0.02); M.box("chrome", (s * 1.10 - 0.075, 1.6605, 1.57), (s * 1.10 + 0.075, 1.6615, 1.80)); M.tube("chrome", [(s * 0.90, 1.80, 1.50), (s * 1.08, 1.68, 1.58)], 0.010, 6)
     for i in range(9): M.box("chrome", (-0.27 + i * 0.066, 0.115, 0.70), (-0.245 + i * 0.066, 0.140, 1.13), 0.006)
-    M.box("trim", (-0.31, 0.14, 0.68), (0.31, 0.16, 1.15)); M.box("chrome", (-0.95, -0.02, 0.44), (0.95, 0.09, 0.60), 0.03); mc_plate(M, (0, -0.026, 0.52), 0, w=-0.39, h=0.14); [M.lathe("lens_clear", [(0, 0.03), (0.05, 0.02), (0.065, 0)], (x, -0.02, 0.68), (0, -1, 0), 18) for x in (-0.62, 0.62)]
+    M.box("trim", (-0.31, 0.14, 0.68), (0.31, 0.16, 1.15)); M.box("chrome", (-0.95, -0.02, 0.44), (0.95, 0.09, 0.60), 0.03); mc_plate(M, (0, -0.026, 0.52), 0, w=0.39, h=0.14, front=True); [M.lathe("lens_clear", [(0, 0.03), (0.05, 0.02), (0.065, 0)], (x, -0.02, 0.68), (0, -1, 0), 18) for x in (-0.62, 0.62)]
     # windscreen, sides, roof
     y = 1.78; M.box(steel, (-X, y, 0.95), (X, y + 0.05, 1.36), 0.01); M.box("trim", (-0.02, y - 0.01, 1.36), (0.02, y + 0.04, 1.98)); [M.box(steel, (a, y, 1.36), (a + 0.06, y + 0.05, 2.02), 0.01) for a in (-X, X - 0.06)]; M.box(steel, (-X, y, 1.96), (X, y + 0.05, 2.06), 0.01); M.flat("glass_front", [[(-X + 0.06, y + 0.02, 1.37), (X - 0.06, y + 0.02, 1.37), (X - 0.06, y + 0.02, 1.97), (-X + 0.06, y + 0.02, 1.97)]])
     M.blob(col, lambda P: smax(smax(np.abs(P[:, 0]) - X - 0.05, np.abs(P[:, 1] - 3.93) - 2.42, 0.10), np.maximum(P[:, 2] - 2.24 + 0.10 * P[:, 0] ** 2, 2.05 - P[:, 2]), 0.05), (-1.06, 1.42, 1.98), (1.06, 6.42, 2.32), 0.085); M.box("trim", (-X, 1.45, 2.02), (X, 1.75, 2.045)); M.box("white_plastic", (-0.70, 1.50, 2.24), (0.70, 1.56, 2.44), 0.02)
@@ -1258,7 +1347,7 @@ def tricycle():
     M = Model(); b = underbone(dict(paint="blue", stripe="white_plastic", rim="chrome", lean=0, steer=0, dark=True)); M.merge(b, None, (0.52, 0.25, 0)); c = "paint"; x0, x1 = -0.92, 0.16
     F = lambda P: smax(smax(np.abs(P[:, 0] + 0.40) - 0.50, np.abs(P[:, 1] - 1.32 - 0.10 * (P[:, 2] - 0.7)) - 0.66, 0.10), np.abs(P[:, 2] - 0.62) - 0.33, 0.06); S = Shell(F, (-1.0, 0.5, 0.2), (0.2, 2.1, 1.05), 0.05); S.cut(lambda V: 0.90 - V[:, 2], 0); S.cut(lambda V: np.maximum(np.abs(V[:, 1] - 1.05) - 0.27, np.maximum(0.42 - V[:, 2], V[:, 0] + 0.5)), 0, 0.03); S.panel("steelplate", S.cut(lambda V: np.abs(V[:, 2] - 0.66) - 0.05, 0, 0.03), 0.0, 0); S.panel(c, (S.V, S.T), 0, 0.02); M.merge(S); M.box("under", (-0.86, 0.72, 0.32), (0.06, 1.92, 0.36)); M.box("seat", (-0.84, 1.52, 0.56), (0.06, 1.92, 0.70), 0.04); M.box("seat", (-0.84, 1.86, 0.70), (0.06, 1.96, 1.20), 0.04); M.box("seat", (-0.62, 0.72, 0.46), (0.04, 0.92, 0.56), 0.03)
     M.blob(c, lambda P: smax(smax(np.abs(P[:, 0] + 0.08) - 0.90, np.abs(P[:, 1] - 1.28) - 1.02, 0.10), np.maximum(P[:, 2] - 1.72 + 0.10 * (P[:, 0] + 0.08) ** 2 + 0.06 * (P[:, 1] - 1.3) ** 2, 1.60 - P[:, 2]), 0.04), (-1.06, 0.18, 1.52), (0.92, 2.40, 1.80), 0.06)
-    for x, y, z in ((-0.88, 0.66, 0.85), (-0.88, 1.96, 0.85), (0.08, 0.66, 0.85), (0.08, 1.98, 0.85), (0.76, 0.70, 1.02), (0.76, 2.10, 0.80)): M.tube("steelplate", [(x, y, z), (x, y, 1.64)], 0.014, 8)
+    for x, y, z in ((-0.88, 0.66, 0.85), (-0.88, 1.96, 0.85), (0.08, 0.66, 0.85), (0.08, 1.98, 0.85), (0.76, 0.70, 1.02), (0.58, 2.02, 0.84)): M.tube("steelplate", [(x, y, z), (x, y, 1.64)], 0.014, 8)
     M.flat("glass_front", [[(-0.86, 0.66, 0.96), (0.06, 0.66, 0.96), (0.06, 0.62, 1.58), (-0.86, 0.62, 1.58)]]); M.tube("steelplate", [(-0.88, 0.655, 0.95), (0.08, 0.655, 0.95)], 0.013, 6); M.tube("black_steel", [(-0.90, 0.60, 0.30), (0.10, 0.60, 0.30), (0.46, 0.80, 0.34)], 0.018, 8); M.tube("black_steel", [(0.05, 1.90, 0.32), (0.46, 1.70, 0.36)], 0.018, 8); [M.lathe("chrome", [(0, -0.06), (0.05, -0.03), (0.062, 0), (0.05, 0.02), (0, 0.03)], (x, 0.60, 0.74), (0, -1, 0), 18) for x in (-0.76, -0.04)]
     i = M.mark(); bike_wheel(M, 1.62, 0.235, 0.235, 0.090, 0.150, "white_metal", "six"); mudguard(M, "paint", 1.62, 0.235, 0.262, 0.075, -80, 80); M.move(i, None, (-0.985, 0, 0))
     return M
@@ -1282,11 +1371,18 @@ def build(kind, variant=0):
     return _built[key]
 
 
-def model(kind, paint="white", plate=0, variant=0):
-    """Blender objects of one vehicle, standing on its origin."""
-    q = plate % len(PLATES); IMAGES[f"plate{q}"] = plate_image(PLATES[q]); body, *wheels = build(kind, variant); mats = lambda n: surface("paint_" + paint if n == "paint" else f"img_plate{q}" if n == "img_plate_a" else n)
-    if kind in BIKES: f, V, L, mid = BIKES[kind]; paint = V[variant % len(V)]["paint"]; return [bpy.data.objects.new(kind, body[1].mesh(kind, mats, (0, mid, 0)))]
-    L = body[1].length; out = [bpy.data.objects.new(kind, body[1].mesh(kind + "_body", mats, (0, L / 2, 0)))]; W = None
+def model(kind, paint="white", variant=0):
+    """Blender objects of one vehicle, standing on its origin. Copies in other colours share all meshes except the painted one."""
+    body, *wheels = build(kind, variant); M = body[1]; mid = BIKES[kind][3] if kind in BIKES else M.length / 2; v = str(variant) if kind in BIKES else ""
+    if kind in BIKES: paint = BIKES[kind][1][variant % len(BIKES[kind][1])]["paint"]
+    mats = lambda n: surface("paint_" + paint if n == "paint" else n); out = []
+    for part, test in (("paint_" + paint, lambda n: n == "paint"), ("rest", lambda n: n != "paint")):
+        name = f"{kind}{v}_{part}"; me = bpy.data.meshes.get(name)
+        if me is None:
+            S = Model(); S.parts = [p for p in M.parts if test(p[0])]
+            if not S.parts: continue
+            me = S.mesh(name, mats, (0, mid, 0))
+        out.append(bpy.data.objects.new(name, me))
     for name, w, s, a, track, r in wheels:
-        W = W or w.mesh(kind + "_wheel", mats); o = bpy.data.objects.new(f"{kind}_{name}", W); o.location = (s * track, a - L / 2, r); o.rotation_euler = (0.7 * a + s, 0, 0 if s > 0 else math.pi); out.append(o)
+        me = bpy.data.meshes.get(kind + "_wheel") or w.mesh(kind + "_wheel", mats); o = bpy.data.objects.new(f"{kind}_{name}", me); o.location = (s * track, a - M.length / 2, r); o.rotation_euler = (0.7 * a + s, 0, 0 if s > 0 else math.pi); out.append(o)
     return out

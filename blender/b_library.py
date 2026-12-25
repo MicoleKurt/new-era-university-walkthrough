@@ -77,7 +77,7 @@ def mass(K, F, L, foot, top, left, ground, slots=()):
         u0, u1 = sorted((m(a), m(b))); shape = shape.difference(Polygon([(u0, y0), (u1, y0), (u1, h), (u0, h)])); D = 0.38; F.quad(mat, u0, u1, y0, h, -D)
         for u, s in ((u0, 1), (u1, -1)): K.poly("lib_panel", [F.p(u, y0, -D), F.p(u, h, -D), F.p(u, h, 0), F.p(u, y0, 0)], (s * F.u[0], 0, s * F.u[1]))
         K.poly("lib_dark", [F.p(u0, h, -D), F.p(u1, h, -D), F.p(u1, h, 0), F.p(u0, h, 0)], (0, -1, 0)); g = ground(u0) + 0.32; bar(K, F, "lib_dark", u0, u1, y0, g, -D, -0.02, "fu"); bar(K, F, "lib_dark", u0, u1, h - 0.10, h, -D, -D + 0.05, "fd")
-    grp, K.group = K.group, "library_d"; joints(K, F, shape, [m(1.1 + 1.2 * k) for k in range(8)], GRID); K.group = grp
+    grp, K.group = K.group, "library_d"; joints(K, F, shape, [m(1.1 + 1.2 * k) for k in range(8)] if foot > 8 else [m(1.0 + 0.95 * k) for k in range(7)], GRID); K.group = grp
     # painted plinth that follows the pavement
     s = 0.0
     for a, b in [(q[0], q[1]) for q in slots] + [(at(0.2), None)]:
@@ -189,7 +189,7 @@ def build(K, D):
     with K.transform(lambda x, y, z: (x, y + base, z)):
         W, N, E, S = Face(K, (XW, 0, ZN), "x"), Face(K, (XE, 0, ZN), "z"), Face(K, (XE, 0, ZS), "X"), Face(K, (XW, 0, ZS), "Z")
         side(K, W, L, 9.25, 4.95, (11.0, 21.3), 1.16, up, SLOTS, 1); entrance(K, W, up)
-        side(K, N, M, 7.0, 2.35, [XE - x for x in (116.1, 109.85, 103.6, 97.35, 91.1)], 0.95, lambda u: 0.0)
+        side(K, N, M, 7.0, 2.35, [XE - x for x in (116.5, 110.25, 104.0, 97.75, 91.5)], 0.95, lambda u: 0.0)
         side(K, S, M, 7.0, 2.35, [x - XW for x in (97.5, 105.9, 114.3)], 0.95, lambda u: 1.6)
         side(K, E, L, 9.25, 4.95, (11.0, 21.3), 1.16, lambda u: RISE * (L - u))
         roof(K); small_things(K); col(K, XW + 0.8, XE - 0.8, 0, 6, ZN + 0.8, ZS - 0.8)

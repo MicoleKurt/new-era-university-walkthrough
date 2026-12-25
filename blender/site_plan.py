@@ -8,6 +8,7 @@ heights from Open Buildings 2.5D Temporal (CC BY 4.0) checked against shadow len
 `walls` = x0, z0, x1, z1 of the outer walls. `roof` = the same for the roof edge.
 """
 import math
+from functools import lru_cache
 
 LAT0, LON0 = 14.6639296, 121.0580764
 _KX, _KY, _T = 111320 * math.cos(math.radians(LAT0)), 110574, math.radians(2.0)
@@ -27,14 +28,38 @@ def _ease(t):
     return t * t * (3 - 2 * t)
 
 
+# The road below the retaining wall dips in front of the stairs and climbs eastwards (heights above LOW at x). Measured in four photographs.
+_DIP = ((-28, 0.0), (-12, -0.55), (9, -0.55), (12, -0.48), (17, -0.08), (23, 0.22), (32, 0.36), (45, 0.50), (62, 0.64), (75, 0.70), (90, 0.68), (112, 0.36), (132, 0.0))
+
+
+@lru_cache(None)
+def _dip(i, j):
+    """Difference from LOW at a corner of the 4 m grid."""
+    x, z = 4 * i, 4 * j
+    if x <= -28 or x >= 132 or z > 60: return 0.0
+    n = next(n for n in range(len(_DIP) - 1) if x <= _DIP[n + 1][0]); (a, p), (b, q) = _DIP[n], _DIP[n + 1]
+    w = _ease((x - 13) / 6)      # 0 round the rotunda, 1 in the car park and on the lower road
+    end = 56 - 16 * _ease((x - 73) / 12)
+    return (p + (q - p) * (x - a) / (b - a)) * ((1 - _ease((z - 41) / 12)) * (1 - w) + (1 - _ease((z - 30) / (end - 30))) * w)
+
+
+def lower(x, z):
+    """Road level everywhere but on the embankment in front of the Main Building; linear between the corners of a 4 m grid."""
+    u, v = x / 4, z / 4; i, j = math.floor(u), math.floor(v)
+    if not (-8 <= i < 33 and 4 <= j < 15): return LOW
+    u -= i; v -= j
+    return LOW + (_dip(i, j) * (1 - u) + _dip(i + 1, j) * u) * (1 - v) + (_dip(i, j + 1) * (1 - u) + _dip(i + 1, j + 1) * u) * v
+
+
 def ground(x, z):
     """Road level. The campus lies at LOW. The road in front of the Main Building is an embankment that climbs to 0 at the entrance
     steps, held by a retaining wall in the south (z 21.25); in the north it falls behind a parapet (z 11.55) as a planted bank to
     the lane at the foot of the wings. Kerbs, walks and lawns stand higher: see b_ground.level."""
+    if z > 21.25: return lower(x, z)
     e = min(_ease((x + 29.4) / 19.4), _ease((133 - x) / 39))      # how far the road has climbed at x: 0 to 1
     if e > 0:
-        if 11.55 <= z <= 21.25 or (abs(x) < 6.45 and 2.4 <= z < 11.55): return LOW * (1 - e)
-        if 9.4 < z < 11.55 and abs(x) > 10.4: return LOW + max(0.0, -LOW * e - 0.25) * min(1.0, (z - 9.4) / 2.0)
+        if z >= 11.55 or (abs(x) < 6.45 and 2.4 <= z): return LOW * (1 - e)
+        if 9.4 < z and abs(x) > 10.4: return LOW + max(0.0, -LOW * e - 0.25) * min(1.0, (z - 9.4) / 2.0)
     return LOW
 
 

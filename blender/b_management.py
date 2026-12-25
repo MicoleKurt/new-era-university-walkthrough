@@ -1,7 +1,8 @@
 """School of Management, inaugurated in 2019, with its two annexes, the fence, the name wall and the gate on Central Avenue.
 
 Positions and heights were measured in the drone photo of 2019, whose camera was solved against the satellite plan (fit 0.9 px), and in the
-front photo; the name wall from two photos of the gate, scaled by its own lettering. Heights in here count from the road (site_plan.ground).
+front photo. The gate comes from two photos solved together: the building behind gives the place, wall tiles of 60 cm and planter slabs of
+60 cm give the scale. Heights in here count from the road (site_plan.ground).
 """
 import math
 import random
@@ -22,31 +23,31 @@ for _n, _f, _c, _o in (
     ("som_frame", "metal", "#eceae4", dict(dirt=0.25)), ("som_glass", "glass", "#0b1114", {}), ("som_glass2", "glass", "#141f24", {}), ("som_blind", "glass", "#8a9092", {}), ("som_slab", "concrete", "#a58f6f", dict(dirt=0.9)), ("som_cream", "smooth", "#d9cda9", dict(dirt=0.4, streak=0.35)),
     ("som_floor", "tile", "#b5ada0", dict(dirt=0.4)), ("som_step", "slab", "#c3b9a8", dict(dirt=0.5)), ("som_rail", "steel", "#b4b8ba", {}), ("som_dark", "metal", "#1f2322", {}), ("som_door", "metal", "#1c4a39", {}), ("som_unit", "metal", "#d3cec3", dict(dirt=0.5)), ("som_cage", "metal", "#cbb594", dict(dirt=0.5)),
     ("som_post", "smooth", "#e2dbcb", dict(dirt=0.6, streak=0.6)), ("som_bars", "metal", "#b7a68a", dict(dirt=0.4)), ("som_lantern", "light", "#efe9da", dict(power=0.30)), ("som_letter", "plastic", "#ecebf0", {}), ("som_stone", "granite", "#d8d0c6", dict(dirt=0.4)),
-    ("som_curtain", "glass", "#4a5468", {}), ("som_roof2", "concrete", "#cdc6bd", dict(dirt=0.8)), ("som_tent", "fabric", "#f1efe8", dict(dirt=0.2)), ("som_soil", "soil", "#6b5842", {}), ("som_gravel", "slab", "#d8d2c8", {}),
+    ("som_curtain", "glass", "#4a5468", {}), ("som_taupe", "smooth", "#a0958d", dict(dirt=0.4, streak=0.5)), ("som_shade", "smooth", "#cfc1a2", dict(dirt=0.35, streak=0.3)), ("som_roof2", "concrete", "#cdc6bd", dict(dirt=0.8)), ("som_tent", "fabric", "#f1efe8", dict(dirt=0.2)), ("som_soil", "soil", "#6b5842", {}), ("som_gravel", "slab", "#d8d2c8", {}),
 ): look.define(_n, _f, _c, **_o)
 
 X0, X1, Z0, Z1 = -203.9, -129.4, 127.1, 148.83          # walls
 SOFFIT, LIP, EAVE, RIDGE, OUT = 17.58, 17.74, 18.33, 21.1, 1.2
 SILL, HEAD = (1.80, 5.15, 8.61, 12.06, 15.54), (3.06, 6.39, 9.84, 13.30, 16.75)
 GLASS = ["som_glass", "som_glass", "som_glass2", "som_glass2"]
-WALL_AT, WALL_TURN = (-171.45, 179.32), -12.0           # left end of the name wall, turned to splay towards the gate
+WALL_AT, WALL_TURN = (-177.4, 184.1), -17.5             # left end of the name wall, turned to splay towards the gate
+WALL_L, WALL_TOP, POST2 = 5.9, 2.46, (8.8, 0.24)        # its size; second lantern post, along and in front of it
 
 
 def _tiles():
-    """Long grey-beige tiles with a fine horizontal grain, some paler patches, narrow joints."""
-    w, h = 2048, 768; r = np.random.default_rng(7); n = np.repeat(r.normal(0, 1, (h, 24)), w // 24 + 1, 1)[:, :w]
+    """Tiles of 60 x 60 cm set joint over joint, grey-beige with a fine horizontal grain and pale lime stains."""
+    w, h = 2048, int(2048 * WALL_TOP / WALL_L); r = np.random.default_rng(7); n = np.repeat(r.normal(0, 1, (h, 24)), w // 24 + 1, 1)[:, :w]
     n = np.array(Image.fromarray((n * 40 + 128).clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur((60, 0.8))), np.float32) / 128 - 1
     low = np.array(Image.fromarray((r.random((6, 14)) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC), np.float32) / 255 - 0.5
-    a = np.array([194, 186, 178], np.float32) * (1 + n * 0.16 + low * 0.10)[..., None]; cw, ch = w * 0.6 / 4.67, h * 0.3 / 1.72
-    for j in range(7):
-        for i in range(9): x, y = int((i - (j % 2) * 0.5) * cw), int(j * ch); a[y : int(y + ch), max(0, x) : max(0, int(x + cw))] *= r.uniform(0.95, 1.05)
-    im = Image.fromarray(a.clip(0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
-    for j in range(7):
-        d.line([0, j * ch, w, j * ch], fill=(146, 139, 131), width=2)
-        for i in range(10): x = (i - (j % 2) * 0.5) * cw; d.line([x, j * ch, x, (j + 1) * ch], fill=(150, 143, 135), width=2)
-    m = Image.new("L", (w, h), 0); q = ImageDraw.Draw(m); rr = random.Random(3)
-    for _ in range(34): x, y, l = rr.uniform(0, w), rr.uniform(h * 0.1, h * 0.85), rr.uniform(20, 170); q.ellipse([x, y, x + l, y + rr.uniform(8, 60)], fill=rr.randint(30, 90))
-    im.paste(Image.new("RGB", (w, h), (219, 212, 205)), (0, 0), m.filter(ImageFilter.GaussianBlur(9))); return picture("som_tiles", im)
+    a = np.array([194, 186, 178], np.float32) * (1 + n * 0.16 + low * 0.08)[..., None]; c = 0.6 * w / WALL_L
+    for j in range(5):
+        for i in range(10): a[int(j * c) : int((j + 1) * c), int(i * c) : int((i + 1) * c)] *= r.uniform(0.96, 1.04)
+    im = Image.fromarray(a.clip(0, 255).astype(np.uint8)); m = Image.new("L", (w, h), 0); q = ImageDraw.Draw(m); rr = random.Random(3)
+    for _ in range(26): x, y, l = rr.uniform(0, w), rr.uniform(h * 0.1, h * 0.8), rr.uniform(20, 170); q.ellipse([x, y, x + l, y + rr.uniform(8, 60)], fill=rr.randint(30, 90))
+    im.paste(Image.new("RGB", (w, h), (219, 212, 205)), (0, 0), m.filter(ImageFilter.GaussianBlur(9))); d = ImageDraw.Draw(im)
+    for j in range(5): d.line([0, j * c, w, j * c], fill=(139, 131, 123), width=2)
+    for i in range(11): d.line([i * c, 0, i * c, h], fill=(142, 134, 126), width=2)
+    return picture("som_tiles", im)
 
 
 def surfaces():
@@ -222,7 +223,7 @@ def annexes(K):
     S.box("som_wall", 1.75, 10.6, 2.86, 3.12, 0, 0.5, "z"); W.box("som_wall", 0.2, d - c - 1.2, 2.45, 2.98, 0, 0.5, "X")            # thin concrete canopies
     B = Face(K, (b, 0, d), "Z"); wall_with_openings(K, B, "som_wall", 0, f - b, -0.25, m, [(1.2, 3.8, 1.0, 2.4)], 0.12, "som_wall"); window(K, B, 1.2, 3.8, 1.0, 2.4, 3, 2)
     Face(K, (f, 0, d), "X").quad("som_wall", 0, d - zt, -0.25, m); Face(K, (f, 0, zt), "z").quad("som_wall", 0, f - e, -0.25, m); Face(K, (e, 0, zt), "x").quad("som_wall", 0, nz - zt, -0.25, m)
-    K.poly("som_roof2", [(b, m, nz), (f, m, nz), (f, m, d), (b, m, d)], (0, 1, 0)); K.poly("som_roof2", [(e, m, zt), (f, m, zt), (f, m, nz), (e, m, nz)], (0, 1, 0)); col(K, a, b, 0, 4, c, d); col(K, e, f, 0, 4, zt, d)
+    K.poly("som_roof2", [(b, m, nz), (f, m, nz), (f, m, d), (b, m, d)], (0, 1, 0)); K.poly("som_roof2", [(e, m, zt), (f, m, zt), (f, m, nz), (e, m, nz)], (0, 1, 0)); col(K, a, b, 0, 4, c, d); col(K, e, f, 0, 4, zt, d); K.flat("som_step", Polygon([(-205.5, zt), (e, zt), (e, nz), (nx, nz), (nx, c), (-205.5, c)]), 0.138)
 
 
 def tents(K):
@@ -297,70 +298,88 @@ def fitted(K, s, mat, x0, x1, y0, y1, z, depth, font):
     V[a:] = [(x0 + (p[0] - lo[0]) / (hi[0] - lo[0]) * (x1 - x0), y0 + (p[1] - lo[1]) / (hi[1] - lo[1]) * (y1 - y0), z + p[2] - lo[2]) for p in q]
 
 
+def low_edge(K, mat, pts, w, y0, y1):
+    """Low wall along a line, its top inside of the outline (left of the walk is the bed)."""
+    for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+        l = math.hypot(bx - ax, bz - az); n = ((bz - az) / l, -(bx - ax) / l); p, q = ((x - n[0] * w, z - n[1] * w) for x, z in ((ax, az), (bx, bz)))
+        K.poly(mat, [(ax, -0.25, az), (bx, -0.25, bz), (bx, y1, bz), (ax, y1, az)], (n[0], 0, n[1])); K.poly(mat, [(ax, y1, az), (bx, y1, bz), (q[0], y1, q[1]), (p[0], y1, p[1])], (0, 1, 0)); K.poly(mat, [(p[0], y0, p[1]), (q[0], y0, q[1]), (q[0], y1, q[1]), (p[0], y1, p[1])], (-n[0], 0, -n[1]))
+
+
 def name_wall(K, D):
-    """NEW ERA UNIVERSITY / SCHOOL OF MANAGEMENT. Drawn along x with the street on +z. `c` is the height of the large letters: both photos
-    give wall and lettering in multiples of it."""
-    T = turned(*WALL_AT, WALL_TURN); c = 0.19; L, top = 24.57 * c, 1.72; base, t0 = top - 3.53 * c, 3.89 * c; K.group = "management"; gx = 7.36
+    """NEW ERA UNIVERSITY / SCHOOL OF MANAGEMENT. Drawn along x with the street on +z."""
+    T = turned(*WALL_AT, WALL_TURN); L, top = WALL_L, WALL_TOP; K.group = "management"; gx, gz = POST2
     with K.transform(T):
         K.box("som_post", 0, L, -0.25, top, -0.22, 0.0, "yZ"); K.poly("som_tiles", [(0, 0, 0), (L, 0, 0), (L, top, 0), (0, top, 0)], (0, 0, 1), UV)
-        for x in (-0.13, L + 0.13, gx): post(K, x, -0.10, 1.76, 0.25, True)
-        fitted(K, "SCHOOL OF MANAGEMENT", "som_letter", t0, t0 + 18.08 * c, base, base + 1.03 * c, 0.002, 0.035, "sans"); fitted(K, "NEW ERA UNIVERSITY", "som_letter", t0 + 1.67 * c, t0 + 16.0 * c, base + 1.53 * c, base + 2.42 * c, 0.002, 0.035, "serif")
-        K.box("som_post", L + 0.26, gx - 0.13, -0.25, 0.42, -0.20, 0.0, "xXy"); panel(K, L + 0.27, -0.10, gx - 0.14, -0.10, 0.48, 1.58, 1.06, 0.11); col(K, -0.3, gx + 0.15, -0.3, 1.8, -0.25, 0.02)
-        # stone-clad planter in front, its edge swinging out to the street
-        e = [(7.3, 0.0), (7.3, 1.0), (3.6, 1.25), (1.7, 1.30), (0.7, 1.72), (0.0, 2.55), (-0.35, 3.55), (-0.45, 4.6)]; bed = Polygon([(-3.4, 4.6), (-0.13, 0.0)] + e)
-        for (ax, az), (bx, bz) in zip(e, e[1:]):
-            l = math.hypot(bx - ax, bz - az); n = ((bz - az) / l, -(bx - ax) / l); p, q = ((x - n[0] * 0.16, z - n[1] * 0.16) for x, z in ((ax, az), (bx, bz)))
-            K.poly("som_stone", [(ax, -0.25, az), (bx, -0.25, bz), (bx, 0.42, bz), (ax, 0.42, az)], (n[0], 0, n[1])); K.poly("som_stone", [(ax, 0.42, az), (bx, 0.42, bz), (q[0], 0.42, q[1]), (p[0], 0.42, p[1])], (0, 1, 0)); K.poly("som_stone", [(p[0], 0.25, p[1]), (q[0], 0.25, q[1]), (q[0], 0.42, q[1]), (p[0], 0.42, p[1])], (-n[0], 0, -n[1]))
-        K.flat("som_soil", bed, 0.33); g, K.group = K.group, "COL"; K.prism("none", bed, -0.3, 1.0); K.group = "management_d"
-        for x, z in ((1.35, 1.18), (2.65, 1.12), (4.05, 1.02)): flood(K, x, 0.42, z)
+        for x, z in ((-0.20, -0.09), (L + 0.08, -0.09), (gx, gz)): post(K, x, z, 2.45, 0.31, True)
+        fitted(K, "SCHOOL OF MANAGEMENT", "som_letter", 0.93, 5.00, 1.575, 1.815, 0.002, 0.045, "sans"); fitted(K, "NEW ERA UNIVERSITY", "som_letter", 1.32, 4.63, 1.94, 2.155, 0.002, 0.045, "serif")
+        panel(K, L + 0.24, -0.07, gx - 0.17, gz - 0.02, 0.45, 2.11, 1.49, 0.20, 0.021); K.box("som_post", L + 0.22, gx - 0.14, -0.25, 0.40, -0.02, 0.14, "xXy"); col(K, -0.4, gx + 0.15, -0.3, 2.4, -0.25, 0.02)
+        # stone-clad planter in front of it, its near end swinging out to the street
+        e = [(7.6, 0.30), (7.6, 1.72), (5.5, 1.07), (2.6, 1.24), (0.95, 1.20), (0.50, 1.42), (0.20, 1.92), (0.02, 2.45), (-0.17, 2.80), (-0.95, 2.80), (-0.95, 1.30)]; low_edge(K, "som_stone", e, 0.15, 0.30, 0.47)
+        bed = Polygon([(-0.40, 1.25), (-0.40, 0.0), (L, 0.0)] + e); K.flat("som_soil", bed, 0.36); K.flat("som_gravel", Polygon([(0.55, 0.40), (2.0, 0.35), (2.0, 1.08), (0.98, 1.05), (0.62, 1.22), (0.35, 1.6)]), 0.365); g, K.group = K.group, "COL"; K.prism("none", bed, -0.3, 1.0); K.group = "management_d"
+        for a, b in zip(e[1:], e[2:4]):                             # open joints of its slabs
+            l = math.hypot(b[0] - a[0], b[1] - a[1]); n = ((b[1] - a[1]) / l, -(b[0] - a[0]) / l)
+            for i in range(1, int(l / 0.6) + 1): x, z = a[0] + (b[0] - a[0]) * i * 0.6 / l + n[0] * 0.002, a[1] + (b[1] - a[1]) * i * 0.6 / l + n[1] * 0.002; K.poly("som_groove", [(x - 0.003, -0.02, z), (x + 0.003, -0.02, z), (x + 0.003, 0.47, z), (x - 0.003, 0.47, z)], (n[0], 0, n[1]))
+        for x, z, t in ((2.21, 1.15, -38), (3.02, 1.14, -14), (3.82, 1.11, 4)): flood(K, x, 0.47, z, t)
         r = random.Random(5)
-        for i in range(60): x, z, s = r.uniform(0.6, 6.9), r.uniform(0.55, 0.95), r.uniform(0.02, 0.05); K.cyl("som_gravel", (x, z), s, 0.33, 0.33 + s * 0.8, 6, r1=s * 0.55)
+        for i in range(120): x, z, s = r.uniform(0.6, 1.95), r.uniform(0.42, 1.03), r.uniform(0.018, 0.045); K.cyl("som_gravel", (x, z), s, 0.36, 0.36 + s * 0.9, 5, r1=s * 0.55)
         K.group = g
-    # planting as photographed: tall yellow-green bushes at both ends, a dark hedge, a low bright carpet in the middle
-    y = P.ground(*WALL_AT) + 0.33
-    for k, x, z, s in (("bush_gold", -0.55, 1.6, 1.25), ("bush_gold", -0.95, 2.5, 1.35), ("bush_gold", -1.4, 3.4, 1.3), ("bush_gold", -0.4, 0.75, 1.0), ("bush_green", 0.75, 0.55, 0.62), ("bush_green", 1.45, 0.45, 0.60), ("bush_green", 2.0, 0.42, 0.55), ("cover_green", 2.75, 0.62, 0.75), ("cover_green", 3.35, 0.66, 0.75), ("cover_green", 3.95, 0.60, 0.72), ("hedge_green", 4.75, 0.42, 0.62), ("bush_gold", 5.5, 0.55, 0.85), ("bush_gold", 6.2, 0.5, 0.9), ("bush_gold", 6.85, 0.45, 0.8)):
-        a, _, b = T(x, 0, z); D.put(k, a, b, math.radians(-WALL_TURN) if k == "hedge_green" else R.uniform(0, 6.28), s, y)
+    # planting as photographed: yellow-green bushes at both ends, a dark hedge on bare stems, a low bright carpet in the middle, a second hedge
+    y = P.ground(*WALL_AT) + 0.36
+    for k, x, z, s in (("bush_gold", -0.45, 1.65, 1.15), ("bush_gold", -0.50, 2.35, 1.25), ("bush_gold", 0.05, 0.85, 1.05), ("bush_gold", -0.10, 2.15, 1.05), ("bush_green", 0.75, 0.62, 0.72), ("bush_green", 1.35, 0.58, 0.70), ("bush_green", 1.95, 0.55, 0.62), ("cover_green", 2.70, 0.62, 0.85), ("cover_green", 3.30, 0.64, 0.85), ("cover_green", 3.95, 0.60, 0.85),
+                       ("bush_green", 4.75, 0.45, 0.62), ("bush_green", 5.35, 0.45, 0.60), ("bush_gold", 5.75, 0.62, 0.95), ("bush_gold", 6.35, 0.72, 1.0), ("bush_gold", 6.95, 0.85, 0.95), ("bush_gold", 7.25, 1.2, 0.7)):
+        a, _, b = T(x, 0, z); D.put(k, a, b, R.uniform(0, 6.28), s, y)
 
 
-def flood(K, x, y, z):
+def flood(K, x, y, z, turn=0.0):
     """Small black LED floodlight aimed up at the letters."""
-    a = math.radians(38); q = lambda u, v, w: (u, 0.12 + v * math.cos(a) + w * math.sin(a), v * math.sin(a) - w * math.cos(a))
-    with K.transform(lambda a, b, c: (x + a, y + b, z + c)):
+    a = math.radians(38); q = lambda u, v, w: (u, 0.12 + v * math.cos(a) + w * math.sin(a), v * math.sin(a) - w * math.cos(a)); c, s_ = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    with K.transform(lambda a, b, d: (x + a * c - d * s_, y + b, z + a * s_ + d * c)):
         for s in (-0.10, 0.10): K.box("som_dark", s - 0.006, s + 0.006, 0.0, 0.10, -0.012, 0.012, "y")
-        K.box("som_dark", -0.10, 0.10, 0.0, 0.008, -0.02, 0.02, "y"); P8 = [q(u, v, w) for u in (-0.09, 0.09) for v in (-0.065, 0.065) for w in (-0.022, 0.022)]; m = np.mean(P8, 0)
+        K.box("som_dark", -0.10, 0.10, 0.0, 0.008, -0.02, 0.02, "y"); P8 = [q(u, v, w) for u in (-0.115, 0.115) for v in (-0.085, 0.085) for w in (-0.025, 0.025)]; m = np.mean(P8, 0)
         for f in ((0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)): K.poly("som_blind" if f == (1, 3, 7, 5) else "som_dark", [P8[i] for i in f], tuple(np.mean([P8[i] for i in f], 0) - m))
         for i in range(9):      # cooling fins
-            for s in (1, -1): u = -0.08 + i * 0.02; K.poly("som_dark", [q(u, -0.06, -0.022), q(u, 0.06, -0.022), q(u, 0.06, -0.036), q(u, -0.06, -0.036)], (s, 0, 0))
+            for s in (1, -1): u = -0.10 + i * 0.025; K.poly("som_dark", [q(u, -0.08, -0.025), q(u, 0.08, -0.025), q(u, 0.08, -0.040), q(u, -0.08, -0.040)], (s, 0, 0))
 
 
 def gate(K):
-    """Guard house with a flat roof beside the lane and open leaves."""
-    K.group = "management"; x0, x1, z0, z1 = -161.3, -155.2, 174.4, 179.9; K.box("som_cream", x0, x1, 2.45, 2.72, z0, z1); K.box("som_cream", x0 + 0.35, x1 - 0.35, 2.2, 2.45, z0 + 0.35, z1 - 0.35, "Y")
-    for x, z in ((-160.8, 179.4), (-160.8, 177.0), (-160.8, 174.95), (-158.9, 179.4)): K.box("som_post", x - 0.15, x + 0.15, -0.25, 2.2, z - 0.15, z + 0.15, "yY"); col(K, x - .15, x + .15, 0, 2.2, z - .15, z + .15)
-    a, b, c, d = -158.35, -155.7, 174.95, 179.35                       # the guards' room
-    for org, f, L, hh in (((a, 0, d), "Z", b - a, [(0.75, 2.2, 0.95, 1.95)]), ((a, 0, c), "x", d - c, [(1.1, 2.6, 0.95, 1.95), (3.2, 4.05, 0.02, 2.08)]), ((b, 0, d), "X", d - c, []), ((b, 0, c), "z", b - a, [(0.6, 2.0, 0.95, 1.95)])):
-        F = Face(K, org, f); wall_with_openings(K, F, "som_cream", 0, L, -0.25, 2.2, hh, 0.08, "som_cream")
-        for p, q, e, h in hh: panes(K, F, [p, (p + q) / 2, q] if h - e < 1.5 else [p, q], [e, h], -0.07, ["som_glass", "som_glass2"], "som_dark", 0.05, 0.04)
-    col(K, a, b, 0, 2.2, c, d); K.box("som_post", -160.6, a, -0.2, 0.15, z0 + 0.2, z1 - 0.2, "yX"); K.box("som_dark", -160.83, -160.77, 1.75, 1.98, 179.55, 179.62)
-    # leaves: one hinged on the end post of the name wall, one on the middle pillar, a small one beside the room
-    x, _, z = turned(*WALL_AT, WALL_TURN)(7.36, 0, -0.10); x, z = x + 0.16, z - 0.14; panel(K, x, z, x + 0.25, z - 2.25, 0.10, 1.72, 0.92, 0.11); panel(K, -160.98, 176.83, -161.25, 175.1, 0.10, 1.86, 1.0, 0.11); panel(K, -160.62, 176.95, -159.7, 175.9, 0.18, 1.86, 1.0, 0.11); col(K, x - 0.05, x + 0.3, 0, 1.7, z - 2.25, z)
+    """Guard house under a flat roof on the right of the opening, with the open leaves. Seen in one photo from the street; its rear is an
+    estimate. The drone photo is older and still shows bare ground here."""
+    K.group = "management"; x0, x1, z0, z1 = -163.95, -157.35, 177.9, 183.5; K.box("som_cream", x0, x1, 2.40, 2.70, z0, z1)
+    for a, b, c, d, skip in ((x0 + 0.24, x0 + 0.48, z0 + 0.24, z1 - 0.24, "Y"), (x0 + 0.48, -161.9, z1 - 0.48, z1 - 0.24, "Yx"), (x0 + 0.48, -161.9, z0 + 0.24, z0 + 0.48, "Yx")): K.box("som_cream", a, b, 2.07, 2.40, c, d, skip)
+    for z in (z1 - 0.40, z0 + 0.62): x = x0 + 0.27; K.box("som_post", x - 0.165, x + 0.165, -0.25, 2.07, z - 0.165, z + 0.165, "yY"); col(K, x - .165, x + .165, 0, 2.2, z - .165, z + .165)
+    a, b, c, d = -161.9, -157.75, 178.7, 183.0                         # the guards' room
+    for org, f, L, hh in (((a, 0, d), "Z", b - a, [(1.4, 3.5, 1.5, 2.33)]), ((a, 0, c), "x", d - c, [(1.05, 1.60, 0.20, 1.40), (1.70, 2.45, 0.16, 2.03)]), ((b, 0, d), "X", d - c, []), ((b, 0, c), "z", b - a, [(1.2, 2.9, 1.0, 2.0)])):
+        F = Face(K, org, f); wall_with_openings(K, F, "som_shade" if f == "x" else "som_cream", 0, L, -0.25, 2.40, hh, 0.08, "som_cream")
+        for p, q, e, h in hh:
+            if (p, q) == (1.05, 1.60): panes(K, F, [p, q], [e, 0.8, h], -0.05, "som_blind", "som_frame", 0.05, 0.04)
+            elif (p, q) == (1.70, 2.45): F.quad("som_dark", p, q, e, h, -0.08)
+            else: panes(K, F, [p, (p + q) / 2, q], [e, h], -0.07, ["som_glass", "som_glass2"], "som_dark", 0.05, 0.04)
+    col(K, a, b, 0, 2.2, c, d); K.box("som_step", -163.40, a, -0.2, 0.15, z0 + 0.25, z1 - 0.75, "yX"); K.box("som_dark", x0 + 0.30, x0 + 0.38, 1.70, 1.98, z1 - 0.235, z1 - 0.15, "z")
+    low_edge(K, "som_wall", [(-165.35, 186.3), (-164.25, 184.4), (-163.50, 183.35)], 0.12, 0.0, 0.13)            # white kerb from the corner pillar to the street
+    # leaves: one hinged on the second lantern post, a folding pair on the corner pillar
+    T = turned(*WALL_AT, WALL_TURN); p, _, q = T(POST2[0] + 0.18, 0, POST2[1]); r, _, t = T(9.67, 0, 1.45)
+    for u, v, w, h, top in ((p, q, r, t, 1.87), (x0 + 0.10, 183.12, -165.93, 183.05, 1.90), (-165.95, 183.0, -165.07, 181.43, 1.90)): panel(K, u, v, w, h, 0.10, top, 1.36, 0.12); col(K, min(u, w) - 0.04, max(u, w) + 0.04, 0, 1.8, min(v, h) - 0.04, max(v, h) + 0.04)
 
 
 def lane_wall(K):
-    """Plain wall with posts towards the trade centre next door. Estimated from above."""
-    K.group = "management"; pts = [(-154.45, 174.4), (-154.45, 159.75), (-111.4, 159.75), (-111.4, 115.4)]
+    """Boundary towards the trade centre: low taupe panels between cream posts along the lane (front photo), a taller splayed piece at the
+    avenue (drone photo). The parts behind the trade centre are an estimate."""
+    K.group = "management"; pts = [(-154.6, 180.25), (-154.6, 159.6), (-111.4, 159.6), (-111.4, 115.4)]; k = 1
     for (ax, az), (bx, bz) in zip(pts, pts[1:]):
-        L = math.hypot(bx - ax, bz - az); n = max(1, round(L / 3.6)); ux, uz = (bx - ax) / L, (bz - az) / L; w = L / n
+        L = math.hypot(bx - ax, bz - az); n = max(1, round(L / 2.95)); ux, uz = (bx - ax) / L, (bz - az) / L; w = L / n; a = math.atan2(uz, ux)
         for i in range(n):
-            with K.transform(lambda e, y, f, x=ax + ux * w * i, z=az + uz * w * i: (x + e * ux - f * uz, y, z + e * uz + f * ux)): K.box("som_post", 0.14, w - 0.14, -0.25, 1.95, -0.075, 0.075, "xXyY"); K.box("som_post", 0.14, w - 0.14, 1.95, 2.03, -0.11, 0.11, "xX")
-            post(K, ax + ux * w * i, az + uz * w * i, 2.2, 0.28, False, math.atan2(uz, ux))
-        col(K, min(ax, bx) - 0.12, max(ax, bx) + 0.12, 0, 2, min(az, bz) - 0.12, max(az, bz) + 0.12)
+            with K.transform(lambda e, y, f, x=ax + ux * w * i, z=az + uz * w * i: (x + e * ux - f * uz, y, z + e * uz + f * ux)): K.box("som_taupe", 0.16, w - 0.16, -0.25, 1.37, -0.08, 0.08, "xXy")
+            post(K, ax + ux * w * i, az + uz * w * i, 1.46, 0.34, k % 2 == 0 and ax == bx == -154.6, a); k += 1
+        col(K, min(ax, bx) - 0.15, max(ax, bx) + 0.15, 0, 1.6, min(az, bz) - 0.15, max(az, bz) + 0.15)
+    p, q = (-154.95, 180.45), (-154.08, 184.75); l = math.dist(p, q)
+    with K.transform(turned(*p, math.degrees(math.atan2(q[1] - p[1], q[0] - p[0])))): K.box("som_shade", 0, l, -0.25, 2.12, -0.10, 0.10, "yX"); K.box("som_post", 0, l, 2.12, 2.17, -0.13, 0.13, "")
+    post(K, *q, 2.25, 0.36, False, math.radians(79)); col(K, -155.0, -153.9, 0, 2, 180.3, 184.9)
 
 
 def build(K, D):
-    surfaces(); base = P.ground((X0 + X1) / 2, (Z0 + Z1) / 2); T = turned(*WALL_AT, WALL_TURN)(-0.42, 0, -0.05)
+    surfaces(); base = P.ground((X0 + X1) / 2, (Z0 + Z1) / 2); T = turned(*WALL_AT, WALL_TURN)(-0.32, 0, 0.12)
     with K.transform(lambda x, y, z: (x, y + base, z)):
         main_building(K); annexes(K); tents(K); name_wall(K, D); gate(K); lane_wall(K)
-        fence(K, [(-214.0, 184.4), (-214.0, 94.9)], 0); fence(K, [(-210.6, 94.7), (-181.9, 94.7)], 0, step=3.6); fence(K, [(-210.6, 184.4), (-176.2, 184.4), (T[0], T[2])], 1)
-        for (ax, az), (bx, bz) in (((-213.8, 94.7), (-210.8, 94.7)), ((-213.8, 184.4), (-210.8, 184.4))): panel(K, ax, az, bx, bz, 0.1, 2.15, 1.69)
+        fence(K, [(-214.0, 185.0), (-214.0, 94.9)], 0); fence(K, [(-210.6, 94.7), (-181.9, 94.7)], 0, step=3.6); fence(K, [(-210.6, 185.0), (-177.95, 185.0)], 1); panel(K, -177.86, 184.80, T[0], T[2], 0.48, 2.12, 1.49, 0.20, 0.021)
+        for (ax, az), (bx, bz) in (((-213.8, 94.7), (-210.8, 94.7)), ((-213.8, 185.0), (-210.8, 185.0))): panel(K, ax, az, bx, bz, 0.1, 2.15, 1.69)
         fence(K, [(-182.4, 115.4), (-137.0, 115.4)], 1, step=3.65); fence(K, [(-131.4, 115.4), (-111.6, 115.4)], 0, step=3.6)

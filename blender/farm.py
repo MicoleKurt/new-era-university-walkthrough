@@ -23,7 +23,7 @@ sys.path.insert(0, HERE)
 
 
 def plan():
-    want = json.load(open(os.path.join(HERE, "render.json"))); jobs = [dict(name=f"view-{i}", run=["shot.py", *v.split("|"), "--out", OUT]) for i, v in enumerate(want.get("views", []))]
+    want = json.load(open(os.path.join(HERE, "render.json"))); jobs = [dict(name=f"view-{i}", run=["shot.py", *(v if isinstance(v, list) else v.split("|")), "--out", os.path.join(OUT, want.get("folders", {}).get(str(i), ""))]) for i, v in enumerate(want.get("views", []))]
     pick = lambda key, names: names if want.get(key) == "all" else [n for n in names if n in (want.get(key) or [])]
     index = json.load(open(os.path.join(HERE, "farm_index.json")))      # names are kept here, so that planning needs no Blender
     if want.get("web"): jobs += [dict(name=f"light-{g}", run=["campus.py", "--trace", g, "--raw", os.path.join(OUT, "light"), *fineness(want)]) for g in index["light"]]
@@ -43,6 +43,7 @@ def web(parts):
     for f in glob.glob(os.path.join(parts, "**", "light", "*.*"), recursive=True): shutil.copy(f, raw)
     subprocess.run([sys.executable, os.path.join(HERE, "campus.py"), "--raw", raw, *fineness(json.load(open(os.path.join(HERE, "render.json"))))], check=True); shutil.rmtree(raw)
     for d in ("models", "light", "data"): shutil.copytree(os.path.join(ROOT, "public", d), os.path.join(OUT, "web", d), dirs_exist_ok=True)
+    open(os.path.join(OUT, "job.txt"), "w").write("web")
 
 
 def index():
@@ -61,8 +62,10 @@ def assets():
 
 def collect(parts):
     os.makedirs(OUT, exist_ok=True)
-    for f in glob.glob(os.path.join(parts, "**", "*.*"), recursive=True):
-        if os.path.isfile(f) and "/web/" not in f and "/light/" not in f: shutil.copy(f, OUT)
+    for mark in glob.glob(os.path.join(parts, "**", "job.txt"), recursive=True):          # every job's results lie beside its job.txt
+        for f in glob.glob(os.path.join(os.path.dirname(mark), "**", "*.*"), recursive=True):
+            sub = os.path.relpath(f, os.path.dirname(mark))
+            if os.path.isfile(f) and f != mark and sub.split(os.sep)[0] not in ("web", "light"): os.makedirs(os.path.dirname(os.path.join(OUT, sub)), exist_ok=True); shutil.copy(f, os.path.join(OUT, sub))
     for d in glob.glob(os.path.join(parts, "**", "web"), recursive=True): shutil.copytree(d, os.path.join(OUT, "web"), dirs_exist_ok=True)
     frames = sorted(glob.glob(os.path.join(OUT, "*_[0-9][0-9][0-9][0-9].jpg"))); order = list(json.load(open(os.path.join(HERE, "farm_index.json")))["film"])
     if frames:
@@ -78,9 +81,9 @@ def collect(parts):
 
 if __name__ == "__main__":
     what = sys.argv[1]
-    if what == "plan": print("jobs=" + json.dumps(plan(), separators=(",", ":"))); print("web=" + str(bool(json.load(open(os.path.join(HERE, "render.json"))).get("web"))).lower())
+    if what == "plan": print("jobs=" + json.dumps(plan(), separators=(",", ":"))); w = json.load(open(os.path.join(HERE, "render.json"))); print("web=" + str(bool(w.get("web"))).lower()); print("assets=" + str(bool(w.get("assets", True))).lower())
     elif what == "index": index()
     elif what == "assets": assets()
-    elif what == "run": job = json.loads(sys.argv[2]); os.makedirs(OUT, exist_ok=True); subprocess.run([sys.executable, os.path.join(HERE, job["run"][0]), *job["run"][1:]], check=True)
+    elif what == "run": job = json.loads(sys.argv[2]); os.makedirs(OUT, exist_ok=True); open(os.path.join(OUT, "job.txt"), "w").write(job["name"]); subprocess.run([sys.executable, os.path.join(HERE, job["run"][0]), *job["run"][1:]], check=True)
     elif what == "web": web(sys.argv[2])
     elif what == "collect": collect(sys.argv[2])

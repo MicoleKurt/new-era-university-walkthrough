@@ -5,7 +5,7 @@ Large faces are first cut along one common grid, so that neighbouring surfaces b
 """
 import numpy as np
 import shapely
-from shapely.geometry import Polygon, box
+from shapely.geometry import Polygon
 
 import relief as R
 
@@ -14,22 +14,35 @@ EASE = 6.0                                      # metres over which the ground e
 FOLLOW = ("ground", "street", "plants")         # modules that stand on the ground everywhere
 # these stand on a slope, with walls that go down to the lowest side
 ON_SLOPE = ("library", "barn", "dzem", "dorm", "condominium", "grey_house", "warehouse", "brown", "water_tower", "walk")
-_LEVEL = [(Polygon(q), h) for n, q, h in R.HOLD if not n.startswith(ON_SLOPE + ("unlad", "main", "covered_court"))] + [(box(-111.5, 110.5, -88.0, 161.0), next(h for n, _, h in R.HOLD if n == "unlad"))]
+# the shops and their yard lie on one level
+_UNLAD = Polygon([(-153.6, 161.2), (-140, 160), (-110.7, 160), (-110.7, 111.5), (-88.7, 111.5), (-88.7, 150), (-104.1, 160), (-108.5, 167), (-112, 176), (-140.7, 176), (-140.7, 181.4), (-153.6, 181.4)])
+_ALL = [(Polygon(q), h) for n, q, h in R.HOLD if n != "walk_school"]
+_WALK, _AXIS = next(Polygon(q).buffer(0.4) for n, q, _ in R.HOLD if n == "walk_school"), -100.25      # this roof follows the slope along its length only
+_LEVEL = [(Polygon(q), h) for n, q, h in R.HOLD if not n.startswith(ON_SLOPE + ("unlad", "main", "covered_court"))] + [(_UNLAD, next(h for n, _, h in R.HOLD if n == "unlad"))]
 
 
-def ground(x, z):
-    """Lift of the ground surface and of everything that stands on it."""
+def _eased(x, z, outlines):
+    """The land, easing to the level of every outline within EASE metres around it."""
     x, z = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float)); top = np.array(R.relief(x, z), float); total = np.ones_like(top)
-    for p, h in _LEVEL:
+    for p, h in outlines:
         a, b, c, d = p.bounds; k = np.nonzero((x > a - EASE) & (x < c + EASE) & (z > b - EASE) & (z < d + EASE))[0]
         if not len(k): continue
         t = np.clip(1 - shapely.distance(p, shapely.points(x[k], z[k])) / EASE, 0, 1); s = t * t * (3 - 2 * t); w = s / (1 - s + 1e-3); top[k] += w * h; total[k] += w
     return top / total
 
 
+def ground(x, z):
+    """Lift of the ground surface and of everything that stands on it."""
+    return _eased(x, z, _LEVEL)
+
+
 def building(x, z):
-    """Lift of building parts: one height per building."""
-    return np.atleast_1d(np.asarray(R.lift(np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float))), float))
+    """Lift of building parts: one height per building, easing out for what reaches beyond its outline."""
+    x, z = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float)); h = np.atleast_1d(np.asarray(R.hold(x, z), float)); k = np.isnan(h)
+    if k.any(): h[k] = _eased(x[k], z[k], _ALL)
+    k = np.nonzero(shapely.contains_xy(_WALK, x, z))[0]
+    if len(k): h[k] = ground(np.full(len(k), _AXIS), z[k])
+    return h
 
 
 def lift(x, z):
@@ -73,7 +86,8 @@ def shape(K, D):
         field = ground if (key[1] if key[0] == "COL" else key[0]).startswith(FOLLOW) else building
         P = np.array(V, np.float64); UV = np.array(U, np.float64).reshape(-1, 2); sizes = np.array([len(f) for f in F]); start = np.concatenate([[0], np.cumsum(sizes)[:-1]]); q = P[np.fromiter((i for f in F for i in f), np.int64)]
         lo, hi = np.minimum.reduceat(q, start), np.maximum.reduceat(q, start); cut = {}
-        for i in _bends(q, start, sizes, np.nonzero((hi - lo)[:, [0, 2]].max(1) > CELL * 0.75)[0], field):
+        rigid = key[0].startswith("around")              # these houses already stand level on the slope
+        for i in [] if rigid else _bends(q, start, sizes, np.nonzero((hi - lo)[:, [0, 2]].max(1) > CELL * 0.75)[0], field):
             todo = [(q[start[i] : start[i] + sizes[i]], UV[start[i] : start[i] + sizes[i]])]
             for axis in (0, 2):
                 for at in np.arange(np.floor(lo[i][axis] / CELL) + 1, np.ceil(hi[i][axis] / CELL)) * CELL: todo = [r for p, u in todo for r in (_split(p, u, axis, at) if p[:, axis].min() < at < p[:, axis].max() else [(p, u)])]

@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: render
+  group: render-${{ github.ref_name }}
   cancel-in-progress: true
 
 env:
@@ -25,12 +25,15 @@ jobs:
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
       web: ${{ steps.plan.outputs.web }}
+      assets: ${{ steps.plan.outputs.assets }}
     steps:
       - uses: actions/checkout@v5
       - id: plan
         run: python3 blender/farm.py plan >> "$GITHUB_OUTPUT"
 
   assets:
+    needs: plan
+    if: needs.plan.outputs.assets == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -45,7 +48,7 @@ jobs:
 
   render:
     needs: [plan, assets]
-    if: needs.plan.outputs.jobs != '[]'
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.assets.result != 'failure' && needs.plan.outputs.jobs != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 340
     strategy:
@@ -98,8 +101,8 @@ jobs:
           retention-days: 3
 
   collect:
-    needs: [render, web]
-    if: ${{ !cancelled() }}
+    needs: [plan, render, web]
+    if: ${{ !cancelled() && (needs.plan.outputs.jobs != '[]' || needs.plan.outputs.web == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -115,4 +118,4 @@ jobs:
           git init -q -b renders && git add -A
           if git diff --cached --quiet; then echo "nothing was rendered"; exit 1; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Renders of ${GITHUB_SHA::7}"
-          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" renders
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "renders:renders${{ github.ref_name != 'main' && format('-{0}', github.ref_name) || '' }}"
