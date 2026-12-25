@@ -26,11 +26,11 @@ import shot
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 K = 0.9                # code = (1 - exp(-K * light)) ^ (1 / 2.2)
 FOV = 94.0             # width of the main view in degrees
-KEY = -1.9             # log2 of the average brightness that the page shows without correction, as in src/render/grade.ts
+ROOM = -3.1            # log2 of the average brightness of a room lit by lamps, two thirds of a stop under what the page would correct
 
 
 def picture(path, w, h, spp, gain=1.0):
-    """Renders the scene's camera to path.webp. Without a gain it chooses one that gives a room the brightness of the open campus, and returns it."""
+    """Renders the scene's camera to path.webp. Without a gain it chooses one that suits a room lit by lamps, and returns it."""
     S = bpy.context.scene; S.render.resolution_x, S.render.resolution_y, S.cycles.samples = w, h, spp
     raw = path + ".exr"; S.render.image_settings.file_format = "OPEN_EXR"; S.render.image_settings.color_depth = "32"; S.render.filepath = raw
     t = time.time(); bpy.ops.render.render(write_still=True)
@@ -38,7 +38,7 @@ def picture(path, w, h, spp, gain=1.0):
     a = np.maximum(a.reshape(h, w, 4)[::-1, :, :3], 0); lum = a @ np.array([0.2126, 0.7152, 0.0722], np.float32)
     if gain is None:
         gain = 1.0
-        for _ in range(8): gain *= 2 ** (KEY - float(np.log2(np.clip(lum * gain, 0.004, 1.6)).mean()))
+        for _ in range(8): gain *= 2 ** (ROOM - float(np.log2(np.clip(lum * gain, 0.004, 1.6)).mean()))
     a *= gain; code = (1 - np.exp(-K * a)) ** (1 / 2.2)
     noise = np.random.default_rng(1).uniform(-0.5, 0.5, code.shape).astype(np.float32)          # hides banding in the sky
     Image.fromarray(np.clip(code * 255 + 0.5 + noise * 0.8, 0, 255).astype(np.uint8)).save(path + ".webp", quality=84, method=6)

@@ -106,7 +106,7 @@ BUILDINGS = dict(
     brown=dict(name="Brown-roofed building north of the recreation centre", eave=15.0, floors=4, roofs=((-324.8, -33.0, -286.0, -12.0), (-325.6, -7.5, -286.8, 14.0))),
     warehouse=dict(name="Grey sheds west of the Integrated School", top=8.0, roof=(-322.0, -89.0, -262.0, -53.0)),
     water_tower=dict(name="Water tower", at=(-262.0, -2.0), top=25.0, tank=3.6),
-    barn=dict(name="The Barn Studio", eave=6.0, top=8.6, roof=(135.7, 27.8, 155.2, 51.5)),
+    barn=dict(name="The Barn Studio", eave=5.3, top=7.15, roof=(135.7, 27.8, 155.2, 51.5)),
     dzem=dict(name="CEBSI and DZEM radio", top=9.0, roof=(151.0, 53.5, 170.0, 67.0)),
     dorm_4=dict(name="NEU Dorm 4", eave=14.5, floors=4, centre=(-115.0, -200.0), length=56.0, width=25.0, heading=-49.0),
 )
