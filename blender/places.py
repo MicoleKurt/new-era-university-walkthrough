@@ -71,7 +71,7 @@ def stops():
         stop("library", "NEU Library", "University library since 2024", "The building housed the Iglesia ni Cristo Library until it was turned over to New Era University in 2024.",
              at(79, 0, 47), 10, at(71.8, 1.75, 50), at(84, 7.5, 51), FB + "fact-45-in-2024-the-building-that-once-housed-the-iglesia-ni-cristo-library-was/747001731005685/"),
         stop("barn", "The Barn Studio", "East of the library", "The curved roof belongs to a studio on the edge of the campus, next to the radio station DZEM.",
-             at(129.5, 0, 44), 9, at(127.5, 1.65, 61), at(141, 4.2, 35), "https://www.openstreetmap.org/way/170831320"),
+             at(129.5, 0, 44), 9, at(124.5, 1.9, 53.5), at(141, 4.4, 33), "https://www.openstreetmap.org/way/170831320"),
     ]
 
 
@@ -208,6 +208,8 @@ def data(D):
     import events
     return dict(
         crowd=here, events=events.everything(), traffic=__import__("traffic").data(), spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[dict(url="models/hall.glb", position=list(HALL), yaw=0)],
+        lamps=[dict(position=[x, 5.6, z], color="#fff1dc", intensity=30.0, distance=24.0) for x in (-104.0, -90.0, -76.0, -62.0) for z in (-67.0, -55.0)] +
+              [dict(position=[-97.0, 7.3, z], color="#fff1dc", intensity=4.5, distance=14.0) for z in (141.0, 133.0, 125.0, 117.0)],
         interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[]), room,
                    dict(name="UNLAD shops", min=[-128.76, 4.87, 160.42], max=[-109.18, 7.63, 164.44], exposure=1.05, envIntensity=0.55, lights=[]),
                    *library_room(), dict(name="Embrace Cafe", min=[-147.05, 4.82, 171.2], max=[-140.85, 7.76, 181.25], exposure=1.05, envIntensity=0.55, lights=[])],

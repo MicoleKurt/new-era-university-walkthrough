@@ -236,7 +236,7 @@ def hall_walls(B):
         K.group = "rec_in"
     S = B.south; K.group = "rec_in_d"; y = f + 4.9
     for a in (BAY[3], BAY[4], BAY[5], BAY[6], BAY[3] - 3.2, BAY[6] + 3.4): B.pic(S, "net", a - 0.55, a + 0.55, y - 2.3, y + 0.35, 1.26)
-    for a in (BAY[2] + 1.9, COURT + 2.6, BAY[7] - 2.4): S.box("ri_banner", a - 1.15, a + 1.15, y - 0.75, y + 0.30, 1.255, 1.265)              # red cloths, their print cannot be read
+    for a, w in ((BAY[2] + 1.9, 1.15), (COURT + 2.1, 0.85), (BAY[7] - 2.4, 1.15)): S.box("ri_banner", a - w, a + w, y - 0.75, y + 0.30, 1.255, 1.265)              # red cloths, their print cannot be read
     S.box("ri_black", COURT - 1.15, COURT + 1.15, f + 3.2, f + 4.45, 1.25, 1.38); B.pic(S, "score", COURT - 1.15, COURT + 1.15, f + 3.2, f + 4.45, 1.385)
 
 
@@ -360,7 +360,7 @@ def coffers(B, a0, a1, c0, c1, hole=None):
 def ceiling_things(B):
     """Ducts, spot tracks and round lamps under the coffers."""
     K = B.K; K.group = "rec_in_d"
-    for c in (3.1, 10.9): B.box("ri_duct", 1.0, 32.5, RIB - 0.42, RIB - 0.06, c - 0.28, c + 0.28); [B.box("ri_white", a - 0.22, a + 0.22, RIB - 0.36, RIB - 0.14, c + s * 0.28, c + s * 0.31) for a in np.arange(2.4, 32.5, 2.8) for s in (-1, 1)]; [B.box("ri_duct", a - 0.02, a + 0.02, RIB - 0.45, RIB - 0.03, c - 0.31, c + 0.31) for a in np.arange(2.2, 32.5, 1.2)]
+    for c in (3.1, 10.9): B.flat("utc_rec_soft", 1.2, 32.3, c - 0.2, c + 0.2, RIB - 0.05); B.box("ri_duct", 1.0, 32.5, RIB - 0.42, RIB - 0.06, c - 0.28, c + 0.28);          # the coffers are lit from the top of the ducts [B.box("ri_white", a - 0.22, a + 0.22, RIB - 0.36, RIB - 0.14, c + s * 0.28, c + s * 0.31) for a in np.arange(2.4, 32.5, 2.8) for s in (-1, 1)]; [B.box("ri_duct", a - 0.02, a + 0.02, RIB - 0.45, RIB - 0.03, c - 0.31, c + 0.31) for a in np.arange(2.2, 32.5, 1.2)]
     for a in np.arange(2.2, 33, 3.7):
         for c in (0.6, 6.6, 13.2): B.cyl("ri_black", a, c, 0.10, RIB - 0.30, RIB, 8); B.disc("utc_rec_lamp", a, c, 0.085, RIB - 0.302)
     for a in (2.6, 7.7): B.tube("ri_black", (a, RIB - 0.22, -2.0), (a, RIB - 0.22, 13.6), 0.018, 4); [B.tube("ri_black", (a, RIB - 0.24, c), (a + 0.10, RIB - 0.42, c + 0.05), 0.035, 6) for c in np.arange(-1.4, 13.6, 1.5)]
@@ -488,7 +488,7 @@ def bowling(B):
         for z, g in ((c - 0.23, -1), (c + 0.23, 1)): B.poly("ri_cap", [(a, v, z) for a, v in q], (0, 0, g))
         B.box("ri_black", 6.7, 8.05, f + 0.44, f + 0.50, c - 0.27, c + 0.27); [B.box("ri_black", a, a + 0.06, f, f + 0.44, c - 0.05, c + 0.05, "yY") for a in (6.85, 7.85)]; B.col(6.7, 9.5, f, f + 0.8, c - 0.27, c + 0.27); [ball(B, rng.choice(("ri_ball_a", "ri_ball_b", "ri_ball_c")), 6.85 + 0.235 * j, f + 0.61, c - 0.12 + 0.24 * k, 0.109) for j in range(5) for k in (0, 1) if rng.random() < 0.6]
         B.box("ri_white", 2.6, 3.2, f, f + 0.42, c - 1.1, c + 1.1, "y", top="ri_red"); B.box("ri_red", 2.6, 2.76, f + 0.42, f + 0.86, c - 1.1, c + 1.1, "y"); B.col(2.6, 3.2, f, f + 0.8, c - 1.1, c + 1.1)
-    N = Face(K, (B.X, 0, B.C + GYMW), "z"); B.pic(N, "name", 5.0, 8.6, 0.95, 2.63, 0.015); [B.box("ri_black", a, a + 0.12, RIB - 0.5, RIB - 0.38, c0, c1) for a in (5.0, 10.2, 15.4, 20.6)]
+    N = Face(K, (B.X, 0, B.C + GYMW), "z"); B.pic(N, "name", 5.0, 8.6, 0.95, 2.63, 0.015); [(B.box("ri_black", a, a + 0.12, RIB - 0.5, RIB - 0.38, c0, c1), B.flat("utc_rec_soft", a + 0.02, a + 0.10, c0 + 0.3, c1 - 0.3, RIB - 0.375)) for a in (5.0, 10.2, 15.4, 20.6)]
     for a in np.arange(2.0, m0 - 1, 3.4):
         for c in (-14.6, -9.9, -5.2): B.cyl("ri_black", a, c, 0.10, RIB - 0.28, RIB, 8); B.disc("utc_rec_lamp", a, c, 0.085, RIB - 0.282)
     B.col(a0 + 0.3, a1 + 0.4, f - 0.1, 2.5, c0, c1)                                             # nobody walks on the lanes
