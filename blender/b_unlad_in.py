@@ -27,7 +27,7 @@ for n, f, c, o in (
     ("utc_ply", "wood", "#d8a868", dict(keep=0.35, dirt=0.2)), ("utc_oak", "wood", "#dcb98a", dict(keep=0.35, dirt=0.2)), ("utc_board", "plastic", "#efeee8", dict(dirt=0.15)), ("utc_black", "metal", "#1c1c1f", dict(dirt=0.2)), ("utc_steel", "steel", "#c6c9cb", {}),
     ("utc_mirror", "mirror", "#e9eeee", {}), ("utc_lamp", "light", "#f7f8f3", dict(power=20.0)), ("utc_tube", "light", "#f3f7ff", dict(power=24.0)), ("utc_screen", "glass", "#0b0d10", {}), ("utc_leather", "plastic", "#1b1b1d", dict(dirt=0.15)), ("utc_skin", "plastic", "#cbb49c", {}),
     ("utc_laminate", "plastic", "#cdb796", dict(dirt=0.25)), ("utc_brown", "metal", "#3d2d2d", dict(dirt=0.4)), ("utc_panel", "metal", "#e8ebe4", dict(dirt=0.35, streak=0.3)), ("utc_brass", "metal", "#a8793f", {}), ("utc_paper", "plastic", "#f1efe8", {}), ("utc_kraft", "plastic", "#d3b182", {}),
-    ("utc_rattan", "wood", "#b98a4e", dict(keep=0.35, dirt=0.3)), ("utc_plate", "plastic", "#edecea", {}), ("utc_cupclear", "plastic", "#cfd9dc", {}), ("utc_red", "plastic", "#b5282c", {}), ("utc_shelfmint", "plastic", "#b4dcd6", {}), ("hall_mint", "fabric", "#4fc3a1", dict(dirt=0.3)), ("hall_white", "fabric", "#eceeea", dict(dirt=0.35)), ("hall_red", "fabric", "#c8453c", dict(dirt=0.35)), ("hall_blue", "fabric", "#2f8fd6", dict(dirt=0.2)), ("hall_chair", "plastic", "#1d1e21", {}), ("hall_top", "plastic", "#e3dfd3", dict(dirt=0.35)), ("drink_pink", "plastic", "#ea6a5e", {}), ("drink_lime", "plastic", "#d9d84a", {}), ("hall_bulb", "light", "#ffe0a8", dict(power=6.0)), ("utc_label", "plastic", "#3f9fc4", {}), ("utc_leafy", "plastic", "#4c7f35", {}), ("utc_soil", "soil", "#5a4636", {}),
+    ("utc_rattan", "wood", "#b98a4e", dict(keep=0.35, dirt=0.3)), ("utc_plate", "plastic", "#edecea", {}), ("utc_cupclear", "plastic", "#cfd9dc", {}), ("utc_red", "plastic", "#b5282c", {}), ("cafe_white", "smooth", "#f1f0ea", dict(dirt=0.05)), ("cafe_floor", "tile", "#dcdad2", {}), ("cafe_oak", "wood", "#a88c72", dict(keep=0.35)), ("cafe_chair", "metal", "#c39a4e", {}), ("cafe_copper", "metal", "#c87646", {}), ("cafe_cove", "light", "#ffd58a", dict(power=14.0)), ("cafe_down", "light", "#fff6e6", dict(power=70.0)), ("cafe_violet", "plastic", "#5a4a86", {}), ("cafe_joint", "plastic", "#c9c8c2", {}), ("utc_shelfmint", "plastic", "#b4dcd6", {}), ("hall_mint", "fabric", "#4fc3a1", dict(dirt=0.3)), ("hall_white", "fabric", "#eceeea", dict(dirt=0.35)), ("hall_red", "fabric", "#c8453c", dict(dirt=0.35)), ("hall_blue", "fabric", "#2f8fd6", dict(dirt=0.2)), ("hall_chair", "plastic", "#1d1e21", {}), ("hall_top", "plastic", "#e3dfd3", dict(dirt=0.35)), ("drink_pink", "plastic", "#ea6a5e", {}), ("drink_lime", "plastic", "#d9d84a", {}), ("hall_bulb", "light", "#ffe0a8", dict(power=6.0)), ("utc_label", "plastic", "#3f9fc4", {}), ("utc_leafy", "plastic", "#4c7f35", {}), ("utc_soil", "soil", "#5a4636", {}),
     ("food_rice", "plastic", "#f1eee3", {}), ("food_meat", "plastic", "#74300f", {}), ("food_glaze", "plastic", "#9a4a18", {}), ("food_char", "plastic", "#3d1c10", {}), ("food_green", "plastic", "#5f8a35", {}), ("food_noodle", "plastic", "#d8a64a", {}), ("food_bread", "plastic", "#c98a45", {}), ("food_crust", "plastic", "#9a5f2a", {}),
     ("food_cream", "plastic", "#f0e3c4", {}), ("food_berry", "plastic", "#8f1f3a", {}), ("food_tea", "plastic", "#a9581f", {}), ("food_coffee", "plastic", "#2c1b13", {}), ("toy_pink", "plastic", "#e069a8", {}), ("toy_yellow", "plastic", "#f0b83a", {}), ("toy_blue", "plastic", "#3f8fd0", {}), ("toy_green", "plastic", "#6bbf59", {}),
     *((f"cl_{k}", "fabric", c, dict(dirt=0.05, streak=0.0)) for k, c in CLOTH.items()),
@@ -560,51 +560,100 @@ def folding(K, x, z, f, w=1.52, d=0.74, along="z"):
         q = ((x - a * 0.76, z + s_ * b * 0.80), (x + a * 0.76, z + s_ * b * 0.80)) if along == "z" else ((x + s_ * a * 0.80, z - b * 0.76), (x + s_ * a * 0.80, z + b * 0.76)); K.tube("cl_grey", (q[0][0], f + 0.30, q[0][1]), (q[1][0], f + 0.30, q[1][1]), 0.010, 5)
 
 
+def tolix(K, x, z, deg, f):
+    """Sheet metal chair in mustard: seat with a skirt, bent tube round the back, broad slat, splayed legs."""
+    m = "cafe_chair"
+    with K.transform(turned(x, z, deg)):
+        K.box(m, -0.175, 0.175, f + 0.405, f + 0.45, -0.17, 0.18, "y")
+        for a, b in ((-1, -1), (1, -1), (-1, 1), (1, 1)): beam(K, m, (a * 0.16, f + 0.41, b * 0.155), (a * 0.205, f, b * 0.215), 0.034, 0.034)
+        q = [(-0.175, 0.45, -0.15), (-0.195, 0.64, -0.21), (-0.16, 0.80, -0.255), (-0.07, 0.85, -0.27), (0.07, 0.85, -0.27), (0.16, 0.80, -0.255), (0.195, 0.64, -0.21), (0.175, 0.45, -0.15)]; [K.tube(m, (a[0], f + a[1], a[2]), (b[0], f + b[1], b[2]), 0.011, 5) for a, b in zip(q, q[1:])]
+        for o, n in ((0.0, 1), (-0.006, -1)): K.poly(m, [(-0.065, f + 0.45, -0.165 + o), (0.065, f + 0.45, -0.165 + o), (0.075, f + 0.845, -0.268 + o), (-0.075, f + 0.845, -0.268 + o)], (0, 0.2 * n, n))
+
+
+def oak_table(K, x, z, w, d, f, foot="legs"):
+    """Grey-brown oak top; four splayed black legs, or one chrome column on a round foot."""
+    K.box("cafe_oak", x - w / 2, x + w / 2, f + 0.715, f + 0.75, z - d / 2, z + d / 2); col(K, x - w / 2, x + w / 2, f, f + 0.75, z - d / 2, z + d / 2)
+    if foot == "legs": [K.tube("utc_black", (x + a * (w / 2 - 0.16), f + 0.715, z + b * (d / 2 - 0.14)), (x + a * (w / 2 - 0.05), f, z + b * (d / 2 - 0.05)), 0.021, 7) for a in (-1, 1) for b in (-1, 1)]
+    else: K.tube("utc_steel", (x, f + 0.02, z), (x, f + 0.715, z), 0.034, 9); lathe(K, "utc_steel", x, z, f, ((0.215, 0.0), (0.21, 0.012), (0.05, 0.03), (0.0, 0.03)), 16)
+
+
+def cafe_mural():
+    """End wall in triangles of slate, mustard, mint and cream with white lines and dark red letters, straightened from the picture of 2019."""
+    W, H = 1000, 640; im = Image.new("RGB", (W, H), "#e9dfcb"); d = ImageDraw.Draw(im); top = lambda x: 160 - (x - 790) * 0.328; low = lambda x: 575 + (x - 790) * 0.163
+    T = lambda pts: [((x - 790) / 455 * W, (y - top(x)) / (low(x) - top(x)) * H) for x, y in pts]; slate, must, mint = "#7b8488", "#dcb067", "#86c0c0"
+    for c, q in ((must, [(784, 162), (828, 146), (905, 250), (893, 335), (784, 206)]), (slate, [(784, 206), (893, 335), (878, 520), (820, 462), (784, 385)]), (mint, [(784, 385), (820, 462), (852, 592), (784, 580)]), (slate, [(903, 118), (1122, 40), (1140, 245), (1030, 400), (960, 335), (903, 250)]), (must, [(1122, 40), (1256, -10), (1256, 60), (1140, 245)]),
+                 (mint, [(1140, 245), (1130, 490), (1030, 400)]), (must, [(960, 335), (1030, 400), (1008, 432)]), (slate, [(1008, 432), (1050, 480), (985, 615), (880, 600)]), (must, [(1130, 490), (1256, 640), (1256, 660), (1108, 640)])): q = T(q); d.polygon(q, fill=c); d.line(q + q[:1], fill="#f6f4ee", width=8)
+    for t, y, h in (("We", 0.155, 74), ("EMBRACE", 0.315, 88), ("Differently", 0.475, 92), ("Abled", 0.635, 86), ("Persons", 0.785, 86)):
+        f = _f(int(h * 1.22), F_BOLD); a = int(d.textlength(t, font=f)); g = Image.new("L", (a + 8, h * 2), 0); ImageDraw.Draw(g).text((4, h), t, font=f, fill=255, anchor="lm"); g = g.resize((int(a * 0.66), h * 2), 3)
+        for o, c in ((4, "#6d6a68"), (0, "#a11c3c")): im.paste(c, (int(W * 0.455 - g.width / 2) + o, int(H * y) - h + o), g)
+    return im
+
+
+def cafe_photo(k):
+    """Two small pictures on a white mount; blurred colours only."""
+    r = np.random.default_rng(90 + k); im = Image.new("RGB", (120, 156), "#f2f1ec"); d = ImageDraw.Draw(im)
+    for v in (16, 82):
+        a = r.integers(60, 190, (4, 6, 3)).astype(float) * np.array((1.0, 0.92, 0.8)); im.paste(Image.fromarray(a.clip(0, 255).astype(np.uint8)).resize((88, 58), 3), (16, v))
+    return im
+
+
 def cafe(K, y):
-    """Embrace Cafe, after the video of 20 November 2021: grey-white walls, dark floor tiles, cooler and upright screen to the left of the door, counter with a dark edge, flush door behind it, folding table in front, chrome rack and boxes. How many guest tables there are is an estimate; they are of the same plain kind."""
-    rng = np.random.default_rng(34); f = y + CAFE["floor"]; h = 2.94; x0, x1, (z0, z1) = CAFE["x"], -140.85, CAFE["z"]; K.group = "unlad_in"; c = f + h; m = "utc_grey"
-    K.poly("utc_dark", [(x0, f + 0.002, z0), (x1 + 0.15, f + 0.002, z0), (x1 + 0.15, f + 0.002, z1), (x0, f + 0.002, z1)], (0, 1, 0)); K.poly("utc_ceiling", [(x0, c, z0), (x1, c, z0), (x1, c, z1), (x0, c, z1)], (0, -1, 0)); K.poly(m, [(x0, f, z0), (x0, f, z1), (x0, c, z1), (x0, c, z0)], (1, 0, 0)); K.poly(m, [(x0, f, z0), (x1, f, z0), (x1, c, z0), (x0, c, z0)], (0, 0, 1))
+    """Embrace Cafe. Its front is the one of the video of November 2021. The room follows two pictures of the branch at the university of 2019: white wall with frames, shelves, plants and two air conditioners, end wall in triangles, raised ceiling with a warm strip, copper lamps, oak tables, mustard metal chairs.
+    That this room lies behind this front is an assumption, and so are the counter with the white brick wall and the cone lamps (from the university's film of 2019) at the south end, and how many tables there are."""
+    rng = np.random.default_rng(34); f = y + CAFE["floor"]; h, hh = 2.62, 2.92; x0, x1, (z0, z1) = CAFE["x"], -140.85, CAFE["z"]; K.group = "unlad_in"; m = "cafe_white"
+    if "mural" not in UVS: sheet("utc_cafe", dict(mural=cafe_mural(), **{f"photo{k}": cafe_photo(k) for k in range(6)}), 1024)
+    K.poly("cafe_floor", [(x0, f + 0.002, z0), (x1 + 0.15, f + 0.002, z0), (x1 + 0.15, f + 0.002, z1), (x0, f + 0.002, z1)], (0, 1, 0)); K.poly(m, [(x0, f, z0), (x0, f, z1), (x0, f + h, z1), (x0, f + h, z0)], (1, 0, 0)); K.poly(m, [(x0, f, z0), (x1, f, z0), (x1, f + h, z0), (x0, f + h, z0)], (0, 0, 1))
     Z = 181.4; hole = lambda a, b, v: (Z - b - z0, Z - a - z0, v, CAFE["top"]); (d0, d1) = CAFE["door"]; E = Face(K, (x1, f, z0), "x"); wall_with_openings(K, E, m, 0, z1 - z0, 0, h, [hole(d0, d1, 0.0), *(hole(a, b, 0.75) for a, b in CAFE["panes"])], 0.009)
     S = Face(K, (x1, f, z1), "z"); wall_with_openings(K, S, m, 0, x1 - x0, 0, h, [(x1 + 153.6 - b, x1 + 153.6 - a, 0.75, CAFE["top"]) for a, b in ((8.6, 10.33),)], 0.009)
-    for x in (-145.75, -143.9, -142.05):
-        for z in (173.0, 176.1, 179.3): ceiling_panel(K, x, z, c)
-    K.group = "unlad_in_d"; zs = lambda s_: Z - d0 - s_; W = Face(K, (x0, f, zs(0)), "X"); skirting(K, [(x1, z0), (x0, z0), (x0, z1), (x1, z1)][::-1], f, "utc_grey", 0.10)
-    bx(W, "utc_board", 1.75, 2.56, 0.0, 2.28, 0.0, 0.03, "by"); bx(W, "utc_grey", 1.81, 2.50, 0.0, 2.22, 0.02, 0.045, "by"); p = W.p(2.43, 1.02, 0.09); lathe(K, "utc_steel", p[0], p[2], p[1] - 0.03, ((0.0, 0.0), (0.03, 0.012), (0.03, 0.05), (0.0, 0.06)), 10)
-    # evaporative cooler: tall cream body with its air intake towards the door
-    x, a, b = -144.70, zs(0.75), zs(-0.60); K.box("guard_lamp", x - 0.70, x, f + 0.12, f + 2.16, a, b, "y"); K.box("utc_black", x - 0.62, x - 0.08, f, f + 0.12, a + 0.08, b - 0.08, "yY"); C = Face(K, (x, f, zs(0)), "X"); shot_of(C, "cooler", -0.32, 0.58, 1.06, 2.10, 0.004); [bx(C, "guard_lamp", *q, 0.0, 0.03, "b") for q in ((-0.36, 0.62, 1.02, 1.07), (-0.36, 0.62, 2.09, 2.14), (-0.36, -0.31, 1.07, 2.09), (0.57, 0.62, 1.07, 2.09))]
-    bx(C, "cl_blue", -0.02, 0.24, 0.80, 0.88, 0.0, 0.004, "b"); lathe(K, "utc_board", x + 0.06, b - 0.25, f, ((0.10, 0.0), (0.12, 0.24), (0.10, 0.26), (0.0, 0.26)), 12)
-    # upright screen on a pole
-    q = -144.75; T = Face(K, (q, f, zs(0)), "X"); bx(T, "utc_black", 0.70, 1.22, 1.14, 2.21, -0.05, 0.0, ""); T.quad("utc_screen", 0.72, 1.20, 1.17, 2.18, 0.003); K.tube("utc_black", (q - 0.05, f + 0.03, zs(0.95)), (q - 0.05, f + 1.2, zs(0.95)), 0.022, 8); K.box("utc_black", q - 0.30, q + 0.20, f, f + 0.03, zs(1.25), zs(0.65), "y")
-    # counter with a dark edge
-    xa, xb, za, zb = -146.19, -145.59, 172.0, zs(1.35); K.box("utc_white", xa, xb, f, f + 0.94, za, zb, "yY"); K.box("utc_brown", xa - 0.02, xb + 0.03, f + 0.94, f + 0.98, za, zb + 0.03); K.box("utc_white", x0, xa, f, f + 0.94, za, za + 0.05, "xXyY"); K.box("utc_grey", xb, xb + 0.006, f + 0.10, f + 0.90, za + 0.1, zb - 0.1, "xyY")
-    z = zb - 0.55; K.box("utc_board", xa + 0.10, xa + 0.40, f + 0.98, f + 1.09, z - 0.16, z + 0.16, "y"); bottle(K, xb - 0.14, f + 0.98, zb - 0.20, "utc_cupclear", 0.22, 0.032, "utc_label")
-    z = zb - 1.55; K.box("utc_black", xa + 0.12, xa + 0.42, f + 0.98, f + 1.0, z - 0.16, z + 0.16, "y"); beam(K, "utc_black", (xa + 0.30, f + 1.0, z), (xa + 0.34, f + 1.18, z), 0.04, 0.03); K.box("utc_black", xa + 0.33, xa + 0.35, f + 1.10, f + 1.32, z - 0.17, z + 0.17)
-    for i in range(4): K.box("utc_kraft", xa + 0.08, xa + 0.46, f + 0.981 + i * 0.042, f + 1.021 + i * 0.042, za + 0.25, za + 0.63, "y")
-    rack(K, x0 + 0.06, x0 + 0.51, 171.35, 172.75, f, rng)
-    # folding table in front of the counter: pizza boxes, paper towels
-    xa, xb, za, zb = -145.44, -144.92, zs(2.35), zs(1.33); K.box("utc_board", xa, xb, f + 0.70, f + 0.745, za, zb); [K.tube("cl_grey", (u, f + 0.70, w), (u + s_ * 0.05, f, w + t * 0.05), 0.013, 6) for u, s_ in ((xa + 0.08, -1), (xb - 0.08, 1)) for w, t in ((za + 0.16, -1), (zb - 0.16, 1))]; [K.tube("cl_grey", (xa + 0.05, f + 0.32, w), (xb - 0.05, f + 0.32, w), 0.010, 5) for w in (za + 0.14, zb - 0.14)]
-    for i in range(5): o = rng.normal(0, .008, 2); K.box("utc_kraft", xa + 0.08 + o[0], xa + 0.44 + o[0], f + 0.746 + i * 0.042, f + 0.786 + i * 0.042, za + 0.08 + o[1], za + 0.44 + o[1], "y")
-    m_, uv = UVS["box"]; t = f + 0.957; K.poly(m_, [(xa + 0.44, t, za + 0.44), (xa + 0.44, t, za + 0.08), (xa + 0.08, t, za + 0.08), (xa + 0.08, t, za + 0.44)], (0, 1, 0), uv); K.box("utc_paper", xb - 0.22, xb - 0.08, f + 0.745, f + 0.83, zb - 0.32, zb - 0.08, "y")
-    # guest tables of the same kind with white plastic chairs, stock at the south wall
-    for n, (x, z, seats) in enumerate(CAFE_TABLES):
-        folding(K, x, z, f); K.box("utc_board", x - 0.06, x + 0.06, f + 0.741, f + 0.82, z - 0.07, z + 0.07, "y"); lathe(K, "utc_red", x + 0.02, z + 0.16, f + 0.741, ((0.026, 0), (0.028, 0.10), (0.012, 0.13), (0.006, 0.165), (0.0, 0.17)), 8)
-        for q in seats: chair(K, *cafe_seat(x, z, q)[:2], math.degrees(-cafe_seat(x, z, q)[2]), f, "mono_white")
-        for q in seats[:2]: u = q[0]; meal(K, x + u * 0.20, z + q[1], f + 0.741, 90 if u > 0 else -90, 1 + n, rng)
-    for i, (x, z, w, d, h) in enumerate(((-146.55, 180.75, 0.62, 0.55, 0.42), (-146.55, 180.75, 0.50, 0.45, 0.34), (-145.85, 180.85, 0.50, 0.45, 0.46), (-146.60, 180.05, 0.45, 0.50, 0.38))): v = f + (0.42 if i == 1 else 0); K.box("utc_kraft", x - w / 2, x + w / 2, v, v + h, z - d / 2, z + d / 2, "y"); K.box("utc_paper", x - 0.03, x + 0.03, v + h, v + h + 0.002, z - d / 2, z + d / 2, "y")
-    for i, z in enumerate((174.95, 174.36)): x = -144.45; loft(K, "utc_leather", [[(x + a * w + 0.012 * math.sin(7 * a + 3 * b + v * 9 + i), f + v, z + b * w * 1.15) for a, b in ((-1, -1), (-0.3, -1.05), (0.4, -0.97), (1, -1), (1.05, 0), (1, 1), (0.3, 1.04), (-0.4, 0.98), (-1, 1), (-1.04, 0))] for v, w in ((0.0, 0.19), (0.05, 0.215), (0.52, 0.22), (0.60, 0.235), (0.585, 0.20))], ends=(False, True), smooth=False)      # crates in black bags beside the door
+    # ceiling with a raised field and a warm strip round it
+    a, b, c, d = x0 + 1.15, x1 - 1.25, z0 + 1.55, z1 - 1.85
+    for u0, u1, w0, w1 in ((x0, x1, z0, c), (x0, x1, d, z1), (x0, a, c, d), (b, x1, c, d)): K.poly("cafe_white", [(u0, f + h, w0), (u1, f + h, w0), (u1, f + h, w1), (u0, f + h, w1)], (0, -1, 0))
+    K.poly("cafe_white", [(a, f + hh, c), (b, f + hh, c), (b, f + hh, d), (a, f + hh, d)], (0, -1, 0)); R = [(a, c), (b, c), (b, d), (a, d)]; mid = ((a + b) / 2, (c + d) / 2)
+    for (ax, az), (bx_, bz) in zip(R, R[1:] + R[:1]):
+        n = (bz - az, 0, ax - bx_); n = tuple(-q for q in n) if n[0] * (mid[0] - ax) + n[2] * (mid[1] - az) < 0 else n
+        for t, v0, v1 in (("cafe_white", h, h + 0.11), ("cafe_cove", h + 0.11, h + 0.21), ("cafe_white", h + 0.21, hh)): K.poly(t, [(ax, f + v0, az), (bx_, f + v0, bz), (bx_, f + v1, bz), (ax, f + v1, az)], n)
+    K.group = "unlad_in_d"; joints(K, x0, x1, z0, z1, f); skirting(K, [(x1, z0), (x0, z0), (x0, z1), (x1, z1)][::-1], f, "utc_board", 0.08)
+    for x in (x0 + 0.62, x1 - 0.65): [ceiling_panel(K, x, z, f + h, 0.17, 0.17, "cafe_down") for z in np.linspace(z0 + 0.8, z1 - 0.8, 6)]
+    for z in (z0 + 0.8, z1 - 0.8): [ceiling_panel(K, x, z, f + h, 0.17, 0.17, "cafe_down") for x in (-144.9, -143.0)]
+    for z in (172.35, 173.75, 175.6): K.tube("utc_black", (x0 + 1.0, f + h - 0.05, z), (x0 + 0.93, f + h - 0.17, z), 0.032, 8); K.tube("utc_black", (x0 + 1.0, f + h, z), (x0 + 1.0, f + h - 0.06, z), 0.010, 5)
+    # long wall: places measured in the picture, as distances from its north end
+    W = Face(K, (x0, f, z1), "X"); D_ = z1 - z0; U = lambda q: D_ - q
+    for q in (1.87, 4.90): bx(W, "utc_board", U(q), U(q - 1.07), 2.04, 2.37, 0.0, 0.21, "b"); bx(W, "utc_black", U(q) + 0.07, U(q - 1.07) - 0.07, 2.055, 2.085, 0.21, 0.213, "b")
+    for k, (q, v, w, t) in enumerate(((1.92, 1.48, 0.41, 0.51), (1.46, 1.37, 0.40, 0.50), (1.01, 1.27, 0.40, 0.49), (4.22, 1.49, 0.50, 0.55), (4.75, 1.80, 0.42, 0.29), (4.80, 1.21, 0.50, 0.56), (5.40, 1.62, 0.46, 0.40), (5.40, 1.16, 0.46, 0.40))): frame(K, W, f"photo{k % 6}", U(q), v, w, t, 0.0, 0.025, "utc_black")
+    for q, v, kind in ((3.72, 2.03, "vine"), (3.72, 1.50, "ball"), (2.74, 1.75, "ball"), (2.74, 1.23, "vine")):
+        bx(W, "cafe_oak", U(q), U(q - 0.82), v - 0.045, v, 0.0, 0.20, "b")
+        if kind == "ball":
+            for i in range(4): p = W.p(U(q) + 0.13 + i * 0.19, v, 0.10); lathe(K, "utc_soil", p[0], p[2], p[1], ((0.033, 0.0), (0.045, 0.055), (0.0, 0.055)), 8); lathe(K, ("utc_leafy", "cafe_violet")[i % 2], p[0], p[2], p[1] + 0.045, ((0.0, 0.0), (0.055, 0.02), (0.062, 0.05), (0.042, 0.085), (0.0, 0.098)), 9)
+        else:
+            for i in range(2):
+                p = W.p(U(q) + 0.24 + i * 0.36, v, 0.10); lathe(K, "utc_brown", p[0], p[2], v + f, ((0.06, 0.0), (0.085, 0.09), (0.0, 0.085)), 8)
+                for k in range(22):          # broad leaves that spread and hang over the edge
+                    g = k * 2.4 + rng.uniform(-.3, .3); r = rng.uniform(0.05, 0.19); hgt = f + v + 0.20 - 3.2 * r * r + rng.uniform(-.03, .03); c_, s2 = math.cos(g), math.sin(g); l = rng.uniform(0.035, 0.05); at = lambda e, w_: (max(p[0] + c_ * (r + e) - s2 * w_, x0 + 0.01), hgt - e * 0.5, p[2] + s2 * (r + e) + c_ * w_); K.poly("utc_leafy", [at(-l, 0), at(-l * .3, l * .8), at(l * 1.2, 0), at(-l * .3, -l * .8)], (0.3, 1, 0)); K.poly("utc_leafy", [tuple(np.subtract(q_, (0, .001, 0))) for q_ in (at(-l, 0), at(-l * .3, l * .8), at(l * 1.2, 0), at(-l * .3, -l * .8))], (-0.3, -1, 0))
+            for i in range(9): u, dn = U(q) + 0.10 + 0.04 * (i % 3), 0.05 + i * 0.033; g = [W.p(u + e, v + 0.06 - dn + t, 0.215) for e, t in ((-0.035, 0.0), (0.0, 0.025), (0.035, 0.0), (0.0, -0.045))]; K.poly("utc_leafy", g, (W.n[0], 0.2, W.n[1]))
+    bx(W, "utc_board", U(0.16), U(0.07), 1.33, 1.45, 0.0, 0.02, "b"); bx(W, "utc_board", U(0.30), U(0.06), 2.10, 2.13, 0.0, 0.20, "b"); bx(W, "utc_black", U(0.26), U(0.10), 2.13, 2.30, 0.03, 0.17, "b")
+    N = Face(K, (x0, f, z0), "Z"); shot_of(N, "mural", 0.32, 4.32, 0.08, h, 0.012); bx(N, m, 0.0, 0.32, 0.0, h, 0.0, 0.05, "bYy"); bx(N, m, 4.32, 4.44, 0.0, h, 0.0, 0.05, "bYy")
+    # tables: two long ones together at the end wall, square ones along the wall, oblong ones in the middle
+    for a_ in CAFE_TABLES: oak_table(K, *a_[:4], f, a_[4])
+    for n, (x, z, deg, taken) in enumerate(CAFE_CHAIRS):
+        tolix(K, x, z, deg, f); col(K, x - 0.2, x + 0.2, f, f + 0.8, z - 0.2, z + 0.2); q = turned(x, z, deg)(0, 0, 0.46)
+        if taken: meal(K, q[0], q[2], f + 0.751, deg, n, rng)
+    for x, z in ((-144.30, 174.30), (-144.30, 177.20), (-145.55, 172.10)): lathe(K, "cafe_copper", x, z, f + 1.98, ((0.105, 0.0), (0.150, 0.05), (0.160, 0.10), (0.135, 0.165), (0.07, 0.215), (0.02, 0.235), (0.0, 0.235)), 16); lathe(K, "cafe_copper", x, z, f + 1.982, ((0.0, 0.225), (0.065, 0.205), (0.128, 0.16), (0.152, 0.10), (0.103, 0.0)), 14); lathe(K, "cafe_cove", x, z, f + 1.99, ((0.0, 0.0), (0.032, 0.03), (0.024, 0.08), (0.0, 0.10)), 8); K.tube("utc_black", (x, f + 2.21, z), (x, f + (hh if a < x < b and c < z < d else h), z), 0.005, 4)
+    # counter, white brick wall and copper cones at the south end
+    xa, xb, za, zb = -146.75, -143.35, 179.35, 179.95; K.box("utc_board", xa, xb, f, f + 0.98, za, zb, "yY"); K.box("cafe_oak", xa - 0.03, xb + 0.03, f + 0.98, f + 1.02, za - 0.04, zb + 0.03); K.box("cafe_oak", xa + 0.02, xb - 0.02, f + 0.10, f + 0.94, za - 0.012, za, "yYZ"); col(K, xa, xb, f, f + 1.1, za, zb); B = Face(K, (x1, f, z1), "z"); wide = -145.05 - x0
+    for r in range(1, 35): v = r * 0.075; K.poly("cafe_joint", [B.p((x1 - x0) - wide, v - 0.003, 0.004), B.p(x1 - x0, v - 0.003, 0.004), B.p(x1 - x0, v + 0.003, 0.004), B.p((x1 - x0) - wide, v + 0.003, 0.004)], (0, 0, -1)); [K.poly("cafe_joint", [B.p((x1 - x0) - wide + e - 0.003, v - 0.075, 0.004), B.p((x1 - x0) - wide + e + 0.003, v - 0.075, 0.004), B.p((x1 - x0) - wide + e + 0.003, v, 0.004), B.p((x1 - x0) - wide + e - 0.003, v, 0.004)], (0, 0, -1)) for e in np.arange(0.2 + 0.2 * (r % 2), wide, 0.4)]
+    for x in (-146.1, -145.05, -144.0): lathe(K, "cafe_copper", x, 179.65, f + 1.92, ((0.165, 0.0), (0.160, 0.03), (0.05, 0.10), (0.018, 0.20), (0.0, 0.20)), 16); lathe(K, "utc_board", x, 179.65, f + 1.922, ((0.0, 0.085), (0.05, 0.08), (0.155, 0.0)), 14); K.tube("utc_black", (x, f + 2.12, 179.65), (x, f + h, 179.65), 0.005, 4)
+    K.box("utc_black", -145.55, -145.20, f + 1.02, f + 1.04, 179.55, 179.80, "y"); K.box("utc_black", -145.53, -145.22, f + 1.10, f + 1.32, 179.60, 179.62); lathe(K, "utc_red", -144.75, 179.55, f + 1.02, ((0.040, 0.0), (0.042, 0.018), (0.030, 0.045), (0.0, 0.055)), 10)
+    for i in range(4): K.box("utc_kraft", -146.62, -146.24, f + 1.021 + i * 0.042, f + 1.061 + i * 0.042, 179.44, 179.82, "y")
+    m_, uv = UVS["box"]; t = f + 1.230; K.poly(m_, [(-146.24, t, 179.44), (-146.62, t, 179.44), (-146.62, t, 179.82), (-146.24, t, 179.82)], (0, 1, 0), uv)
+    zs = lambda s_: Z - d0 - s_
     # tall menu board outside, left of the door
     K.group = "unlad_in_d"; x = -139.72; w, h_ = 0.70, 1.52; a, b = zs(-0.22), zs(-0.22 - w); lean = 0.10; bo = lambda z, v, d=0.0: (x + d - lean * v / h_, y + 0.05 + v, z); m_, uv = UVS["embrace"]; K.poly(m_, [bo(b, 0, .004), bo(a, 0, .004), bo(a, h_, .004), bo(b, h_, .004)], (1, 0.05, 0), uv); K.poly("utc_board", [bo(b, 0, -.012), bo(a, 0, -.012), bo(a, h_, -.012), bo(b, h_, -.012)], (-1, 0, 0)); [beam(K, "utc_black", bo(z, -0.05, -.02), bo(z, h_ * 0.9, -.02), 0.025, 0.02) for z in (a + 0.06, b - 0.06)]; [K.tube("utc_black", bo(z, h_ * 0.85, -.02), (x - 0.42, y, z), 0.010, 5) for z in (a + 0.06, b - 0.06)]
-    block(K, [(x0 + 0.05, z0), (x0 + 0.05, z1)], f, f + 2.6, 0.10); block(K, [(x0, z0 + 0.05), (x1, z0 + 0.05)], f, f + 2.6, 0.10); col(K, -146.21, -145.56, f, f + 1.0, 172.0, zs(1.35) + 0.03); col(K, -145.45, -144.92, f, f + 0.8, zs(2.35), zs(1.33)); col(K, -145.42, -144.68, f, f + 2.1, zs(0.75), zs(-0.60)); col(K, -145.05, -144.55, f, f + 1.8, zs(1.25), zs(0.72)); col(K, x0, x0 + 1.4, f, f + 1.2, 179.75, z1); col(K, x0, x0 + 0.6, f, f + 1.7, 171.3, 172.8); [col(K, -144.67, -144.23, f, f + 0.6, z - 0.22, z + 0.22) for z in (174.95, 174.35)]; col(K, -140.15, -139.70, y, y + 1.4, a, b)
-    for x, z, seats in CAFE_TABLES: col(K, x - 0.38, x + 0.38, f, f + 0.75, z - 0.77, z + 0.77); [col(K, q[0] - 0.2, q[0] + 0.2, f, f + 0.8, q[1] - 0.2, q[1] + 0.2) for q in (cafe_seat(x, z, t) for t in seats)]
+    block(K, [(x0 + 0.05, z0), (x0 + 0.05, z1)], f, f + 2.6, 0.10); block(K, [(x0, z0 + 0.05), (x1, z0 + 0.05)], f, f + 2.6, 0.10); col(K, -140.15, -139.70, y, y + 1.4, zs(-0.22), zs(-0.92))
 
 
-# x, z of the cafe's guest tables and their chairs: side (1 east, -1 west) and place along the table
-CAFE_TABLES = ((-142.35, 179.60, ((1, -0.36), (-1, 0.36), (1, 0.36), (-1, -0.36))), (-144.75, 179.05, ((-1, 0.36), (1, -0.36), (1, 0.36))), (-142.05, 172.55, ((-1, 0.30), (1, -0.30))))
-
-
-def cafe_seat(x, z, q):
-    """Chair at a table: middle of the chair and the way it looks, towards the table."""
-    return x + q[0] * 0.59, z + q[1], -q[0] * math.pi / 2
+# x, z, width, depth and foot of the cafe's tables; its chairs: x, z, turn, and whether somebody eats there
+CAFE_TABLES = ((-145.50, 172.10, 1.2, 0.9, "legs"), (-144.30, 172.10, 1.2, 0.9, "legs"), (-146.60, 173.85, 0.6, 0.6, "column"), (-146.60, 175.95, 0.6, 0.6, "column"), (-146.60, 177.95, 0.6, 0.6, "column"), (-144.30, 174.30, 1.2, 0.75, "legs"), (-144.30, 177.20, 1.2, 0.75, "legs"), (-141.50, 178.30, 0.6, 0.6, "column"), (-141.50, 172.55, 0.6, 0.6, "column"))
+CAFE_CHAIRS = [(x, z + s_ * (d / 2 + 0.17), 0 if s_ < 0 else 180, (i, s_, o) in ((5, -1, 0), (5, 1, 1), (3, 1, 0))) for i, (x_, z, w, d, foot) in enumerate(CAFE_TABLES) if i > 1 for s_ in (-1, 1) for o, x in enumerate((x_ - 0.29, x_ + 0.29) if w > 1 else (x_,))]
 
 
 # ------------------------------------------------------------------ food yard
@@ -631,17 +680,17 @@ SMALL = (-4.62, -3.55, -90)       # little table under the barbecue tent with on
 _g = _bbq(-5.24, 0, -3.55)
 EAT = [guest(*seat(t, i)) for t in TABLES for i in t[3]] + [guest(_g[0], _g[2], BBQ[2] - 90)]
 # seats inside the cafe, a little above the ground outside
-EAT += [guest(*cafe_seat(*CAFE_TABLES[t][:2], CAFE_TABLES[t][2][i])[:2], math.degrees(-cafe_seat(*CAFE_TABLES[t][:2], CAFE_TABLES[t][2][i])[2]), 0.21, CAFE["floor"]) for t, i in ((0, 0), (0, 1), (1, 0))]
+EAT += [guest(x, z, d, 0.21, CAFE["floor"]) for x, z, d, taken in CAFE_CHAIRS if taken]
 STALL = (-135.35, 170.75)        # middle of the coffee stall, front towards the south
 TOYS = (-116.65, 170.45)
 VENDORS = [_at(_bbq, -1.62, -3.22, 0), _at(_bbq, -1.16, -4.15, -90), (STALL[0] + 0.25, STALL[1] - 0.10, 0.0), (-121.35, 177.20, 0.1), (TOYS[0] - 0.55, TOYS[1] - 0.05, 0.0)]
 QUEUE = [_at(_bbq, 0.62, -3.95, 90), _at(_bbq, 0.70, -4.75, 12), _at(_bbq, 0.62, -5.55, -6), _at(_bbq, 0.78, -6.35, 8), _at(_bbq, 0.66, -7.20, -4), (STALL[0] - 0.35, STALL[1] + 1.55, math.pi)]
 # a customer and somebody behind the counter in every shop
-INSIDE = [(X_(1.20), 161.95, 0.0, FLOOR), (X_(4.35), 161.60, math.pi, FLOOR), (X_(9.72), 161.18, 0.0, FLOOR), (X_(12.50), 161.62, math.pi, FLOOR), (X_(15.80), 162.34, -2.80, FLOOR), (X_(16.95), 163.02, math.pi, FLOOR), (-146.62, 173.35, math.pi / 2, CAFE["floor"]), (-144.75, 172.85, -math.pi / 2, CAFE["floor"])]
+INSIDE = [(X_(1.20), 161.95, 0.0, FLOOR), (X_(4.35), 161.60, math.pi, FLOOR), (X_(9.72), 161.18, 0.0, FLOOR), (X_(12.50), 161.62, math.pi, FLOOR), (X_(15.80), 162.34, -2.80, FLOOR), (X_(16.95), 163.02, math.pi, FLOOR), (-145.05, 180.45, math.pi, CAFE["floor"]), (-145.00, 178.85, 0.0, CAFE["floor"])]
 SEATED = [(X_(15.59), round(ZN + 0.12 + 1.12 - 0.27, 2), math.pi, FLOOR + 0.09)]          # customer in the barber's chair; its seat is 0.52 m high
 # for a stop of the tour: where the visitor stands, the camera and what it looks at, heights above the ground outside
 SMOKE = (-124.75, 1.05, 182.10)          # middle of the grill, height above the yard: smoke drifts from here in g1.jpg
-STOPS = dict(shop=dict(at=(X_(13.0), 163.2, FLOOR), camera=(X_(9.30), 163.95, FLOOR + 1.60), target=(X_(13.6), 160.9, FLOOR + 1.25)), cafe=dict(at=(-143.2, 175.3, CAFE["floor"]), camera=(-141.35, 176.0, CAFE["floor"] + 1.60), target=(-146.4, 173.6, CAFE["floor"] + 1.25)))
+STOPS = dict(shop=dict(at=(X_(13.0), 163.2, FLOOR), camera=(X_(9.30), 163.95, FLOOR + 1.60), target=(X_(13.6), 160.9, FLOOR + 1.25)), cafe=dict(at=(-142.4, 175.6, CAFE["floor"]), camera=(-141.85, 176.0, CAFE["floor"] + 1.55), target=(-146.2, 172.6, CAFE["floor"] + 1.30)))
 
 
 def skewer(K, a, b, mat, n=5, r=0.019):

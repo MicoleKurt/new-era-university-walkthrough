@@ -35,7 +35,7 @@ for _n, _f, _c, _o in (
     ("g_old_a", "concrete", "#75726a", OLD), ("g_old_b", "concrete", "#706d65", OLD), ("g_old_c", "concrete", "#7b776f", OLD), ("g_lot_a", "concrete", "#8f8b82", OLD), ("g_lot_b", "concrete", "#858178", OLD), ("g_lot_c", "concrete", "#97938a", CONC),
     ("g_walk", "concrete", "#a8a399", FINE), ("g_walk_old", "concrete", "#918c82", dict(OLD, dirt=0.4)), ("g_path", "concrete", "#8c8172", OLD), ("g_apron", "concrete", "#9b978f", FINE), ("g_gutter", "concrete", "#b4ad9d", FINE), ("g_kerb", "concrete", "#c6bfb0", dict(FINE, dirt=0.6)),
     ("g_kerb_white", "paint", "#e2ded5", dict(wear=0.18)), ("g_kerb_yellow", "paint", "#dca226", dict(wear=0.35)), ("g_kerb_black", "paint", "#23221f", dict(wear=0.25)),
-    ("g_asphalt", "asphalt", "#6b6c69", dict(TAR, dirt=0.3)), ("g_asphalt_dark", "asphalt", "#62635f", dict(TAR, dirt=0.4)), ("g_lane_dark", "asphalt", "#55575a", dict(TAR, dirt=0.35)), ("g_scuff", "asphalt", "#7e7f7c", dict(TAR, dirt=0.2)), ("g_gutter_old", "concrete", "#77756e", OLD), ("g_asphalt_old", "asphalt", "#73726d", dict(TAR, dirt=0.5)), ("g_gravel", "soil", "#6a6d69", dict(tex="asphalt_04", m=4.0, keep=0.2, var=0.8, rough=(0.8, 1.0), relief=6.0)),
+    ("g_asphalt", "asphalt", "#6b6c69", dict(TAR, dirt=0.3)), ("g_asphalt_dark", "asphalt", "#62635f", dict(TAR, dirt=0.4)), ("g_lane_dark", "asphalt", "#55575a", dict(TAR, dirt=0.35)), ("g_scuff", "asphalt", "#66686a", dict(TAR, dirt=0.3)), ("g_gutter_old", "concrete", "#77756e", OLD), ("g_asphalt_old", "asphalt", "#73726d", dict(TAR, dirt=0.5)), ("g_gravel", "soil", "#6a6d69", dict(tex="asphalt_04", m=4.0, keep=0.2, var=0.8, rough=(0.8, 1.0), relief=6.0)),
     # zigzag stones of 11 x 22 cm, nearly even in tone (roam_1.jpg, neu_header.jpg)
     ("g_paver", "pavers", "#7a7169", dict(STONES)), ("g_paver_dark", "pavers", "#6b645e", dict(STONES)), ("g_paver_brown", "pavers", "#8b8072", dict(STONES)), ("g_paver_walk", "pavers", "#786c65", dict(STONES)), ("g_paver_pale", "pavers", "#a59c8b", dict(STONES)), ("g_brick", "brickpave", "#a07866", dict(keep=0.3, var=0.8)),
     ("g_grime", "concrete", "#6a6456", OLD), ("g_moss", "soil", "#6a6a4a", dict(m=1.4)), ("g_oil", "concrete", "#625d54", OLD), ("g_oil_b", "concrete", "#7a756c", OLD), ("g_joint", "plain", "#5b564c", {}), ("g_tar", "asphalt", "#5a5750", dict(TAR, dirt=0.2)), ("g_crack", "plain", "#24211d", {}),
@@ -474,9 +474,10 @@ def grime(K, S, feet, rnd=random.Random(12)):
             d = np.array(b) - np.array(a); l = np.linalg.norm(d)
             if l > 0.02 and ok.contains(LineString([a, b])): n = np.array([-d[1], d[0]]) / l / 2; tar.append(("g_tar", [np.array(a) + n * u0, np.array(b) + n * u1, np.array(b) - n * u1, np.array(a) - n * u0]))
     lane = next(a["g"] for a in areas() if a["m"] == "lane_dark").buffer(-0.5); x0, z0, x1, z1 = lane.bounds; r2 = random.Random(24); scuff = []       # pale scrapes on the dark lane (2024-02-03_road_chainlink_fence.jpg)
-    for _ in range(300):
-        x, z, t = r2.uniform(x0, x1), r2.uniform(z0, z1), r2.gauss(math.pi / 2, 0.5); l, w = r2.uniform(0.06, 0.38), r2.uniform(0.006, 0.026); a, b = (x, z), (x + l * math.cos(t), z + l * math.sin(t))
-        if lane.contains(LineString([a, b])): scuff.append(("g_scuff", band(a, b, w)))
+    for _ in range(170):       # small ragged rubbed spots, no lines
+        x, z, t, l = r2.uniform(x0, x1), r2.uniform(z0, z1), r2.uniform(0, math.pi), r2.uniform(0.03, 0.13); w = l * r2.uniform(0.35, 0.8); c, d = math.cos(t), math.sin(t)
+        q = Polygon([(x + l * k * math.cos(v) * c - w * k * math.sin(v) * d, z + l * k * math.cos(v) * d + w * k * math.sin(v) * c) for v, k in ((2 * math.pi * i / 9, r2.uniform(0.45, 1.25)) for i in range(9))]).convex_hull
+        if lane.contains(q): scuff.append(("g_scuff", list(q.exterior.coords)[:-1]))
     S.drape(K, scuff, 0.003); S.drape(K, tar, 0.005); S.drape(K, items, 0.004); S.drape(K, wide, 0.003); S.drape(K, dark, 0.006)
     for n in ("psb kerb block", "som block"):
         c = next(a["g"] for a in areas() if a["n"] == n); l = c.exterior

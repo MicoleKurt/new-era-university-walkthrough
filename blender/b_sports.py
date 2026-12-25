@@ -4,6 +4,7 @@ and the Central Recreation and Fitness Center with the two sheds in front of it.
 Sizes come from photographs whose cameras were solved from the painted court lines (FIBA sizes) and from known roof corners.
 """
 import math
+import os
 import random
 
 import mapbox_earcut as earcut
@@ -1014,6 +1015,8 @@ def rec_window(K, F, u0, u1, v0, v1, n, deep=0.16):
 
 def recreation(K):
     """Front solved from the 2023 photograph taken before it and the 2019 view from the air; long sides and back are not in any photo."""
+    inside = os.environ.get("NEU_REC") == "in"
+    if inside: import b_recreation_in               # the rooms; it takes helpers from here, so it is loaded late
     b = B["recreation"]; x0, z0, x1, z1 = b["roof"]; C = (z0 + z1) / 2; H = (z1 - z0) / 2; g = sp.ground(x1 + 4, C); He, Hr = 13.6, 17.1; X = x1 - 0.1; XW = x0 + 0.1; s = (Hr - He) / H
     rake = lambda u, off=0.0: He + s * (H - abs(u)) - off
     from shapely.geometry import Polygon, box
@@ -1063,14 +1066,16 @@ def recreation(K):
         for a, c in slots:
             F.quad("rec_dark", a, c, 2.02, 2.40, -0.10)
             for i in range(5): u = a + (c - a) * i / 4; F.box("rec_win", max(a, u - 0.02), min(c, u + 0.02), 2.02, 2.40, -0.10, -0.06, "btu")
-        # lobby behind the open doors
-        q = P; K.poly("terrazzo", [q(d0 - 1, 0.12, 0), q(d1 + 1, 0.12, 0), q(d1 + 1, 0.12, -5), q(d0 - 1, 0.12, -5)], (0, 1, 0)); K.poly("rec_side", [q(d0 - 1, 0, -5), q(d1 + 1, 0, -5), q(d1 + 1, 3, -5), q(d0 - 1, 3, -5)], dirn(0, 0, 1)); K.poly("rec_soffit", [q(d0 - 1, 2.95, -0.18), q(d1 + 1, 2.95, -0.18), q(d1 + 1, 2.95, -5), q(d0 - 1, 2.95, -5)], (0, -1, 0))
-        for u, n in ((d0 - 1, 1), (d1 + 1, -1)): K.poly("rec_side", [q(u, 0, -0.18), q(u, 0, -5), q(u, 3, -5), q(u, 3, -0.18)], dirn(n, 0, 0))
-        for a, c in ((d0 - 1, d0), (d1, d1 + 1)): K.poly("rec_side", [q(a, 0, -0.18), q(c, 0, -0.18), q(c, 3, -0.18), q(a, 3, -0.18)], dirn(0, 0, -1))
-        K.poly("rec_side", [q(d0, 2.42, -0.18), q(d1, 2.42, -0.18), q(d1, 3, -0.18), q(d0, 3, -0.18)], dirn(0, 0, -1))
-        F.box("rec_win", d0, d0 + 0.07, 0, 2.42, -0.16, -0.06); F.box("rec_win", d1 - 0.07, d1, 0, 2.42, -0.16, -0.06); F.box("rec_win", d0, d1, 2.35, 2.42, -0.16, -0.06, "t"); F.quad("rec_dark", -1.5, 1.3, 0.12, 2.3, -4.98)
-        for u in (-0.75, 0.55): F.box("rec_win", u - 0.03, u + 0.03, 0.12, 2.3, -4.97, -4.94, "bt")
-        for x, z in ((X - 1.4, C + 0.9), (X - 3.4, C - 0.8)): K.poly("rec_spot", [(x - 0.3, 2.94, z - 0.3), (x + 0.3, 2.94, z - 0.3), (x + 0.3, 2.94, z + 0.3), (x - 0.3, 2.94, z + 0.3)], (0, -1, 0))
+        q = P
+        if not inside:                                                                      # shallow lobby behind the open doors
+            K.poly("terrazzo", [q(d0 - 1, 0.12, 0), q(d1 + 1, 0.12, 0), q(d1 + 1, 0.12, -5), q(d0 - 1, 0.12, -5)], (0, 1, 0)); K.poly("rec_side", [q(d0 - 1, 0, -5), q(d1 + 1, 0, -5), q(d1 + 1, 3, -5), q(d0 - 1, 3, -5)], dirn(0, 0, 1)); K.poly("rec_soffit", [q(d0 - 1, 2.95, -0.18), q(d1 + 1, 2.95, -0.18), q(d1 + 1, 2.95, -5), q(d0 - 1, 2.95, -5)], (0, -1, 0))
+            for u, n in ((d0 - 1, 1), (d1 + 1, -1)): K.poly("rec_side", [q(u, 0, -0.18), q(u, 0, -5), q(u, 3, -5), q(u, 3, -0.18)], dirn(n, 0, 0))
+            for a, c in ((d0 - 1, d0), (d1, d1 + 1)): K.poly("rec_side", [q(a, 0, -0.18), q(c, 0, -0.18), q(c, 3, -0.18), q(a, 3, -0.18)], dirn(0, 0, -1))
+            K.poly("rec_side", [q(d0, 2.42, -0.18), q(d1, 2.42, -0.18), q(d1, 3, -0.18), q(d0, 3, -0.18)], dirn(0, 0, -1))
+        F.box("rec_win", d0, d0 + 0.07, 0, 2.42, -0.16, -0.06); F.box("rec_win", d1 - 0.07, d1, 0, 2.42, -0.16, -0.06); F.box("rec_win", d0, d1, 2.35, 2.42, -0.16, -0.06, "t")
+        if not inside: F.quad("rec_dark", -1.5, 1.3, 0.12, 2.3, -4.98)
+        for u in () if inside else (-0.75, 0.55): F.box("rec_win", u - 0.03, u + 0.03, 0.12, 2.3, -4.97, -4.94, "bt")
+        for x, z in () if inside else ((X - 1.4, C + 0.9), (X - 3.4, C - 0.8)): K.poly("rec_spot", [(x - 0.3, 2.94, z - 0.3), (x + 0.3, 2.94, z - 0.3), (x + 0.3, 2.94, z + 0.3), (x - 0.3, 2.94, z + 0.3)], (0, -1, 0))
         c0, c1, dc = -7.15, 7.45, 2.30
         F.quad("rec_fascia", c0, c1, 3.58, 4.20, dc); K.poly("rec_soffit", [P(c0, 3.36, 0), P(c1, 3.36, 0), P(c1, 3.58, dc), P(c0, 3.58, dc)], (0, -1, 0)); K.poly("rec_frame", [P(c0, 4.00, 0), P(c1, 4.00, 0), P(c1, 4.20, dc), P(c0, 4.20, dc)], (0, 1, 0))
         for u, n in ((c0, -1), (c1, 1)): K.poly("rec_fascia", [P(u, 3.36, 0), P(u, 3.58, dc), P(u, 4.20, dc), P(u, 4.00, 0)], dirn(n, 0, 0))
@@ -1112,7 +1117,9 @@ def recreation(K):
         for z, q in ((C + H, 1), (C - H, -1)):                                               # returns of the front frame
             K.box("rec_frame", X - 0.8, X, 0, He - 0.40, *sorted((z, z - q * 0.45)), "yYX")
         # solid but for the lobby
-        col(K, XW, X - 5.0, 0, He, z0 + 0.4, z1 - 0.4); col(K, X - 5.0, X, 0, He, C - d0, z1 - 0.4); col(K, X - 5.0, X, 0, He, z0 + 0.4, C - d1); gg, K.group = K.group, "COL"; K.poly("none", [P(-2.5, 0.12, -5), P(9.4, 0.12, -5), P(9.4, 0.12, 2.1), P(-2.5, 0.12, 2.1)], (0, 1, 0)); K.group = gg
+        if inside: b_recreation_in.rooms(K, X, C); [col(K, *v) for v in ((XW, X - 53.3, 0, He, z0 + 0.4, z1 - 0.4), (XW, X, 0, He, z0 + 0.3, C - 17.1), (XW, X, 0, He, C + 17.1, z1 - 0.3), (X - 0.3, X, 0, He, C - d0, z1 - 0.4), (X - 0.3, X, 0, He, z0 + 0.4, C - d1), (X - 0.3, X, 2.5, He, C - d1, C - d0))]
+        else: col(K, XW, X - 5.0, 0, He, z0 + 0.4, z1 - 0.4); col(K, X - 5.0, X, 0, He, C - d0, z1 - 0.4); col(K, X - 5.0, X, 0, He, z0 + 0.4, C - d1)
+        gg, K.group = K.group, "COL"; K.poly("none", [P(-2.5, 0.12, -5), P(9.4, 0.12, -5), P(9.4, 0.12, 2.1), P(-2.5, 0.12, 2.1)], (0, 1, 0)); K.group = gg
 
 
 def sheds(K):

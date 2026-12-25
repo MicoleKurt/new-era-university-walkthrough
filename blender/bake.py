@@ -311,6 +311,9 @@ class Baker:
         seen = np.where(facing > 0.04, np.clip(direct / np.maximum(facing * power / math.pi, 1e-4), 0, 1), 0)
         fill_hidden(light, seen, ([(0, 0)], [(side, side)]) if above else rects)
         light = smooth(light, rects, 2 if above else 3); seen = smooth(seen, rects, 1)
+        # The colour of light changes slowly along a wall. Smoothed more than its brightness, it shows no pink and green clouds from few samples.
+        lum = np.maximum(light @ np.array([0.2126, 0.7152, 0.0722], np.float32), 1e-4)[..., None]; hue = smooth(np.where(lum > 1e-3, light / lum, 1.0).astype(np.float32), rects, 10)
+        light = hue / np.maximum(hue @ np.array([0.2126, 0.7152, 0.0722], np.float32), 1e-3)[..., None] * lum
         t = time.time(); tone, flat = wear(j, img, self.spp(16), read, above); base = np.full((side, side), 0.5, np.float32); slots = np.empty(len(j.data.polygons), np.int32); j.data.polygons.foreach_get("material_index", slots)
         if above: base = np.maximum(flat, 1e-3)
         else:

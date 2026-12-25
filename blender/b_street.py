@@ -519,7 +519,6 @@ def build(K, D):
     for k, x, z in LANE: D.put(k, x, z, math.radians(90)); posts.append((x, z, 0.22))
     D.put("pole_line", -244.7, 188.3, 0.4); posts.append((-244.7, 188.3, 0.2))          # the group in front of the School for Ministers, sfm_video_3
     for x, z in ((-243.9, 188.3), (-283.9, 188.6)): D.put("lamp_single", x, z, math.radians(-90)); posts.append((x, z, 0.2))
-    D.put("sign_noparking", -281.7, 188.2, math.radians(0)); posts.append((-281.7, 188.2, 0.1))
     D.put("pole_multi", -195.9, -185.5, math.radians(120)); posts.append((-195.9, -185.5, 0.22))      # behind the utility house, two sight lines of 2024 and 2026 cross there, +-5 m
     D.put("pole_mast", -200.3, 73.1, math.radians(35)); posts.append((-200.3, 73.1, 0.26))
     D.put("flag_ph", -7.1, 22.7, 0.45, 1.0, 0.95); D.put("flag_neu", 7.1, 22.7, 0.45, 1.0, 0.95)      # they stand in the planters of the lower stairs
