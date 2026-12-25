@@ -136,6 +136,13 @@ def _mean(path, cache={}):
     return cache[path]
 
 
+def _soft(path, radius=6):
+    """The aerial scan without its finest grain, which would look like pebbles from close by."""
+    out = path.rsplit(".", 1)[0] + "_soft.jpg"
+    if not os.path.exists(out): im = Image.open(path).convert("RGB").filter(ImageFilter.GaussianBlur(radius)); im.save(out + ".part.jpg", quality=92); os.replace(out + ".part.jpg", out)
+    return out
+
+
 def cycles(name):
     s = SPEC[name]; fam = s["family"]; F = {**FAMILY[fam], **{k: v for k, v in s.items() if k in ("tex", "m", "keep", "var", "rough", "relief", "metallic")}}
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; n = N(nt)
@@ -210,7 +217,7 @@ def cycles(name):
         col = n.mix(1.0, col, n.mix(wn.outputs[0], (0.80, 0.79, 0.78, 1), (1.12, 1.12, 1.11, 1)), "MULTIPLY"); col = n.mix(n.math("MULTIPLY", ln, 0.8), col, (0.035, 0.033, 0.03, 1))
         height = n.math("SUBTRACT", height, n.math("MULTIPLY", ln, 0.008))
     if fam in ("asphalt", "roadconc", "slab", "paint"):   # tyre marks, oil and patches seen from a large aerial scan
-        A = assets.texture("aerial_asphalt_01"); a = n.image(A["diff"], n.scale(pos, 1 / 30.0)); am = _mean(A["diff"])
+        marks = _soft(assets.texture("aerial_asphalt_01")["diff"]); a = n.image(marks, n.scale(pos, 1 / 30.0)); am = _mean(marks)
         au = n.mix(1.0, a, tuple(1.0 / c for c in am) + (1,), "MULTIPLY"); col = n.mix({"asphalt": 0.75, "roadconc": 0.6}.get(fam, 0.35), col, n.mix(1.0, col, au, "MULTIPLY"))
         spot = n.ramp(n.noise(pos, 0.9, 3.0, 0.5), 0.66, 0.78); col = n.mix(n.math("MULTIPLY", spot, 0.35 * dirt * 2), col, (0.03, 0.028, 0.026, 1))
     if fam == "paint":      # wear shows the road through the marking

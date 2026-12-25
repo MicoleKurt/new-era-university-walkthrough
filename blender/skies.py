@@ -21,6 +21,9 @@ GAIN = dict(morning=1.0, golden=1.0, night=1.0)
 W, H = 6144, 3072
 
 
+# The day sky was scanned in clear air. Metro Manila is hazier, so the band above the horizon is brighter and milky.
+HAZE = dict(morning=[0.6, 0.655, 0.735])
+
 def load(name):
     img = bpy.data.images.load(assets.hdri(name, "8k" if "48d" in name else "4k")); w, h = img.size
     a = np.empty(w * h * 4, np.float32); img.pixels.foreach_get(a); bpy.data.images.remove(img)
@@ -51,6 +54,7 @@ def main():
         up = np.sin(e2).clip(0); Esky = (sky * (up * dom)[..., None]).sum((0, 1))   # skylight on level ground
         info[t] = dict(azimuthInPicture=round(math.degrees(a0), 2), elevation=round(math.degrees(e0), 2), sun=[round(float(v), 3) for v in E], sky=[round(float(v), 3) for v in Esky])
         low = (el > math.radians(0.3)) & (el < math.radians(5)); info[t]["haze"] = [round(float(v), 4) for v in np.median(a[low].reshape(-1, 3), 0)]
+        if t in HAZE: info[t]["haze"] = HAZE[t]
         k = 0.9 / max(float(np.percentile(lum[: h // 2], 60)), 1e-6)            # brings the middle of the sky to a comfortable code value
         info[t]["k"] = round(k, 5)
         top = a[: int(h * 0.56)]; c = 1 - np.exp(-top * k); c = np.clip(c, 0, 1) ** (1 / 2.2)

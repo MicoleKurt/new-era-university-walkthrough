@@ -20,7 +20,7 @@ from vehicles import TAU, Model, Shell, bspline, capsule, fn, sd_poly, smax, smi
 
 for _n, _f, _c, _o in (
     ("st_galv", "metal", "#90959a", dict(dirt=0.5)), ("st_concrete", "castcrete", "#a49e93", dict(dirt=0.9, streak=0.9)), ("st_plinth", "concrete", "#a9a398", dict(dirt=0.8)), ("st_beige", "stucco", "#cdb799", dict(dirt=0.7, streak=0.7)),
-    ("st_yellow", "metal", "#e2a91a", dict(dirt=0.35, rust=0.12)), ("st_black", "metal", "#1b1c1e", dict(dirt=0.3)), ("st_white", "metal", "#dddcd6", dict(dirt=0.4, rust=0.08)), ("st_bin", "plastic", "#2c6643", dict(dirt=0.4)), ("st_rubber", "plastic", "#1a1a1b", {}),
+    ("st_yellow", "metal", "#e2a91a", dict(dirt=0.35, rust=0.12)), ("st_black", "metal", "#1b1c1e", dict(dirt=0.3)), ("st_white", "metal", "#dddcd6", dict(dirt=0.4, rust=0.08)), ("st_bin", "plastic", "#214a36", dict(dirt=0.7)), ("st_rubber", "plastic", "#1a1a1b", {}),
     ("st_orange", "plastic", "#d8531b", dict(dirt=0.4)), ("st_band", "plastic", "#dcdddb", dict(dirt=0.3)), ("st_paper", "plain", "#d3d0c4", {}), ("st_clay", "plastic", "#6d4a39", {}), ("st_tank", "metal", "#8f9793", dict(dirt=0.6, rust=0.12)),
     ("st_steel", "metal", "#767b80", dict(dirt=0.6, rust=0.15)), ("st_cable", "plastic", "#141415", {}), ("st_wire", "plastic", "#3a3b3d", {}), ("st_bag", "plastic", "#0f1011", {}), ("st_boardgreen", "metal", "#0b5a37", dict(dirt=0.2)), ("st_red", "metal", "#a81a1c", dict(dirt=0.3)), ("st_slat", "wood", "#7a5a3e", {}),
 ): look.define(_n, _f, _c, **_o)
@@ -105,8 +105,8 @@ def coil(M, z, r, deg, R=0.30, n=6, seed=1):
 def utility_pole(h=11.5, r0=0.175, r1=0.105, kind="t", seed=0):
     """Round spun-concrete pole. `kind`: t transformer and low arm, x crossed double arms, c telecom pole with clamps and coils."""
     M = Model(); rnd = random.Random(seed); M.tube("st_concrete", [(0, 0, z) for z in np.linspace(-0.4, h, 7)], np.linspace(r0, r1, 7), 22); R = lambda z: r0 + (r1 - r0) * z / h
-    if kind == "t": transformer(M, h - 2.3, R(h - 2.3), 180); side_arms(M, h - 4.7, R(h - 4.7), 0, 1.25); coil(M, h - 5.3, R(h - 5.3), 200, 0.34, 7, seed)
-    if kind == "x": side_arms(M, h - 3.9, R(h - 3.9), 200, 1.5); side_arms(M, h - 4.25, R(h - 4.25), -35, 1.4)
+    if kind == "t": low = h > 12; za, zb, zc = (8.0, 5.9, 5.3) if low else (h - 2.3, h - 4.7, h - 5.3); transformer(M, za, R(za), 180); side_arms(M, zb, R(zb), 0, 1.25); coil(M, zc, R(zc), 200, 0.34, 7, seed)
+    if kind == "x": side_arms(M, 5.35, R(5.35), 200, 1.5); side_arms(M, 5.0, R(5.0), -35, 1.4)
     if kind in "tc":      # three primary conductors on a cross arm at the top
         z = h - 0.45; M.box("st_steel", (-0.05, -1.05, z - 0.05), (0.05, 1.05, z + 0.05), 0.004); [M.tube("st_steel", [(0.03, s * 0.75, z - 0.03), (0.05, s * 0.06, z - 0.62)], 0.012, 5) for s in (1, -1)]
         for y in (-0.95, 0.0, 0.95): b = z + 0.05 if y else h; M.lathe("st_clay", [(0.012, 0.0), (0.012, 0.10), (0.055, 0.11), (0.058, 0.14), (0.032, 0.155), (0.050, 0.18), (0.050, 0.20), (0.028, 0.22), (0.032, 0.25), (0, 0.26)], (0, y, b), (0, 0, 1), 12)
@@ -157,8 +157,16 @@ def wheeled_bin(bag=False, seed=0):
     L = lambda P: smax(smax(np.abs(P[:, 0]) - 0.305, np.abs(P[:, 1]) - 0.365, 0.06), np.abs(P[:, 2] - 0.995 - 0.05 * (1 - (P[:, 1] / 0.37) ** 2)) - 0.028, 0.02); i = M.mark(); M.blob("st_bin", L, (-0.36, -0.42, 0.93), (0.36, 0.42, 1.10), 0.04); M.move(i, turn("x", -9 if bag else 0), about=(0, 0.36, 1.0))
     M.tube("st_bin", [(-0.25, 0.40, 0.985), (0.25, 0.40, 0.985)], 0.017, 8); [M.box("st_bin", (x - 0.012, 0.32, 0.955), (x + 0.012, 0.41, 1.0)) for x in (-0.24, 0, 0.24)]; M.tube("st_black", [(-0.26, 0.25, 0.10), (0.26, 0.25, 0.10)], 0.011, 6)
     for s in (1, -1): M.lathe("st_rubber", [(0, 0.028), (0.045, 0.026), (0.075, 0.030), (0.098, 0.024), (0.100, 0), (0.098, -0.024), (0.075, -0.030), (0, -0.028)], (s * 0.275, 0.25, 0.10), (1, 0, 0), 22)
-    if bag:
-        rnd = np.random.default_rng(seed); K = rnd.normal(0, 1, (10, 3)) * 7; ph = rnd.random(10) * 6; F = lambda P: smin(np.linalg.norm((P - (-0.08, -0.03, 1.16)) / (1.15, 1.2, 0.85), axis=1) - 0.185, np.linalg.norm((P - (0.13, 0.05, 1.15)) / (1.0, 1.15, 0.8), axis=1) - 0.150, 0.04) + 0.010 * sum(np.abs(np.sin(P @ k + p)) for k, p in zip(K, ph)) / 3; M.blob("st_bag", F, (-0.40, -0.36, 0.94), (0.42, 0.36, 1.44), 0.030)
+    if bag:      # slack plastic: creases run towards the knot and the bag sags over the lid
+        rnd = np.random.default_rng(seed); ph = rnd.random(6) * 6
+        def F(P):
+            d = 9.0
+            for c, r, k in (((-0.09, -0.04), 0.215, 0.24), ((0.15, 0.06), 0.165, 0.19)):
+                x, y, z = P[:, 0] - c[0], P[:, 1] - c[1], P[:, 2] - 1.02; q = np.arctan2(y, x); h = np.clip(z / k, 0, 1.4); w = r * np.sqrt(np.clip(1.05 - (h - 0.32) ** 2 * 1.55, 0.02, 1)); pleat = np.abs(np.sin(q * 6.5 + ph[0] + 2.2 * h)) * 0.55 + np.abs(np.sin(q * 11 + ph[1] - 3 * h)) * 0.3 + np.abs(np.sin(z * 34 + 3 * np.sin(q * 3 + ph[2]))) * 0.35
+                d = np.minimum(d, smax(np.hypot(x, y) - w + 0.030 * pleat * (0.4 + h), np.abs(z - k * 0.47) - k * 0.55, 0.05))
+            return d * 0.7
+        M.blob("st_bag", F, (-0.38, -0.34, 0.98), (0.38, 0.32, 1.36), 0.016 if not V.LIGHT[0] else 0.04)
+        for c, z in (((-0.09, -0.04), 1.255), ((0.15, 0.06), 1.205)): M.tube("st_bag", [(*c, z - 0.03), (c[0] + 0.01, c[1], z + 0.03), (c[0] + 0.035, c[1] + 0.02, z + 0.075)], [0.030, 0.014, 0.030], 7)
     return M
 
 
@@ -217,7 +225,7 @@ def pictures():
 
 
 # ------------------------------------------------------------------ flags
-def drape(L, H, wind=1.55, seed=3, nx=46, nz=24, steps=620):
+def drape(L, H, wind=1.22, seed=3, nx=46, nz=24, steps=620):
     """Cloth hung from its hoist in a light breeze, relaxed until it falls in folds. Returns points (nz, nx, 3), fly along +x."""
     rnd = np.random.default_rng(seed); X, Z = np.meshgrid(np.linspace(0, L, nx), np.linspace(0, -H, nz)); P = np.stack([X, 0.02 * np.sin(X * 9 / L + Z * 4) * X / L, Z], -1); Q = P.copy(); dx, dz = L / (nx - 1), H / (nz - 1); dt = 1 / 60; pin = P[:, 0].copy(); pin[:, 0] = 0
     links = [(np.s_[:, a:nx - s:2], np.s_[:, a + s:nx:2], s * dx) for s in (1, 2) for a in (0, 1)] + [(np.s_[a:nz - s:2, :], np.s_[a + s:nz:2, :], s * dz) for s in (1, 2) for a in (0, 1)] + [(np.s_[a:nz - 1:2, :-1], np.s_[a + 1:nz:2, 1:], math.hypot(dx, dz)) for a in (0, 1)] + [(np.s_[a:nz - 1:2, 1:], np.s_[a + 1:nz:2, :-1], math.hypot(dx, dz)) for a in (0, 1)]
@@ -239,7 +247,7 @@ def flagpole(image, L, H, h=9.2, seed=3):
     """Steel pole with a ball finial and halyard; the flag drapes in real folds."""
     M = Model(); M.lathe("st_plinth", [(0.24, 0.0), (0.24, 0.10), (0.15, 0.32), (0.09, 0.34)], (0, 0, 0), (0, 0, 1), 16); M.tube("st_galv", [(0, 0, 0.0), (0, 0, h * 0.5), (0, 0, h)], [0.062, 0.050, 0.034], 14); M.lathe("gold", [(0.0, 0.15), (0.045, 0.135), (0.062, 0.09), (0.045, 0.045), (0.02, 0.03), (0.036, 0.0), (0.036, -0.03)], (0, 0, h), (0, 0, 1), 16)
     if image not in _cloth: _cloth[image] = drape(L, H, seed=seed)
-    P = _cloth[image]; nz, nx = P.shape[:2]; W = P.reshape(-1, 3) + (0.075, 0, h - 0.22); T = V.grid_faces(nz, nx); uv = np.stack([np.tile(np.linspace(0, 1, nx), nz), np.repeat(np.linspace(1, 0, nz), nx)], 1); N = V.smooth_normals(W, T); M.add("img_" + image, W + N * 0.0015, T, N, uv); M.add("img_" + image, W - N * 0.0015, T[:, ::-1], -N, uv)
+    P = _cloth[image]; P = P[::3, ::3] if V.LIGHT[0] else P; nz, nx = P.shape[:2]; W = P.reshape(-1, 3) + (0.075, 0, h - 0.22); T = V.grid_faces(nz, nx); uv = np.stack([np.tile(np.linspace(0, 1, nx), nz), np.repeat(np.linspace(1, 0, nz), nx)], 1); N = V.smooth_normals(W, T); M.add("img_" + image, W + N * 0.0015, T, N, uv); M.add("img_" + image, W - N * 0.0015, T[:, ::-1], -N, uv)
     M.tube("st_wire", bspline([(0.060, 0, h - 0.06), (0.075, 0, h - 0.22), (0.075, 0, h - 0.22 - H), (0.072, 0.01, h * 0.45), (0.066, 0, 1.35)], 14), 0.003, 4); M.tube("st_wire", [(-0.045, 0.03, h - 0.06), (-0.066, 0.03, 1.35)], 0.003, 4); M.box("st_steel", (0.045, -0.02, 1.25), (0.080, 0.02, 1.45), 0.005); return M
 
 
@@ -308,6 +316,37 @@ def hires(kind):
     return None
 
 
+def web(kind):
+    """The same kinds for the web page, one object per variant."""
+    if not V.WEB_EXTRA.get("st_galv"):      # the furniture colours join the shared picture before it is drawn
+        for n, s in look.SPEC.items():
+            if n.startswith("st_"): f = look.FAMILY[s["family"]]; V.WEB_EXTRA[n] = (s["color"], sum(f["rough"]) / 2, f.get("metallic", 0) or (0.15 if s["family"] == "metal" else 0))
+        for v, shirt, pants, lid in RIDERS: V.WEB_EXTRA.update({"st_shirt" + shirt[1:]: (shirt, 0.8, 0), "st_pants" + pants[1:]: (pants, 0.8, 0)})
+        V.WEB_EXTRA["img_sticker"] = ("#c9a59b", 0.6, 0)
+    body, _, colour = kind.partition("_"); pictures()
+    if kind == "motorcycle": return [[V.web_model("scooter" if k < 7 else "underbone", variant=k if k < 7 else k - 7)] for k in (0, 7, 1, 2, 8, 3, 4, 9, 5, 6, 10)]
+    if kind in ("bicycle", "tricycle"): return [[V.web_model(kind, variant=i)] for i in range(2)]
+    if (body in V.CARS or body in V.HEAVY) and colour in V.PAINT: return [[V.web_model(body, colour)]]
+    if kind in HAVEN:      # scanned models keep their pictures, with fewer triangles
+        out = _haven(HAVEN[kind][0], HAVEN[kind][1] or (lambda n: True)); most = {"car_covered": 3400, "chair": 420, "cctv": 500, "bin_steel": 700}[kind]; n = sum(len(o.data.polygons) for o in out)
+        C = bpy.context.scene.collection
+        for o in out:      # the export takes meshes as they are, so the reduction is applied here
+            d = o.modifiers.new("fewer", "DECIMATE"); d.ratio = min(1.0, most / max(1, n)); C.objects.link(o); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); C.objects.unlink(o); o.modifiers.clear(); o.data = me
+        return [out]
+    build_ = {"motorcycle_ridden": [lambda i=i: _rider_bike(i) for i in range(len(RIDERS))]}.get(kind) or FURNITURE.get(kind)
+    if not build_: return None
+    out = []; big = {"pole_line": 420, "pole_transformer": 520, "pole_arms": 380, "pole_mast": 160, "bin_green": 320, "motorcycle_ridden": 2300, "flag_ph": 700, "flag_neu": 700, "lamp_globe": 170, "lamp_twin": 260, "lamp_double": 330, "lamp_curved": 260}
+    for i, f in enumerate(build_):
+        name = f"web_{kind}{i}"; me = bpy.data.meshes.get(name)
+        if me is None:
+            was, V.LIGHT[0] = V.LIGHT[0], True
+            try: M = V.slim(f(), big.get(kind, 300))
+            finally: V.LIGHT[0] = was
+            me = V.web_mesh(name, M, "", None, number=i * 5)
+        out.append([bpy.data.objects.new(name, me)])
+    return out
+
+
 # ------------------------------------------------------------------ where everything stands
 BODY = dict(s="sedan", h="hatch", m="mpv", u="suv", p="pickup", v="van", l="vanlow"); COLOUR = dict(w="white", s="silver", g="grey", k="black", r="red", b="blue", n="brown")
 SIZE = dict({k: (c["L"], 2 * max(x for x, _ in c["plan"])) for k, c in V.CARS.items()}, truck=(6.2, 2.1), bus=(10.6, 2.49), jeepney=(6.35, 1.9), tricycle=(2.3, 1.9), motorcycle=(1.9, 0.75), motorcycle_ridden=(1.9, 0.75), car=(4.38, 1.79))
@@ -331,7 +370,7 @@ sk -221.5 99.2 0; pw -221.6 106.6 0; sw -222.1 113.4 0; sk -221.9 119.0 0; hr -2
 sw -227.6 163.9 90; sr -227.6 166.2 90; sb -227.6 168.7 90; mw -227.6 171.3 90; sr -227.6 173.6 90; uk -227.6 176.1 90; sg -227.6 178.7 90; ss -227.6 181.3 90; sk -237.8 168.6 90; sw -237.8 171.1 90; hr -237.8 173.5 90; hr -237.8 178.4 90; ss -243.0 168.5 90; mn -243.0 171.2 90; mw -236.8 162.8 90; ss -208.2 126.0 0; sr -207.9 144.6 10
 sk -203.4 168.9 0; sr -198.4 169.0 0; sg -195.5 169.0 0; sw -193.0 169.0 0; hw -190.6 169.0 0; mg -187.7 168.8 0; sk -185.4 169.0 0; sg -182.3 168.9 0; sk -180.0 169.2 0; mw -174.7 169.0 0; sg -172.2 169.0 0; ss -195.0 121.9 270
 sk -227.0 -171.3 58; sw -228.4 -169.1 58; sg -229.9 -166.9 58; sw -231.4 -164.7 58; sk -232.9 -162.5 58; hw -234.3 -160.3 58; mw -235.8 -158.1 58; sk -250.5 -134.8 58; uw -253.4 -131.6 58; sg -254.9 -129.2 58; ss -256.4 -126.8 58; ss -260.8 -120.6 58; sw -263.3 -115.5 58
-sk -283.8 -208.0 58; hw -294.0 -191.0 58; sw -296.5 -187.5 58; hn -299.0 -183.6 58; sk -300.8 -180.9 58; sw -306.2 -172.9 58; hw -307.6 -170.4 58; ss -267.5 -208.0 147; sw -237.2 -212.2 58; sw -225.6 -98.3 90; sw -307.8 -95.3 90
+sk -283.8 -208.0 58; hw -294.0 -191.0 58; sw -296.5 -187.6 58; hw -297.7 -185.5 58; ss -296.8 -159.3 147; hn -299.0 -183.6 58; sk -300.8 -180.9 58; sw -306.2 -172.9 58; hw -307.6 -170.4 58; ss -267.5 -208.0 147; sw -237.2 -212.2 58; sw -225.6 -98.3 90; sw -307.8 -95.3 90
 pw 87.4 71.3 270; sk 88.0 82.0 225; sg 92.7 79.5 240; uw 76.6 62.2 0; ls 90.0 34.7 90
 mw -120.4 -137.4 90; mw -116.5 -127.2 0; sk -119.8 -127.5 90; uk -120.7 -117.6 90; sw -120.9 -114.6 90; sk -120.9 -112.2 90
 sk 2.5 177.3 180; hr -6.0 156.8 0; mw -6.2 139.3 0; sk 37.5 164.4 0; uk 40.3 167.2 0; sw 43.4 170.9 -15; sw 67.8 182.7 0; mw 95.5 183.3 0
@@ -350,7 +389,7 @@ LAMPS = [("lamp_single", 28.0, 28.9, 0), ("lamp_single", 26.4, 51.0, 0), ("lamp_
     + [("lamp_single", -223.1, -207.8, 180), ("lamp_single", -240.7, -220.5, 180), ("lamp_double", -259.5, -225.1, 0)] + [("lamp_globe", x, 193.45, 0) for x in (-77.0, -67.0, -57.0, -47.0, -37.0)] + [("lamp_globe", x, 192.6, 0) for x in (26.9, 38.9, 51.8, 64.8, 76.2)]
 AVENUE = [(-304.0, 188.3), (-272.0, 188.0), (-241.0, 187.8), (-209.0, 187.5), (-176.0, 187.2), (-143.0, 186.9), (-113.0, 186.6), (-80.0, 186.4), (-45.8, 186.0), (20.6, 183.7), (47.3, 184.0), (82.0, 184.6), (116.0, 184.4), (150.0, 184.2)]
 SOUTH = [(-94.0, 202.3), (-8.0, 202.6), (78.0, 201.4)]
-LANE = [("pole_line", -213.4, 178.0), ("pole_line", -213.4, 151.5), ("pole_line", -213.2, 124.5), ("pole_line", -209.9, 93.4), ("pole_arms", -205.3, 73.8), ("pole_transformer", -204.9, 69.4)]
+LANE = [("pole_line", -213.4, 178.0), ("pole_line", -213.4, 151.5), ("pole_line", -213.2, 124.5), ("pole_line", -209.9, 93.4), ("pole_arms", -205.6, 75.2), ("pole_transformer", -204.9, 69.4)]
 DROPS = [((20.6, 183.7), (15.5, 4.9, 171.6)), ((47.3, 184.0), (57.0, 6.0, 177.0)), ((-45.8, 186.0), (-41.0, 5.4, 179.5)), ((-80.0, 186.4), (-80.0, 5.2, 183.6)), ((-113.0, 186.6), (-104.5, 4.4, 160.2)), ((-143.0, 186.9), (-144.0, 4.2, 181.2)), ((-204.9, 69.4), (-192.5, 5.2, 57.5)), ((-204.9, 69.4), (-225.0, 7.4, 62.0)), ((-213.4, 151.5), (-203.6, 13.6, 146.0)), ((-213.2, 124.5), (-205.6, 4.8, 114.0)), ((-241.0, 187.8), (-244.6, 4.4, 181.6))]
 
 
@@ -365,19 +404,19 @@ def cable(K, mat, a, b, sag, r, n=9, rnd=None):
 
 def wires(K, level):
     """Overhead lines: three conductors on the cross arms, low-voltage wires below them and the sagging bundle of telecom cables."""
-    K.group = "street_wires"; rnd = random.Random(12); H = dict(pole_line=11.5, pole_transformer=12.6, pole_arms=12.6)
+    K.group = "street_wires"; rnd = random.Random(12); H = dict(pole_line=11.5, pole_transformer=12.6, pole_arms=12.6); bundle = lambda h: 6.8 if h > 12 else 5.0      # telecom cables hang 5.8 and 6.5 m above the road
     def run(p, q, along_x):
         (hp, xp, zp), (hq, xq, zq) = p, q; yp, yq = level(xp, zp) + hp, level(xq, zq) + hq; L = math.hypot(xq - xp, zq - zp); k = (L / 33) ** 2; n = 9 if L < 45 else 14
         side = lambda u: (0, u) if along_x else (u, 0)
         for u in (-0.95, 0.0, 0.95): dx, dz = side(u); up = -0.16 if u else 0.24; cable(K, "st_wire", (xp + dx, yp + up, zp + dz), (xq + dx, yq + up, zq + dz), 0.55 * k + rnd.uniform(0, 0.1), 0.008, n)
         for i in range(3): dx, dz = side(0.14); cable(K, "st_cable", (xp + dx, yp - 2.7 - 0.22 * i, zp + dz), (xq + dx, yq - 2.7 - 0.22 * i, zq + dz), 0.60 * k + rnd.uniform(0, 0.12), 0.010, n)
-        dx, dz = side(-0.16); base = 0.80 * k; cable(K, "st_cable", (xp + dx, yp - 5.0, zp + dz), (xq + dx, yq - 5.0, zq + dz), base, 0.052, n, rnd); cable(K, "st_cable", (xp + dx, yp - 5.12, zp + dz * 1.4), (xq + dx, yq - 5.08, zq + dz * 1.4), base * 1.06, 0.034, n, rnd)
-        for i in range(rnd.randint(4, 8)): u, v = rnd.uniform(-0.30, 0.20), rnd.uniform(-0.75, 0.55); dx, dz = side(u); cable(K, "st_cable", (xp + dx, yp - 5.0 + v, zp + dz), (xq + dx, yq - 5.0 + v * rnd.uniform(0.7, 1.2), zq + dz), base * rnd.uniform(0.75, 1.75), rnd.choice((0.006, 0.008, 0.011, 0.015)), n, rnd)
+        dx, dz = side(-0.16); base = 0.80 * k; cable(K, "st_cable", (xp + dx, yp - bundle(hp), zp + dz), (xq + dx, yq - bundle(hq), zq + dz), base, 0.052, n, rnd); cable(K, "st_cable", (xp + dx, yp - bundle(hp) - 0.12, zp + dz * 1.4), (xq + dx, yq - bundle(hq) - 0.08, zq + dz * 1.4), base * 1.06, 0.034, n, rnd)
+        for i in range(rnd.randint(4, 8)): u, v = rnd.uniform(-0.30, 0.20), rnd.uniform(-0.75, 0.55); dx, dz = side(u); cable(K, "st_cable", (xp + dx, yp - bundle(hp) + v, zp + dz), (xq + dx, yq - bundle(hq) + v * rnd.uniform(0.7, 1.2), zq + dz), base * rnd.uniform(0.75, 1.75), rnd.choice((0.006, 0.008, 0.011, 0.015)), n, rnd)
     P = [(11.5, x, z) for x, z in AVENUE]; [run(a, b, True) for a, b in zip(P, P[1:])]; Q = [(H[k], x, z) for k, x, z in LANE]; [run(a, b, False) for a, b in zip([P[3]] + Q, Q)]
     for x, z in SOUTH:      # lines crossing the avenue to the poles on the other side
         a = min(AVENUE, key=lambda p: abs(p[0] - x)); [cable(K, "st_cable", (a[0], level(*a) + 6.6 - 0.2 * i, a[1]), (x, level(x, z) + 6.9 - 0.2 * i, z), rnd.uniform(0.3, 0.8), rnd.choice((0.008, 0.012, 0.02)), 8, rnd) for i in range(4)]
-    for (x, z), (u, v, w) in DROPS: [cable(K, "st_cable", (x, level(x, z) + 6.5 - 0.12 * i, z), (u + 0.25 * i, level(u, w) + v, w), rnd.uniform(0.25, 0.6), rnd.choice((0.006, 0.009, 0.012)), 7, rnd) for i in range(3)]
-    x, z = -200.3, 73.1; [cable(K, "st_cable", (LANE[4][1], level(*LANE[4][1:]) + 8.0 - 0.3 * i, LANE[4][2]), (x, level(x, z) + 8.6 - 0.3 * i, z), 0.12, 0.009, 5, rnd) for i in range(3)]
+    for (x, z), (u, v, w) in DROPS: [cable(K, "st_cable", (x, level(x, z) + (5.7 if x == LANE[5][1] else 6.5) - 0.12 * i, z), (u + 0.25 * i, level(u, w) + v, w), rnd.uniform(0.25, 0.6), rnd.choice((0.006, 0.009, 0.012)), 7, rnd) for i in range(3)]
+    x, z = -200.3, 73.1; [cable(K, "st_cable", (LANE[4][1], level(*LANE[4][1:]) + 5.4 - 0.25 * i, LANE[4][2]), (x, level(x, z) + 8.6 - 0.3 * i, z), 0.12, 0.009, 5, rnd) for i in range(3)]
 
 
 def build(K, D):
