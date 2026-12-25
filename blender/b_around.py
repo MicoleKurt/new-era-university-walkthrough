@@ -23,7 +23,7 @@ ONLY = [n for n in os.environ.get("NEU_AROUND", "").split(",") if n]        # bu
 for _n, _f, _c, _o in (
     ("ar_white", "stucco", "#e8e2d9", dict(dirt=0.45, streak=0.5)), ("ar_white_old", "stucco", "#d9d5cb", dict(dirt=0.8, streak=0.8)), ("ar_blush", "stucco", "#d6c3b4", dict(dirt=0.5, streak=0.45)), ("ar_tan", "stucco", "#cdb995", dict(dirt=0.5, streak=0.5)),
     ("ar_terra", "granite", "#b0704f", dict(keep=0.04, m=2.6, rough=(0.35, 0.7), dirt=0.4, streak=0.35)), ("ar_terra_dark", "smooth", "#7d4433", {}), ("ar_stone", "stucco", "#aaa59b", dict(dirt=0.6, streak=0.5)), ("ar_attic", "stucco", "#d3ccbf", dict(dirt=0.6, streak=0.6)), ("ar_house_roof", "corrugated", "#73777a", dict(dirt=0.9)),
-    ("ar_gold", "tile", "#c59a5c", dict(m=1.1, keep=0.04, rough=(0.30, 0.55), dirt=0.5, streak=0.6)), ("ar_glass_teal", "glass", "#1c6670", {}), ("ar_fence", "stucco", "#e0ccb2", dict(dirt=0.7, streak=0.6)), ("ar_picket", "metal", "#4a4039", dict(dirt=0.4)), ("ar_gold_top", "tile", "#8d6a55", dict(m=1.1, keep=0.04, dirt=0.4)),
+    ("ar_gold", "tile", "#c9ac86", dict(m=1.1, keep=0.04, rough=(0.30, 0.55), dirt=0.5, streak=0.6)), ("ar_glass_teal", "glass", "#17555e", {}), ("ar_fence", "stucco", "#e0ccb2", dict(dirt=0.7, streak=0.6)), ("ar_picket", "metal", "#4a4039", dict(dirt=0.4)), ("ar_gold_top", "tile", "#8d6a55", dict(m=1.1, keep=0.04, dirt=0.4)),
     ("ar_glass", "glass", "#14352f", {}), ("ar_glass_grey", "glass", "#1b2226", {}), ("ar_screen", "glass", "#4b626c", {}), ("ar_frame", "metal", "#dcdad4", {}), ("ar_dark", "metal", "#24262a", {}), ("ar_letters", "metal", "#2b2a2b", {}),
     ("ar_roof_pale", "seam", "#cfcdc6", dict(pitch=0.45, dirt=0.6)), ("ar_roof_grey", "seam", "#8d8a88", dict(pitch=0.5, dirt=0.7)), ("ar_roof_teal", "seam", "#4f7a75", dict(pitch=0.45)), ("ar_deck", "concrete", "#a39d92", dict(dirt=0.8)), ("ar_porch", "smooth", "#bfa99a", dict(dirt=0.5)),
     ("ar_step", "castcrete", "#b79f84", {}), ("ar_step_dark", "granite", "#5b4238", {}), ("ar_door", "smooth", "#7e2f28", {}), ("ar_pool", "clear", "#2f6f70", {}), ("ar_steel", "metal", "#c9ccd0", {}), ("ar_concrete", "concrete", "#aaa59c", dict(dirt=0.9, streak=0.9)),
@@ -195,8 +195,8 @@ def ministry(K, D):
         for i, (x, z, c) in enumerate(((-292.9, 175.4, "flag_green"), (-290.2, 174.4, "flag_blue"), (-287.6, 173.4, "flag_white"))):
             K.cyl("ar_steel", (x, z), 0.07, 0, 11.5, 8, 0.04)
             for j in range(4):
-                a, e = 0.55 * j, 0.55 * (j + 1); y = 9.4 - 0.22 * j; dz = 0.18 * math.sin(j * 1.7 + i); m = {0: ("flag_green", "flag_white", "flag_red")[min(2, j)], 1: "flag_blue", 2: c}[i]
-                for s in (1, -1): K.poly(m, [(x + 0.06 + a, y, z + dz), (x + 0.06 + e, y - 0.22, z + dz * 0.3), (x + 0.06 + e, y + 1.55, z + dz * 0.3), (x + 0.06 + a, y + 1.8, z + dz)], (0, 0, s))
+                a, e = 0.55 * j, 0.55 * (j + 1); wave = lambda t: (9.6 - 0.10 * t - 0.05 * t * t, 0.16 * t**0.5 * math.sin(t * 1.5 + i)); (y, dz), (y1, dz1) = wave(j), wave(j + 1); m = {0: ("flag_green", "flag_white", "flag_red")[min(2, j)], 1: "flag_blue", 2: c}[i]
+                for s in (1, -1): K.poly(m, [(x + 0.06 + a, y, z + dz), (x + 0.06 + e, y1, z + dz1), (x + 0.06 + e, y1 + 1.35, z + dz1), (x + 0.06 + a, y + 1.35, z + dz)], (0, 0, s))
         K.group = g
     parts.col(K, xw - 3.6, xe + 3.6, LOW, 30, N0, N1); parts.col(K, xw - 3.6, xe + 3.6, LOW, 30, S0, S1); parts.col(K, -293, -264, LOW, 30, N1, S0)
 
@@ -698,6 +698,7 @@ def walk_house(K, D):
     groups(K, "walk_house"); x0, z0, x1, z1 = 18.0, 120.2, 29.6, 131.6; e = 3.1
     with Shift(K, 24, 126):
         parts.slope(K, "ar_house_roof", [(x0, e, z1), (x1, e, z1), (x1, e + 0.75, z0), (x0, e + 0.75, z0)]); K.poly("ar_dark", [(x0, e - 0.06, z1), (x1, e - 0.06, z1), (x1, e + 0.69, z0), (x0, e + 0.69, z0)], (0, -1, 0))
+        for (u, h, v), (w, i, q), n in (((x0, e, z1), (x1, e, z1), (0, 0, 1)), ((x0, e + 0.75, z0), (x1, e + 0.75, z0), (0, 0, -1)), ((x0, e, z1), (x0, e + 0.75, z0), (-1, 0, 0)), ((x1, e, z1), (x1, e + 0.75, z0), (1, 0, 0))): K.poly("ar_dark", [(u, h - 0.06, v), (w, i - 0.06, q), (w, i + 0.03, q), (u, h + 0.03, v)], n)
         a, b, c, d = x0 + 0.45, x1 - 0.45, z0 + 0.4, z1 - 0.45; y = lambda z: e - 0.05 + 0.75 * (z1 - z) / (z1 - z0)
         for f, x, z, L in (("Z", a, d, b - a), ("z", b, c, b - a)): Wall(K, x, 0, z, f).quad("ar_render", 0, L, -0.8, y(z))
         for x, s in ((a, -1), (b, 1)): K.poly("ar_render", [(x, -0.8, d), (x, -0.8, c), (x, y(c), c), (x, y(d), d)], (s, 0, 0))
