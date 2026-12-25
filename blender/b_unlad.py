@@ -25,7 +25,7 @@ F_BLACK = "/usr/share/fonts/opentype/inter/Inter-Black.otf"
 U = P.BUILDINGS["unlad"]
 
 for n, f, c, o in (
-    ("unlad_roof", "seam", "#b9c0dc", dict(pitch=0.5, dirt=0.45)), ("unlad_wall", "stucco", "#e6e0d2", dict(dirt=0.5, streak=0.5)), ("unlad_grey", "smooth", "#8f8a86", {}), ("unlad_blue", "metal", "#2f6c9c", dict(dirt=0.5, streak=0.6)),
+    ("unlad_roof", "seam", "#b9c0dc", dict(pitch=0.5, dirt=0.45)), ("unlad_wall", "stucco", "#ede5d2", dict(dirt=0.35, streak=0.22)), ("unlad_grey", "smooth", "#8f8a86", {}), ("unlad_blue", "metal", "#2f6c9c", dict(dirt=0.5, streak=0.6)),
     ("unlad_sign", "metal", "#2b429b", dict(dirt=0.25, streak=0.35)), ("unlad_white", "plastic", "#f3f3f0", dict(dirt=0.2)), ("unlad_soffit", "smooth", "#cfccc4", dict(dirt=0.35)),
     ("unlad_glass", "glass", "#121a1c", {}), ("unlad_frost", "plastic", "#a9b1b0", {}),
     ("unlad_floor", "tile", "#c9c4ba", {}), ("unlad_kerb", "concrete", "#b5b1a8", {}), ("unlad_shutter", "shutter", "#b9bcbb", {}), ("unlad_box", "metal", "#6f757a", {}), ("unlad_back", "metal", "#9aa0a6", dict(rust=0.15)),
@@ -512,7 +512,7 @@ FLOOR, GLASS, TOP = 0.17, 2.46, 3.90                                     # shop 
 EDGE, RISE = (3.83, 4.40), 1.18                                          # lower and upper edge of the blue eave above the yard; how much the roof gains from the back wall to the edge of the western part
 # glass front of each shop and the opening of its door, as u = x + 128
 UNITS = dict(officially=(-0.26, 8.53, 2.95, 4.65), goodwill=(8.71, 14.73, 8.77, 10.37), haircuts=(14.95, 18.55, 15.00, 16.84))
-CAFE = dict(floor=0.12, top=2.42, door=(5.13, 6.93), panes=((3.35, 5.08), (6.98, 8.71)), z=(171.2, 181.15), x=-146.25)      # Embrace Cafe: along the east wall from its south end; extent of its room
+CAFE = dict(floor=0.12, top=2.42, door=(5.13, 6.93), panes=((3.35, 5.08), (6.98, 8.71)), z=(171.2, 181.26), x=-147.05)      # Embrace Cafe: along the east wall from its south end; extent of its room
 
 
 def link(K, y):
@@ -522,7 +522,8 @@ def link(K, y):
     xe = lambda z: x0 + (x1 - x0) * (z - zb) / (zf - zb)                 # the east end follows the corner of the court building
     for z0, z1, v in ((zb, ZS, e - 0.02), (ZS, zf, y + EDGE[0])): K.poly("unlad_wall", [(xe(z0), v, z0), (xe(z1), v, z1), (xe(z1), h(z1), z1), (xe(z0), max(v, h(z0)), z0)], (0.9, 0, -0.4))
     K.poly("unlad_wall", [(XL, e, zb), (XL, y + 2.9, zb), (XL, y + 2.9, zw), (XL, h(zw), zw)], (-1, 0, 0))
-    wall(K, "unlad_wall", [(XL, ZN), (-110.4, ZN)], y, h(ZN) - 0.05, 0.2); beam(K, "unlad_blue", (XL, e - 0.07, zb), (-110.4, e - 0.07, zb), 0.06, 0.18); block(K, [(XL, ZN), (-110.4, ZN)], y, y + 3.4, 0.3)
+    wall(K, "unlad_wall", [(XL, ZN), (-110.4, ZN)], y, h(ZN) - 0.05, 0.2); beam(K, "unlad_blue", (XL, e - 0.07, zb), (-110.4, e - 0.07, zb), 0.06, 0.18); block(K, [(XL, 161.3), (XL, ZN), (-110.4, ZN)], y, y + 3.4, 0.3)
+    wall(K, "unlad_wall", [(XL + 0.1, ZN - 0.1), (XL + 0.1, 161.3)], y, e - 0.02, 0.2)          # closes the slot towards the front building
     # raised floor with the striped kerb
     K.poly("unlad_floor", [(XM, f, ZS - 0.1), (XR + 0.5, f, ZS - 0.1), (XR + 0.5, f, 166.1), (XM, f, 166.1)], (0, 1, 0))
     K.poly("unlad_floor", [(XL, f, ZW - 0.1), (XM + 0.3, f, ZW - 0.1), (XM + 0.3, f, 168.3), (XL, f, 168.3)], (0, 1, 0)); col(K, XM, XR + 0.5, y - 0.3, f, ZN, 166.1); col(K, XL, XM + 0.3, y - 0.3, f, ZW, 168.3)
@@ -777,10 +778,9 @@ def yard(K, D, y):
     for (x0, z0), (x1, z1) in (((-120.35, 181.4), (-121.15, 184.2)), ((-121.2, 184.33), (-118.85, 184.7)), ((-118.75, 184.75), (-116.4, 184.95)), ((-116.3, 184.95), (-113.95, 184.95))):
         barricade(K, (x0 + x1) / 2, (z0 + z1) / 2, math.degrees(math.atan2(z1 - z0, x1 - x0)), y, math.dist((x0, z0), (x1, z1)) - 0.04)
     # stalls under and beside the front tents: x, z, turn, poster, rack
-    for x, z, d, p, k in ((-131.0, 170.6, 0, 0, 1), (-128.4, 170.7, 0, 0, 1), (-125.7, 170.6, 0, 1, 1), (-122.9, 170.7, 0, 0, 1), (-120.0, 170.6, 0, 1, 1), (-117.2, 170.7, 0, 0, 1),
+    for x, z, d, p, k in ((-131.0, 170.6, 0, 0, 1), (-128.4, 170.7, 0, 0, 1), (-125.7, 170.6, 0, 1, 1), (-122.9, 170.7, 0, 0, 1), (-120.0, 170.6, 0, 1, 1),
             (-121.4, 178.0, -6, 1, 1), (-119.45, 177.9, -6, 0, 1), (-117.6, 177.7, -6, 0, 0), (-115.7, 177.4, -6, 1, 1)): stall(K, x, z, d, y, rng, poster=bool(p), rack=bool(k))
     heap(K, -119.45, 177.9, y + 1.015, 1.1, 0.62, 0.42, "tent_blue", 3); heap(K, -122.9, 170.7, y + 1.015, 0.95, 0.55, 0.36, "tarp_green", 8)
-    for x, z, d in ((-129.6, 173.0, 4), (-126.9, 172.8, -3), (-124.0, 173.1, 2), (-119.2, 173.0, 0), (-128.3, 177.6, 78), (-126.0, 176.9, 80), (-119.6, 179.8, 6)): table(K, D, x, z, d, y, rng)
     barbecue(K, y, rng); boundary(K, D, y); court(K, D, y, rng)
 
 
@@ -921,7 +921,7 @@ def court(K, D, y, rng):
     for a, b, h in (((-103.4, 124.2), (-98.9, 130.6), 2.35), ((-98.9, 130.6), (-103.4, 137.9), 2.35), ((-98.7, 120.6), (-95.4, 127.5), 2.3), ((-95.4, 127.5), (-98.7, 134.8), 2.3),
             ((-98.7, 134.8), (-95.4, 142.0), 2.3), ((-132.3, 169.2), (-124.0, 173.9), 2.4), ((-124.0, 173.9), (-115.5, 169.2), 2.4), ((-123.4, 174.8), (-117.6, 176.4), 2.3)):
         strand(K, a, b, y + h)
-    for x, z, k, s in ((-104.0 + 0.45, 143.4, "croton", 0.9), (-95.3, 143.3, "croton", 0.8), (-110.0, 167.3, "bush_green", 0.8), (-127.2, 165.4, "bush_green", 0.7), (-111.1, 165.5, "croton", 0.9),
+    for x, z, k, s in ((-104.0 + 0.45, 143.4, "croton", 0.9), (-95.3, 143.3, "croton", 0.8), (-110.0, 167.3, "bush_green", 0.8), (-128.45, 165.05, "bush_green", 0.7), (-110.1, 165.05, "croton", 0.9),
             (-136.0, 168.2, "croton", 0.8), (-140.0, 183.0, "bush_green", 0.8), (-144.2, 183.2, "croton", 0.9), (-114.2, 167.6, "bush_green", 0.7)):
         f = y + (FLOOR if XM < x < XR + 0.5 and ZS < z < 166.1 or XL < x < XM + 0.3 and ZW < z < 168.3 else 0); K.cyl("pot_clay", (x, z), 0.17, f, f + 0.36, 12, 0.23, topmat="soil")
         D.put(k, x, z, x, s, f + 0.32); col(K, x - 0.2, x + 0.2, y, y + 0.8, z - 0.2, z + 0.2)
@@ -935,6 +935,8 @@ def strand(K, a, b, h, sag=0.28, n=11):
 
 
 def build(K, D):
+    import b_unlad_in                   # shops, cafe and food yard; it takes helpers from here, so it is loaded late
     pictures(); y = P.ground(-122.0, 172.0)
     building(K, y); guardhouse(K, y)
-    if os.environ.get("NEU_UTC") != "bare": tents(K, D, y); yard(K, D, y)          # "bare" leaves the yard empty, to compare the shops with the pictures of the opening
+    if os.environ.get("NEU_UTC") != "bare": tents(K, D, y); yard(K, D, y); b_unlad_in.yard(K, y)          # "bare" leaves the yard empty, to compare the shops with the pictures of the opening
+    b_unlad_in.rooms(K, y)

@@ -83,11 +83,18 @@ def hall():
     h = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "hall.json"))); put = lambda q: [round(a + b, 3) for a, b in zip(q, HALL)]
     room = dict(name="University Hall", min=put(h["min"]), max=put(h["max"]), exposure=h["exposure"], envIntensity=h["envIntensity"], lights=[{**l, "position": put(l["position"])} for l in h["lights"]])
     view = stop("hall", "University Hall", "Auditorium", "Raked seats in crimson face a wide timber stage, with a balcony above. The interior follows the university's own photographs.",
-                put([0, 0, -3.0]), 7, put([0, 4.9, -15.2]), put([0, 1.2, -36]), NEU)
+                put(h.get("stop", [0, 0, -3.0])), 7, put(h["camera"]["position"]), put(h["camera"]["target"]), NEU)
     return room, view, put
 
 
-CROWD = [f"models/people_crowd_{s}.glb" for s in "fm"]             # light students of people_web.py
+def with_hall(light):
+    """University Hall is built and traced by hall.py. Its light joins that of the campus."""
+    h = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "hall.json")))
+    if light and h.get("light"): light = {**light, "maps": {**light["maps"], "hall": h["light"]}, "indoor": sorted({*light.get("indoor", []), "hall", "hall_d"})}
+    return light
+
+
+CROWD = [f"models/people_{s}_{i}.glb" for i in (1, 2, 3) for s in "fm"]             # everybody but the visitor's two characters, see people_web.py
 
 
 def walkers():
