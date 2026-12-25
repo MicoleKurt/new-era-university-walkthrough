@@ -86,7 +86,8 @@ def install(parts):
     """Copies page files, tour pictures and the film from an unpacked branch "renders" into public/."""
     public = os.path.join(ROOT, "public"); data = os.path.join(public, "data/campus.json"); old = json.load(open(data)) if os.path.exists(data) else {}
     if os.path.isdir(os.path.join(parts, "web")):
-        shutil.rmtree(os.path.join(public, "light"), ignore_errors=True)
+        for f in glob.glob(os.path.join(public, "light/*")):          # University Hall brings its own light, see hall.py
+            if not os.path.basename(f).startswith("hall"): os.remove(f)
         for d in ("models", "light", "data"): shutil.copytree(os.path.join(parts, "web", d), os.path.join(public, d), dirs_exist_ok=True)
         new = json.load(open(data)); was = {s["id"]: s for s in old.get("stops", [])}
         for s in new["stops"]:

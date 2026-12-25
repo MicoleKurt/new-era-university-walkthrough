@@ -1,8 +1,18 @@
 {
-  "assets": false,
-  "web": false,
-  "stills": [],
-  "film": [],
-  "views": [],
-  "extra": []
+ "assets": false,
+ "web": false,
+ "stills": [],
+ "film": [],
+ "views": [],
+ "extra": [
+  {
+   "name": "hall",
+   "run": [
+    "hall.py",
+    "--spp",
+    "64"
+   ]
+  }
+ ],
+ "asked": 1798183482
 }
