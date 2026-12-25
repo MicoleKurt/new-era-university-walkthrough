@@ -404,7 +404,7 @@ def models():
                 for p in M.parts: p[0] = "paint" if p[0].startswith("paint_") else p[0]
                 if k == "motorcycle": M, wheels = split(M, ((0.300 - 0.95, 0.252), (1.575 - 0.95, 0.260)), (0.252, 0.260)); shift = 0.95
                 else: wheels = []; shift = 1.20
-                M = V.slim(M, 2100); shine = lamps(full, 1.9 if k == "motorcycle" else 2.3)
+                M = V.slim(M, 2100 if k == "motorcycle" else 3600); shine = lamps(full, 1.9 if k == "motorcycle" else 2.3)
                 for q in shine.values():
                     for p in q.parts: p[1] = p[1] - (0, shift - mid, 0)
             else:

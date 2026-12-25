@@ -1407,7 +1407,7 @@ def paint_sheet(kind, c):
     """Picture of the paintwork: panel gaps, handles and road film. Side view, half a plan and half of each end. Returns path, scale and the places of the views."""
     from PIL import Image, ImageDraw, ImageFilter
     from kit import TEX
-    L, H, W = c["L"], c["H"] + 0.06, max(x for x, _ in c["plan"]) + 0.03; k = min(1000 / (L + 0.04), 1000 / (2 * H + W)); at = dict(side=(12, 12), top=(12, 18 + H * k), front=(12, 24 + (H + W) * k), rear=(30 + W * k, 24 + (H + W) * k)); p = os.path.join(TEX, f"paint_{kind}.jpg")
+    L, H, W = c["L"], c["H"] + 0.06, max(x for x, _ in c["plan"]) + 0.03; k = min(1000 / (L + 0.04), 1000 / (2 * H + W)); at = dict(side=(12, 12), top=(12, 18 + H * k), front=(12, 24 + (H + W) * k), rear=(30 + W * k, 24 + (H + W) * k)); p = os.path.join(TEX, f"paint3_{kind}.jpg")
     if not os.path.exists(p):
         q = 2; im = Image.new("RGB", (1024 * q, 1024 * q), "white"); d = ImageDraw.Draw(im); ink = (66, 66, 68); line = max(2, round(k * q * 0.0075)); place = lambda view, pts: [((at[view][0] + a * k) * q, (at[view][1] + b * k) * q) for a, b in pts]; sv = lambda pts: place("side", [(y, H - z) for y, z in pts]); clamp = lambda pts: [(min(max(a, -0.02), L + 0.02), min(max(b, 0.0), H)) for a, b in pts]
         for o in list(c["doors"]) + list(c.get("seams", ())): e = sv(soft(o)); d.line(e + e[:1], fill=ink, width=line)
@@ -1418,8 +1418,10 @@ def paint_sheet(kind, c):
         if "lid" in c:
             z0, e = c["lid"]["z"], fn(*c["lid"]["edge"]); zs = np.linspace(z0, H, 20); d.line(place("rear", [(0, H - z0)] + [(float(e(z)), H - z) for z in zs]), fill=ink, width=line); d.line(place("top", [(L, float(e(z0))), (c["lid"]["y"], float(e(H * 0.7))), (c["lid"]["y"], 0)]), fill=ink, width=line)
         im = im.resize((1024, 1024), Image.LANCZOS); a = np.asarray(im, np.float32) / 255; yy = np.mgrid[0:1024, 0:1024][0]
-        for view in ("side", "front", "rear"):      # road film grows towards the sills
-            x0, y0 = at[view]; w = L if view == "side" else W; z = H - (yy - y0) / k; m = np.zeros((1024, 1024), bool); m[int(y0) : int(y0 + H * k) + 2, int(x0) - 3 : int(x0 + w * k) + 4] = True; g = np.clip((0.62 - z) / 0.5, 0, 1)[..., None] * m[..., None] * 0.34; a = a * (1 - g) + a * np.array([0.66, 0.60, 0.52]) * g
+        rng = np.random.default_rng(sum(map(ord, kind))); cloud = lambda sy, sx, k: (lambda n: (n - n.min()) / np.ptp(n))(gaussian_filter1d(gaussian_filter1d(rng.random((1024, 1024)), sy, axis=0, mode="wrap"), sx, axis=1, mode="wrap")) * k; soft_, run_ = np.clip(cloud(14, 14, 2.4) - 0.7, 0, 1), np.clip(cloud(38, 1.6, 2.6) - 0.95, 0, 1)
+        a = a * (1 - 0.05 * soft_[..., None])
+        for view in ("side", "front", "rear"):      # road film grows towards the sills, in clouds and with the stripes that water left
+            x0, y0 = at[view]; w = L if view == "side" else W; z = H - (yy - y0) / k; m = np.zeros((1024, 1024), bool); m[int(y0) : int(y0 + H * k) + 2, int(x0) - 3 : int(x0 + w * k) + 4] = True; g = (np.clip((0.66 - z) / 0.46, 0, 1) ** 1.3 * (0.35 + 0.65 * soft_) * 0.5 + np.clip((1.2 - z) / 0.8, 0, 1) * run_ * 0.16)[..., None] * m[..., None]; a = a * (1 - g) + a * np.array([0.66, 0.60, 0.52]) * g
         Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).save(p, quality=88)
     return p, k, at, H
 
@@ -1480,7 +1482,7 @@ def light_car(kind, target=2550):
     d, tw, rim = c["tyre"]; W = light_wheel(d, tw, rim, "DETAIL", disc); S.wheels = [(W, s, a, c["track"], d / 2 - 0.004) for a in S.axles for s in (1, -1)]; S.length = c["L"]; S.pictures = {"paint": picture, "detail": path}; LIGHT[0] = was; return S
 
 
-WEB_EXTRA = {"lens_clear": ("#d3d8d9", 0.12, 0.2), "lens_red": ("#8a0f14", 0.15, 0), "lens_amber": ("#c8690f", 0.15, 0), "facet": ("#c9ccce", 0.2, 0.4), "reflector": ("#c9ccce", 0.15, 0.5), "chrome": ("#c4c8ca", 0.16, 0.7), "tyre": ("#171717", 0.9, 0), "page_glass": ("#0c0f10", 0.05, 0)}      # colours of the page that differ from the render list
+WEB_EXTRA = {"lens_clear": ("#d3d8d9", 0.12, 0.2), "lens_red": ("#8a0f14", 0.15, 0), "lens_amber": ("#c8690f", 0.15, 0), "facet": ("#c9ccce", 0.2, 0.4), "reflector": ("#c9ccce", 0.15, 0.5), "chrome": ("#c4c8ca", 0.16, 0.7), "tyre": ("#171717", 0.9, 0), "page_glass": ("#59636a", 0.05, 1.2)}      # colours of the page that differ from the render list
 BODIES = ("sedan", "hatch", "mpv", "suv", "pickup", "van", "vanlow", "truck")      # their places in the shared pictures
 CELLS, PLATES = (1640, 1216, 24, 8), {False: (12, 48, 170, 61, 1424), True: (16, 32, 128, 66, 1672)}      # plain colours: corner and size of a cell; plates (car, bike): per row, number, size, top
 _page = []
@@ -1574,8 +1576,8 @@ def light(kind, variant=0):
             was, LIGHT[0] = LIGHT[0], True
             try:
                 if kind in CARS: M = light_car(kind)
-                elif kind in HEAVY: M = slim(HEAVY[kind](), {"truck": 3100, "bus": 3600, "jeepney": 3200}[kind])
-                else: f, V, L, mid = BIKES[kind]; M = slim(f(V[variant % len(V)]), {"tricycle": 2700, "bicycle": 700}.get(kind, 1480))
+                elif kind in HEAVY: M = slim(HEAVY[kind](), {"truck": 3100, "bus": 3600, "jeepney": 5200}[kind])
+                else: f, V, L, mid = BIKES[kind]; M = slim(f(V[variant % len(V)]), {"tricycle": 3600, "bicycle": 700}.get(kind, 1480))
                 for w, s, a, track, r in getattr(M, "wheels", ()): i = M.mark(); M.merge(w); M.move(i, turn("x", 40 * a + 20 * s) if s > 0 else turn("z", 180) @ turn("x", 40 * a), (s * track, a, r))
             finally: LIGHT[0] = was
             return M
