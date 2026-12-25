@@ -9,7 +9,6 @@ colour is divided out, so a species only has to say what colour its leaves are.
 import math
 import os
 
-import bpy
 import numpy as np
 from PIL import Image
 from scipy import ndimage
@@ -784,14 +783,6 @@ def bougainvillea(rng, H=2.2, R=1.4, canes=17, col="#c2267e"):
         m = 62; t = rng.uniform(0.10, 1, m) ** 0.8; c = np.stack([np.interp(t, z, P[:, i]) for i in range(3)], 1); o = unit(rng.normal(0, 1, (m, 3)) + UP * 0.4); T.append(c + o * rng.uniform(0.03, 0.34, (m, 1))); D.append(o)
     T, D = np.concatenate(T), np.concatenate(D); p, a, nn, age, i = rosettes(rng, T, D, rng.integers(6, 11, len(T)), (0.5, 1.6), 0.06); m = len(p); fl = (np.clip(rng.normal(0.5, 0.3, len(T)), 0, 1)[i] > rng.random(m)); C = jitter(rng, lin("#46702b"), m, 0.16, 0.06); C[fl] = jitter(rng, lin(col), int(fl.sum()), 0.16, 0.06); L = rng.uniform(0.035, 0.055, m)
     G.leaves("leaf_matt", p, a, nn, L, L * 0.72, np.where(fl, CELL["petal"][0], rng.choice(CELL["gloss"], m)), C, "rhomb", 0.4, 0.3, 0.2); return G
-
-
-def pot(rng, plant, col="#7a4630", R=0.24, H=0.30, mat="stalk"):
-    """Any small plant in a round pot."""
-    G = plant(rng) if callable(plant) else plant
-    for q in G.p.values(): q[0] = [v + np.array([0, 0, H * 0.88], np.float32) for v in q[0]]
-    z = np.array([0, 0.02, H * 0.9, H * 0.9, H, H, H * 0.93]); G.tube(mat, np.stack([0 * z, 0 * z, z], 1), np.array([R * 0.68, R * 0.70, R * 0.97, R * 1.06, R * 1.06, R * 0.95, R * 0.93]), 20, lin(col)); th = np.arange(21) / 20 * TAU; V = np.vstack([[0, 0, H * 0.88], np.stack([np.cos(th) * R * 0.94, np.sin(th) * R * 0.94, 0 * th + H * 0.86], 1)])
-    G.add("stalk", V, [(0, i + 1, i + 2) for i in range(20)], np.zeros((22, 2)), lin("#3a2c20")); return G
 
 
 # ------------------------------------------------------------------ grass and what lies in it

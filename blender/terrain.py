@@ -17,7 +17,7 @@ ON_SLOPE = ("library", "barn", "dzem", "dorm", "condominium", "grey_house", "war
 # the shops and their yard lie on one level
 _UNLAD = Polygon([(-153.6, 161.2), (-140, 160), (-110.7, 160), (-110.7, 111.5), (-88.7, 111.5), (-88.7, 150), (-104.1, 160), (-108.5, 167), (-112, 176), (-140.7, 176), (-140.7, 181.4), (-153.6, 181.4)])
 _ALL = [(Polygon(q), h) for n, q, h in R.HOLD if n != "walk_school"]
-_WALK, _AXIS = next(Polygon(q).buffer(0.4) for n, q, _ in R.HOLD if n == "walk_school"), -100.25      # this roof follows the slope along its length only
+_WALK = next(Polygon(q).buffer(0.4) for n, q, _ in R.HOLD if n == "walk_school")
 _LEVEL = [(Polygon(q), h) for n, q, h in R.HOLD if not n.startswith(ON_SLOPE + ("unlad", "main", "covered_court"))] + [(_UNLAD, next(h for n, _, h in R.HOLD if n == "unlad"))]
 
 
@@ -41,7 +41,7 @@ def building(x, z):
     x, z = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float)); h = np.atleast_1d(np.asarray(R.hold(x, z), float)); k = np.isnan(h)
     if k.any(): h[k] = _eased(x[k], z[k], _ALL)
     k = np.nonzero(shapely.contains_xy(_WALK, x, z))[0]
-    if len(k): h[k] = ground(np.full(len(k), _AXIS), z[k])
+    if len(k): h[k] = 0.14 + 0.60 * np.clip((z[k] + 5.0) / 16.7, 0, 1)      # a straight ramp, as its ridge shows in tiktok_tour_b.jpg
     return h
 
 

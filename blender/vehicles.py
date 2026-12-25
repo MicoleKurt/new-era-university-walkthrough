@@ -1430,7 +1430,7 @@ def light_car(kind, target=2550):
     V, T = clip(V, T, c["sill"] + 0.012 - V[:, 2]); tag = np.zeros(len(T), int); near = lambda fs: (lambda V: np.minimum.reduce([f(V) for f in fs]))
     if "bed" in c: x, y0, y1, d = c["bed"]; V, T = clip(V, T, -S.rtop([(y0, -1), (y0, x), (y1, x), (y1, -1)], 0.05, 0.9)(V)); tag = np.zeros(len(T), int)
     glass = [S.rside(c["side_glass"], 0.03, 0.4)] + ([S.rend(c["windshield"], ym, True)] if "windshield" in c else []) + ([S.rend(c["rear_glass"], ym + 0.4, False)] if "rear_glass" in c else []); V, T, tag = divide(V, T, tag, near(glass), 1)
-    for g, items in ((2, [*c.get("openings", ()), *c.get("headlamps", ())]), (3, [*c.get("taillamps", ()), *(o for o in c.get("openings_r", ()) if o.get("back") != "paint")])):
+    for g, items in ((2, [*c.get("openings", ()), *c.get("headlamps", ())]), (3, [*c.get("taillamps", ()), *(o for o in c.get("openings_r", ()) if o.get("back") != "paint" and o.get("mat") != "chrome")])):
         if items: V, T, tag = divide(V, T, tag, near([S.rwall(o["at"], o.get("r", 0.02)) for o in items]), g)
     if "cowl" in c: V, T, tag = divide(V, T, tag, S.rtop(c["cowl"], 0.01, 0.6), 4)
     if "clad" in c: w, z0 = c["clad"]; V, T, tag = divide(V, T, tag, lambda V: np.maximum(np.minimum(np.minimum.reduce([np.hypot(V[:, 1] - a, V[:, 2] - zc) - S.ra - w for a in S.axles]), V[:, 2] - z0), 0.45 - np.abs(V[:, 0])), 4)
