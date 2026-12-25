@@ -34,7 +34,7 @@ HOST = dict(ground="gate", field="sports")      # walls, fences and the rotunda 
 TILE = 64.0            # metres; parts are cut into tiles so that the browser can skip what is out of view
 DETAIL = 130.0         # fine parts disappear beyond this distance
 # files in the order in which the page loads them; the first one is needed to start walking
-FILES = dict(campus=("ground", "main", "gate", "street"), library=("library",), school=("integrated",), gym=("gym", "sports", "field"), lokal=("lokal", "management"), unlad=("unlad",), professional=("professional",), around=("around",))
+FILES = dict(campus=("ground", "main", "gate", "street"), library=("library",), school=("integrated",), gym=("gym", "sports", "field"), lokal=("lokal", "management"), unlad=("unlad",), professional=("professional",), around=("around",), skyline=("skyline",))
 
 
 def centred_uv(uv):
@@ -200,7 +200,7 @@ def main():
     solid = [o for o in objs if o["group"] == "COL"]; t = time.time(); seen = merge(seen); print("merged in", round(time.time() - t), "s into", len(seen), "meshes", flush=True); data["later"] = []
     for o in seen + solid: recentre(o)
     export(solid, "collision", exact=True); data["models"].append(dict(url="models/collision.glb", position=[0, 0, 0], yaw=0))
-    home = lambda o: K.owner["ground" if o["group"].startswith("ground@") else o["group"].split("@")[0].replace("ground_d", "ground")]; known = data.get("light", {}).get("maps", {})
+    home = lambda o: "skyline" if o["group"].startswith("around_far") else K.owner["ground" if o["group"].startswith("ground@") else o["group"].split("@")[0].replace("ground_d", "ground")]; known = data.get("light", {}).get("maps", {})
     for name, modules in FILES.items():
         part = [o for o in seen if home(o) in modules]
         if not part: continue

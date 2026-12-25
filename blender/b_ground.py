@@ -28,10 +28,11 @@ CONC = dict(tex="gravel_concrete_03", m=2.1, keep=0.1, var=0.8, rough=(0.75, 1.0
 OLD = dict(tex="concrete_floor_02", m=2.0, keep=0.1, var=0.7, rough=(0.7, 1.0), relief=2.5, streak=0, dirt=0.5)
 FINE = dict(tex="concrete_floor_worn_001", m=3.0, keep=0.2, var=1.0, rough=(0.7, 0.98), relief=2.0, streak=0, dirt=0.45)
 TAR = dict(tex="clean_asphalt", m=2.1, keep=0.3, var=0.9, relief=4.0)      # the cracks of other scans would repeat every few metres
+DIRT = dict(m=3.4, keep=0.3, var=0.9)      # the scan is orange, the bare ground here is grey-brown
 STONES = dict(tex="brick_pavement", m=2.0, keep=0.12, var=0.65)
 for _n, _f, _c, _o in (
-    ("g_road_a", "concrete", "#a19c92", CONC), ("g_road_b", "concrete", "#9a958b", CONC), ("g_road_c", "concrete", "#a9a499", CONC), ("g_road_d", "concrete", "#948f85", CONC), ("g_drive_brown", "concrete", "#82786a", dict(OLD, dirt=0.7)),
-    ("g_old_a", "concrete", "#7e7a72", OLD), ("g_old_b", "concrete", "#76726a", OLD), ("g_old_c", "concrete", "#868279", OLD), ("g_lot_a", "concrete", "#8f8b82", OLD), ("g_lot_b", "concrete", "#858178", OLD), ("g_lot_c", "concrete", "#97938a", CONC),
+    ("g_road_a", "concrete", "#98938a", CONC), ("g_road_b", "concrete", "#928d84", CONC), ("g_road_c", "concrete", "#9f9a90", CONC), ("g_road_d", "concrete", "#8b867d", CONC), ("g_drive_brown", "concrete", "#82786a", dict(OLD, dirt=0.7)),
+    ("g_old_a", "concrete", "#75726a", OLD), ("g_old_b", "concrete", "#706d65", OLD), ("g_old_c", "concrete", "#7b776f", OLD), ("g_lot_a", "concrete", "#8f8b82", OLD), ("g_lot_b", "concrete", "#858178", OLD), ("g_lot_c", "concrete", "#97938a", CONC),
     ("g_walk", "concrete", "#a8a399", FINE), ("g_walk_old", "concrete", "#918c82", dict(OLD, dirt=0.4)), ("g_path", "concrete", "#8c8172", OLD), ("g_apron", "concrete", "#9b978f", FINE), ("g_gutter", "concrete", "#b4ad9d", FINE), ("g_kerb", "concrete", "#c6bfb0", dict(FINE, dirt=0.6)),
     ("g_kerb_white", "paint", "#e2ded5", dict(wear=0.18)), ("g_kerb_yellow", "paint", "#dca226", dict(wear=0.35)), ("g_kerb_black", "paint", "#23221f", dict(wear=0.25)),
     ("g_asphalt", "asphalt", "#6b6c69", dict(TAR, dirt=0.3)), ("g_asphalt_dark", "asphalt", "#62635f", dict(TAR, dirt=0.4)), ("g_asphalt_old", "asphalt", "#73726d", dict(TAR, dirt=0.5)), ("g_gravel", "soil", "#747772", dict(tex="asphalt_04", m=4.0, keep=0.2, var=0.8, rough=(0.8, 1.0), relief=6.0)),
@@ -45,14 +46,19 @@ for _n, _f, _c, _o in (
     ("g_lamp", "light", "#ffd9a0", dict(power=3.0)), ("g_door", "wood", "#4a3327", {}), ("g_brown", "stucco", "#c9a184", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_block_cap", "concrete", "#9c978c", dict(dirt=0.8)), ("g_pink", "stucco", "#c9a294", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_pinkbar", "metal", "#c9aa9e", {}),
     ("g_util", "smooth", "#cfcfca", dict(dirt=0.45, streak=0.6, base=LOW)), ("g_cap_white", "smooth", "#dedfda", dict(dirt=0.5, streak=0.3)), ("g_louvre", "shutter", "#8f959b", dict(dirt=0.4)), ("g_louvre_bar", "metal", "#83898f", dict(dirt=0.3)), ("g_rust", "metal", "#8a4f30", dict(dirt=0.6, rust=0.5)), ("g_wall_sand", "stucco", "#b9a78f", dict(dirt=0.7, streak=0.7, base=LOW)),
     ("g_sheet_white", "seam", "#dcdfdd", dict(pitch=0.25, dirt=0.6)), ("g_sheet_grey", "seam", "#8d959b", dict(pitch=0.25, dirt=0.7)), ("g_sheet_sand", "seam", "#b5ada0", dict(pitch=0.25, dirt=0.8)), ("g_sheet_brown", "seam", "#7f786f", dict(pitch=0.25, dirt=0.8)), ("g_sheet_blue", "seam", "#4c62a0", dict(pitch=0.25, dirt=0.5)), ("g_sheet_green", "seam", "#5f8f80", dict(pitch=0.25, dirt=0.7)), ("g_sheet_mauve", "seam", "#8a8590", dict(pitch=0.25, dirt=0.6)),
+    # tones of single places, measured in the aerial view against the drive: median, tan walk of the avenue, embankment road, staff car park, yards, bare lot
+    ("g_walk_b", "concrete", "#a29d93", FINE), ("g_walk_c", "concrete", "#aca79d", FINE), ("g_pave_b", "concrete", "#8b867c", dict(OLD, dirt=0.4)), ("g_grey_a", "concrete", "#8d887f", CONC), ("g_grey_b", "concrete", "#87827a", CONC), ("g_grey_c", "concrete", "#928d84", CONC),
+    ("g_tan_a", "concrete", "#968f80", FINE), ("g_tan_b", "concrete", "#90897a", FINE), ("g_tan_c", "concrete", "#9c9585", FINE), ("g_median", "concrete", "#74705f", dict(OLD, dirt=0.6)), ("g_up_a", "concrete", "#6c6b61", OLD), ("g_up_b", "concrete", "#67665d", OLD), ("g_up_c", "concrete", "#717066", OLD),
+    ("g_staff_a", "concrete", "#8a867c", CONC), ("g_staff_b", "concrete", "#847f76", CONC), ("g_staff_c", "concrete", "#908c82", CONC), ("g_yard_a", "concrete", "#7e7a6e", CONC), ("g_yard_b", "concrete", "#78756a", CONC),
+    ("g_dirt", "soil", "#7b7361", DIRT), ("g_dirt_grey", "soil", "#8b877b", DIRT), ("g_dirt_dark", "soil", "#615c4e", DIRT), ("g_dirt_track", "soil", "#8a7c62", DIRT), ("g_plank", "wood", "#8a7458", {}), ("g_tarp", "fabric", "#3f5f94", {}), ("g_tarp_white", "seam", "#dfe0dc", dict(pitch=0.25, dirt=0.8)),
     ("g_base", "wildgrass", "#77785a", {}),
 ): look.define(_n, _f, _c, **_o)
 
 # traced surface -> tones, picked slab by slab
-TONES = dict(drive_brown=("g_drive_brown",), paver_pale=("g_paver_pale",), walk_smooth=("g_walk",), road=("g_road_a", "g_road_a", "g_road_b", "g_road_c", "g_road_a", "g_road_d"), road_even=("g_road_a",), paver_walk=("g_paver_walk",), road_old=("g_old_a", "g_old_b", "g_old_a", "g_old_c"), road_grey=("g_road_b", "g_road_d", "g_old_c", "g_road_b"), lot=("g_lot_a", "g_lot_b", "g_lot_a", "g_lot_c"), paving=("g_walk_old", "g_road_b", "g_walk_old"),
-             apron=("g_apron",), walk=("g_walk", "g_walk_old", "g_walk"), path=("g_path",), concrete_old=("g_walk_old",), median=("g_walk_old",), asphalt=("g_asphalt_dark",), asphalt_new=("g_asphalt",), asphalt_gravel=("g_gravel",), paver=("g_paver",), brickpave=("g_brick",),
+TONES = dict(drive_brown=("g_drive_brown",), paver_pale=("g_paver_pale",), walk_smooth=("g_walk",), road=("g_road_a", "g_road_a", "g_road_b", "g_road_c", "g_road_a", "g_road_d"), road_even=("g_road_a",), paver_walk=("g_paver_walk",), road_old=("g_old_a", "g_old_b", "g_old_a", "g_old_c"), road_grey=("g_grey_a", "g_grey_b", "g_grey_a", "g_grey_c"), lot=("g_lot_a", "g_lot_b", "g_lot_a", "g_lot_c"), paving=("g_walk_old", "g_pave_b", "g_walk_old"),
+             apron=("g_apron",), walk=("g_walk", "g_walk_b", "g_walk", "g_walk_c"), walk_tan=("g_tan_a", "g_tan_b", "g_tan_a", "g_tan_c"), road_upper=("g_up_a", "g_up_b", "g_up_a", "g_up_c"), road_staff=("g_staff_a", "g_staff_b", "g_staff_a", "g_staff_c"), road_yard=("g_yard_a", "g_yard_b", "g_yard_a"), dirt=("g_dirt",), path=("g_path",), concrete_old=("g_walk_old",), median=("g_median",), asphalt=("g_asphalt_dark",), asphalt_new=("g_asphalt",), asphalt_gravel=("g_gravel",), paver=("g_paver",), brickpave=("g_brick",),
              grass=("g_grass",), field=("g_field",), wild=("g_wild",), soil=("g_soil",), verge=("g_verge",))
-SOFT = {"grass", "field", "wild", "soil", "verge"}
+SOFT = {"grass", "field", "wild", "soil", "verge", "dirt"}
 
 
 # ------------------------------------------------------------------ outlines
@@ -210,9 +216,9 @@ def patches():
     out = []
     for i, q in enumerate(data()["patches"]):
         g, m = Polygon(_curve(q["p"])).buffer(0), q["m"]; sealed = m in ("g_asphalt_old", "g_old_c", "g_road_d") and g.area < 60 and g.area < 0.98 * g.envelope.area
-        if m in ("g_field_dry", "g_dust", "g_verge"): g = _ragged(g, i, 0.35 if m == "g_verge" else 0.55)
+        if m in ("g_field_dry", "g_dust", "g_verge", "g_wild", "g_soil") or m.startswith("g_dirt"): g = _ragged(g, i, 0.16 if q.get("on") == "drive median" else 0.35 if m == "g_verge" else 0.55)
         elif sealed: g = _ragged(g, i, 0.05, 0.3, 0.04)
-        out.append((g, m, sealed))
+        out.append((g, m, sealed, q.get("on")))
     return out
 
 
@@ -291,8 +297,8 @@ def pieces():
             add(base, k)
         elif a["c"] == "road" and n not in ("gate forecourt", "exit road asphalt", "exit road south") and not n.startswith("dropped"):
             k = _poly(g.intersection(rim)); g = _poly(g.difference(k)); add("g_gutter", k)
-        for z, m, _ in fixes:
-            if (h == 0 or a["m"] == "field") and g.intersects(z): q = _poly(g.intersection(z)); add(m, q); g = _poly(g.difference(q))
+        for z, m, _, on in fixes:
+            if (h == 0 or a["m"] == "field" or n == on) and g.intersects(z): q = _poly(g.intersection(z)); add(m, q); g = _poly(g.difference(q))
         J = _joints(n, a["g"], a["m"]); T = TONES.get(a["m"], (a["m"],))
         if J and not g.is_empty:
             by = {}
@@ -432,10 +438,12 @@ def cracks(K, S, rnd):
                 x, z = rnd.uniform(x0, x1), rnd.uniform(z0, z1)
                 if g.contains(Point(x, z)): start.append((x, z, rnd.choice((0, 90, 180, 270)) + rnd.uniform(-35, 35), rnd.uniform(1.6, 5.5))); break
     ok = unary_union([a["g"] for a in areas() if a["h"] == 0 and a["m"] not in SOFT]).difference(cuts()).buffer(-0.1).union(next(a["g"] for a in areas() if a["n"] == "library pavement").difference(cuts()).buffer(-0.2)); shapely.prepare(ok)
-    for x, z, t, l in start:
-        p = [(x, z)]; w = rnd.uniform(0.010, 0.024)
-        while l > 0: s = rnd.uniform(0.18, 0.5); a = math.radians(t + rnd.gauss(0, 24)); p.append((p[-1][0] + s * math.cos(a), p[-1][1] + s * math.sin(a))); l -= s; t += rnd.gauss(0, 6)
-        items += [("g_crack", band(a, b, w * rnd.uniform(0.6, 1.4))) for a, b in zip(p, p[1:]) if ok.contains(LineString([a, b]))]
+    while start:          # fine lines that wander and now and then fork
+        x, z, t, l, *fork = start.pop(); p = [(x, z)]; w = rnd.uniform(0.004, 0.010) * (0.6 if fork else 1); a = 0.0; L = l
+        while l > 0:
+            s = rnd.uniform(0.09, 0.22); a = 0.55 * a + rnd.gauss(0, 15); t += rnd.gauss(0, 3.5); q = math.radians(t + a); p.append((p[-1][0] + s * math.cos(q), p[-1][1] + s * math.sin(q))); l -= s
+            if not fork and rnd.random() < 0.035: start.append((*p[-1], t + rnd.choice((-1, 1)) * rnd.uniform(35, 80), rnd.uniform(0.5, 0.4 * L + 0.6), 1))
+        n = len(p) - 1; items += [("g_crack", band(a, b, max(0.003, w * rnd.uniform(0.6, 1.5) * min(1, 4 * (n - i) / n)))) for i, (a, b) in enumerate(zip(p, p[1:])) if ok.contains(LineString([a, b]))]
     S.drape(K, items, 0.005)
 
 
@@ -457,7 +465,7 @@ def grime(K, S, feet, rnd=random.Random(12)):
         for r, L in ((rnd.uniform(0.3, 0.55), wide), (rnd.uniform(0.12, 0.25), dark)):
             q = Polygon([(x + r * k * math.cos(t), z + r * k * math.sin(t)) for t, k in ((2 * math.pi * i / 10, rnd.uniform(0.75, 1.2)) for i in range(10))]).convex_hull; L.append(("g_oil_b" if L is wide else "g_oil", list(q.exterior.coords)[:-1]))
     ok = unary_union([a["g"] for a in areas() if a["h"] == 0 and a["m"] not in SOFT]).buffer(-0.05); shapely.prepare(ok); tar = []
-    for g, m, sealed in patches():
+    for g, m, sealed, _ in patches():
         if not sealed: continue
         c = list(g.exterior.coords); w = [0.0] * len(c); v = 0.035
         for i in range(len(c)): v = min(0.075, max(0.018, v + rnd.uniform(-0.016, 0.016))); w[i] = v
@@ -691,6 +699,33 @@ def sheds(K):
                 for j in range(n + 1): u, v = p[0][0] + (p[1][0] - p[0][0]) * j / n, p[0][1] + (p[1][1] - p[0][1]) * j / n; K.cyl("g_steel", (u, v), 0.05, -0.2, e - 0.02, 8, caps=False); col(K, u - 0.08, u + 0.08, 0, 2, v - 0.08, v + 0.08)
 
 
+def junk(K):
+    """What stands about at the south end of the staff car park: stacks of blocks, planks, sheets and covered heaps. The aerial view shows heaps of that
+    size and tone there; what they consist of is an estimate."""
+    from parts import turned
+    rnd = random.Random(31)
+    for q in data()["junk"]:
+        (cx, cz), k = q["c"], q["t"]; T = turned(cx, cz, q.get("turn", 0)); y = float(P.lower(cx, cz)); w, l, h = q["s"]; K.group = "ground_shed_d"
+        with K.transform(lambda x, v, z: T(x, v + y, z)):
+            if k == "blocks":        # hollow blocks, the top row partly taken away
+                n = round(h / 0.2)
+                for i in range(n): a = l / 2 - (rnd.uniform(0.2, 0.6) * l if i == n - 1 else rnd.uniform(0, 0.06)); K.box("g_block", -w / 2 + rnd.uniform(0, 0.03), w / 2 - rnd.uniform(0, 0.03), i * 0.2, i * 0.2 + 0.192, -l / 2, a, "y")
+            elif k == "planks":
+                for u in (-0.35, 0.35): K.box("g_plank", -w / 2, w / 2, 0, 0.09, u * l - 0.05, u * l + 0.05, "y")
+                n = max(1, round(w / 0.2)); m = max(1, round(h / 0.05))
+                for i in range(m):
+                    for j in range(n):
+                        if i > m - 3 and rnd.random() < 0.45: continue
+                        o = rnd.uniform(-0.12, 0.12); x = -w / 2 + (j + 0.5) * w / n; K.box("g_plank", x - w / n * 0.46, x + w / n * 0.46, 0.09 + i * 0.05, 0.133 + i * 0.05, -l / 2 + o, l / 2 + o)
+            elif k == "sheets":
+                for i in range(4): a = rnd.uniform(-0.12, 0.12); K.box(("g_sheet_grey", "g_sheet_white", "g_rust")[i % 3], -w / 2 + a, w / 2 + a, 0.03 + i * 0.03, 0.05 + i * 0.03, -l / 2 - a, l / 2 - a)
+            elif k == "heap":        # tarpaulin over something
+                N = 18; f = [rnd.uniform(0.82, 1.12) for _ in range(N)]; R_ = [[(w / 2 * c * math.cos(2 * math.pi * i / N) * f[i], h * v * (0.9 + 0.1 * f[(i * 5) % N]), l / 2 * c * math.sin(2 * math.pi * i / N) * f[i]) for i in range(N)] for c, v in ((1.0, 0.0), (0.93, 0.45), (0.80, 0.78), (0.48, 0.95))]
+                for a, b in zip(R_, R_[1:] + [None]):
+                    for i in range(N): u = (i + 1) % N; K.poly(q.get("m", "g_tarp"), [a[i], a[u], b[u], b[i]] if b else [a[i], a[u], (0, h, 0)], (a[i][0], 0.6 * h, a[i][2]), smooth=True)
+            col(K, -w / 2, w / 2, 0, h, -l / 2, l / 2)
+
+
 def surroundings(K):
     """Plain ground under the neighbourhood out to 700 m, and the avenue beyond the traced stretch."""
     E = outlines()["extent"]; out = []; K.group = "ground"
@@ -727,4 +762,4 @@ def _clean(g):
 
 
 def build(K, D):
-    S, feet = surface(K); grime(K, S, feet); markings(K, S); rotunda(K); embankment(K); fences(K); goal(K); sheds(K); surroundings(K); collision(K)
+    S, feet = surface(K); grime(K, S, feet); markings(K, S); rotunda(K); embankment(K); fences(K); goal(K); sheds(K); junk(K); surroundings(K); collision(K)
