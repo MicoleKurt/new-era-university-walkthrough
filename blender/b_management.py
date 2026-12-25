@@ -396,9 +396,10 @@ def gate(K):
             else: panes(K, F, [p, (p + q) / 2, q], [e, h], -0.07, ["som_glass", "som_glass2"], "som_dark", 0.05, 0.04)
     col(K, a, b, 0, 2.2, c, d); K.box("som_step", -163.40, a, -0.2, 0.15, z0 + 0.25, z1 - 0.75, "yX"); K.box("som_dark", x0 + 0.30, x0 + 0.38, 1.70, 1.98, z1 - 0.235, z1 - 0.15, "z")
     low_edge(K, "som_wall", [(-165.35, 186.3), (-164.25, 184.4), (-163.50, 183.35)], 0.12, 0.0, 0.13)            # white kerb from the corner pillar to the street
-    # leaves: one hinged on the second lantern post, a folding pair on the corner pillar
-    T = turned(*WALL_AT, WALL_TURN); p, _, q = T(POST2[0] + 0.18, 0, POST2[1]); r, _, t = T(9.67, 0, 1.45)
-    for u, v, w, h, top in ((p, q, r, t, 1.87), (x0 + 0.10, 183.12, -165.93, 183.05, 1.90), (-165.95, 183.0, -165.07, 181.43, 1.90)): panel(K, u, v, w, h, 0.10, top, 1.36, 0.12); col(K, min(u, w) - 0.04, max(u, w) + 0.04, 0, 1.8, min(v, h) - 0.04, max(v, h) + 0.04)
+    # leaves: one hinged on the second lantern post, a folding pair on the corner pillar. The photo shows them half closed with 1.8 m between them;
+    # here they are swung open, 4.2 m, so that cars can use the drive
+    T = turned(*WALL_AT, WALL_TURN); p, _, q = T(POST2[0] + 0.18, 0, POST2[1])
+    for u, v, w, h, top in ((p, q, p - 0.05, q - 1.35, 1.87), (x0 - 0.05, 183.12, x0 - 0.05, 181.14, 1.90), (x0 - 0.17, 181.14, x0 - 0.17, 182.94, 1.90)): panel(K, u, v, w, h, 0.10, top, 1.36, 0.12); col(K, min(u, w) - 0.04, max(u, w) + 0.04, 0, 1.8, min(v, h) - 0.04, max(v, h) + 0.04)
 
 
 def lane_wall(K):

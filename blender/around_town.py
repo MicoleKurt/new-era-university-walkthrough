@@ -233,7 +233,11 @@ SHOPS = [(-103.4, 180.2, -99.8, 185.4, 3.2, 6, "shed", 21, 2), (-99.6, 179.0, -9
          (27.0, 94.6, 37.4, 104.4, 3.6, 2, "shed", 0, None), (38.0, 92.0, 53.4, 107.0, 4.6, 1, "gable", 6, None), (41.4, 89.0, 51.6, 95.4, 4.2, 12, "gable", 24, None), (54.0, 95.0, 66.0, 105.0, 4.0, 1, "shed", 3, None), (69.6, 93.2, 76.0, 100.4, 3.6, 12, "deck", 13, None), (-108.6, 37.8, -101.4, 49.6, 3.2, 12, "shed", 7, None), (-96.8, 62.0, -82.2, 76.8, 3.6, 8, "gable", 8, None), (-81.0, 61.0, -75.4, 78.0, 3.2, 0, "shed", 6, None), (-123.6, 94.0, -112.8, 103.0, 3.0, 13, "deck", 1, None), (-86.2, 122.6, -80.4, 138.6, 3.4, 1, "shed", 0, None), (-117.4, 70.6, -109.6, 78.0, 2.8, 15, "shed", 7, None)]
 
 
-OWN = unary_union([box(-593, 150, -538, 206), box(-650, 128, -546, 152), box(-364, 160, -340, 187), box(36, 112, 58, 121), box(224, 111, 244, 132)])      # built by apartments() and station(); the fifth is only in the map data, not on the satellite view; the last is the foot of the radio mast
+# cream four-storey apartments beside the avenue in the west, seen from the recreation centre
+KNOWN += [(c, dict(kind="hip", roof=12, walls=[12], storeys=4)) for c in ((-541.3, 178.7), (-550.7, 178.6), (-551.0, 160.2), (-541.7, 160.0), (-559.0, 132.1), (-540.0, 131.7), (-601.0, 134.2), (-587.7, 176.5), (-571.1, 176.0), (-570.4, 184.7), (-587.4, 185.3), (-557.9, 141.1), (-539.5, 140.2), (-578.6, 133.7), )]
+# middle line of Central Avenue west and east of the shops, beyond the traced stretch as in b_ground.surroundings(); the road and its pavements reach 9.8 m to both sides
+AVENUE = unary_union([LineString(p).buffer(9.8, cap_style=2) for p in ([(-345, 197.1), (-420, 197.75), (-500, 198.8), (-700, 200.6)], [(177, 192.5), (200, 192.15), (240, 191.05), (390, 192.4), (534, 193.1), (581, 190.0), (665, 185.1), (700, 183.2)])])
+OWN = unary_union([box(-364, 160, -340, 187), box(36, 112, 58, 121), box(224, 111, 244, 132)])      # built by station(); the second is only in the map data, not on the satellite view; the third is the foot of the radio mast
 
 
 def houses(T, walkable):
@@ -242,6 +246,9 @@ def houses(T, walkable):
         p = Polygon(_open(r))
         if p.is_valid and Point(-80, 40).distance(p) > 560 and p.area > 0.72 * p.minimum_rotated_rectangle.area: p = p.minimum_rotated_rectangle
         if p.is_valid and OWN.intersects(p.centroid): continue
+        if p.is_valid and p.intersects(AVENUE):                              # map outlines are a few metres off here
+            p = p.difference(AVENUE.buffer(0.4)); p = max(getattr(p, "geoms", [p]), key=lambda q: q.area).simplify(0.3)
+            if p.area < 14: continue
         if p.is_valid and p.area > 5: poly.append(shapely.geometry.polygon.orient(p)); high.append(r[0] / 10)
     first = len(poly)
     for s in SHOPS: poly.append(shapely.geometry.polygon.orient(box(*s[:4]))); high.append(s[4])
@@ -288,6 +295,7 @@ def wires(K, d, poly, tree, walkable):
         k = max(1, round(l.length / 32)); q = []
         for i in range(k + 1):
             p = l.interpolate(i / k, normalized=True); e = l.interpolate(min(1, i / k + 0.02), normalized=True); a = l.interpolate(max(0, i / k - 0.02), normalized=True); t = np.array([e.x - a.x, e.y - a.y]); t /= max(1e-6, np.linalg.norm(t)); q.append((p.x - t[1] * (w / 2 + 0.4), p.y + t[0] * (w / 2 + 0.4)))
+        q = [p if not AVENUE.buffer(0.6).contains(Point(p)) else tuple(shapely.get_coordinates(shapely.shortest_line(AVENUE.buffer(0.7).boundary, Point(p)))[0]) for p in q]
         good = [9 < walkable.distance(Point(p)) < 150 and not keep.contains(Point(p)) and not len(tree.query(Point(p), predicate="dwithin", distance=0.3)) for p in q]; y = [P.ground(*p) for p in q]; h = [float(r.uniform(6.6, 8.2)) for _ in q]
         for i, (x, z) in enumerate(q):
             if not good[i]: continue
@@ -298,17 +306,6 @@ def wires(K, d, poly, tree, walkable):
                     m = [a + (b - a) * u - [0, drop + sag * 4 * u * (1 - u), 0] for u in (0, 0.33, 0.67, 1)]
                     for p, o in zip(m, m[1:]): v = [0, thick, 0]; side = (float((b - a)[2]), 0, -float((b - a)[0])); K.poly("ar_wire", [p, o, o + v, p + v], side); K.poly("ar_wire", [p, o, o + v, p + v], tuple(-t for t in side))
     print("  around poles", n)
-
-
-def apartments(K):
-    """Two rows of cream four-storey apartments with pale roofs beside the avenue in the west."""
-    from b_around import rows, Wall
-    K.group = "around_apartments"
-    for x, z, a, c, t in ((-565, 178, 26.5, 6.2, 71), (-598, 140, 45.0, 6.2, -6)):
-        with K.transform(level(x, z, parts.turned(x, z, t))):
-            K.box("ar_far_cream", -a, a, -3, 13.0, -c, c, "yY"); n = round(a / 13)
-            for i in range(n): u0, u1 = -a + 2 * a * i / n, -a + 2 * a * (i + 1) / n; parts.hip(K, "ar_roof_cream", u0 - 0.4, u1 + 0.4, -c - 0.8, c + 0.8, 13.0, 2.2, thick=0.2)
-            for f, px, pz, L, step in (("Z", -a, c, 2 * a, 3.3), ("z", a, -c, 2 * a, 3.3), ("X", a, c, 2 * c, 4.4), ("x", -a, -c, 2 * c, 4.4)): rows(K, Wall(K, px, 0, pz, f), 1.0, L - 1.0, 4, 0, 3.2, step, 1.7, 1.4, 0.9, 1, 1)
 
 
 def level(x, z, turn=lambda a, b, c: (a, b, c)):
@@ -390,7 +387,7 @@ def lanes(K, poly, tree, d, walkable):
         K.group = far; K.flat(mat, q.simplify(0.2), lambda x, z: P.ground(x, z) + 0.16)
 
     for g, mat, step in ((town, "ar_yard", 48.0), (yard, "ar_yard", 24.0), (paved, "ar_yard", 24.0), (earth, "ar_earth", 24.0), (road, "ar_lane", 24.0)):
-        g = g.difference(solid); x0, z0, x1, z1 = g.bounds
+        g = g.difference(solid).difference(AVENUE); x0, z0, x1, z1 = g.bounds
         for i in range(int((x1 - x0) // step) + 1):
             for j in range(int((z1 - z0) // step) + 1):
                 q = g.intersection(box(x0 + i * step, z0 + j * step, x0 + (i + 1) * step, z0 + (j + 1) * step))
@@ -408,7 +405,7 @@ KINDS = ["mango", "mango_young", "narra", "narra_young", "small_tree", "talisay"
 
 def trees(T, K, D, poly, tree, walkable, d):
     """Copies of the campus trees near by, rough crowns farther out, and a closed canopy where woods are not seen from the ground."""
-    r = np.random.default_rng(5); clear = [Polygon(_open(c, 0)).buffer(0) for c in d["open"]]; clear = unary_union(clear + [LineString(_open(c)).buffer(c[0] / 20 + 1) for c in d["roads"]]); shapely.prepare(clear); shapely.prepare(walkable)
+    r = np.random.default_rng(5); clear = [Polygon(_open(c, 0)).buffer(0) for c in d["open"]]; clear = unary_union([AVENUE.buffer(1.5)] + clear + [LineString(_open(c)).buffer(c[0] / 20 + 1) for c in d["roads"]]); shapely.prepare(clear); shapely.prepare(walkable)
     # every tree inside this rectangle is listed by the plants module
     keep = unary_union([box(-347, -242, 172, 217), box(-2, 222, 72, 272), box(133, 25, 180, 96), Polygon([(-101, -167), (118, -82), (160, -110), (176, -236), (40, -262), (-84, -250)])]); shapely.prepare(keep); area = shapely.area(np.array(poly, dtype=object)); count = 0
 
@@ -430,7 +427,7 @@ def trees(T, K, D, poly, tree, walkable, d):
     noise = fbm(256, 20, 3, 77); rank = np.argsort(np.argsort(noise.ravel())).reshape(noise.shape) / noise.size; patch = lambda x, z: 0.86 * rank[((z + 960) / 8).astype(int) % 256, ((x + 1080) / 8).astype(int) % 256] + 0.14 * r.random(len(x))      # even from 0 to 1, but in patches
     step = 21.0; xs, zs = np.arange(-1080, 900, step), np.arange(-960, 960, step); X, Z = np.meshgrid(xs, zs); X = (X + r.uniform(-0.4, 0.4, X.shape) * step).ravel(); Z = (Z + r.uniform(-0.4, 0.4, Z.shape) * step).ravel(); pts = shapely.points(X, Z); away = shapely.distance(walkable, pts)
     ok = (away >= 250) & (away < 900) & ~shapely.contains_xy(keep, X, Z) & ~shapely.contains_xy(clear, X, Z) & (patch(X, Z) < np.clip(1.35 * seen(X, Z) - 0.12, 0.03, 1)); i = np.nonzero(ok)[0]; ok[i[tree.query(pts[i], predicate="dwithin", distance=0.8)[0]]] = False
-    for i in np.nonzero(ok)[0]: crown(float(X[i]), float(Z[i]), 4.5 + 9.5 * r.random() ** 1.5, r.uniform(6.0, 13.5), int(i))
+    for i in np.nonzero(ok)[0]: crown(float(X[i]), float(Z[i]), min(4.5 + 9.5 * r.random() ** 1.5, 1.5 + 0.8 * float(AVENUE.distance(pts[i]))), r.uniform(6.0, 13.5), int(i))
     print("  around far trees", int(ok.sum()))
     for step, a0, a1 in ((11.0, 0, 250),):
         xs, zs = np.arange(-1080, 900, step), np.arange(-960, 960, step); X, Z = np.meshgrid(xs, zs); X = X + r.uniform(-0.27, 0.27, X.shape) * step; Z = Z + r.uniform(-0.27, 0.27, Z.shape) * step; pts = shapely.points(X, Z); away = shapely.distance(walkable, pts); ok = (away >= a0) & (away < a1) & ~shapely.contains_xy(keep, X, Z) & ~shapely.contains_xy(clear, X, Z)
@@ -601,4 +598,4 @@ def build(K, D):
     look.define("ar_land", "image", "#ffffff", image=_land(os.path.join(TEX, "ar_land.png")), roughness=0.9)
     try: from b_ground import outlines; walkable = outlines()["walkable"].simplify(1.0)
     except ImportError: walkable = box(-320, -110, 130, 186)
-    T = Town(K); poly, tree, lane, d = houses(T, walkable); mosque(T); T.settle(); lanes(K, poly, tree, d, walkable); trees(T, K, D, poly, tree, walkable, d); apartments(K); station(K); long_shed(K); wires(K, d, poly, tree, walkable); pale_wall(K); skyline(K); masts(K)
+    T = Town(K); poly, tree, lane, d = houses(T, walkable); mosque(T); T.settle(); lanes(K, poly, tree, d, walkable); trees(T, K, D, poly, tree, walkable, d); station(K); long_shed(K); wires(K, d, poly, tree, walkable); pale_wall(K); skyline(K); masts(K)
