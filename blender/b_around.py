@@ -5,6 +5,7 @@ Groups: around_<name> and around_<name>_d (fine parts). Walls reach below the gr
 """
 import math
 import os
+import re
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -19,8 +20,8 @@ ONLY = [n for n in os.environ.get("NEU_AROUND", "").split(",") if n]        # bu
 
 for _n, _f, _c, _o in (
     ("ar_white", "stucco", "#e8e2d9", dict(dirt=0.45, streak=0.5)), ("ar_white_old", "stucco", "#d9d5cb", dict(dirt=0.8, streak=0.8)), ("ar_blush", "stucco", "#d6c3b4", dict(dirt=0.5, streak=0.45)), ("ar_tan", "stucco", "#cdb995", dict(dirt=0.5, streak=0.5)),
-    ("ar_terra", "granite", "#9b6b53", dict(keep=0.04, m=2.6, rough=(0.35, 0.7), dirt=0.4, streak=0.35)), ("ar_terra_dark", "smooth", "#7d4433", {}), ("ar_stone", "stucco", "#aaa59b", dict(dirt=0.6, streak=0.5)),
-    ("ar_gold", "tile", "#8a7230", dict(m=1.1, keep=0.04, rough=(0.22, 0.5), dirt=0.5, streak=0.6)), ("ar_gold_top", "tile", "#6e4a3a", dict(m=1.1, keep=0.04, dirt=0.4)),
+    ("ar_terra", "granite", "#a0694f", dict(keep=0.04, m=2.6, rough=(0.35, 0.7), dirt=0.4, streak=0.35)), ("ar_terra_dark", "smooth", "#7d4433", {}), ("ar_stone", "stucco", "#aaa59b", dict(dirt=0.6, streak=0.5)),
+    ("ar_gold", "tile", "#927331", dict(m=1.1, keep=0.04, rough=(0.22, 0.5), dirt=0.5, streak=0.6)), ("ar_gold_top", "tile", "#6e4a3a", dict(m=1.1, keep=0.04, dirt=0.4)),
     ("ar_glass", "glass", "#14352f", {}), ("ar_glass_grey", "glass", "#1b2226", {}), ("ar_screen", "glass", "#4b626c", {}), ("ar_frame", "metal", "#dcdad4", {}), ("ar_dark", "metal", "#24262a", {}), ("ar_letters", "metal", "#2b2a2b", {}),
     ("ar_roof_pale", "seam", "#cfcdc6", dict(pitch=0.45, dirt=0.6)), ("ar_roof_grey", "seam", "#8d8a88", dict(pitch=0.5, dirt=0.7)), ("ar_roof_teal", "seam", "#4f7a75", dict(pitch=0.45)), ("ar_deck", "concrete", "#a39d92", dict(dirt=0.8)), ("ar_porch", "smooth", "#bfa99a", dict(dirt=0.5)),
     ("ar_step", "castcrete", "#b79f84", {}), ("ar_step_dark", "granite", "#5b4238", {}), ("ar_door", "smooth", "#7e2f28", {}), ("ar_pool", "clear", "#2f6f70", {}), ("ar_steel", "metal", "#c9ccd0", {}), ("ar_concrete", "concrete", "#aaa59c", dict(dirt=0.9, streak=0.9)),
@@ -159,7 +160,7 @@ def ministry(K, D):
         x0, x1, zf = -293.4, -272.4, 150.9; K.box("ar_terra", x0, x1, 5.4, 28.7, S0 + 9, S1 + 0.25, "yYz"); W = Wall(K, 0, 0, S1 + 0.3, "Z"); W.quad("ar_glass_grey", x0 + 1.5, x1 - 1.5, 5.4, 28.7, 0.02)
         for i in range(6):
             x = -291.3 + 3.36 * i; K.cyl("ar_gold", (x, S1 + 0.35), 1.28, 5.4, 26.45, 16, caps=False); K.cyl("ar_gold_top", (x, S1 + 0.35), 1.285, 26.45, 28.75, 16, caps=False)
-        K.box("ar_blush", x0 - 0.7, x1 + 0.7, 28.7, 33.4, 145.4, zf, "z", "ar_deck"); K.box("ar_blush", -289.0, -276.8, 33.4, 34.1, zf - 0.7, zf, "y"); K.box("ar_stone", x0 - 0.78, x1 + 0.78, 28.62, 28.72, 145.4, zf + 0.08, "z")
+        K.box("ar_blush", x0 - 0.7, x1 + 0.7, 28.7, 33.4, 145.4, zf, "", "ar_deck"); K.box("ar_blush", -289.0, -276.8, 33.4, 34.1, zf - 0.7, zf, "y"); K.box("ar_stone", x0 - 0.78, x1 + 0.78, 28.62, 28.72, 145.4, zf + 0.08, "z")
         W = Wall(K, 0, 0, zf, "Z"); c = -282.9; n = 24; disc = [(c + 2.45 * math.cos(2 * math.pi * i / n), 33.9 + 2.45 * math.sin(2 * math.pi * i / n)) for i in range(n)]; W.extrude("ar_blush", disc, -0.7, 0.10)
         for r, m, d in ((1.75, "ar_letters", 0.13), (1.55, "ar_blush", 0.15), (0.0, None, 0)):
             if m: W.poly(m, [(c + r * math.cos(2 * math.pi * i / n), 33.6 + r * math.sin(2 * math.pi * i / n)) for i in range(n)], d)
@@ -306,7 +307,8 @@ def water_tower(K, D):
         for i in range(n):
             j = (i + 1) % n
             for y, s in ((19.75, 1), (19.69, -1)): K.poly("ar_steel", [(p[i][0], y, p[i][1]), (q[i][0], y, q[i][1]), (q[j][0], y, q[j][1]), (p[j][0], y, p[j][1])], (0, s, 0))
-        g = K.group; fine(K); parts.rail(K, "ar_steel", [(a, 19.75, c) for a, c in q[::2] + q[:1]], 1.0, 0.022, 1, 4)
+        g = K.group; fine(K); o = [np.array([a, 19.75, c]) for a, c in q[::2]]; up = np.array([0, 1.0, 0])
+        for a, c in zip(o, o[1:] + o[:1]): K.tube("ar_steel", a, a + up, 0.022, 4); [K.tube("ar_steel", a + up * v, c + up * v, 0.018, 4) for v in (0.5, 1.0)]
         # words run round the tank
         for word, mid in (("NEW ERA", math.radians(35)), ("NEW ERA", math.radians(155)), ("NEW ERA", math.radians(275))):
             for i, ch in enumerate(word):
@@ -400,7 +402,7 @@ def dorm(K, x0, z0, x1, z1, floors, fh, rnd, upper="ar_white", lower="ar_cream",
                 fine(K); q = u + 0.4
                 while q < u + w - 0.7: h = rnd.uniform(0.5, 0.95); c = rnd.uniform(0.35, 0.6); W.quad(rnd.choice(CLOTHES), q, q + c, v + 2.1 - h, v + 2.1, bal - 0.35); q += c + rnd.uniform(0.05, 0.3)
                 K.group = g
-    for i in range(n + 1): u = e + w * i; W.box(upper, u - 0.1, u + 0.1, 0, H, 0, bal - 0.01, "yYz")
+    for i in range(n + 1): u = e + w * i; W.box(upper, u - 0.1, u + 0.1, 0, H, 0, bal - 0.01, "yYX")
     rows(K, Wall(K, x1, 0, z1, "X"), 1.0, z1 - z0 - 1.0, floors, 0, fh, 3.7, 1.7, 1.25, 0.95, 2, 1, ac=0.3, rnd=rnd)
     for f, x, z in (("Z", x0, z1), ("z", x1, z0)): rows(K, Wall(K, x, 0, z, f), 2.0, x1 - x0 - 2.0, floors, 0, fh, 5.4, 1.1, 1.1, 1.0, 2, 1)
     if roof: parts.hip(K, roof, x0 - bal - 0.7, x1 + 0.7, z0 - 0.7, z1 + 0.7, H + 0.25, 3.0, soffit="ar_white_old", thick=0.25)
@@ -424,12 +426,12 @@ def dorms_east(K, D):
             for a, s in ((0, 1), (L, -1)): K.poly("ar_apricot", [W.p(a, -2, 0), W.p(a, -2, bal), W.p(a, 12.8, bal), W.p(a, 12.8, 0)], (0, 0, -s)); K.poly("ar_peach", [W.p(a, 12.8, 0), W.p(a, 12.8, bal), W.p(a, H, bal), W.p(a, H, 0)], (0, 0, -s))
             edges = (0.0, 1.9, 4.3, 5.7, 8.7, 10.1, L); kinds = ("strip", "bal", "sky", "bal", "sky", "bal")
             for a, b, k in zip(edges, edges[1:], kinds):
-                if k == "sky": W.box("ar_sky_blue", a, b, 0, 12.7, 0, bal + 0.1, "yYz"); continue
+                if k == "sky": W.box("ar_sky_blue", a, b, 0, 12.7, 0, bal + 0.1, "yYX"); continue
                 for f in range(4):
                     v = 3.2 * f; m = "ar_sky_blue" if k == "strip" else "ar_apricot"; slab(W, m, a, b, v - 0.2, v + 1.15, bal - 0.12, bal); W.quad("ar_white_old", a, b, v + 1.15, v + 1.16, bal)
                     W.k.poly("ar_white_old", [W.p(a, v, 0), W.p(b, v, 0), W.p(b, v, bal - 0.12), W.p(a, v, bal - 0.12)], (0, 1, 0)); W.k.poly("ar_white_old", [W.p(a, v + 3.0, 0), W.p(b, v + 3.0, 0), W.p(b, v + 3.0, bal), W.p(a, v + 3.0, bal)], (0, -1, 0)); W.quad("ar_door_dark", a + 0.3, a + 1.1, v, v + 2.05, 0.02)
                     if b - a > 2: W.quad("ar_navy", a + 1.3, b - 0.3, v + 0.9, v + 2.2, 0.02); g = K.group; fine(K); W.box("grille", a + 1.5, a + 2.1, v + 1.2, v + 1.6, bal - 0.05, bal + 0.4); K.group = g
-                    W.box("ar_white_old", a - 0.08, a + 0.08, v, v + 3, 0, bal - 0.02, "yYz")
+                    W.box("ar_white_old", a - 0.08, a + 0.08, v, v + 3, 0, bal - 0.02, "yYX")
             for u in (2.4, 6.4, 10.4): pane(K, W, u, u + 1.5, 13.7, 14.8, 2, 1, "ar_glass_grey", d=bal + 0.03)
             for f, x, z, L2 in (("X", x1, z1, L), ("Z", x0, z1, x1 - x0), ("z", x1, z0, x1 - x0)): rows(K, Wall(K, x, 0, z, f), 0.8, L2 - 0.8, 5, 0, 3.2, 3.3, 1.6, 1.2, 0.95, 2, 1, ac=0.35, rnd=rnd)
         K.box("ar_white_old", x0 + 1.2, x1, -2, 14.4, 125.4, 128.8, "yzZ", "ar_deck"); [K.cyl("ar_tank", (x, 127.1), 0.8, 14.5, 16.7, 12) for x in (110.5, 112.6)]; K.box("ar_white_old", 116, 121.5, 14.4, 17.0, 125.6, 128.6, "y", "ar_deck")
@@ -441,7 +443,7 @@ def houses_east(K, D):
     rnd = random.Random(31); groups(K, "houses_east")
     with Shift(K, 72, 160):
         x0, x1, z0, z1 = 61.6, 78.4, 144.0, 179.6; H = 12.6; K.box("ar_ivory", x0, x1, -1.6, H, z0 + 3.6, z1, "y", "ar_deck"); parts.ring(K, "ar_ivory", x0, x1, z0 + 3.6, z1, H, H + 0.8, 0.15)
-        for u in (62.0, 67.4, 74.2): K.box("ar_pale_blue", u, u + 2.6, -1.6, H + 1.6, z0 + 1.2, z0 + 3.6, "yZ")
+        for u in (62.0, 67.4, 74.2): K.box("ar_pale_blue", u, u + 2.6, -1.6, H + 1.6, z0 + 1.2, z0 + 3.6, "y")
         K.box("ar_pale_blue", 67.4, 70.4, H, H + 3.4, z0 + 1.2, z0 + 5.4, "y", "ar_deck"); K.box("ar_ivory", 64.6, 77.0, -1.6, H - 0.4, z0 + 2.4, z0 + 3.6, "yZ", "ar_deck")
         for k in range(4):
             for a, b in ((64.8, 67.2), (70.2, 74.0)): W = Wall(K, b, 0, z0 + 2.4, "z"); pane(K, W, 0.15, b - a - 0.15, 3.1 * k + 1.0, 3.1 * k + 2.4, 3, 2, "ar_glass_grey", d=0.03)
@@ -500,9 +502,9 @@ def dorm_4(K, D):
         for f, x, z in (("Z", -L, W2), ("z", L, -W2)):
             F = Wall(K, x, 0, z, f)
             for a, c in ((0.8, 20.6), (33.8, 53.6)):
-                rows(K, F, a, c, 4, 0, 3.4, 3.3, 2.5, 1.45, 0.95, 4, 2, ac=0.12, rnd=rnd); [F.box("ar_white", u - 0.22, u + 0.22, 0, H, 0, 0.35, "yY") for u in np.arange(a, c + 0.1, 3.3)]
+                rows(K, F, a, c, 4, 0, 3.4, 3.3, 2.5, 1.45, 0.95, 4, 2, ac=0.12, rnd=rnd); [F.box("ar_white", u - 0.22, u + 0.22, -1.2, H, 0, 0.35, "yY") for u in np.arange(a, c + 0.1, 3.3)]
             # middle bay with its own gable and a tall arched window
-            F.box("ar_white", 21.4, 33.0, -1.2, H, 0, 1.6, "yz"); F.poly("ar_white", [(21.4, H), (33.0, H), (27.2, H + 2.6)], 1.6); s = 1 if f == "Z" else -1
+            F.box("ar_white", 21.4, 33.0, -1.2, H, 0, 1.6, "yz" if f == "Z" else "yZ"); F.poly("ar_white", [(21.4, H), (33.0, H), (27.2, H + 2.6)], 1.6); s = 1 if f == "Z" else -1
             K.poly("ar_roof_green", [F.p(21.0, H - 0.15, 1.9), F.p(27.2, H + 2.75, 1.9), F.p(27.2, H + 2.75, -8.0)], (0, 1, 0)); K.poly("ar_roof_green", [F.p(33.4, H - 0.15, 1.9), F.p(27.2, H + 2.75, 1.9), F.p(27.2, H + 2.75, -8.0)], (0, 1, 0))
             n = 10; r = 1.9; q = [(27.2 + r * math.cos(math.pi * k / n), 10.6 + r * math.sin(math.pi * k / n)) for k in range(n + 1)]; F.poly("ar_glass_grey", [(27.2 - r, 3.6), (27.2 + r, 3.6)] + q, 1.63); g = K.group; fine(K)
             [F.quad("ar_frame", 27.2 + o - 0.05, 27.2 + o + 0.05, 3.6, 12.2 if abs(o) < 1 else 11.0, 1.66) for o in (-1.27, -0.63, 0, 0.63, 1.27)]; [F.quad("ar_white", 27.2 - r, 27.2 + r, v - 0.09, v + 0.09, 1.67) for v in (5.6, 7.2, 8.9, 10.6)]; K.group = g
@@ -556,7 +558,7 @@ def striped(K, D):
         K.box("ar_glass_grey", x0, x1, -1, H, z0, z1, "y", "ar_deck"); seq = (1.6, 3.0, 1.0, 2.2, 1.6, 3.6, 2.4, 1.2, 2.0, 2.8, 1.4, 3.8)
         for f, x, z, L in (("z", x1, z0, x1 - x0), ("Z", x0, z1, x1 - x0), ("x", x0, z0, z1 - z0), ("X", x1, z1, z1 - z0)):
             F = Wall(K, x, 0, z, f); u = 0.0; i = 0
-            while u < L - 0.4: w = min(seq[i % len(seq)], L - u); slab(F, "ar_panel_light" if i % 3 else "ar_panel", u, u + w, 0.0, H + 0.4, 0, 0.35); F.box("ar_panel", u, u + w, 0, H + 0.4, 0, 0.35, "yYzZxX"); u += w + (0.9, 1.6, 2.4, 1.2)[i % 4]; i += 1
+            while u < L - 0.4: w = min(seq[i % len(seq)], L - u); slab(F, "ar_panel_light" if i % 3 else "ar_panel", u, u + w, 0.0, H + 0.4, 0, 0.35, True); u += w + (0.9, 1.6, 2.4, 1.2)[i % 4]; i += 1
         K.box("ar_panel", 8, 30, H, H + 3.2, 236, 256, "y", "ar_deck")
 
 
@@ -600,8 +602,45 @@ def count(K, before={}):
     return sum(len(f) - 2 for (g, _), v in K.parts.items() if g.startswith("around") for f in v[1])
 
 
+def open_walls(K):
+    """Cuts the panes, doors and bands that lie on a wall out of it, and cuts walls at the ground line.
+
+    What is cut away cannot be seen. The web page needs it: it takes the light of a face at points close to its corners, and a point
+    behind a pane or below the ground would turn a whole wall black.
+    """
+    solid = ("stucco", "smooth", "concrete", "castcrete", "granite", "tile", "tilebrick", "seam"); flat = {}; walls = []
+    for (g, m), (V, F, U, S) in K.parts.items():
+        if not g.startswith("around_") or re.match(r"around_(f?-?\d|far|mast)", g): continue        # only buildings with a name
+        for k, f in enumerate(F):
+            if len(f) != 4: continue
+            p = np.array([V[i] for i in f]); n = np.cross(p[1] - p[0], p[2] - p[0]); a = float(np.linalg.norm(n))
+            if a < 0.2: continue
+            n /= a; ys = np.unique(p[:, 1].round(3))
+            if abs(n[1]) > 0.01 or len(ys) != 2: continue
+            u = p[:, 0] * n[2] - p[:, 2] * n[0]
+            if len(np.unique(u.round(3))) != 2: continue
+            r = (float(p[0] @ n), float(u.min()), float(u.max()), float(ys[0]), float(ys[1])); key = (round(float(n[0]), 2) + 0.0, round(float(n[2]), 2) + 0.0)
+            if not g.endswith("_d") or a > 1.0: flat.setdefault(key, []).append((*r, not g.endswith("_d")))        # fine parts vanish far away, the wall behind them stays
+            if a > 3.0 and look.SPEC[m]["family"] in solid: walls.append((g, m, k, n, key, r))
+    flat = {k: np.array(v) for k, v in flat.items()}; gone = {}
+    for g, m, k, n, key, (d, u0, u1, v0, v1) in walls:
+        c = flat[key]; c = c[(c[:, 0] > d + 0.004) & (c[:, 0] < d + 0.175) & (c[:, 1] < u1 - 0.05) & (c[:, 2] > u0 + 0.05) & (c[:, 3] < v1 - 0.05) & (c[:, 4] > v0 + 0.05)]; lines = [v for v in (LOW - 1.2, LOW - 0.5, LOW + 0.22) if v0 + 0.1 < v < v1 - 0.1]
+        if len(c) or lines: gone.setdefault((g, m), {})[k] = (n, d, u0, u1, v0, v1, c, lines)
+    for (g, m), cut in gone.items():
+        V, F, U, S = K.parts.pop((g, m)); start = np.cumsum([0] + [len(f) for f in F]); K.group = g; keep = K._p(m)
+        for k, f in enumerate(F):
+            if k not in cut: i = len(keep[0]); keep[0].extend(V[j] for j in f); keep[1].append(tuple(range(i, i + len(f)))); keep[2].extend(U[start[k] : start[k + 1]]); keep[3].append(S[k]); continue
+            n, d, u0, u1, v0, v1, c, lines = cut[k]; us = sorted({u0, u1, *(round(float(q), 3) for r in c for q in r[1:3] if u0 + 0.01 < q < u1 - 0.01)}); vs = sorted({v0, v1, *lines, *(round(float(q), 3) for r in c for q in r[3:5] if v0 + 0.01 < q < v1 - 0.01)}); at = lambda u, v: (u * n[2] + d * n[0], v, -u * n[0] + d * n[2])
+            for a, b in zip(vs, vs[1:]):
+                run = None; y = (a + b) / 2; hit = c[(c[:, 3] < y) & (c[:, 4] > y) & (c[:, 5] > 0)] if len(c) else c
+                for p, q in [*zip(us, us[1:]), (None, None)]:
+                    if p is not None and not (len(hit) and ((hit[:, 1] < (p + q) / 2) & (hit[:, 2] > (p + q) / 2)).any()): run = (run[0], q) if run else (p, q)
+                    elif run: K.poly(m, [at(run[0], a), at(run[1], a), at(run[1], b), at(run[0], b)], n); run = None
+
+
 def build(K, D):
     for n, f in TIER_A.items():
         if ONLY and n not in ONLY: continue
         a = count(K); f(K, D); print(f"  around {n:12s} {count(K) - a:6d} triangles")
     if not ONLY or "town" in ONLY: import around_town; a = count(K); around_town.build(K, D); print(f"  around town         {count(K) - a:6d} triangles")
+    a = count(K); open_walls(K); print(f"  around openings      {count(K) - a:+6d} triangles")

@@ -189,8 +189,8 @@ class Person:
         nrm = np.zeros((n, 3)); f = s.q; np.add.at(nrm, f.ravel(), np.repeat(np.cross(x[f[:, 2]] - x[f[:, 0]], x[f[:, 3]] - x[f[:, 1]]), 4, 0)); return x + nrm / (np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12) * w * .006          # smoothing shrinks a form, this gives the girth back
 
     def dummy(s):
-        """The same form refined for cloth to lie on, without fingers and toes: matrix from the base vertices, and triangles."""
-        if not hasattr(s, "_c"): q = s.q[~np.array([k.startswith(("finger", "toe")) for k in s.dom])[s.q].any(1)]; S, Q = catmull(q, len(s.v)); use = np.unique(Q); mp = -np.ones(S.shape[0], int); mp[use] = np.arange(len(use)); Q = mp[Q]; s._c = (S[use].tocsr(), np.r_[Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
+        """The same form refined for cloth to lie on, without forearms, hands and toes: matrix from the base vertices, and triangles."""
+        if not hasattr(s, "_c"): q = s.q[~np.array([k.startswith(("finger", "toe", "wrist", "metacarpal", "lowerarm02")) for k in s.dom])[s.q].any(1)]; S, Q = catmull(q, len(s.v)); use = np.unique(Q); mp = -np.ones(S.shape[0], int); mp[use] = np.arange(len(use)); Q = mp[Q]; s._c = (S[use].tocsr(), np.r_[Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
         return s._c
 
     def shown(s, arm_from, neck_low=.115, leg_top=None, half=.080):
@@ -259,7 +259,7 @@ class Poser:
         G = s.g(); H = s.r.at(G, f"upperarm01.{sd}"); a, b, w = (s.head(f"{n}.{sd}") for n in ("upperarm01", "lowerarm01", "wrist")); l1, l2 = np.linalg.norm(b - a), np.linalg.norm(w - b); D = np.asarray(wrist, float) - H; dist = np.linalg.norm(D); dd = np.clip(dist, abs(l1 - l2) * 1.05, (l1 + l2) * .995); e = D / dist
         p = np.asarray(pole, float); p = n_(p - (p @ e) * e); ca = (l1 * l1 + dd * dd - l2 * l2) / (2 * l1 * dd); K = H + e * l1 * ca + p * l1 * np.sqrt(max(0, 1 - ca * ca)); return s.arm(sd, K - H, H + e * dd - K, pron, hand, "world")
 
-    def fingers(s, sd, curl=(16, 21, 26, 31), close=.75, thumb=(10, 14, 16), bend=(1.0, 1.2, .75)):
+    def fingers(s, sd, curl=(9, 12, 15, 18), close=.75, thumb=(6, 9, 10), bend=(1.0, 1.2, .75)):
         """curl from index to little finger; close brings the spread fingers of the rest pose together."""
         ax, side, pn = s.palm(sd)
         for i, c in enumerate(curl):
@@ -292,37 +292,40 @@ def curve(K, x):
 
 class Walk:
     """One stride of T seconds at v metres per second, on the spot: feet on the ground move back at exactly v."""
+    HIP, KNEE, FOOT, stance, push, flat, bob, reach = HIP, KNEE, FOOT, .615, (.485, .64), (.08, .36), .020, .52
+    low = .02                                               # when the hips are lowest
+    HAB = dict(f=dict(yaw=5.5, list=4.0, sway=.018), m=dict(yaw=4.0, list=2.6, sway=.015))
 
     def __init__(s, p, v, T=26 / 24, arms=(1.0, .85), hold=None, seed=0):
         s.r, s.sex, s.v, s.T, s.shoe, s.arms, s.hold = p.rig, p.sex, v, T, p.shoe, arms, hold or {}; F = p.sex == "f"; r = np.random.default_rng(seed); s.rn = r.uniform(-1, 1, 12); b = p.rig.bn
         s.L1 = np.linalg.norm(b["lowerleg01.L"][0] - b["upperleg01.L"][0]); s.L2 = np.linalg.norm(b["foot.L"][0] - b["lowerleg01.L"][0]); s.ank = b["foot.L"][0]; s.hip = b["upperleg01.L"][0]; s.ball_y = b["toe1-1.L"][0][1] - s.ank[1]; s.heel_y = .055
-        s.width = (.040 if F else .052) + .004 * s.rn[0]; s.out = (5 if F else 8) + 2 * s.rn[1]; st = s.stance = .615; s.A = dict(yaw=5.5, list=4.0, sway=.018) if F else dict(yaw=4.0, list=2.6, sway=.015)
+        s.width = (.040 if F else .052) + .004 * s.rn[0]; s.out = (5 if F else 8) + 2 * s.rn[1]; st = s.stance; s.A = s.HAB[p.sex]
         # step length in front of the hips and height of the hips: chosen so that the standing knee bends the way knees do
-        ph = np.linspace(0, .60, 50); want = np.radians([curve(KNEE, q * 100) for q in ph]); hx = abs(s.hip[0]); w = np.where(ph < .50, 1., .5)
+        ph = np.linspace(0, st - .015, 50); want = np.radians([curve(s.KNEE, q * 100) for q in ph]); hx = abs(s.hip[0]); w = np.where(ph < st * .82, 1., .5)
         def err(z):
             s.lead, s.hz = z[0], (z[1], z[2], z[3]); e = []
             for q, k0 in zip(ph, want):
                 a, _, _ = s.plant(q); hy = -hx * math.sin(math.radians(s.A["yaw"])) * C(q); up = hx * math.sin(math.radians(s.A["list"])) * Sn(q); l2 = (a[1] - hy) ** 2 + (s.pz(q) + up - a[2]) ** 2 + .035 ** 2; c = (l2 - s.L1 ** 2 - s.L2 ** 2) / (2 * s.L1 * s.L2); e.append((math.acos(np.clip(c, -1, 1)) if c < 1 else -30 * (c - 1)) - k0)
-            return np.r_[np.array(e) * w, 60 * (math.hypot(z[2], z[3]) - .020), 4 * (z[0] - v * T * .5 * .52)]
-        s.lead = .28; err(least_squares(err, [v * T * .22, (s.L1 + s.L2) * .985 + s.ank[2] + s.shoe, .0, -.015]).x)
+            return np.r_[np.array(e) * w, 18 * (z[2] + s.bob * C(2 * s.low)), 18 * (z[3] + s.bob * Sn(2 * s.low)), 4 * (z[0] - v * T * st * .81 * s.reach)]
+        s.lead = .28; err(least_squares(err, [v * T * st * .36, (s.L1 + s.L2) * (.985 if st > .5 else .95) + s.ank[2] + s.shoe, .0, -.015]).x)
         # swing: the ankle path that the usual joint angles would draw, bent to meet the planted ends
         s.sw = np.linspace(st, 1, 61); P = np.array([s.free(q) for q in s.sw]); a0, a1 = s.plant(st)[0], s.plant(0.0)[0]; t = (s.sw - st) / (1 - st); w = ss(0, 1, t)[:, None]; s.path = P + (a0[1:] - P[0]) * (1 - w) + (a1[1:] - P[-1]) * w
 
-    def pitch(s, p): a = curve(FOOT, (p % 1) * 100); return 0.0 if .08 < p % 1 < .36 and abs(a) < 1.2 else a
+    def pitch(s, p): a = curve(s.FOOT, (p % 1) * 100); return 0.0 if s.flat[0] < p % 1 < s.flat[1] and abs(a) < 1.2 else a
 
     def plant(s, p):
         """Ankle relative to the point under the hips, foot pitch and toe bend while the foot is down: heel, ball and toe take turns as pivots."""
         y = -s.lead + s.v * p * s.T; th = s.pitch(p); a = V(0, 0, s.ank[2] + s.shoe)
-        if th > 0: tau = 33 * ss(.485, .64, p); tip = V(0, s.ball_y - .052, .010 + s.shoe * .4); b = tip + rot("x", tau) @ V(0, .052, .008); a = b + rot("x", th) @ (a - V(0, s.ball_y, .018 + s.shoe * .4)); return V(0, a[1] + y, a[2]), th, max(th - tau, 0)
+        if th > 0: tau = 33 * ss(*s.push, p); tip = V(0, s.ball_y - .052, .010 + s.shoe * .4); b = tip + rot("x", tau) @ V(0, .052, .008); a = b + rot("x", th) @ (a - V(0, s.ball_y, .018 + s.shoe * .4)); return V(0, a[1] + y, a[2]), th, max(th - tau, 0)
         b = V(0, s.heel_y, 0); a = b + rot("x", th) @ (a - b); return V(0, a[1] + y, a[2]), th, 0.0
 
-    def free(s, p): h, k = math.radians(curve(HIP, p * 100)), math.radians(curve(KNEE, p * 100)); return np.array([-s.L1 * math.sin(h) - s.L2 * math.sin(h - k), s.pz(p) - s.L1 * math.cos(h) - s.L2 * math.cos(h - k)])
+    def free(s, p): h, k = math.radians(curve(s.HIP, p * 100)), math.radians(curve(s.KNEE, p * 100)); return np.array([-s.L1 * math.sin(h) - s.L2 * math.sin(h - k), s.pz(p) - s.L1 * math.cos(h) - s.L2 * math.cos(h - k)])
     def pz(s, p): return s.hz[0] + s.hz[1] * math.cos(4 * math.pi * p) + s.hz[2] * math.sin(4 * math.pi * p)
 
     def foot(s, p):
         p = p % 1
         if p <= s.stance: return s.plant(p)
-        t = (p - s.stance) / (1 - s.stance); return V(0, *(np.interp(p, s.sw, s.path[:, k]) for k in (0, 1))), s.pitch(p), (s.pitch(s.stance) - 33 * ss(.485, .64, s.stance)) * (1 - ss(0, .28, t)) - 9 * ss(.55, .95, t)
+        t = (p - s.stance) / (1 - s.stance); return V(0, *(np.interp(p, s.sw, s.path[:, k]) for k in (0, 1))), s.pitch(p), (s.pitch(s.stance) - 33 * ss(*s.push, s.stance)) * (1 - ss(0, .28, t)) - 9 * ss(.55, .95, t)
 
     def pose(s, ph):
         n = s.rn; yaw = s.A["yaw"] * C(ph); lst = -s.A["list"] * Sn(ph); lean = 2.2 + n[2]; c = (5.0 + n[3]) * C(ph - .03); P = Poser(s.r, (s.A["sway"] * Sn(ph - .04), .006 * Sn(2 * ph + .1), s.pz(ph) - s.hip[2]))
@@ -332,11 +335,26 @@ class Walk:
             k = s.arms[i]
             if sd in s.hold: s.hold[sd](P, ph); continue
             w = C(ph + o - .03); f = math.radians((3 + 15 * w) * k + 2 * n[5]); e = math.radians((15 + 13 * (C(ph + o - .10) + 1) / 2) * (.75 + .25 * k)); ab = math.radians(7.0 + 1.2 * n[6 + i] + w * w); P.shoulder(sd, up=-3.0 + .8 * w, fwd=1.5 + 3 * w * k); q = 3 * n[8 + i]
-            P.arm(sd, (sg * math.sin(ab), -math.sin(f), -math.cos(f)), (sg * (.040 - .05 * max(w, 0)), -math.sin(f + e), -math.cos(f + e)), pron=10 + 6 * w, hand=(6 - 5 * C(ph + o - .16), 2)); P.fingers(sd, (17 + q, 23 + q, 28 + q, 33))
+            P.arm(sd, (sg * math.sin(ab), -math.sin(f), -math.cos(f)), (sg * (.040 - .05 * max(w, 0)), -math.sin(f + e), -math.cos(f + e)), pron=10 + 6 * w, hand=(6 - 5 * C(ph + o - .16), 2)); P.fingers(sd, (9 + q, 13 + q, 16 + q, 19))
         return P
 
 
-def standing(p, side=1, T=7.0, seed=0, amount=0.0, gesture="R", hold=None, stance=1.0):
+class Run(Walk):
+    HIP = [(0, 38), (8, 36), (16, 24), (26, 6), (35, -8), (42, -6), (52, 14), (64, 40), (75, 52), (86, 50), (94, 42), (100, 38)]
+    KNEE = [(0, 17), (7, 32), (14, 42), (22, 37), (30, 24), (35, 19), (42, 36), (52, 76), (62, 100), (70, 98), (80, 66), (90, 30), (96, 18), (100, 17)]
+    FOOT = [(0, -7), (4, -1), (8, 0), (14, 0), (19, 5), (25, 24), (30, 45), (35, 64), (42, 84), (52, 98), (62, 90), (72, 60), (82, 26), (91, 2), (96, -6), (100, -7)]
+    stance, push, flat, bob, reach = .35, (.25, .37), (.04, .16), .038, .50
+    low = .12
+    HAB = dict(f=dict(yaw=8, list=3.0, sway=.008), m=dict(yaw=7, list=2.4, sway=.008))
+
+    def pose(s, ph):
+        yaw = s.A["yaw"] * C(ph); lst = -s.A["list"] * Sn(ph); c = 11 * C(ph - .03); P = Poser(s.r, (s.A["sway"] * Sn(ph - .04), .004 * Sn(2 * ph), s.pz(ph) - s.hip[2])); P.trunk(hips=(5, lst, -yaw), bend=(3, -lst * .9, yaw * .55 + c * .35), chest=(2, -lst * .3, yaw * .45 + c * .65), neck=(-4, 0, -c * .5), head=(-3 - 1.2 * C(2 * ph), 0, -c * .45))
+        for sd, o, sg in (("L", 0, 1), ("R", .5, -1)): a, th, toe = s.foot(ph + o); P.leg(sd, V(sg * s.width * .75, a[1] + s.hip[1], a[2]), yaw=3, pitch=th, toe=toe, knee_out=1)
+        for sd, o, sg in (("L", .5, 1), ("R", 0, -1)): w = C(ph + o - .03); f = math.radians(-6 + 34 * w); e = math.radians(84 + 14 * w); ab = math.radians(11); P.shoulder(sd, up=1, fwd=4 * w); P.arm(sd, (sg * math.sin(ab), -math.sin(f), -math.cos(f)), (sg * (.02 - .28 * max(w, 0)), -math.sin(f + e), -math.cos(f + e)), pron=-8, hand=(4, 0)); P.fingers(sd, (30, 34, 38, 42), thumb=(8, 18, 20))
+        return P
+
+
+def standing(p, side=1, T=7.0, seed=0, amount=0.0, gesture="R", hold=None, stance=.86):
     """Standing with the weight on one leg: breathing, small shifts and looks; amount > 0 adds nods and a speaking hand. Returns f(phase) -> Poser."""
     rig = p.rig; r = np.random.default_rng(seed); n = r.uniform(-1, 1, 16); ank = rig.bn["foot.L"][0]; shoe = p.shoe; hold = hold or {}
     def f(ph):
@@ -348,8 +366,8 @@ def standing(p, side=1, T=7.0, seed=0, amount=0.0, gesture="R", hold=None, stanc
             P.shoulder(sd, up=-3.5 + .5 * br, fwd=2)
             if sd in hold: hold[sd](P, ph)
             elif amount and sd == gesture:
-                e = min(1.1, amount * (g(.18, .006) + .85 * g(.40, .004) + g(.72, .006))); m = Sn(ph * 6 + n[10]); P.arm(sd, (sg * (.17 + .10 * e), -.03 - .30 * e, -1), (sg * (.03 + (.10 + .16 * m) * e), -.36 - 1.7 * e, -1 + 1.05 * e + .12 * m * e), pron=10 - 60 * e, hand=(6 - 16 * e + 6 * m * e, 3)); P.fingers(sd, (16 - 6 * e, 22 - 4 * e, 27 + 2 * e, 32 + 4 * e), close=.75 - .3 * e)
-            else: P.arm(sd, (sg * .165, .02, -1), (sg * .045, -.22 - .02 * br, -1), pron=12, hand=(7, 3)); P.fingers(sd, (17, 23, 28, 33))
+                e = min(1.1, amount * (g(.18, .006) + .85 * g(.40, .004) + g(.72, .006))); m = Sn(ph * 6 + n[10]); P.arm(sd, (sg * (.17 + .10 * e), -.03 - .30 * e, -1), (sg * (.03 + (.10 + .16 * m) * e), -.36 - 1.7 * e, -1 + 1.05 * e + .12 * m * e), pron=10 - 60 * e, hand=(6 - 16 * e + 6 * m * e, 3)); P.fingers(sd, (8 - 3 * e, 12 - 2 * e, 15 + 2 * e, 18 + 4 * e), close=.75 - .3 * e)
+            else: P.arm(sd, (sg * .160, .02, -1), (sg * .045, -.20 - .02 * br, -1), pron=12, hand=(6, 3)); P.fingers(sd, (8, 12, 15, 18))
         return P
     return f
 
