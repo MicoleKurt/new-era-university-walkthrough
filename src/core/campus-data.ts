@@ -1,3 +1,4 @@
+import { readTraffic } from '../world/traffic';
 import type {
   CampusData, CampusEvent, CampusMap, Interior, LightFiles, NpcSpec, PlacedModel, Placement, Portal, Stop, StopRender, Vec2, Vec3,
 } from '../types';
@@ -124,6 +125,8 @@ export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData 
     );
   }
 
+  const companion = ([index, left, behind]: number[], self: number): NpcSpec['with'] =>
+    Number.isInteger(index) && index >= 0 && index < self ? { index, left, behind } : undefined;
   const npcs = list(root.npcs ?? [], 'npcs').map((v, i): NpcSpec => {
     const p = `npcs[${i}]`;
     const n = record(v, p);
@@ -133,6 +136,8 @@ export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData 
       speed: num(n.speed ?? 1.3, `${p}.speed`),
       tint: num(n.tint ?? 0, `${p}.tint`),
       yaw: num(n.yaw ?? 0, `${p}.yaw`),
+      ...(n.start === undefined ? {} : { start: num(n.start, `${p}.start`) }),
+      ...(n.with === undefined ? {} : { with: companion(nums(n.with, 3, `${p}.with`), i) }),
     };
   });
 
@@ -194,6 +199,7 @@ export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData 
     film: typeof root.film === 'string' && root.film !== '' ? root.film : null,
     crowd: list(root.crowd ?? [], 'crowd').map((v, i) => str(v, `crowd[${i}]`)),
     events: list(root.events ?? [], 'events').map((v, i) => event(v, `events[${i}]`)),
+    traffic: readTraffic(root.traffic),
   };
 }
 

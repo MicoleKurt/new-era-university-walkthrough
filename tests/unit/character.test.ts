@@ -24,6 +24,9 @@ function crowd(): GLTF {
     person.add(part);
     all.add(person);
   }
+  const far = new Group();
+  far.name = 'Far_f3';
+  all.add(far);
   scene.add(all);
   const turn = new QuaternionKeyframeTrack('hips.quaternion', [0, 1], [0, 0, 0, 1, 0, 1, 0, 0]);
   return { scene, animations: ['Idle', 'Walk', 'Run', 'Wave'].map((name) => new AnimationClip(name, 1, [turn])) } as unknown as GLTF;
@@ -40,5 +43,6 @@ describe('the crowd', () => {
     expect(names).toContain('hips');
     expect(names).toContain('Crowd_f3_1');
     expect(names).not.toContain('Crowd_f2_1');
+    expect(names).not.toContain('Far_f3');
   });
 });

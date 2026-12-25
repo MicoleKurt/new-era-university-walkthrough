@@ -1,0 +1,220 @@
+import { existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clickShift } from '../../src/sound/bank';
+import { LOOPS, SHOTS } from '../../src/sound/clips';
+import { companies, crowns, due, gather, Ground, nearestOn, programme } from '../../src/sound/places';
+import { type Listener, Soundscape } from '../../src/sound/soundscape';
+import type { CampusData, CampusEvent, EventPerson, Vec2 } from '../../src/types';
+
+const square = (x: number, z: number, size: number): Vec2[] => [[x, z], [x + size, z], [x + size, z + size], [x, z + size]];
+const person = (x: number, z: number, clips: string[], acts: EventPerson['acts'] = []): EventPerson => ({ model: 'f2', position: [x, 0, z], yaw: 0, clips, acts, tint: null });
+const game: CampusEvent = {
+  id: 'volleyball',
+  period: 10,
+  ball: [[1, 0, 2, 0], [2.5, 5, 0.9, 0], [4, 8, 0.11, 0], [4.2, 9, 0.11, 0], [10, 0, 1, 0]],
+  people: [person(0, 0, ['VolleyReady'], [[0, 'VolleyServe']]), person(5, 0, ['VolleyReady'], [[1.5, 'VolleyDig']]), person(3, 4, ['Idle'], [[4.5, 'Wave']]), person(4, 6, ['Sit'], [[5, 'SitClap']]), person(5, 6, ['Sit'], [[5.4, 'SitClap']])],
+};
+const map: CampusData['map'] = {
+  bounds: [0, 0, 100, 100],
+  buildings: [{ name: 'Main Building', polygon: square(50, 50, 10) }, { name: 'NEU Covered Court (gymnasium)', polygon: square(80, 50, 10) }],
+  paths: [],
+  areas: [{ kind: 'lawn', polygon: square(0, 0, 40), holes: [] }, { kind: 'walk', polygon: square(10, 10, 10), holes: [square(12, 12, 2)] }],
+};
+const data = { map, events: [game], interiors: [], instances: { mango: [[5, 0, 5, 0, 1]], 'mango-1': [[5, 0, 5, 0, 1]], sedan_red: [[1, 0, 1, 0, 1]] } } as unknown as CampusData;
+
+describe('places', () => {
+  const ground = new Ground(map);
+  it('knows what is underfoot', () => {
+    expect(ground.footing(5, 5, 'outside')).toBe('grass');
+    expect(ground.footing(11, 11, 'outside')).toBe('paver');
+    expect(ground.footing(13, 13, 'outside')).toBe('grass'); // a bed inside the path
+    expect(ground.footing(70, 5, 'outside')).toBe('concrete');
+    expect(ground.footing(55, 55, 'indoors')).toBe('tile');
+  });
+  it('knows the room', () => {
+    expect(ground.room(55, 0, 55, null)).toBe('indoors');
+    expect(ground.room(85, 0, 55, null)).toBe('court');
+    expect(ground.room(5, 0, 5, 'Gymnasium')).toBe('gym');
+    expect(ground.room(5, 0, 5, 'University Hall')).toBe('hall');
+    expect(ground.room(5, 0, 5, null)).toBe('outside');
+  });
+  it('gathers people who stand together, also through each other', () => {
+    expect(gather([[0, 0, 0], [4, 0, 0], [2, 0, 0], [20, 0, 0]], 2.5).map((g) => g.length).sort()).toEqual([1, 3]);
+    const talk = { ...game, ball: [], people: [person(0, 0, ['Talk', 'Idle']), person(1, 0, ['Phone', 'Talk']), person(30, 0, ['Talk'])] };
+    expect(companies([talk])).toMatchObject([{ kind: 'talk', size: 2, at: [0.5, 1.5, 0] }]);
+  });
+  it('counts a tree of two parts once', () => {
+    expect(crowns(data.instances)).toHaveLength(1);
+  });
+  it('finds the closest point of a street', () => {
+    expect(nearestOn([[0, 10], [100, 10]], 30, 0)).toEqual([30, 10]);
+    expect(nearestOn([[0, 10], [100, 10]], -30, 0)).toEqual([0, 10]);
+  });
+});
+
+describe('the programme of an event', () => {
+  const plan = programme(game);
+  it('hears hits when hand and ball meet, bounces, the whistle and one audience', () => {
+    expect(plan.cues.map(({ time, name, size }) => [time, name, size])).toEqual([[1, 'serve', 1], [2.5, 'dig', 1], [4, 'bounce', 1], [4.5, 'whistle', 1], [5, 'clap', 2]]);
+    expect(plan.cues[0].at).toEqual([0, 2, 0]);
+  });
+  it('gives each cue once, also when the event starts again', () => {
+    expect(due(plan, 0.9, 1).map((c) => c.name)).toEqual(['serve']);
+    expect(due(plan, 1, 1.1)).toEqual([]);
+    expect(due(plan, 9.9, 1.05).map((c) => c.name)).toEqual(['serve']);
+  });
+});
+
+describe('the recordings', () => {
+  const folder = join(import.meta.dirname, '../../public/sound');
+  const files = [...new Set([...Object.values(LOOPS), ...Object.values(SHOTS)].map((s) => s.file))];
+  it('are all there and stay below 3 MB', () => {
+    expect(files.filter((f) => !existsSync(join(folder, f)))).toEqual([]);
+    expect(files.reduce((sum, f) => sum + statSync(join(folder, f)).size, 0)).toBeLessThan(3e6);
+  });
+  it('have silent stand-ins on the test campus, where every missing file would fail a test', () => {
+    expect(files.filter((f) => !existsSync(join(import.meta.dirname, '../fixtures/public/sound', f)))).toEqual([]);
+  });
+  it('have several variants of everything that repeats', () => {
+    for (const name of ['concrete', 'paver', 'tile', 'grass', 'serve', 'dig', 'set'] as const) expect(SHOTS[name].at.length).toBeGreaterThanOrEqual(4);
+  });
+  it('find the click that shows a shifted decoder', () => {
+    const buffer = (at: number) => ({ sampleRate: 48000, length: 48000, getChannelData: () => { const d = new Float32Array(48000); d.fill(0.8, at, at + 12); return d; } });
+    expect(clickShift(buffer(2400))).toBeCloseTo(0);
+    expect(clickShift(buffer(2400 + 1105))).toBeCloseTo(1105 / 48000);
+  });
+});
+
+/* A stand-in for Web Audio that remembers what was started. */
+class Param {
+  value = 0;
+  setValueAtTime(v: number) { this.value = v; }
+  setTargetAtTime(v: number) { this.value = v; }
+}
+class Node {
+  gain = new Param(); frequency = new Param(); pan = new Param(); playbackRate = new Param(); threshold = new Param(); ratio = new Param(); attack = new Param(); release = new Param();
+  positionX = new Param(); positionY = new Param(); positionZ = new Param();
+  buffer: unknown = null; loop = false; onended: (() => void) | null = null; stopped = false; when: number[] = [];
+  connect<T>(to: T): T { return to; }
+  disconnect(): void {}
+  start(...when: number[]): void { this.when = when; started.push(this); }
+  stop(): void { this.stopped = true; }
+}
+let started: Node[] = [];
+let contexts: FakeContext[] = [];
+class FakeContext {
+  state = 'suspended'; currentTime = 0; sampleRate = 8000; destination = new Node(); closed = false;
+  listener = { positionX: new Param(), positionY: new Param(), positionZ: new Param(), forwardX: new Param(), forwardY: new Param(), forwardZ: new Param() };
+  constructor() { contexts.push(this); }
+  createGain = () => new Node(); createBiquadFilter = () => new Node(); createPanner = () => new Node(); createStereoPanner = () => new Node(); createConvolver = () => new Node();
+  createDynamicsCompressor = () => new Node(); createBufferSource = () => new Node();
+  createBuffer = (_: number, length: number, sampleRate: number) => { const d = [new Float32Array(length), new Float32Array(length)]; return { length, sampleRate, getChannelData: (i: number) => d[i] }; };
+  decodeAudioData = (bytes: ArrayBuffer) => Promise.resolve({ file: new TextDecoder().decode(bytes), length: 8000, sampleRate: 8000, getChannelData: () => new Float32Array(8000) });
+  resume = () => { this.state = 'running'; return Promise.resolve(); };
+  suspend = () => { this.state = 'suspended'; return Promise.resolve(); };
+  close = () => { this.state = 'closed'; this.closed = true; return Promise.resolve(); };
+}
+const page = Object.assign(new EventTarget(), { hidden: false });
+const fetched: string[] = [];
+const files = (list: Node[]): string[] => list.map((n) => (n.buffer as { file: string }).file);
+const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 20));
+
+describe('Soundscape', () => {
+  const here: Listener = { position: { x: 5, y: 0, z: 5 }, yaw: 0, speed: 0, grounded: true, night: 0, inside: null };
+  let sound: Soundscape;
+  beforeEach(() => {
+    [started, contexts] = [[], []];
+    fetched.length = 0;
+    page.hidden = false;
+    vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal('document', page);
+    vi.stubGlobal('AudioContext', FakeContext);
+    vi.stubGlobal('fetch', (url: string) => {
+      fetched.push(url);
+      return Promise.resolve(new Response(url.split('/').pop()));
+    });
+    sound = new Soundscape('./', data);
+  });
+  afterEach(() => {
+    sound.dispose();
+    vi.unstubAllGlobals();
+  });
+  const click = (): boolean => window.dispatchEvent(new Event('click'));
+  const ready = async (): Promise<void> => {
+    click();
+    sound.update(0.016, here);
+    await settle();
+    started = [];
+  };
+
+  it('makes and loads nothing before a click, and loads only once the walk has begun', () => {
+    sound.update(0.016, here);
+    expect(contexts).toHaveLength(0);
+    click();
+    expect(contexts).toHaveLength(1);
+    expect(fetched).toEqual([]);
+    sound.update(0.016, here);
+    expect(fetched[0]).toBe('./sound/steps.mp3');
+  });
+
+  it('puts a step on each half of the stride', async () => {
+    await ready();
+    for (let i = 0; i <= 40; i++) sound.update(0.0269, { ...here, speed: 1.4, stride: (i / 40 + 0.9) % 1 });
+    expect(files(started).filter((f) => f === 'steps.mp3')).toHaveLength(2);
+    started = [];
+    for (let i = 0; i < 40; i++) sound.update(0.0269, { ...here, speed: 1.4, grounded: false, stride: i / 40 });
+    expect(files(started)).not.toContain('steps.mp3');
+  });
+
+  it('follows the clock of the game', async () => {
+    await ready();
+    const at = (now: number | null): void => sound.update(0.016, { ...here, clock: () => now });
+    at(0.95);
+    at(1.01);
+    expect(files(started).filter((f) => f === 'court.mp3')).toHaveLength(1);
+    at(null);
+    at(2.51); // Coming back into view does not repeat what was missed.
+    expect(files(started).filter((f) => f === 'court.mp3')).toHaveLength(1);
+  });
+
+  it('gives three voices to the nearest vehicles and lets go of those that are gone', async () => {
+    await ready();
+    const cars = [10, 20, 30, 40].map((x) => ({ name: 'motorcycle', x: 5 + x, y: 0, z: 5, v: 8 }));
+    sound.update(0.016, { ...here, vehicles: cars });
+    const engines = started.filter((n) => files([n])[0] === 'motorcycle.mp3');
+    expect(engines).toHaveLength(3);
+    sound.update(0.016, { ...here, vehicles: [] });
+    expect(engines.every((e) => e.stopped)).toBe(true);
+  });
+
+  it('rests in a hidden tab and at volume 0', async () => {
+    await ready();
+    const [context] = contexts;
+    page.hidden = true;
+    page.dispatchEvent(new Event('visibilitychange'));
+    expect(context.state).toBe('suspended');
+    page.hidden = false;
+    page.dispatchEvent(new Event('visibilitychange'));
+    expect(context.state).toBe('running');
+    sound.setVolume(0);
+    expect(context.state).toBe('suspended');
+    sound.setVolume(0.5);
+    expect(context.state).toBe('running');
+  });
+
+  it('never throws, whatever the browser refuses', async () => {
+    vi.stubGlobal('AudioContext', class { constructor() { throw new Error('blocked'); } });
+    expect(click()).toBe(true);
+    expect(() => { sound.update(0.016, here); sound.event('horn', here.position); sound.setVolume(1); }).not.toThrow();
+    const other = new Soundscape('./', data);
+    vi.stubGlobal('AudioContext', FakeContext);
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    click();
+    expect(() => other.update(0.016, { ...here, speed: 1.4 })).not.toThrow();
+    await settle();
+    expect(() => other.update(0.3, { ...here, speed: 1.4, inside: 'Gymnasium' })).not.toThrow();
+    other.dispose();
+    expect(() => other.update(0.016, here)).not.toThrow();
+  });
+});

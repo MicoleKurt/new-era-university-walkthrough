@@ -30,11 +30,11 @@ import shot
 ROOT = shot.ROOT
 # light maps and their size in pixels; every module has one, the gym has its own because its light does not follow the day
 MAPS = dict(main=4096, integrated=4096, professional=2048, management=2048, library=2048, lokal=2048, sports=2048, gym=2048, gate=2048, unlad=2048)
-HOST = dict(ground="gate")         # walls, fences and the rotunda of the ground module share the gate's light map
+HOST = dict(ground="gate", field="sports")      # walls, fences and the rotunda of the ground module share the gate's light map, the stage that of the sports buildings
 TILE = 64.0            # metres; parts are cut into tiles so that the browser can skip what is out of view
 DETAIL = 130.0         # fine parts disappear beyond this distance
 # files in the order in which the page loads them; the first one is needed to start walking
-FILES = dict(campus=("ground", "main", "gate", "street"), library=("library",), school=("integrated",), gym=("gym", "sports"), lokal=("lokal", "management"), unlad=("unlad",), professional=("professional",), around=("around",))
+FILES = dict(campus=("ground", "main", "gate", "street"), library=("library",), school=("integrated",), gym=("gym", "sports", "field"), lokal=("lokal", "management"), unlad=("unlad",), professional=("professional",), around=("around", "barriers"), skyline=("skyline",))
 
 
 def centred_uv(uv):
@@ -104,7 +104,7 @@ def merge(objs):
             me = o.data; v, l, p = len(me.vertices), len(me.loops), len(me.polygons); k = look.uv_scale(o["surface"])
             V.append(read(me.vertices, "co", v * 3, np.float32)); L.append(read(me.loops, "vertex_index", l, np.int32) + nv); S.append(read(me.polygons, "loop_start", p, np.int32) + nl); F.append(read(me.polygons, "use_smooth", p, bool))
             for u in me.uv_layers: U.setdefault(u.name, []).append(read(u.data, "uv", l * 2, np.float32) * (k if u.name == "UVMap" else 1))
-            C.append(np.tile(np.array([*look.shared(o["surface"])[1], 1], np.float32), l)); nv += v; nl += l
+            tone = np.repeat(look.face_tones(o["surface"], p), read(me.polygons, "loop_total", p, np.int32)); C.append(np.column_stack([np.clip(np.outer(tone, look.shared(o["surface"])[1]), 0, 1), np.ones(l)]).astype(np.float32).ravel()); nv += v; nl += l
         me = bpy.data.meshes.new(f"{group}_{name}"); me.vertices.add(nv); me.vertices.foreach_set("co", np.concatenate(V)); me.loops.add(nl); me.loops.foreach_set("vertex_index", np.concatenate(L)); S = np.concatenate(S); me.polygons.add(len(S)); me.polygons.foreach_set("loop_start", S); me.polygons.foreach_set("use_smooth", np.concatenate(F))
         for n, a in U.items(): me.uv_layers.new(name=n, do_init=False).data.foreach_set("uv", np.concatenate(a))
         c = me.color_attributes.new("Tint", "FLOAT_COLOR", "CORNER"); c.data.foreach_set("color", np.concatenate(C)); me.color_attributes.active_color = c; me.update(calc_edges=True); me.materials.append(stand_in(part[0]["surface"]))
@@ -184,7 +184,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mods = [m for m in shot.ORDER if m != "people"]; K, D = shot.make(mods, slopes=True); data = places.data(D); path = os.path.join(ROOT, "public/data/campus.json"); os.makedirs(os.path.dirname(path), exist_ok=True)
     if arg("--only", "") == "data":
-        old = json.load(open(path)) if os.path.exists(path) else {}; data.update({k: old[k] for k in ("instances", "light", "detail", "later", "models", "film") if k in old}); keep_renders(old, data); json.dump(data, open(path, "w"), separators=(",", ":")); return
+        old = json.load(open(path)) if os.path.exists(path) else {}; data.update({k: old[k] for k in ("instances", "light", "detail", "later", "models", "film") if k in old}); data["light"] = places.with_hall(data.get("light")); keep_renders(old, data); json.dump(data, open(path, "w"), separators=(",", ":")); return
     cut(K); keys = list(K.parts); objs = K.emit({})
     for o, (g, m) in zip(objs, keys):
         o["surface"] = m; o["group"] = g
@@ -195,16 +195,19 @@ def main():
         k = arg("--scale", 1.0); maps = {f: ([o for o in seen if K.maps.get(o["group"]) == f], max(1024, int(side * k))) for f, side in MAPS.items()}; flat = [o for o in seen if o["group"].split("@")[0] == "ground"]
         light = bake.Baker(seen, maps, (flat, max(1024, int(4096 * k))), places.BOUNDS, ROOT, os.path.abspath(arg("--raw", os.path.join(ROOT, "renders/light"))), lambda: bake.occluders(D), arg("--quality", 1.0))
         if arg("--trace", ""): return light.trace(arg("--trace", ""))
-        data["light"] = light.apply(); data["light"]["maps"] = {"ground": "ground", **K.maps}
-    data["detail"] = {g: DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
+        data["light"] = light.apply(); data["light"]["maps"] = {"ground": "ground", **K.maps}; data["light"] = places.with_hall(data["light"])
+    for o in seen:          # panes stay when the small parts of a building are left out in the distance, or its windows would be holes
+        g, *tile = o["group"].split("@")
+        if g.endswith("_d") and look.SPEC.get(o["surface"], {}).get("family") in ("glass", "mirror"): o["group"] = "@".join([g[:-2] + "_pane", *tile]); K.owner.setdefault(g[:-2] + "_pane", K.owner[g])
+    data["detail"] = {g: 45.0 if g in ("unlad_in_d", "library_in_d") else DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
     solid = [o for o in objs if o["group"] == "COL"]; t = time.time(); seen = merge(seen); print("merged in", round(time.time() - t), "s into", len(seen), "meshes", flush=True); data["later"] = []
     for o in seen + solid: recentre(o)
     export(solid, "collision", exact=True); data["models"].append(dict(url="models/collision.glb", position=[0, 0, 0], yaw=0))
-    home = lambda o: K.owner["ground" if o["group"].startswith("ground@") else o["group"].split("@")[0].replace("ground_d", "ground")]; known = data.get("light", {}).get("maps", {})
+    home = lambda o: "skyline" if o["group"].startswith("around_far") else K.owner["ground" if o["group"].startswith("ground@") else o["group"].split("@")[0].replace("ground_d", "ground")]; known = data.get("light", {}).get("maps", {})
     for name, modules in FILES.items():
         part = [o for o in seen if home(o) in modules]
         if not part: continue
-        export(part, name, 2048 if name == "around" else 1024)
+        export(part, name, 2048 if name in ("around", "unlad") else 1024)
         if name != "campus": data["later"].append(dict(model=f"models/{name}.glb", maps=sorted({o["group"] for o in part if o["group"] in known})))
     export(surfaces(), "surfaces")
     for o in seen + solid: bpy.data.objects.remove(o)

@@ -8,6 +8,7 @@ import {
   MeshStandardMaterial,
   PMREMGenerator,
   Scene,
+  ShaderChunk,
   Vector3,
   type WebGLRenderer,
   type WebGLRenderTarget,
@@ -16,6 +17,14 @@ import { lerp, smootherstep } from '../core/math';
 import type { TimeOfDay } from '../types';
 import { lightUniforms } from './baked-light';
 import { disposeSkies, SkyDome, type SkyInfo, type SkySet } from './sky';
+
+// Humid air takes the same share of the light on every metre. three.js offers only a fog that is too clear nearby and too thick far away.
+// Where the camera's view ends, at 1600 metres, it closes and takes the colour of the sky at the horizon, so that no edge is left there.
+/** Colour of the air in front of distant things, against the haze at the horizon. Same colour and density as air() in blender/shot.py. */
+const AIR = [0.55, 0.75, 1] as const;
+ShaderChunk.fog_fragment = ShaderChunk.fog_fragment
+  .replace('exp( - fogDensity * fogDensity * vFogDepth * vFogDepth )', 'exp( - fogDensity * vFogDepth - pow( vFogDepth / 1450.0, 8.0 ) )')
+  .replace('mix( gl_FragColor.rgb, fogColor, fogFactor )', `mix( gl_FragColor.rgb, mix( fogColor, fogColor / vec3( ${AIR.map((v) => v.toFixed(2)).join(', ')} ), fogFactor * fogFactor ), fogFactor )`);
 
 interface Look {
   /** Where the shadow-casting light stands, in degrees. Azimuth 0 is north (-Z), 90 is east (+X). */
@@ -50,6 +59,7 @@ const DAY_AZIMUTH = 152;
 
 function looks(skies: SkySet): Record<TimeOfDay, Look> {
   const c = (v: readonly number[], k = 1): Color => new Color(v[0] * k, v[1] * k, v[2] * k);
+  const air = (v: readonly number[], k = 1): Color => c([v[0] * AIR[0], v[1] * AIR[1], v[2] * AIR[2]], k);
   const day = skies.morning.info;
   const share = (i: SkyInfo, k: number, warm: [number, number, number] = [1, 1, 1]): Color =>
     new Color((i.sky[0] / day.sky[0]) * k * warm[0], (i.sky[1] / day.sky[1]) * k * warm[1], (i.sky[2] / day.sky[2]) * k * warm[2]);
@@ -59,15 +69,15 @@ function looks(skies: SkySet): Record<TimeOfDay, Look> {
   return {
     morning: {
       lightElevation: day.elevation, lightAzimuth: DAY_AZIMUTH, light: c(day.sun), gain: 1, envIntensity: 1, exposure: 1,
-      fogColor: c(day.haze, 0.92), fogDensity: 0.00085, groundColor: new Color(0.44, 0.4, 0.33), tint: new Color(1, 1, 1), night: 0,
+      fogColor: air(day.haze), fogDensity: 0.00007, groundColor: new Color(0.44, 0.4, 0.33), tint: new Color(1, 1, 1), night: 0,
     },
     golden: {
       lightElevation: 13, lightAzimuth: 248, light: new Color('#ffae6a').multiplyScalar(3.1), gain: GOLD, envIntensity: 1, exposure: 1.25,
-      fogColor: c(golden.info.haze, GOLD * 0.9), fogDensity: 0.00125, groundColor: new Color(0.24, 0.19, 0.14), tint: share(golden.info, GOLD, [1.05, 0.96, 0.8]), night: 0,
+      fogColor: air(golden.info.haze, GOLD), fogDensity: 0.00013, groundColor: new Color(0.24, 0.19, 0.14), tint: share(golden.info, GOLD, [1.05, 0.96, 0.8]), night: 0,
     },
     night: {
       lightElevation: 42, lightAzimuth: 128, light: c(night.info.sun, 0.012), gain: DARK, envIntensity: 1, exposure: 3.4,
-      fogColor: c(night.info.haze, DARK * 0.9), fogDensity: 0.0014, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK), night: 1,
+      fogColor: air(night.info.haze, DARK), fogDensity: 0.00015, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK), night: 1,
     },
   };
 }
@@ -231,7 +241,7 @@ export class Environment implements ShadowBox {
     direction(s.lightElevation, s.lightAzimuth, this.lightDirection);
     for (const sky of [this.sky, this.envSky]) sky.set(a, this.time, mix, this.turn, gain);
     const u = this.sky.mesh.material.uniforms;
-    (u.uHaze.value as Color).copy(s.fogColor);
+    (u.uHaze.value as Color).setRGB(s.fogColor.r / AIR[0], s.fogColor.g / AIR[1], s.fogColor.b / AIR[2]);
     (u.uSunDirection.value as Vector3).copy(this.lightDirection);
     // Only the day picture had its sun taken out. The evening and night skies still show their sun and moon.
     (u.uSunGlow.value as Color).copy(s.light).multiplyScalar(this.time === 'morning' ? (a === 'morning' ? 1 : mix) : 0);

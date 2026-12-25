@@ -13,11 +13,12 @@ import {
   Vector3,
 } from 'three';
 import { isMesh, materialsOf } from './scene-utils';
-import { windUniforms } from './foliage';
+import { LEAF_NORMAL, windUniforms } from './foliage';
 
 const CELL = 0.5;
 const TILE = 3;
-const HAIR = 3; // blades per tuft are drawn as this many triangles tall
+const HAIR = 3; // a blade is this many steps tall
+const BLADES = 9;
 const UP = new Vector3(0, 1, 0);
 
 const LAWN = /^(grass|lawn|wildgrass)/;
@@ -109,6 +110,17 @@ function* randoms(x: number, z: number): Generator<number, never> {
   }
 }
 
+/** A smooth random field over the ground, about -1 to 1, with features of roughly `size` metres. */
+export function field(x: number, z: number, size: number, seed: number): number {
+  const k = 6.283 / size;
+  return (
+    (Math.sin(k * (0.83 * x + 0.36 * z) + seed) +
+      Math.sin(k * (-0.41 * x + 0.71 * z) + seed * 2.3 + 1.7 * Math.sin(k * 0.37 * x + seed)) +
+      Math.sin(k * (0.27 * x - 0.93 * z) + seed * 4.1 + 1.3 * Math.sin(k * 0.45 * z))) /
+    2.2
+  );
+}
+
 /** A tuft of curved blades. Its colour is relative to the lawn's and runs from a shaded root to a lighter, yellower tip. */
 function tuftGeometry(): BufferGeometry {
   const position: number[] = [];
@@ -118,10 +130,11 @@ function tuftGeometry(): BufferGeometry {
   const root = new Color(0.62, 0.66, 0.6);
   const tip = new Color(1.5, 1.42, 1.25);
   const shade = new Color();
-  for (let b = 0; b < 8; b++) {
+  for (let b = 0; b < BLADES; b++) {
     const angle = random.next().value * Math.PI * 2;
-    const height = 0.035 + random.next().value * 0.06;
-    const lean = 0.02 + random.next().value * 0.05;
+    // Most blades are short, one or two in a tuft stand out.
+    const height = 0.03 + 0.085 * random.next().value ** 2.2;
+    const lean = height * (0.25 + random.next().value * 1.1);
     const x0 = (random.next().value - 0.5) * 0.24;
     const z0 = (random.next().value - 0.5) * 0.24;
     const wide = 0.0045 + random.next().value * 0.003;
@@ -166,6 +179,7 @@ export class Grass {
   private readonly p = new Vector3();
   private readonly s = new Vector3();
   private readonly c = new Color();
+  private readonly straw = new Color();
 
   constructor(private readonly lawn: LawnMap, private readonly capacity = 26000) {
     const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: DoubleSide });
@@ -183,6 +197,8 @@ export class Grass {
           float gust = sin( uWindTime * 1.7 + dot( anchor.xz, vec2( 0.9, 0.6 ) ) ) + 0.5 * sin( uWindTime * 3.9 + anchor.x * 2.7 );
           transformed.xz += vec2( 0.9, 0.5 ) * gust * uWindStrength * position.y * 0.16;`,
         );
+      // Both sides of a blade take the light of the ground. Flipped normals would make every second blade black.
+      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', LEAF_NORMAL);
     };
     this.mesh = new InstancedMesh(tuftGeometry(), material, capacity);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -225,16 +241,26 @@ export class Grass {
       for (let j = -reach; j <= reach; j++) {
         if (i * i + j * j > (reach + 0.5) * (reach + 0.5)) continue;
         const random = randoms(tx + i, tz + j);
-        for (let k = 0; k < this.perTile && n < this.capacity; k++) {
+        // Twice as many close by, where single blades can be seen, and half as many at the rim.
+        const share = i * i + j * j <= 5 ? 2 : i * i + j * j <= 13 ? 1 : 0.55;
+        for (let k = 0; k < this.perTile * share && n < this.capacity; k++) {
           const x = (tx + i + random.next().value) * TILE;
           const z = (tz + j + random.next().value) * TILE;
           const turn = random.next().value * Math.PI * 2;
-          const size = 0.65 + random.next().value * 0.75;
+          const chance = random.next().value;
+          const tall = random.next().value;
           const y = this.lawn.at(x, z);
           if (Number.isNaN(y)) continue;
+          // Worn spots, dry patches and lush ones.
+          const lush = 0.6 * field(x, z, 7, 1) + 0.4 * field(x, z, 1.9, 5);
+          if (lush < -1.15 + 0.75 * chance) continue;
+          const size = (0.6 + 0.6 * chance) * (1 + 0.35 * lush) * (tall > 0.96 ? 1.9 : 1);
+          const dry = Math.min(1, Math.max(0, 0.22 - 0.5 * field(x, z, 13, 9) - 0.35 * lush + (tall < 0.12 ? 0.6 : 0)));
           this.q.setFromAxisAngle(UP, turn);
           this.m.compose(this.p.set(x, y, z), this.q, this.s.set(size, size, size));
-          this.mesh.setColorAt(n, this.lawn.color(x, z, this.c));
+          this.lawn.color(x, z, this.c);
+          const bright = this.c.r + this.c.g;
+          this.mesh.setColorAt(n, this.c.lerp(this.straw.setRGB(0.66 * bright, 0.54 * bright, 0.3 * bright), dry * 0.85));
           this.mesh.setMatrixAt(n++, this.m);
         }
       }

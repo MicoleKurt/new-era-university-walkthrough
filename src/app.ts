@@ -13,6 +13,8 @@ import { AutoQuality, firstLevel, QUALITY, type Tuning } from './core/quality';
 import { isOneOf, load, save } from './core/storage';
 import { type Action, Input } from './input/input';
 import { Joystick } from './input/joystick';
+import { Soundscape } from './sound/soundscape';
+import { Traffic } from './world/traffic';
 import { graphicsChip, Pipeline } from './render/pipeline';
 import { StillDome } from './render/still-dome';
 import { Tour } from './tour/tour';
@@ -29,6 +31,8 @@ const STAGE_FRAME_HEIGHT = 2.3;
 const HANDOVER_SECONDS = 1.1;
 const TIMES: TimeOfDay[] = ['morning', 'golden', 'night'];
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
+
+const isVolume = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 1;
 
 /** Runs the walkthrough: owns the parts, moves between start, walk and tour, and draws each frame. */
 export class App {
@@ -64,6 +68,10 @@ export class App {
   private disposed = false;
   private characterId: CharacterId;
   private quality: QualityChoice;
+  private traffic: Traffic | null = null;
+  private readonly sound: Soundscape;
+  private soundOn = load('sound', true, isBoolean);
+  private volume = load('volume', 0.6, isVolume);
   /** Parts of the campus are still on their way. */
   private arriving = false;
   private readonly auto: AutoQuality;
@@ -110,6 +118,8 @@ export class App {
     if (data.crowd.length === 0) this.fillCampus();
     this.events = new EventCrowd(data.events, (mesh) => assets.light.stand(mesh, true), assets.props.scene.getObjectByName('volleyball') ?? null);
     this.scene.add(this.events.root);
+    this.sound = new Soundscape(assets.base, data);
+    this.sound.setVolume(this.soundOn ? this.volume : 0);
     this.characterId = load('character', 'student_f', isOneOf('student_f', 'student_m'));
     this.stage = new CharacterStage(assets.characters, this.spawn, data.spawn.yaw, this.campus.collision, this.characterId);
     this.scene.add(this.stage.root);
@@ -190,9 +200,29 @@ export class App {
       this.auto.hold();
     });
     if (this.disposed) return;
+    await this.fillRoads();
+    if (this.disposed) return;
     await this.loadPeople(crowd.slice(2));
     if (this.disposed) return;
     this.complete = true;
+  }
+
+  /** Sets the traffic going. Without its file the roads stay empty. */
+  private async fillRoads(): Promise<void> {
+    const { traffic } = this.assets.data;
+    if (!traffic) return;
+    try {
+      const { scene } = await this.assets.loadPart({ model: traffic.model, maps: [] });
+      if (this.disposed) return;
+      const cars = new Traffic(traffic, scene, (mesh) => this.assets.light.stand(mesh), this.coarse.matches ? 0.6 : 1);
+      cars.detail = QUALITY[this.tuning.level].propDetail;
+      await this.pipeline.renderer.compileAsync(cars.root, this.camera, this.scene);
+      this.scene.add(cars.root);
+      this.traffic = cars;
+      this.auto.hold();
+    } catch (error) {
+      console.warn('The roads stay empty.', error);
+    }
   }
 
   private async loadPeople(files: string[]): Promise<void> {
@@ -308,6 +338,8 @@ export class App {
   }
 
   dispose(): void {
+    this.traffic?.dispose();
+    this.sound.dispose();
     this.disposed = true;
     this.stop();
     this.abort.abort();
@@ -467,6 +499,7 @@ export class App {
     const cos = Math.cos(follow.yaw);
     mover.update(dt, sin * wish.y - cos * wish.x, cos * wish.y + sin * wish.x, wish.run);
     this.events.makeRoom(mover.position);
+    this.traffic?.makeRoom(mover.position);
     if (!this.reducedMotion.matches) follow.trail(dt, mover.yaw, mover.speed);
 
     const { root } = character;
@@ -531,6 +564,25 @@ export class App {
     const player = this.mode === 'walk' ? this.mover.position : null;
     this.npcs.update(dt, player, camera.position);
     this.events.update(dt, camera, environment, player);
+    this.traffic?.update(dt, camera, environment.state.night, player, this.npcs.root.children);
+    if (this.mode !== 'start') this.hear(dt);
+  }
+
+  private hear(dt: number): void {
+    const walking = this.mode === 'walk';
+    const { x, y, z } = walking ? this.mover.position : this.camera.position;
+    this.camera.getWorldDirection(this.ahead);
+    this.sound.update(dt, {
+      position: { x, y: walking ? y : y - 1.6, z },
+      yaw: yawOf(this.ahead.x, this.ahead.z),
+      speed: walking ? this.mover.speed : 0,
+      grounded: this.mover.grounded,
+      night: this.environment.state.night,
+      inside: this.campus.interiors.current?.name ?? null,
+      stride: this.character.stride,
+      vehicles: this.traffic?.drivers.vehicles,
+      clock: (id) => this.events.clock(id),
+    });
   }
 
   /** Shadows are worth most in front of the camera, so the shadow area is centred there. */
@@ -775,13 +827,14 @@ export class App {
     this.events.range = settings.crowdRange;
     this.events.fullRange = settings.crowdFull;
     this.events.shadows = settings.crowdShadows > 0;
+    if (this.traffic) this.traffic.detail = settings.propDetail;
     this.auto.hold();
     this.syncSettings();
   }
 
   private syncSettings(): void {
     this.ui.settings.set(
-      { time: this.environment.time, quality: this.quality, alwaysRun: this.input.runToggle, pointerLock: this.input.pointerLock },
+      { time: this.environment.time, quality: this.quality, alwaysRun: this.input.runToggle, pointerLock: this.input.pointerLock, sound: this.soundOn, volume: this.volume },
       this.tuning.level,
     );
   }
@@ -801,6 +854,16 @@ export class App {
       onTime: () => this.cycleTime(),
       onSetTime: (time) => this.setTime(time),
       onQuality: (quality) => this.setQuality(quality),
+      onSound: (on) => {
+        this.soundOn = on;
+        save('sound', on);
+        this.sound.setVolume(on ? this.volume : 0);
+      },
+      onVolume: (volume) => {
+        this.volume = volume;
+        save('volume', volume);
+        if (this.soundOn) this.sound.setVolume(volume);
+      },
       onAlwaysRun: (on) => this.setAlwaysRun(on),
       onRunToggle: () => this.setAlwaysRun(!this.input.runToggle),
       onPointerLock: (on) => {

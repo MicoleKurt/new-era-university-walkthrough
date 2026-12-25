@@ -1,6 +1,7 @@
 import { Color, FrontSide, type Material, type Mesh, type MeshDepthMaterial, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D } from 'three';
 import { isMesh, isStandard, materialsOf } from './scene-utils';
 import { createFoliageDepthMaterial, dressFoliage, isFoliage } from './foliage';
+import { SurfaceDetail } from './surface-detail';
 
 const LAMP_GAIN = 2.4;
 const WARM = new Color('#ffcf94');
@@ -12,6 +13,7 @@ export class MaterialLibrary {
   private readonly seen = new Set<Material>();
   private readonly shared = new Map<string, Material>();
   private readonly foliageDepth: MeshDepthMaterial = createFoliageDepthMaterial();
+  private readonly detail = new SurfaceDetail();
 
   /** Takes the materials that several models share. They are named S_ and then the name used in the models. */
   share(source: Object3D): void {
@@ -57,6 +59,7 @@ export class MaterialLibrary {
 
   dispose(): void {
     this.foliageDepth.dispose();
+    this.detail.dispose();
   }
 
   private prepareMaterial(m: Material, anisotropy: number, indoor: boolean): void {
@@ -64,12 +67,13 @@ export class MaterialLibrary {
     this.seen.add(m);
     if (isFoliage(m)) dressFoliage(m);
     if (!isStandard(m)) return;
+    this.detail.apply(m);
     for (const map of [m.map, m.normalMap, m.roughnessMap]) if (map) map.anisotropy = anisotropy;
 
     if (m.name.startsWith('LAMP_')) {
       if (m.emissive.getHex() === 0) m.emissive.copy(WARM);
       const base = Math.max(1, m.emissiveIntensity) * LAMP_GAIN;
-      if (indoor) m.emissiveIntensity = base;
+      if (indoor || /^LAMP_(utc|library)_/.test(m.name)) m.emissiveIntensity = base; // The shops of UTC and the library keep their lights on by day.
       else this.lamps.set(m, base);
     } else if (m.name.startsWith('GLASS_')) {
       const physical = m as MeshPhysicalMaterial;

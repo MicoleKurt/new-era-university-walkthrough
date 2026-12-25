@@ -125,6 +125,9 @@ export interface SettingsValues {
   quality: QualityChoice;
   alwaysRun: boolean;
   pointerLock: boolean;
+  sound?: boolean;
+  /** 0 to 1. */
+  volume?: number;
 }
 
 export class SettingsDialog extends Sheet {
@@ -132,6 +135,8 @@ export class SettingsDialog extends Sheet {
   private readonly quality: ReturnType<typeof radioGroup<QualityChoice>>;
   private readonly run: HTMLInputElement;
   private readonly lock: HTMLInputElement;
+  private readonly sound: HTMLInputElement;
+  private readonly volume: HTMLInputElement;
   private readonly qualityNote = h('p', { class: 'field-note' });
 
   constructor(
@@ -140,6 +145,8 @@ export class SettingsDialog extends Sheet {
       onQuality: (v: QualityChoice) => void;
       onAlwaysRun: (v: boolean) => void;
       onPointerLock: (v: boolean) => void;
+      onSound?: (on: boolean) => void;
+      onVolume?: (volume: number) => void;
       onChangeCharacter: () => void;
     },
     onToggle: () => void,
@@ -158,6 +165,17 @@ export class SettingsDialog extends Sheet {
     ], actions.onQuality);
     this.run = h('input', { type: 'checkbox', onChange: () => actions.onAlwaysRun(this.run.checked) });
     this.lock = h('input', { type: 'checkbox', onChange: () => actions.onPointerLock(this.lock.checked) });
+    this.sound = h('input', {
+      type: 'checkbox',
+      onChange: () => {
+        this.volume.disabled = !this.sound.checked;
+        actions.onSound?.(this.sound.checked);
+      },
+    });
+    this.volume = h('input', { type: 'range', min: 5, max: 100, step: 5, 'aria-label': 'Volume', onInput: () => {
+      this.showVolume();
+      actions.onVolume?.(Number(this.volume.value) / 100);
+    } });
     this.element.append(
       h(
         'div',
@@ -165,6 +183,13 @@ export class SettingsDialog extends Sheet {
         this.time.element,
         this.quality.element,
         this.qualityNote,
+        actions.onSound !== undefined &&
+          h(
+            'div',
+            { class: 'sound-field' },
+            h('label', { class: 'check' }, this.sound, h('span', {}, 'Sound')),
+            h('div', { class: 'volume' }, icon('quiet'), this.volume, icon('loud')),
+          ),
         h('label', { class: 'check' }, this.run, h('span', {}, 'Always run', h('small', {}, 'Hold Shift to walk instead'))),
         h('label', { class: 'check mouse-only' }, this.lock, h('span', {}, 'Look without dragging', h('small', {}, 'Click the view to capture the mouse, Esc to release it'))),
         h('button', { type: 'button', class: 'button', onClick: () => { this.close(); actions.onChangeCharacter(); } }, 'Change character'),
@@ -177,8 +202,17 @@ export class SettingsDialog extends Sheet {
     this.quality.set(values.quality);
     this.run.checked = values.alwaysRun;
     this.lock.checked = values.pointerLock;
+    this.sound.checked = values.sound ?? true;
+    this.volume.value = String(Math.round((values.volume ?? 0.6) * 100));
+    this.volume.disabled = !this.sound.checked;
+    this.showVolume();
     this.qualityNote.textContent = values.quality === 'auto' ? `Now using ${activeQuality}, based on how fast your device draws.` : '';
     this.qualityNote.hidden = values.quality !== 'auto';
+  }
+
+  private showVolume(): void {
+    this.volume.style.setProperty('--at', `${((Number(this.volume.value) - 5) / 95) * 100}%`);
+    this.volume.setAttribute('aria-valuetext', `${this.volume.value} percent`);
   }
 }
 

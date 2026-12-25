@@ -1,0 +1,179 @@
+import {
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  type Material,
+  type MeshStandardMaterial,
+  RepeatWrapping,
+  RGBAFormat,
+  DataTexture,
+  type WebGLProgramParametersWithUniforms,
+} from 'three';
+
+/*
+ * No surface of a real campus is even. A small picture of four noises, made here instead of downloaded, varies tone, gloss
+ * and relief of every wall, floor and window at two scales, and breaks the repeat of the scans. The traced maps bring the
+ * dirt itself; where they are dark, the gloss goes as well.
+ */
+
+interface Recipe {
+  /** Difference in tone over metres and over centimetres. */
+  tone: [number, number];
+  /** Spread of the roughness. */
+  gloss: number;
+  /** Slope of the slow waves in the surface. */
+  waves: number;
+  /** Mixes the scan with a turned copy of itself. Not for tiles, ribs and boards. */
+  untile: boolean;
+  /** Pale scuffs of a floor that is walked and driven on. */
+  scuffs: number;
+}
+
+const make = (tone: [number, number], gloss: number, waves: number, untile = false, scuffs = 0): Recipe => ({ tone, gloss, waves, untile, scuffs });
+/** Names of shared materials begin with their family in blender/look.py. The first match counts. */
+const RECIPES: [RegExp, Recipe][] = [
+  [/^GLASS_mirror/, make([0.1, 0], 0.05, 0.014)],
+  [/^GLASS_/, make([0.45, 0.1], 0.1, 0.022)],
+  [/^pane/, make([0.2, 0.1], 0.18, 0.02)],
+  [/^(stucco|smooth)/, make([0.1, 0.07], 0.22, 0.016, true)],
+  [/^(concrete|castcrete|slab|roadconc)/, make([0.22, 0.16], 0.25, 0.02, true, 0.22)],
+  [/^asphalt/, make([0.2, 0.18], 0.2, 0.02, true, 0.5)],
+  [/^(pavers|brickpave|crazy)/, make([0.26, 0.2], 0.2, 0.03)],
+  [/^(tile|granite|terrazzo|tilebrick)/, make([0.1, 0.06], 0.22, 0.01)],
+  [/^(seam|corrugated|shutter|rusted)/, make([0.12, 0.1], 0.22, 0.02)],
+  [/^(metal|steel|plastic|plain)/, make([0.07, 0.08], 0.2, 0.012)],
+  [/^fabric/, make([0.1, 0.04], 0.1, 0.05)],
+  [/^(soil|wildgrass|lawn)/, make([0.22, 0.14], 0.1, 0, true)],
+  [/^(wood|bitumen|paint)/, make([0.12, 0.1], 0.2, 0.01)],
+];
+
+export const recipeFor = (name: string): Recipe | null => RECIPES.find(([pattern]) => pattern.test(name))?.[1] ?? null;
+
+const SIDE = 256;
+
+/** Four independent cloudy noises that repeat without a seam, each with a mean of 0.5. */
+export function noisePixels(side = SIDE): Uint8Array {
+  const out = new Uint8Array(side * side * 4);
+  let seed = 1975;
+  const random = (): number => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let channel = 0; channel < 4; channel++) {
+    const sum = new Float32Array(side * side);
+    for (let cells = 4, weight = 1; cells <= side / 2; cells *= 2, weight *= 0.62) {
+      const grid = Float32Array.from({ length: cells * cells }, random);
+      const at = (x: number, y: number): number => grid[(y % cells) * cells + (x % cells)];
+      for (let y = 0; y < side; y++) {
+        const v = (y * cells) / side;
+        const row = Math.floor(v);
+        const b = (v - row) ** 2 * (3 - 2 * (v - row));
+        for (let x = 0; x < side; x++) {
+          const u = (x * cells) / side;
+          const column = Math.floor(u);
+          const a = (u - column) ** 2 * (3 - 2 * (u - column));
+          sum[y * side + x] += weight * ((at(column, row) * (1 - a) + at(column + 1, row) * a) * (1 - b) + (at(column, row + 1) * (1 - a) + at(column + 1, row + 1) * a) * b);
+        }
+      }
+    }
+    const mean = sum.reduce((a, b) => a + b, 0) / sum.length;
+    const spread = Math.sqrt(sum.reduce((a, b) => a + (b - mean) ** 2, 0) / sum.length);
+    for (let i = 0; i < sum.length; i++) out[i * 4 + channel] = Math.min(255, Math.max(0, 127.5 + ((sum[i] - mean) / spread) * 46));
+  }
+  return out;
+}
+
+const VERTEX_PARS = 'varying vec3 vDetailPos;\nvarying vec3 vDetailNormal;\n';
+const VERTEX = /* glsl */ `#include <project_vertex>
+vDetailPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
+vDetailNormal = mat3( modelMatrix ) * objectNormal;
+`;
+const FRAGMENT_PARS = /* glsl */ `
+varying vec3 vDetailPos;
+varying vec3 vDetailNormal;
+uniform sampler2D uDetailNoise;
+uniform vec4 uDetailTone; // slow tone, fine tone, gloss, scuffs
+uniform float uDetailWaves;
+`;
+const PLANE = /* glsl */ `
+vec3 detailSide = abs( normalize( vDetailNormal ) );
+bool detailFloor = detailSide.y > 0.6;
+vec2 detailUv = detailFloor ? vDetailPos.xz : ( detailSide.x > detailSide.z ? vDetailPos.zy : vDetailPos.xy );
+vec4 detailSlow = texture2D( uDetailNoise, detailUv * 0.117 ) - 0.5;
+vec4 detailFine = texture2D( uDetailNoise, detailUv.yx * 0.83 + 0.31 ) - 0.5;
+`;
+// The turned copy shows other parts of the scan, so the eye finds no repeat.
+const MAP = /* glsl */ `
+#ifdef USE_MAP
+  vec4 detailTexel = texture2D( map, vMapUv );
+  #ifdef DETAIL_UNTILE
+    vec4 detailOther = texture2D( map, mat2( 0.80, -0.53, 0.53, 0.80 ) * vMapUv * 0.81 + 0.37 );
+    detailTexel = mix( detailTexel, detailOther, smoothstep( -0.10, 0.10, detailSlow.b + detailFine.a * 0.35 ) );
+  #endif
+  diffuseColor *= detailTexel;
+#endif
+`;
+const TONE = /* glsl */ `
+diffuseColor.rgb *= max( 0.2, 1.0 + detailSlow.r * uDetailTone.x + detailFine.g * uDetailTone.y );
+#ifdef DETAIL_SCUFFS
+  if ( detailFloor ) diffuseColor.rgb *= 1.0 + uDetailTone.w * smoothstep( 0.08, 0.30, detailFine.r * 0.7 + detailSlow.a * 0.5 );
+#endif
+`;
+const GLOSS = /* glsl */ `#include <roughnessmap_fragment>
+roughnessFactor += ( detailSlow.g + detailFine.b ) * uDetailTone.z;
+#ifdef BAKE_SUN_MAP
+  roughnessFactor += 0.22 * ( 1.0 - clamp( bakeWear, 0.0, 1.0 ) );
+#endif
+roughnessFactor = clamp( roughnessFactor, 0.03, 1.0 );`;
+const WAVES = /* glsl */ `#include <normal_fragment_maps>
+{
+  vec2 detailSlope = ( detailSlow.ba + detailFine.ra * 0.35 ) * uDetailWaves * 2.0;
+  vec3 detailLean = detailFloor ? vec3( detailSlope.x, 0.0, detailSlope.y ) : ( detailSide.x > detailSide.z ? vec3( 0.0, detailSlope.y, detailSlope.x ) : vec3( detailSlope, 0.0 ) );
+  normal = normalize( normal + ( viewMatrix * vec4( detailLean, 0.0 ) ).xyz );
+}`;
+
+export class SurfaceDetail {
+  private readonly noise: DataTexture;
+  /** Phones skip the second look at each scan. */
+  private readonly simple = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
+
+  constructor() {
+    this.noise = new DataTexture(noisePixels(), SIDE, SIDE, RGBAFormat);
+    this.noise.wrapS = this.noise.wrapT = RepeatWrapping;
+    this.noise.minFilter = LinearMipmapLinearFilter;
+    this.noise.magFilter = LinearFilter;
+    this.noise.generateMipmaps = true;
+    this.noise.anisotropy = 4;
+    this.noise.needsUpdate = true;
+  }
+
+  /** Adds detail to a material from surfaces.glb. Others stay as they are. */
+  apply(material: Material & MeshStandardMaterial): void {
+    const recipe = recipeFor(material.name);
+    if (!recipe || material.userData.detail === true) return;
+    material.userData.detail = true;
+    const untile = recipe.untile && !this.simple;
+    const before = material.onBeforeCompile;
+    const key = material.customProgramCacheKey();
+    const uniforms = {
+      uDetailNoise: { value: this.noise },
+      uDetailTone: { value: [...recipe.tone, recipe.gloss, recipe.scuffs] },
+      uDetailWaves: { value: recipe.waves },
+    };
+    material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
+      before.call(material, shader, renderer);
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <project_vertex>', VERTEX);
+      const defines = `${untile ? '#define DETAIL_UNTILE\n' : ''}${recipe.scuffs > 0 ? '#define DETAIL_SCUFFS\n' : ''}`;
+      shader.fragmentShader = (defines + FRAGMENT_PARS + shader.fragmentShader)
+        .replace('#include <map_fragment>', PLANE + MAP + TONE)
+        .replace('#include <roughnessmap_fragment>', GLOSS)
+        .replace('#include <normal_fragment_maps>', WAVES);
+    };
+    material.customProgramCacheKey = () => `${key}|detail-${untile}-${recipe.scuffs > 0}`;
+    material.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.noise.dispose();
+  }
+}

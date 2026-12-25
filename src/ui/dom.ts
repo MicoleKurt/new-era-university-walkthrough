@@ -28,6 +28,8 @@ const PATHS = {
   play: '<path d="M8 5.5v13l10-6.5z" />',
   run: '<circle cx="14.6" cy="4.6" r="1.7" /><path d="m6 9.5 3.6-2 3.8 1.3-2 5 3.6 2.4-.8 4.8M11.4 13.8 9.6 17l-4.6.4M13.4 8.8l2 2.7 3.6-.3" />',
   external: '<path d="M13.5 4.5h6v6M19.5 4.5 11 13M17 14v5.5H4.5V7H10" />',
+  quiet: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 10a3 3 0 0 1 0 4" />',
+  loud: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 10a3 3 0 0 1 0 4M18 7a7 7 0 0 1 0 10" />',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5" />',
 } as const;
 export type IconName = keyof typeof PATHS;

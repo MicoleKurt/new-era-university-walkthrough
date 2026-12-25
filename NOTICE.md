@@ -13,6 +13,18 @@ Satellite pictures and photographs were used only to look at and measure from. N
 - **Scanned surfaces and skies:** [Poly Haven](https://polyhaven.com), CC0 1.0. `blender/assets.py` lists and downloads them; the skies in `public/sky` are reduced copies.
 - **Students:** derived from the [MakeHuman project](http://www.makehumancommunity.org/). Base mesh, morph targets and proxies come from the npm package `makehuman-data` 0.0.2, which labels them AGPL-3.0; MakeHuman itself publishes its core assets under CC0 1.0. The skin pictures belong to MakeHuman's `makehuman_system_assets` (CC0 1.0) and are fetched from the copy in [humanforge](https://github.com/abdulrehman043/humanforge). Clothes, hair and movements are made by the scripts in `blender/people*.py`. No real person was a model for the faces.
 
+## Sounds
+
+The files in `public/sound` are cut, layered, filtered and levelled from the recordings below, all found on [Wikimedia Commons](https://commons.wikimedia.org). Sounds not listed are made by calculation: birds, leaves, street, ventilation, steps, ball, whistle, shoes that squeak, horns, engines, tyres, the voice in the loudspeakers (nobody's voice, no words) and the clapping.
+
+| File | Recording | Author | Licence |
+|---|---|---|---|
+| `steps.mp3` (scraping soles only) | [Sandle on brick](https://commons.wikimedia.org/wiki/File:Sandle_on_brick_(Gravity_Sound).wav), [Sandle on brick 2](https://commons.wikimedia.org/wiki/File:Sandle_on_brick_2_(Gravity_Sound).wav) | Gravity Sound | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) |
+| `talk.mp3` | [Restaurant ambience](https://commons.wikimedia.org/wiki/File:Restaurant_ambience.ogg), three places on top of each other, so that no word can be followed | stephan, pdsounds.org | Public domain |
+| `sizzle.mp3` | [Frying fries](https://commons.wikimedia.org/wiki/File:Frying_fries_going_in_and_out_of_oil.ogg), [Oil boiling](https://commons.wikimedia.org/wiki/File:Oil_boiling.ogg) | ezwa, pdsounds.org | Public domain |
+| `plates.mp3` | [Cutlery on table](https://commons.wikimedia.org/wiki/File:Cutlery_on_table.ogg), [Kitchen tidy up](https://commons.wikimedia.org/wiki/File:Kitchen_tidy_up.ogg) | thore; starlite, pdsounds.org | Public domain |
+| `night.mp3` | [Country night noise](https://commons.wikimedia.org/wiki/File:Country_night_noise.ogg), a village in Taiwan | hc, pdsounds.org | Public domain |
+
 ## Code and fonts
 
 - **three.js** and **three-mesh-bvh:** MIT.

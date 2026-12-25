@@ -73,9 +73,9 @@ export class PoseAtlas {
 const PARS = /* glsl */ `
 attribute vec4 skinIndex;
 attribute vec4 skinWeight;
-attribute vec3 aPose;
+attribute vec4 aPose;
 attribute vec3 aTint;
-varying vec3 vTint;
+varying vec4 vTint;
 uniform highp sampler2D uPoses;
 mat4 poseOfBone( const in int row, const in float bone ) {
   int x = int( bone + 0.5 ) * 3;
@@ -90,11 +90,20 @@ mat4 poseOfRow( const in int row ) {
 }
 `;
 
+/** What a part is made of, which decides how it takes the colours of the person who wears it. */
+export type Surface = 'body' | 'hair' | 'shadow';
+const COLOURS: Record<Surface, string> = {
+  // Where the picture is opaque in its alpha channel the cloth takes the person's colour. All else is a little lighter or darker.
+  body: 'diffuseColor.rgb *= mix( vec3( vTint.w, vTint.w * vTint.w, vTint.w * vTint.w ), vTint.rgb, diffuseColor.a );\ndiffuseColor.a = 1.0;',
+  hair: 'diffuseColor.rgb *= mix( vec3( 1.9, 1.35, 1.0 ), vec3( 0.75 ), smoothstep( 0.88, 0.98, vTint.w ) );',
+  shadow: '',
+};
+
 /**
- * Makes a material follow the atlas. Each copy brings \`aPose\`: two rows and how far to blend from the first to the second, and
- * \`aTint\`, the colour of its T-shirt where the picture's alpha channel allows one.
+ * Makes a material follow the atlas. Each copy brings `aPose`: two rows, how far to blend from the first to the second, and how
+ * light the person's skin is, and `aTint`, the colour of the T-shirt.
  */
-export function followPoses(material: Material, atlas: PoseAtlas, tinted: boolean): void {
+export function followPoses(material: Material, atlas: PoseAtlas, surface: Surface): void {
   const before = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
@@ -103,15 +112,12 @@ export function followPoses(material: Material, atlas: PoseAtlas, tinted: boolea
     shader.vertexShader =
       PARS +
       shader.vertexShader
-        .replace('#include <skinbase_vertex>', 'mat4 pose = poseOfRow( int( aPose.x + 0.5 ) ) * ( 1.0 - aPose.z ) + poseOfRow( int( aPose.y + 0.5 ) ) * aPose.z;\nvTint = aTint;')
+        .replace('#include <skinbase_vertex>', 'mat4 pose = poseOfRow( int( aPose.x + 0.5 ) ) * ( 1.0 - aPose.z ) + poseOfRow( int( aPose.y + 0.5 ) ) * aPose.z;\nvTint = vec4( aTint, aPose.w );')
         .replace('#include <skinnormal_vertex>', 'objectNormal = mat3( pose ) * objectNormal;\n#ifdef USE_TANGENT\nobjectTangent = mat3( pose ) * objectTangent;\n#endif')
         .replace('#include <skinning_vertex>', 'transformed = ( pose * vec4( transformed, 1.0 ) ).xyz;');
-    if (tinted)
-      shader.fragmentShader = `varying vec3 vTint;\n${shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        '#include <map_fragment>\ndiffuseColor.rgb *= mix( vec3( 1.0 ), vTint, diffuseColor.a );\ndiffuseColor.a = 1.0;',
-      )}`;
+    if (surface !== 'shadow')
+      shader.fragmentShader = `varying vec4 vTint;\n${shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${COLOURS[surface]}`)}`;
   };
-  material.customProgramCacheKey = () => `${key}|poses${tinted ? '-tinted' : ''}`;
+  material.customProgramCacheKey = () => `${key}|poses-${surface}`;
   material.needsUpdate = true;
 }

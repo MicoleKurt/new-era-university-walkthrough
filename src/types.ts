@@ -37,6 +37,10 @@ export interface NpcSpec {
   tint: number;
   /** Where someone who stands looks. */
   yaw: number;
+  /** Metres along the path at the start. Without it, students who share a path are spread over it. */
+  start?: number;
+  /** Walks together with an earlier student of the list: metres to the left of that student and metres behind. */
+  with?: { index: number; left: number; behind: number };
 }
 
 export interface CampusMap {
@@ -138,6 +142,8 @@ export interface CampusData {
   /** Models with lighter students, one mesh Crowd_<name> for each. Without them the two main students stand in. */
   crowd: string[];
   events: CampusEvent[];
+  /** What drives on the roads, see world/traffic.ts. */
+  traffic: import('./world/traffic').TrafficData | null;
 }
 
 export type TimeOfDay = 'morning' | 'golden' | 'night';

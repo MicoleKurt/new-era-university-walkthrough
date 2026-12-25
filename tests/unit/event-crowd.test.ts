@@ -24,6 +24,7 @@ function file(): GLTF {
     geometry.setAttribute('skinWeight', new BufferAttribute(new Float32Array(count * 4).map((_, i) => (i % 4 === 0 ? 1 : 0)), 4));
     const mesh = new SkinnedMesh(geometry, new MeshStandardMaterial());
     mesh.name = name;
+    mesh.userData.scale = 1.05;
     mesh.bind(new Skeleton([hips]));
     scene.add(mesh);
   }
@@ -94,6 +95,8 @@ describe('people at an event', () => {
     for (let t = 0; t < 12; t++) all.update(0.1, camera, box, new Vector3(2, 0, -6));
     const m = (all.root.children[0] as InstancedMesh).instanceMatrix.array;
     expect(Math.atan2(m[8], m[0])).toBeCloseTo(Math.PI / 2, 1);
+    expect(m[5]).toBeGreaterThan(1.05 * 0.97 - 1e-5); // everybody has a height of their own
+    expect(m[5]).toBeLessThan(1.05 * 1.03 + 1e-5);
   });
 
   it('are not walked through', () => {
@@ -113,5 +116,9 @@ describe('the ball', () => {
     expect(at(1.5).y).toBeCloseTo(1.5 + 9.81 / 8, 5);
     expect(at(1.999).y).toBeCloseTo(1, 1);
     expect(at(9).toArray()).toEqual([0, 2, 0]);
+  });
+
+  it('rests in the hand of somebody who holds it', () => {
+    expect(fly([[0, 1, 1, 1], [3, 1, 1, 1], [4, 5, 1, 1]], 2, new Vector3()).toArray()).toEqual([1, 1, 1]);
   });
 });
