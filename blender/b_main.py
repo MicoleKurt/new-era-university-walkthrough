@@ -312,7 +312,7 @@ def rooms(F, a, b, y, top, d, door, rng):
         else:
             F.quad(rng.choice(("main_glass", "main_pane_c", "main_pane_tan")), x0, x1, y + 1.05, band, d + 0.012)
             for i in range(6): u = x0 + (x1 - x0) * i / 5; F.bar("main_frame", u - 0.02, u + 0.02, y + 1.05, band, d, d + 0.04, "yY")
-            F.bar("main_trim", x0 - 0.05, x1 + 0.05, y + 0.99, y + 1.05, d, d + 0.07)
+            desk = y == FL[1] and F.f == "z"; F.bar("main_door" if desk else "main_trim", x0 - 0.05, x1 + 0.05, y + 0.99, y + 1.05, d, d + (0.24 if desk else 0.07))      # service windows with a wooden counter on the main floor
         F.quad("main_glass", x0, x1, band + 0.14, hi, d + 0.012)
         for i in range(13): u = x0 + (x1 - x0) * i / 12; F.quad("main_frame", u - 0.02, u + 0.05, band + 0.14, hi, d + 0.03)
 
@@ -350,7 +350,7 @@ def corridors(K):
     walls = [("z", zi, ((a, -54.27), (-14.53, 0.06 - TO), (TO - 0.06, HALL_E + 0.23), (C1_E - 0.23, C2_W + 0.23), (C2_E - 0.23, b))), ("X", a, ((-zi, -N_FRONT + 0.23), (-N_WEST - 0.23, -zw))), ("Z", zw, ((a, -54.27), (-9.83, HALL_W))), ("x", HALL_W, ((zw, N_WEST),)),
              ("x", c, ((ze, N_EAST + 0.23), (N_FRONT - 0.23, N_FRONT))), ("Z", ze, ((HALL_E, HALL_E + 0.23), (C1_E - 0.23, c), (d, C2_W + 0.23), (C2_E - 0.23, b))), ("X", HALL_E, ((-N_EAST, -ze),)), ("X", d, ((-N_FRONT, -N_FRONT + 0.23), (-N_EAST - 0.23, -ze))), ("x", b, ((ze, N_EAST + 0.23), (N_FRONT - 0.23, zi))), ("Z", N_FRONT, ((c, d), (TO, HALL_E))), ("X", -TO, ((-N_FRONT, 10.30),)), ("x", TO, ((-10.30, N_FRONT),))]
     for y, t in zip(FL, TOPS):
-        K.flat("main_slab", S, y); K.flat("main_ceiling", S, t, -1); deck(K, S.buffer(0.2, join_style=2), y)
+        K.flat("main_deck" if y == FL[1] else "main_slab", S, y); K.flat("main_ceiling", S, t, -1); deck(K, S.buffer(0.2, join_style=2), y)
         for f, at, L in walls:
             F = Wall(K, at, f)
             for p, q in L:
@@ -1152,6 +1152,7 @@ def cross_corridor(K, zc):
         for x in (-7.5, 7.5) if l == 1 else (-7.5, 0.0, 7.5):
             with fine(K): K.box("main_white", x - 0.62, x + 0.62, top - 0.09, top, -8.99, -8.81, "Y"); K.box("main_tube", x - 0.6, x + 0.6, top - 0.12, top - 0.09, -8.95, -8.85, "Y")
     K.poly("main_trim", [(-TI, LOBBY, zc), (TI, LOBBY, zc), (TI, FL[1], zc), (-TI, FL[1], zc)], (0, 0, 1)); ramp(K, (-TI, LOBBY, zc + 0.35), (TI, LOBBY, zc + 0.35), (TI, FL[1], zc), (-TI, FL[1], zc)); col(K, -TO, TO, FOOT, 13.0, ze - 0.4, ze); [col(K, -TI, TI, FL[l], FL[l] + 2.6, zc - 0.05, zc + 0.3) for l in (0, 3)]
+    for s in (-1, 1): F2 = Wall(K, s * TO, "x" if s < 0 else "X"); u0, u1 = (-10.29, -7.71) if s < 0 else (7.71, 10.29); openings(F2, m, u0, u1, FL[1], TOPS[1], [(u0 + 0.22, u1 - 0.22, FL[1], FL[1] + 2.20, FL[1] + 2.62)], 0.2)      # pointed arches seen in the corridor film
     # front of University Hall: marble wall, dark glazed double door, polished letters with a blue glow
     y, top, dw, dh = FL[1], TOPS[1], 1.35, 2.05
     for a, b, lo, mat in ((-TO, -4.2, y, m), (-4.2, -dw - 0.10, y, "main_marble"), (-dw - 0.10, dw + 0.10, y + dh + 0.10, "main_marble"), (dw + 0.10, 4.2, y, "main_marble"), (4.2, TO, y, m)): F.quad(mat, a, b, lo, top)
@@ -1191,6 +1192,17 @@ def outbuildings(K):
     [post(K, x, z, FOOT, 1.36, 0.05, 6) for x, z in ((80.9, -4.6), (85.2, -4.6), (89.5, -4.6), (80.9, -1.3), (85.2, -1.3), (90.0, -1.3), (94.5, -1.3), (91.2, -6.9))]
 
 
+def wing_beds(K, D):
+    """Beds at the foot of the front wings. West: clipped hedge with small round-headed trees, one or two to a bay (wikipedia_main.jpg, several years old; the bays next to the entrance are bare in 2026).
+    East: loose shrubs and two slender trees (fb_cover_a.jpg)."""
+    q = random.Random(12); y = -1.37; K.group = "main_d"
+    for x in np.arange(-63.0, -34.0, 0.95): D.put("hedge_low", x, 1.45, q.choice((0, math.pi)), 0.95, y)
+    for x in (-62.9, -59.5, -55.1, -50.2, -41.7, -38.0):
+        h = q.uniform(1.55, 1.8); z = 1.15; K.tube("main_brownpost", (x, y - 0.05, z), (x + 0.04, y + h + 0.3, z), 0.045, 7); D.put("ball_green", x, z, q.uniform(0, 6.28), q.uniform(1.15, 1.35), y + h - 0.1); col(K, x - 0.1, x + 0.1, y, y + 2.0, z - 0.1, z + 0.1)
+    for x in (34.0, 36.1, 47.2, 52.6, 54.0, 59.0): D.put("bush_green", x, 1.5, q.uniform(0, 6.28), q.uniform(1.25, 1.7), y)
+    for x, w in ((38.5, 4.3), (42.8, 3.2)): D.put("small_tree_high", x, 1.7, q.uniform(0, 6.28), w / 5, y); col(K, x - 0.12, x + 0.12, y, y + 2.0, 1.58, 1.82)
+
+
 def planting(D):
     for s in (-1, 1):
         for i in range(9 if s > 0 else 5): D.put("weeds", s * (7.1 + R.uniform(-0.4, 0.4)), 3.0 + 0.72 * (i if s > 0 else i * 1.7) + R.uniform(-0.2, 0.2), R.uniform(0, 6.28), R.uniform(0.28, 0.42), 2.56)
@@ -1199,4 +1211,4 @@ def planting(D):
 
 def build(K, D):
     rng = random.Random(3); curtain("main_curtain", "#c9bda2", rng, 0.0); curtain("main_curtain_b", "#8fa58f", rng, 0.12); curtain("main_curtain_c", "#a58f80", rng, 0.28)
-    front(K); rear(K); courts(K); corridors(K); roofs(K); pavilions(K); west_stair(K); west_yard(K); end_towers(K); towers(K); parapet(K); sign_box(K); tulips(K); gates(K); steps(K); under_terrace(K); lobby(K); terrace_roof(K); outbuildings(K); planting(D)
+    front(K); rear(K); courts(K); corridors(K); roofs(K); pavilions(K); west_stair(K); west_yard(K); end_towers(K); towers(K); parapet(K); sign_box(K); tulips(K); gates(K); steps(K); under_terrace(K); lobby(K); terrace_roof(K); outbuildings(K); planting(D); wing_beds(K, D)

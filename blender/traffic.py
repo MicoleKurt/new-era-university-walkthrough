@@ -383,11 +383,11 @@ def lamps(M, L):
 
 def models():
     """public/models/traffic.glb: every kind as drive_<kind> with its body, a simple body for the distance (far_), its wheels standing at the origin and
-    its lamps (glow_). Materials carry only their names; the page takes them from props.glb, where the parked vehicles have the same ones."""
+    its lamps (glow_). Paint is white; every vehicle on the page brings its colour."""
     import copy
     import bpy
     import b_street as B, campus, vehicles as V
-    bpy.ops.wm.read_factory_settings(use_empty=True); plain = lambda name: bpy.data.materials.get(name) or bpy.data.materials.new(name); V.web_surface = plain; B.web("cone"); S = shapes(); objs = []
+    bpy.ops.wm.read_factory_settings(use_empty=True); B.web("cone"); S = shapes(); objs = []
 
     def put(parent, name, M, mid=0.0, kind=""):
         if not M.parts: return
@@ -416,7 +416,7 @@ def models():
             for j, w in enumerate(wheels): put(e, f"wheel{j}", w, 0.0, k)
             for n, m in shine.items(): put(e, f"glow_{n}", m, mid, k)
             print(k, i, M.tris(), "triangles, lamps", {n: m.tris() for n, m in shine.items()}, flush=True)
-    campus.export(objs, "traffic", 512)
+    campus.export(objs, "traffic", 2048)
 
 
 def check(seconds):
