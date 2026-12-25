@@ -36,8 +36,8 @@ class Scene:
         self.name, self.period, self.ball, self.people, self.r, self.turn = name, period, list(ball), [], random.Random(name), {}
 
     def who(self, *outfits):
-        """The next person of these outfits. Everybody has a turn before a face comes back."""
-        if not self.turn.get(outfits): names = [n for o in outfits for n in cast(o)]; self.r.shuffle(names); self.turn[outfits] = names
+        """The next person of these outfits. Everybody has a turn before a face comes back. Half wear their own clothes, as at the fair of 2026."""
+        if not self.turn.get(outfits): names = [n for o in outfits for n in cast(o) * (2 if o == "shirt" and "uniform" in outfits else 1)]; self.r.shuffle(names); self.turn[outfits] = names
         return self.turn[outfits].pop()
 
     def add(self, who, spot, yaw, *do, acts=(), tint=None):
@@ -101,7 +101,7 @@ def volleyball():
     s.ball = sorted(set(way))
     for k, (a, b) in spot.items():
         if k[0] == "C": s.add(who[k], ("=", *on(a, b)), face[k], "Idle", acts=acts[k] + [(15.9, "VolleyDig")], tint="#f2f2ee"); continue
-        s.add(who[k], ("=", *on(a, b)), face[k], "VolleyReady", acts=acts[k] + [(14.0 + 0.13 * k[1], "Cheer" if k[0] == "B" else "Idle")], tint="#f2f2ee" if k[0] == "A" else "#2f62b5")
+        s.add(who[k], ("=", *on(a, b)), face[k], "VolleyReady", acts=acts[k] + [(14.0 + 0.13 * k[1], "Cheer" if k[0] == "B" else "Idle")], tint="#ffffff" if k[0] == "A" else "#2f62b5")
     ref = part("b_sports", "REFEREE", None); s.add(s.who("shirt"), ("=", *on(-L / 2 - 0.6, 0.0)) if ref is None else ref, yaw(-L / 2 - 0.6, 0, 0, 0), "Idle", acts=[(13.9, "Wave")], tint="#23272e")
     chairs = part("b_sports", "CHAIRS", [(cx + a * 1.15 + r.uniform(-.12, .12), cz + d * (L / 2 + 5.2 + 0.95 * row), 0 if d < 0 else math.pi) for d in (-1, 1) for row in (0, 1) for a in range(-6, 7)])
     for x, z, w, *_ in chairs:
