@@ -149,6 +149,7 @@ def food():
     for x, z, w, *h in part(m, "EAT", []): s.add(s.who("uniform", "shirt"), (x, h[0] if h else 0.0, z), w, *(("Eat", "SitTalk") if r.random() < 0.75 else ("SitTalk", "Eat")), tint=r.choice(SHIRTS))
     for x, z, w, *h in part(m, "VENDORS", []): s.add(s.who("vendor"), (x, h[0] if h else 0.0, z), w, "Serve", "Idle", tint=r.choice(SHIRTS))
     for x, z, w, *h in part(m, "QUEUE", []) + part(m, "INSIDE", []): s.add(s.who("uniform", "shirt"), (x, h[0] if h else 0.0, z), w, "Idle", "Phone", "Talk", tint=r.choice(SHIRTS))
+    for x, z, w, *h in part(m, "SEATED", []): s.add(s.who("uniform"), (x, h[0] if h else 0.0, z), w, "Sit")
     return s
 
 

@@ -995,6 +995,18 @@ def steps(K):
     with fine(K): words(K, "MAIN BUILDING", 6.78, 7.66, 3.54, 3.67, z + 0.06, "main_white", 0.008, 1.05)
 
 
+def under_terrace(K):
+    """Open passage under the terrace, from one side stair to the other. ESTIMATE: no photograph shows this place; only the plain parts that carry the terrace are built (slab, beams, columns, the building's wall, the
+    back of the steps). The client confirmed that no wall closes it at the side (December 2026)."""
+    K.group = "main"; W, X, S, zs = 6.20, 6.45, 1.62, 8.60; m = "main_cement"
+    K.box("main_slab", -X, X, FOOT, -1.49, TZ, 9.80, "zZy"); deck(K, rect(-X - 0.2, TZ - 0.1, X + 0.2, 9.85), -1.5)
+    K.flat(m, rect(-W, TZ, W, zs), S, -1); K.poly(m, [(-W, S, zs), (W, S, zs), (W, 0.72, 9.80), (-W, 0.72, 9.80)], (0, -1, -1))
+    F, B = Wall(K, TZ, "Z"), Wall(K, 9.80, "z"); F.quad("main_wall", -TI, TI, -1.0, 1.92); F.bar("main_plinth", -TI, TI, FOOT, -1.0, 0.0, 0.03, "ey"); B.quad("main_plinth", -X, X, FOOT, BAND); col(K, -TI, TI, FOOT, 1.9, TZ - 0.3, TZ); col(K, -X, X, FOOT, 1.0, 9.80, 10.1)
+    for x in (-6.33, -2.1, 2.1, 6.33): w = 0.17 if abs(x) > 6 else 0.14; K.box("main_pil", x - 0.17, x + 0.17, -1.49, 1.12, 5.43, 5.77, "yY"); K.box(m, x - w, x + w, 1.14, 1.67 if abs(x) > 6 else S, TZ, 9.80 if abs(x) > 6 else 9.18, "zZ" if abs(x) > 6 else "zY"); col(K, x - 0.17, x + 0.17, FOOT, 1.6, 5.43, 5.77)
+    for x in (-6.33, 6.33): K.box("main_pil", x - 0.165, x + 0.165, -1.49, 1.14, 9.30, 9.80, "yYZ"); K.box("main_pil", x - 0.165, x + 0.165, -1.49, 1.14, TZ, TZ + 0.34, "yYz"); [col(K, x - 0.17, x + 0.17, FOOT, 1.6, a, b) for a, b in ((9.30, 9.80), (TZ, TZ + 0.34))]
+    K.box(m, -6.16, 6.16, 1.12, S, 5.45, 5.75, "xXY"); [K.box(m, -6.16, 6.16, 1.27, S, z - 0.11, z + 0.11, "xXY") for z in (3.65, 7.45)]
+
+
 def side_stairs(K, H, W):
     """Cheek wall, the narrow stairs down behind the parapet, and the red planter that hangs over them."""
     c, m = 6.45, "main_trim"; quad = lambda mat, a, b, y0, y1, z0, z1, n: H.poly(mat, [(a, y0, z0), (b, y0, z0 if a != b else z1), (b, y1, z1), (a, y1, z1 if a != b else z0)], n)
@@ -1015,8 +1027,8 @@ def side_stairs(K, H, W):
     H.col(c, b, FOOT, BAND + 0.9, z0 - 0.05, z0 + 0.02)
     p0, p1, w0, w1 = W, 8.00, 2.40, 9.75; red = "main_redpaint"; H.box(red, p0, p1, 1.66, 2.42, w0, w1, "Yx"); quad(red, p0, p0, TERRACE, 2.42, w0, 8.90, (-1, 0, 0)); quad(red, p0, p0, BAND, 2.42, 8.90, w1, (-1, 0, 0))
     for u0, u1, v0, v1 in ((p0 - 0.03, p1 + 0.05, w1 - 0.16, w1 + 0.05), (p0 - 0.03, p1 + 0.05, w0, w0 + 0.16), (p0 - 0.03, p0 + 0.16, w0 + 0.16, w1 - 0.16), (p1 - 0.16, p1 + 0.05, w0 + 0.16, w1 - 0.16)): H.box(m, u0, u1, 2.42, 2.73, v0, v1)
-    K.flat("soil", H.area(p0 + 0.1, w0 + 0.1, p1 - 0.1, w1 - 0.1), 2.56); quad("main_plinth", 6.5, 6.5, FOOT, 1.66, TZ, 9.80, (1, 0, 0)); H.box("main_plinth", 7.5, 7.95, FOOT, 1.66, 2.4, 2.9, "yY")
-    H.col(p0, p1, 1.4, 2.75, w0, w1); H.col(W, 6.5, FOOT, 1.7, 2.4, 9.8)
+    K.flat("soil", H.area(p0 + 0.1, w0 + 0.1, p1 - 0.1, w1 - 0.1), 2.56); H.box("main_plinth", 7.5, 7.95, FOOT, 1.66, 2.4, 2.9, "yY"); H.col(7.5, 7.95, FOOT, 1.66, 2.4, 2.9)
+    H.col(p0, p1, 1.4, 2.75, w0, w1)
     with fine(K):
         for z in (3.9, 5.65, 7.40, 9.12): H.box("main_black", p0 - 0.02, p0, 2.02, 2.17, z - 0.16, z + 0.16, "X"); quad("main_paper", p0 - 0.024, p0 - 0.024, 2.045, 2.145, z - 0.13, z + 0.13, (-1, 0, 0))       # step lights
 
@@ -1133,4 +1145,4 @@ def planting(D):
 
 def build(K, D):
     rng = random.Random(3); curtain("main_curtain", "#c9bda2", rng, 0.0); curtain("main_curtain_b", "#8fa58f", rng, 0.12); curtain("main_curtain_c", "#a58f80", rng, 0.28)
-    front(K); rear(K); courts(K); corridors(K); roofs(K); pavilions(K); west_stair(K); west_yard(K); end_towers(K); towers(K); parapet(K); sign_box(K); tulips(K); gates(K); steps(K); lobby(K); terrace_roof(K); outbuildings(K); planting(D)
+    front(K); rear(K); courts(K); corridors(K); roofs(K); pavilions(K); west_stair(K); west_yard(K); end_towers(K); towers(K); parapet(K); sign_box(K); tulips(K); gates(K); steps(K); under_terrace(K); lobby(K); terrace_roof(K); outbuildings(K); planting(D)
