@@ -27,13 +27,13 @@ def level(x, z):
 
 
 for _n, _f, _c, _o in (
-    ("is_wall", "stucco", "#e4cfb6", dict(dirt=0.55, streak=0.42)), ("is_pier", "stucco", "#e7d4bb", dict(dirt=0.55, streak=0.38)), ("is_trim", "smooth", "#eee5d5", dict(dirt=0.7, streak=0.5)),
+    ("is_wall", "stucco", "#e2d6c2", dict(dirt=0.55, streak=0.42)), ("is_pier", "stucco", "#e6dbc9", dict(dirt=0.55, streak=0.38)), ("is_trim", "smooth", "#eee8dc", dict(dirt=0.7, streak=0.5)),
     ("is_frame", "metal", "#c89d88", dict(dirt=0.4, streak=0.2)), ("is_frame_pale", "metal", "#d9d2c4", dict(dirt=0.5, streak=0.3)),
     ("is_pane", "plastic", "#cfd0b8", dict(dirt=0.45, streak=0.4)), ("is_pane_out", "plastic", "#c3c6c1", dict(dirt=0.45, streak=0.4)), ("is_pane_b", "plastic", "#bcc3ae", dict(dirt=0.45, streak=0.4)), ("is_pane_c", "plastic", "#d6d0b5", dict(dirt=0.5, streak=0.5)), ("is_pane_sky", "plastic", "#8ea4aa", dict(dirt=0.3, streak=0.3)),
     ("is_curtain", "plastic", "#979c99", dict(dirt=0.2, streak=0.2)), ("is_curtain_b", "plastic", "#aca699", dict(dirt=0.2, streak=0.2)), ("is_veil", "plastic", "#b3b3b5", dict(dirt=0.2, streak=0.2)), ("is_dark", "plain", "#15140f", dict(dirt=0.0)), ("is_core", "smooth", "#7d756a", dict(dirt=0.6)),
     ("is_soffit", "seam", "#6e3527", dict(pitch=0.17, dirt=0.35)), ("is_fascia", "castcrete", "#938a80", dict(dirt=0.9, streak=0.9)), ("is_plinth", "castcrete", "#8b7e6c", dict(dirt=0.7, streak=0.4)),
     ("is_ac", "metal", "#ddd4bf", dict(dirt=0.8, streak=0.6, rust=0.12)), ("is_mesh", "metal", "#2b2a27", {}), ("is_louvre", "metal", "#454036", dict(dirt=0.6)), ("is_slat", "metal", "#8f8877", dict(dirt=0.6, streak=0.5)), ("is_shelf", "metal", "#8d8674", dict(dirt=0.9, streak=0.6, rust=0.35)), ("is_strut", "metal", "#7f8286", dict(rust=0.3)),
-    ("is_stain", "stucco", "#ccb79d", dict(dirt=0.6, streak=0.7)), ("is_rust", "stucco", "#c4a27e", dict(dirt=0.6, streak=0.7)), ("is_cement", "concrete", "#aeaaa0", dict(dirt=0.8, streak=0.9)), ("is_cement_pale", "concrete", "#c3c0b8", dict(dirt=0.7, streak=0.9)),
+    ("is_stain", "stucco", "#cbbda3", dict(dirt=0.6, streak=0.7)), ("is_rust", "stucco", "#c3a684", dict(dirt=0.6, streak=0.7)), ("is_cement", "concrete", "#aeaaa0", dict(dirt=0.8, streak=0.9)), ("is_cement_pale", "concrete", "#c3c0b8", dict(dirt=0.7, streak=0.9)),
     ("is_cap", "metal", "#cfcdc6", dict(dirt=0.8)), ("is_flash", "metal", "#9b9990", dict(dirt=0.9)), ("is_vent", "metal", "#a39d92", dict(dirt=0.6)), ("is_barge", "metal", "#d9d2b4", dict(dirt=0.6)), ("is_inner", "smooth", "#b39a8a", dict(dirt=0.4)), ("is_pipe", "plastic", "#c9c3b4", dict(dirt=0.6)),
     ("is_globe", "plastic", "#eeeae0", dict(dirt=0.2)), ("is_walkroof", "seam", "#7f9b94", dict(pitch=0.22, dirt=0.7)), ("is_purlin", "metal", "#a8a294", dict(dirt=0.6, rust=0.15)), ("is_liner", "metal", "#c6c4b8", dict(dirt=0.5)), ("is_post", "metal", "#d8d4c8", dict(dirt=0.6, rust=0.1)), ("is_barge_white", "metal", "#dcd8ce", dict(dirt=0.6)),
     ("is_greyroof", "corrugated", "#97968f", dict(dirt=0.9)), ("is_soffit_pale", "smooth", "#cfc6b5", dict(dirt=0.4)), ("lamp_off", "plastic", "#e8e8e2", {}), ("is_bench", "wood", "#3a2f28", {}),
@@ -876,20 +876,21 @@ def stalls(K):
     F = Wall(K, (-125.25, BASE, 10.4), "Z"); ribbed(F, "is_mint", 0.14, 1.72, 0.16, 1.0, -0.02); F.box("is_counter", 0.12, 1.74, 1.0, 1.05, -0.5, 0.12); shutter(F, 0.17, 1.68, 1.05, 2.12, 0.12, "is_shutter"); F.quad("is_mint", 0.14, 1.72, 2.12, 2.47, -0.03); F.quad("is_mint", 1.72, 2.26, 0.16, 2.47, -0.02)
     with fine(K): goods(F, 0.17, 1.68, rng); F.box("is_cap", 0.2, 1.65, 2.14, 2.42, 0.18, 0.21)                      # blank sign board
     with fine(K): F.bar("is_cap", 1.80, 2.18, 1.15, 1.75, 0, 0.03); F.quad("is_mesh", 1.84, 2.14, 1.19, 1.71, 0.036); [F.bar("is_cap", 1.84, 2.14, 1.24 + j * 0.1, 1.26 + j * 0.1, 0.03, 0.055, "e") for j in range(5)]
-    for a in (-122.75, -120.3): container(K, a, a + 2.42, 4.8, 10.85, 2.75, sides="xXz", doors="Z", roof="is_roofred")
-    K.box("is_dark", -121.6, -119.2, y(5.34), y(5.36), 7.0, 8.6, "y"); K.box("is_strut", -122.75, -117.9, y(2.62), y(2.75), 4.7, 10.95)
-    for a in (-122.6, -120.35, -118.05):
-        for b in (4.85, 10.7): K.box("is_mint", a - 0.07, a + 0.07, y(0), y(2.62), b - 0.07, b + 0.07, "yY"); col(K, a - 0.1, a + 0.1, y(0), y(2.6), b - 0.1, b + 0.1)
-    container(K, -120.3, -117.88, 4.95, 10.7, 0.0, h=2.6, sides="xXzZ"); col(K, -120.3, -117.88, y(0), y(2.6), 4.95, 10.7)
-    F = Wall(K, (-120.3, BASE, 10.72), "Z")                              # its end towards the road: a small window and a unit
-    with fine(K): F.bar("is_cap", 1.15, 2.05, 1.05, 1.85, 0, 0.05); F.quad("glass", 1.21, 1.99, 1.11, 1.79, 0.055); F.bar("is_cap", 1.58, 1.62, 1.11, 1.79, 0.05, 0.075, "yY"); aircon(Wall(K, (-120.3, BASE, 10.35), "Z"), 0.6, 1.62)
-    K.box("is_dark", -122.7, -120.32, y(0.0), y(2.6), 6.2, 6.3, "yxX"); K.box("is_counter", -122.6, -120.35, y(1.0), y(1.06), 5.0, 5.6); ribbed(Wall(K, (-120.35, BASE, 5.05), "z"), "is_mint", 0, 2.25, 0, 1.0); K.box("is_mint", -122.7, -120.3, y(2.2), y(2.62), 4.9, 4.98)
-    with fine(K): table(K, -121.5, 8.0, "is_cloth_blue"); [chair(K, -121.5 + a, 8.0 + b, r, "is_chair_white") for a, b, r in ((-0.35, -0.6, 0.1), (0.3, 0.62, math.pi))]; [K.box("is_mint", -122.68, -122.62, y(v), y(v + 0.09), 6.4, 10.6) for v in (0.35, 0.65, 0.95)]
-    with fine(K): condenser_unit(K, -120.4, 4.62)
+    with K.transform(lambda px, py, pz: (px, py, pz - 0.6)):             # leaves a strip for the mast trees in front, as photographed
+        for a in (-122.75, -120.3): container(K, a, a + 2.42, 4.8, 10.85, 2.75, sides="xXz", doors="Z", roof="is_roofred")
+        K.box("is_dark", -121.6, -119.2, y(5.34), y(5.36), 7.0, 8.6, "y"); K.box("is_strut", -122.75, -117.9, y(2.62), y(2.75), 4.7, 10.95)
+        for a in (-122.6, -120.35, -118.05):
+            for b in (4.85, 10.7): K.box("is_mint", a - 0.07, a + 0.07, y(0), y(2.62), b - 0.07, b + 0.07, "yY"); col(K, a - 0.1, a + 0.1, y(0), y(2.6), b - 0.1, b + 0.1)
+        container(K, -120.3, -117.88, 4.95, 10.7, 0.0, h=2.6, sides="xXzZ"); col(K, -120.3, -117.88, y(0), y(2.6), 4.95, 10.7)
+        F = Wall(K, (-120.3, BASE, 10.72), "Z")                              # its end towards the road: a small window and a unit
+        with fine(K): F.bar("is_cap", 1.15, 2.05, 1.05, 1.85, 0, 0.05); F.quad("glass", 1.21, 1.99, 1.11, 1.79, 0.055); F.bar("is_cap", 1.58, 1.62, 1.11, 1.79, 0.05, 0.075, "yY"); aircon(Wall(K, (-120.3, BASE, 10.35), "Z"), 0.6, 1.62)
+        K.box("is_dark", -122.7, -120.32, y(0.0), y(2.6), 6.2, 6.3, "yxX"); K.box("is_counter", -122.6, -120.35, y(1.0), y(1.06), 5.0, 5.6); ribbed(Wall(K, (-120.35, BASE, 5.05), "z"), "is_mint", 0, 2.25, 0, 1.0); K.box("is_mint", -122.7, -120.3, y(2.2), y(2.62), 4.9, 4.98)
+        with fine(K): table(K, -121.5, 8.0, "is_cloth_blue"); [chair(K, -121.5 + a, 8.0 + b, r, "is_chair_white") for a, b, r in ((-0.35, -0.6, 0.1), (0.3, 0.62, math.pi))]; [K.box("is_mint", -122.68, -122.62, y(v), y(v + 0.09), 6.4, 10.6) for v in (0.35, 0.65, 0.95)]
+        with fine(K): condenser_unit(K, -120.4, 4.62)
     # translucent sheet over the gap and the white hipped roof at the end
-    K.box("is_sheet", -117.7, -115.3, y(2.72), y(2.75), 3.0, 10.8)
+    K.box("is_sheet", -117.7, -115.3, y(2.72), y(2.75), 2.9, 10.2)
     for x in (-117.5, -115.45):
-        for z in (3.2, 6.9, 10.6): K.box("is_strut", x - 0.03, x + 0.03, y(0), y(2.72), z - 0.03, z + 0.03, "yY")
+        for z in (3.1, 6.6, 10.0): K.box("is_strut", x - 0.03, x + 0.03, y(0), y(2.72), z - 0.03, z + 0.03, "yY")
     a, b, c, d = -115.1, -111.8, 4.2, 10.5; e = 2.45; h = (b - a) / 2; q = [(a, y(e), c), (b, y(e), c), (b, y(e), d), (a, y(e), d)]; m0, m1 = (a + h, y(e + 0.75), c + h), (a + h, y(e + 0.75), d - h)
     for f in ([q[0], q[1], m0], [q[1], q[2], m1, m0], [q[2], q[3], m1], [q[3], q[0], m0, m1]): slope(K, "is_whiteroof", f)
     K.box("is_tarp_white", a, b, y(e - 0.28), y(e), c, d, "yY"); K.poly("is_tarp_white", [(p[0], y(e - 0.02), p[2]) for p in q], (0, -1, 0))

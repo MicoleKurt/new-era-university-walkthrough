@@ -39,7 +39,7 @@ for _n, _f, _c, _o in (
     ("lokal_roof", "seam", "#eee0bf", dict(pitch=0.20, dirt=0.30)), ("lokal_sheeting", "metal", "#e9dcbb", dict(rough=(0.45, 0.7), dirt=0.35, streak=0.3)), ("lokal_rib", "metal", "#d9caa6", dict(rough=(0.45, 0.7), dirt=0.2)), ("lokal_screw", "plain", "#b3986a", dict(dirt=0.0)), ("lokal_board", "smooth", "#e8e3cf", dict(dirt=0.15, streak=0.1)), ("lokal_bronze", "metal", "#4b453d", {}), ("lokal_door", "smooth", "#e9e8e1", dict(dirt=0.2, streak=0.1)),
     ("lokal_crazy", "crazy", "#87917b", dict(keep=0.25, m=0.95, relief=4.0)), ("lokal_path", "slab", "#cdb5a4", {}), ("lokal_ramp", "slab", "#bcafa2", {}), ("lokal_terra", "stucco", "#c9976c", {}), ("lokal_mat", "plain", "#0e6a56", dict(rough=(0.9, 1.0))),
     ("lokal_hedge", "lawn", "#4c6b28", {}), ("lokal_lawn", "lawn", "#6c7c38", {}), ("lokal_iron", "metal", "#17181b", {}), ("lokal_lamp", "metal", "#363a43", {}), ("lokal_rail", "metal", "#3b3836", {}), ("lokal_steel", "metal", "#d9d8d3", {}), ("lokal_glass", "plastic", "#e8ebe6", {}),
-    ("lokal_pane", "glass", "#2a2229", {}), ("lokal_floor", "slab", "#b3aca0", {}), ("lokal_box", "metal", "#8d8f98", {}), ("lokal_pot", "plastic", "#0f7a45", {}), ("lokal_bench", "smooth", "#c9a78a", {}), ("lokal_sheet", "corrugated", "#e8ddc6", dict(dirt=0.4)), ("lokal_gate", "metal", "#59636f", dict(rust=0.12)),
+    ("lokal_pane", "glass", "#2a2229", {}), ("lokal_floor", "slab", "#b3aca0", {}), ("lokal_pot", "plastic", "#0f7a45", {}), ("lokal_bench", "smooth", "#c9a78a", {}), ("lokal_sheet", "corrugated", "#e8ddc6", dict(dirt=0.4)), ("lokal_gate", "metal", "#59636f", dict(rust=0.12)),
 ):
     look.define(_n, _f, _c, **_o)
 
@@ -658,14 +658,6 @@ def lamp_post(K, x, z, yaw=0.0):
     K.group = "lokal"
 
 
-def service_post(K, x=-15.62, z=11.52):
-    """Square concrete post outside the corner of the lot that brings in the electricity: conduits, round meter, grey box."""
-    K.group = "lokal"; K.box("lokal_band", x - 0.15, x + 0.15, 0, 6.6, z - 0.15, z + 0.15, "y"); K.group = "lokal_d"
-    for a, y0 in ((0.02, 1.72), (0.09, 0.0), (0.125, 0.0)): K.tube("lokal_steel", (x + a, y0, z + 0.175), (x + a, 6.4, z + 0.175), 0.016, 6)
-    with K.transform(lambda a, y, b: (x + 0.08 + a, 1.62 - b, z + 0.16 + y)): lathe(K, "lokal_steel", [(0.085, 0), (0.085, 0.05), (0.075, 0.05), (0.070, 0.12), (0.0, 0.14)], 14)
-    K.box("lokal_box", x - 0.02, x + 0.25, 1.02, 1.42, z + 0.15, z + 0.27); K.box("lokal_box", x - 0.035, x + 0.265, 1.42, 1.435, z + 0.15, z + 0.29); parts.col(K, x - 0.16, x + 0.16, 0, 3, z - 0.16, z + 0.28); K.group = "lokal"
-
-
 # ------------------------------------------------------------------ shelters and the other buildings on the lot
 def shelter(K, x, z):
     """Open waiting shed: low pyramid roof of cream sheet over a tan fascia, four slim posts on a raised concrete slab, benches on two sides."""
@@ -757,6 +749,6 @@ def build(K, D):
     with K.transform(lambda x, y, z: (lambda p: (p[0], y + base, p[2]))(T(x, 0, z))):
         facade(K); peak(K)
         for s in (1, -1): tower(K, s); joint_pier(K, s)
-        hall(K); garden(K); fence(K); lamp_post(K, -12.2, 9.75); service_post(K); annexes(K); colliders(K)
+        hall(K); garden(K); fence(K); lamp_post(K, -12.2, 9.75); annexes(K); colliders(K)
         for x, z in SHEDS: shelter(K, x, z)
     rear_house(K); signs(K); K.group = "lokal"

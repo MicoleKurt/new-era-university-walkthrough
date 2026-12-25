@@ -375,11 +375,11 @@ def _owner(card):
 # mean brightness of the detailed plants divided by that of the light ones, red, green and blue, measured under the render sky
 TONE = {"airy_tree": (0.44, 0.47, 1.06), "ball_gold": (0.80, 0.83, 1.71), "ball_green": (0.95, 0.88, 3.59), "ball_red": (0.53, 1.01, 3.07), "bamboo": (0.44, 0.45, 0.96), "banana": (0.65, 0.55, 1.10),
         "bougainvillea": (0.53, 0.64, 1.05), "bush_gold": (0.47, 0.50, 1.64), "bush_green": (1.00, 0.84, 3.31), "bush_lance": (0.82, 0.70, 1.95), "bush_pale": (0.54, 0.57, 0.93), "bush_santan": (0.62, 0.92, 3.79),
-        "bush_wild": (0.66, 0.61, 1.28), "bush_willow": (0.69, 0.58, 1.41), "cover_gold": (0.59, 0.62, 1.26), "cover_green": (0.69, 0.63, 1.52), "cover_purple": (0.62, 0.84, 0.93),
+        "bush_wild": (0.66, 0.61, 1.28), "bush_willow": (0.69, 0.58, 1.41), "cover_gold": (0.45, 0.47, 0.96), "cover_green": (0.53, 0.48, 1.15), "cover_purple": (0.47, 0.64, 0.71),
         "dome_green": (0.67, 0.72, 1.73), "dome_pale": (0.62, 0.66, 0.82), "grass_clump": (0.61, 0.75, 1.12), "hedge_purple": (0.87, 1.76, 1.59), "mahogany": (0.70, 0.65, 1.54), "mango": (0.95, 0.84, 2.13),
-        "mantaly": (0.51, 0.56, 0.79), "mast_tree": (0.73, 0.65, 1.64), "narra": (0.79, 0.70, 1.89), "palm_clump": (0.45, 0.43, 0.78), "palm_coconut": (0.67, 0.59, 1.13), "palm_fan": (0.29, 0.56, 0.26),
-        "palm_foxtail": (1.05, 1.01, 1.46), "palm_royal": (1.00, 0.86, 1.56), "palm_triangle": (0.74, 0.64, 1.03), "rain_tree": (0.71, 0.69, 1.76), "rotunda_green": (0.69, 0.62, 1.50),
-        "shrub_bright": (0.75, 0.70, 1.80), "shrub_dark": (0.66, 0.61, 1.28), "shrub_lime": (0.55, 0.58, 1.60), "small_tree": (0.71, 0.68, 1.40), "talisay": (0.41, 0.38, 0.79), "ti_plant": (0.51, 0.97, 1.29), "weeds": (0.73, 0.72, 1.37)}
+        "mantaly": (0.51, 0.56, 0.79), "mast_tree": (0.85, 0.72, 2.12), "narra": (0.79, 0.70, 1.89), "palm_clump": (0.45, 0.43, 0.78), "palm_coconut": (0.67, 0.59, 1.13), "palm_fan": (0.29, 0.56, 0.26),
+        "palm_foxtail": (1.05, 1.01, 1.46), "palm_royal": (1.00, 0.86, 1.56), "palm_triangle": (0.74, 0.64, 1.03), "rain_tree": (0.71, 0.69, 1.76), "rotunda_green": (0.52, 0.47, 1.16),
+        "shrub_bright": (0.45, 0.42, 1.40), "shrub_dark": (0.78, 0.67, 1.79), "shrub_lime": (0.38, 0.39, 1.30), "small_tree": (0.71, 0.68, 1.40), "talisay": (0.41, 0.38, 0.79), "ti_plant": (0.51, 0.97, 1.29), "weeds": (0.55, 0.55, 1.04)}
 
 
 def cards():
@@ -435,7 +435,7 @@ def _light(kind, i, B):
         n = "banana" if kind == "banana" else kind.split("_")[1]; f = n if n != "fan" else "royal"; u0, v0, u1, v1 = B["fan"]["rect"]; trees.PIC = dict(frond=B[f]["rect"], base=np.array(B[n]["base"]), fan=(u0, (v0 + v1) / 2, u1, v1)) | (dict(dry=B["coconut_dry"]["rect"]) if n in ("coconut", "triangle", "banana") else {}); G = fn(rng, **o); return G
     if fn is trees.clipped:
         tag = {"ball_green": "green", "hedge_green": "green", "hedge_low": "green", "dome_green": "broad", "dome_pale": "pale", "dome_gold": "gold"}.get(kind, base if base not in ("ball", "hedge") else kind.split("_")[1]); size = o.get("size", (0.5, 0.5, 0.46)); hedge = o.get("kind") == "hedge"
-        return trees.light_skin(again, "hedge" if hedge else "ball", size, B["skin_" + tag]["rect"], r("sprig_" + tag), 1.0, o.get("lift", 0.0), o.get("stems", 0), 36 if hedge else 120 if size[0] < 0.7 else 180, B["sprig_" + tag]["w"] * (0.52 if size[0] < 0.7 else 0.8), 4 if not hedge else 2)
+        return trees.light_skin(again, "hedge" if hedge else "ball", size, B["skin_" + tag]["rect"], r("sprig_" + tag), 0.85 if hedge else 1.0, o.get("lift", 0.0), o.get("stems", 0), 36 if hedge else 120 if size[0] < 0.7 else 180, B["sprig_" + tag]["w"] * (0.80 if hedge else 0.52 if size[0] < 0.7 else 0.8), 4 if not hedge else 2)
     if fn is trees.bush:
         H, R = o.get("H", 1.1), o.get("R", 0.6); n = [k for k in B if k.startswith(kind + "_")]; w = B[n[0]]["w"]; return trees.light_bush(again, H, R, r(*n), int(np.clip(46 * H * R / 0.6, 30, 80)), w)
     if fn is trees.patch: n = kind + "_a"; W, D = o.get("W", 1.0), o.get("D", 0.6); return trees.light_bush(again, o.get("H", 0.30) * 1.05, D / 2, r(n), 42 if kind != "rotunda_green" else 92, B[n]["w"] * (1 if kind != "rotunda_green" else 0.86), flat=True, aspect=W / D)
@@ -478,7 +478,7 @@ def for_web(instances):
     """The same planting with less undergrowth: a share of the small wild plants, each a little larger."""
     share = {"weeds": (0.21, 1.6), "bush_wild": (0.45, 1.2), "bush_green": (0.7, 1.1), "rotunda_green": (0.55, 1.3)}; out = {}
     for k, rows in instances.items():
-        keep, grow = share.get(k, (1, 1)); out[k] = [[*r[:4], round(r[4] * grow, 3)] for i, r in enumerate(rows) if int((i + 1) * keep) > int(i * keep)]
+        keep, grow = share.get(k, (1, 1)); out[k] = [[*r[:4], round(r[4] * grow, 3), *r[5:]] for i, r in enumerate(rows) if int((i + 1) * keep) > int(i * keep)]
     return out
 
 
@@ -487,7 +487,7 @@ def for_web(instances):
 SIZE = {"mango": (10.1, 9.9, 2.8), "mango_big": (15.3, 11.8, 3.6), "mango_young": (5.4, 6.4, 2.6), "mango_high": (8.6, 11.5, 4.2), "narra_high": (8.1, 10.9, 4.3), "mahogany_high": (5.7, 10.5, 4.6), "narra": (11.8, 10.6, 3.1), "narra_young": (7.4, 7.6, 2.6), "mahogany": (8.7, 10.8, 3.3), "mahogany_young": (5.8, 7.5, 2.5), "rain_tree": (18.1, 11.7, 6.8), "talisay": (7.3, 7.6, 2.2), "talisay_big": (10.8, 11.8, 4.0),
         "small_tree": (3.5, 4.6, 1.6), "small_tree_high": (3.6, 6.1, 2.8), "airy_tree": (6.5, 8.0, 3.0), "mast_young": (0.95, 3.3, 0), "mast_tree": (1.25, 4.6, 0), "palm_royal": (5.7, 9.8, 4.3), "palm_foxtail": (3.7, 7.0, 2.8), "palm_coconut": (7.8, 10.3, 3.4), "palm_triangle": (4.2, 3.1, 1.3), "palm_fan": (2.8, 3.0, 0), "palm_clump": (3.4, 3.0, 0), "bamboo": (3.4, 7.0, 1.2), "banana": (3.0, 3.5, 0)}
 HEADROOM = 3.05           # wanted under the lowest twig over walks, yards and roads; single leaves come 0.4 m lower
-HIGH = {"mango_young": "mango_high", "mango": "mango_high", "narra_young": "narra_high", "narra": "narra_high", "mahogany_young": "mahogany_high", "mahogany": "mahogany_high", "small_tree": "small_tree_high"}
+HIGH = {"mango_young": "mango_high", "mango": "mango_high", "mango_big": "mango_high", "narra_young": "narra_high", "narra": "narra_high", "mahogany_young": "mahogany_high", "mahogany": "mahogany_high", "small_tree": "small_tree_high"}
 ORDER = {"mango": ("mango_young", "mango", "mango_big"), "narra": ("narra_young", "narra"), "mahogany": ("mahogany_young", "mahogany"), "talisay": ("talisay", "talisay_big")}
 SOFT = ("lawns", "wild", "beds", "soil", "field")
 
@@ -496,24 +496,30 @@ def _sized(kind, w):
     k = min(ORDER.get(kind, (kind,)), key=lambda q: abs(math.log(w / SIZE[q][0]))); return k, min(1.45, max(0.55, w / SIZE[k][0]))
 
 
-def _walls():
-    """Outlines of everything built, from the site plan."""
+LOW_PARTS = dict(parking=3.0, long_shed=4.0, gate_w=4.0, gate_e=4.0, canopy=5.0, hall=5.0, porch=5.0, office=4.8, rear_house=5.0, annex=6.0, strip=4.0, apron=0.5, link=4.6, front=4.6)      # wall heights of the small parts of larger entries
+
+
+def _walls(blocks=False):
+    """Outlines of everything built, from the site plan. With `blocks` a list of (outline, height of the walls)."""
     from shapely.geometry import Polygon, box
     from shapely.ops import unary_union
     from site_plan import BUILDINGS
-    out = []
-    def rect(q): out.append(box(min(q[0], q[2]), min(q[1], q[3]), max(q[0], q[2]), max(q[1], q[3])))
-    def walk(d):
-        if "parts" in d: [walk(p) for p in d["parts"].values()]
+    out, high = [], []; now = [3.5]
+    def rect(q): out.append(box(min(q[0], q[2]), min(q[1], q[3]), max(q[0], q[2]), max(q[1], q[3]))); high.append(now[0])
+    def walk(d, base=3.5):
+        mine = now[0] = d.get("eave", d.get("top", base))
+        if "parts" in d: [walk(p, mine) for p in d["parts"].values()]; now[0] = mine
         if "walls" in d: rect(d["walls"])
         elif "roof" in d: rect(d["roof"])
         if "centre" in d and "length" in d:
-            a = math.radians(d.get("heading", 90 - d.get("turn", 0) + 90)); L, W = d["length"] / 2, d["width"] / 2; f, s = np.array([math.sin(a), -math.cos(a)]), np.array([math.cos(a), math.sin(a)]); c = np.array(d["centre"]); out.append(Polygon([c + f * i * L + s * j * W for i, j in ((1, 1), (1, -1), (-1, -1), (-1, 1))]))
+            a = math.radians(d.get("heading", 90 - d.get("turn", 0) + 90)); L, W = d["length"] / 2, d["width"] / 2; f, s = np.array([math.sin(a), -math.cos(a)]), np.array([math.cos(a), math.sin(a)]); c = np.array(d["centre"]); out.append(Polygon([c + f * i * L + s * j * W for i, j in ((1, 1), (1, -1), (-1, -1), (-1, 1))])); high.append(now[0])
         for k, v in d.items():
+            if k in LOW_PARTS: now[0] = LOW_PARTS[k]
+            elif k not in ("walls", "roof", "centre"): now[0] = mine
             if k in ("wings", "roofs"): [rect(q) for q in v]
             elif k in ("apron", "porch", "annex", "strip", "west", "north", "east", "link", "front", "south", "parking", "long_shed", "gate_w", "gate_e", "canopy", "hall", "office", "rear_house") and isinstance(v, tuple) and len(v) == 4 and not isinstance(v[0], tuple): rect(v)
-    [walk(b) for b in BUILDINGS.values()]
-    return unary_union(out)
+    for b in BUILDINGS.values(): walk(b)
+    return list(zip(out, high)) if blocks else unary_union(out)
 
 
 class Site:
@@ -543,6 +549,20 @@ class Site:
         return (q.x, q.y) if q.distance(p) <= reach and not self.hard.buffer(-0.01).contains(q) else None
 
 
+def _clear(S, blocks, at, r, low):
+    """Moves a tree away from walls until its crown (radius r, lowest boughs at `low`) no longer reaches into a building, by 4 m at most.
+    Returns the place and the radius that fits there."""
+    from shapely.geometry import Point
+    from shapely.ops import nearest_points
+    was = at; near = [g for g, h in blocks if h > max(3.0, low) and g.distance(Point(*at)) < r + 0.7]; room = lambda p: min([g.distance(Point(*p)) for g in near], default=99) - 0.7
+    for _ in range(6):
+        if room(at) >= r: break
+        g = min(near, key=lambda g: g.distance(Point(*at))); q = nearest_points(g, Point(*at))[0]; d = max(g.distance(Point(*at)), 1e-3); k = r + 0.72 - d; to = (at[0] + (at[0] - q.x) / d * k, at[1] + (at[1] - q.y) / d * k)
+        if math.dist(to, was) > 4.0 or S.free.contains(Point(*to)) or (S.hard.contains(Point(*to)) and not S.hard.contains(Point(*was))): break
+        at = to
+    return at, min(r, max(0.62 * r, room(at)))
+
+
 def plan():
     with open(os.path.join(HERE, "plants.json")) as f: return json.load(f)
 
@@ -568,7 +588,7 @@ SOLID = {"ball_green": 0.42, "dome_green": 0.30, "dome_pale": 0.12, "palm_triang
 def build(K, D):
     import parts
     from shapely.geometry import Point, Polygon, box
-    P, S = plan(), Site(); rng = np.random.default_rng(1975); lost = []; gone = np.array(P.get("gone") or [[1e6, 1e6]]); free = lambda x, z: S.free.contains(Point(x, z)) or ((gone - (x, z)) ** 2).sum(1).min() < 0.09      # `gone`: spots found to run into walls
+    P, S = plan(), Site(); blocks = _walls(True); rng = np.random.default_rng(1975); lost = []; gone = np.array(P.get("gone") or [[1e6, 1e6]]); free = lambda x, z: S.free.contains(Point(x, z)) or ((gone - (x, z)) ** 2).sum(1).min() < 0.09      # `gone`: spots found to run into walls
     try: from b_ground import level
     except ImportError: from site_plan import ground as level
     turn = lambda: rng.uniform(-math.pi, math.pi)
@@ -587,13 +607,15 @@ def build(K, D):
         k, s = _sized(kind, w * rng.uniform(0.97, 1.03)); a = turn()          # drawn for every plant, placed or not, so that nothing else moves
         if sure < 2: x -= 0.17 * 0.62 * SIZE[k][1] * s          # crowns lean east on the picture
         at = S.stand(x, z, max(3.4, 0.45 * w)) if sure < 2 else (x, z)
+        if at is not None and SIZE[k][2]: r = SIZE[k][0] / 2 * s; at, fit = _clear(S, blocks, at, r, SIZE[k][2] * s); s *= fit / r
         if at is None or (free(*at) and sure < 3): lost.append((kind, round(x, 1), round(z, 1))); continue
         if SIZE[k][2] and sure < 4:
             near, r = S.under.distance(Point(*at)), SIZE[k][0] / 2 * s
             if k == "small_tree" and r - 0.5 < near < r + 0.1: s *= max(0.82, (near - 0.1) / r)       # small trees on a median keep to it
             elif near < r + 0.15:          # the crown reaches over paving: prune it up, more so where the road lies above the foot of the tree
                 q = [(at[0] + f * r * math.cos(t), at[1] + f * r * math.sin(t)) for f in (0.4, 0.75, 1.0) for t in np.arange(0, 6.28, 0.52)]; need = HEADROOM + max([0.0] + [level(*p) - level(*at) for p in q if S.under.contains(Point(*p))])
-                if SIZE[k][2] * s < need and k in HIGH: k = HIGH[k]; s = min(1.45, max(0.55, 2 * r / SIZE[k][0]))
+                need = max([need] + [h + 0.4 for g, h in blocks if 2.5 < h < 5.5 and g.distance(Point(*at)) < r])          # and clear of low roofs beside it
+                if SIZE[k][2] * s < need and k in HIGH: k = HIGH[k]; s = min(1.25, max(0.55, 2 * r / SIZE[k][0]))          # the same crown on a taller stem
                 s = min(1.5, max(s, need / SIZE[k][2]))
         if S.pits.contains(Point(*at)) and k not in ("mast_young", "palm_royal"): pit(*at, 1.15 if k.startswith(("mango_big", "talisay_big", "rain")) else 0.8 if SIZE[k][0] > 8 else 0.55)
         D.put(k, *at, a, s); trunk(*at, 0.15 if not k.startswith(("mango_big", "rain")) else 0.3)

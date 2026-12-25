@@ -98,10 +98,8 @@ def lightbox(kind):
     elif kind == "officially":
         d.ellipse([345, 20, 555, 230], outline="#c98a5a", width=7); d.polygon([(270, 96), (630, 96), (600, 128), (630, 160), (270, 160), (300, 128)], fill="#c8323a")
         d.text((450, 128), "UNLAD", font=_f(58, F_SERIF), fill="#fff", anchor="mm"); d.line([(385 + i * 6, 190 + math.sin(i * .8) * 6) for i in range(22)], fill="#c8323a", width=5)
-    elif kind == "embrace":
-        for r in range(9): d.arc([92 + r, 74 + r, 192 - r, 174 - r], 150, 360, fill="#a34d9c"); d.arc([172 + r, 74 + r, 272 - r, 174 - r], 180, 30, fill="#e0752c")
-        d.line([(100, 150), (182, 236)], fill="#a34d9c", width=9); d.line([(264, 150), (182, 236)], fill="#e0752c", width=9)
-        d.text((300, 150), "embrace", font=_f(112, F_BOLD), fill="#e0752c", anchor="lm"); d.text((835, 236), "café", font=_f(56, F_SERIF), fill="#a34d9c", anchor="rm")
+    elif kind == "embrace":                  # the orange lower-case word is partly visible in unlad_net25.jpg; no emblem is known
+        d.text((450, 118), "embrace", font=_f(138, F_BOLD), fill="#e0752c", anchor="mm"); d.text((450, 226), "café", font=_f(62, F_BOLD), fill="#e0752c", anchor="mm")
     return im
 
 

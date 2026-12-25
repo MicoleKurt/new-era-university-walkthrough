@@ -122,8 +122,8 @@ def nearest_on(q, x, T, r):
 
 @njit(**F)
 def _run(x, v, w, E, L, Ea, Q, K, Qa, C, CL, Ca, pin, pinT, pinB, pinO, pink, bT, b0, b1, n0, n1, tri, bary, bthick, P, Pb, Ps, m, thick, sub, dt, g, damp, mu, mus):
-    """One frame of `sub` substeps. b0, b1: body vertices at its start and end with normals n0, n1."""
-    n = len(x); px = x.copy(); idt2 = 1.0 / (dt * dt); push = .35 * dt          # sheets that got through one another are parted gently, never thrown pc = np.empty(3); pn = np.empty(3); d = np.empty(3)
+    """One frame of `sub` substeps. b0, b1: body vertices at its start and end with normals n0, n1. push: sheets that got through one another are parted gently, never thrown."""
+    n = len(x); px = x.copy(); idt2 = 1.0 / (dt * dt); push = .35 * dt; pc = np.empty(3); pn = np.empty(3); d = np.empty(3)
     for s in range(sub):
         f1 = (s + 1) / sub; f0 = s / sub
         for i in range(n):
@@ -191,7 +191,7 @@ class Cloth:
         s.x = np.zeros((0, 3)); s.T = np.zeros((0, 3), int); s.uv = np.zeros((0, 2)); s.panel = np.zeros(0, int); s.layer = np.zeros(0); s.tl = np.zeros(0); s.mass = np.zeros(0); s.bt = np.zeros(0); s.E, s.L, s.Ea, s.Q, s.K, s.Qa, s.C = ([] for _ in range(7)); s.pins = []; s.mute = []; s.parts = {}; s.rng = np.random.default_rng(seed)
 
     def points(s, name, x, uv, panel, layer, mass, thick):
-        o, n = len(s.x), len(x); s.parts[name] = slice(o, o + n); s.x = np.r_[s.x, x]; s.uv = np.r_[s.uv, uv]; s.panel = np.r_[s.panel, panel + (s.panel.max() + 1 if len(s.panel) else 0)]; s.layer = np.r_[s.layer, np.zeros(n) + layer]; s.mass = np.r_[s.mass, np.zeros(n) + mass]; s.bt = np.r_[s.bt, np.full(n, thick)]; return o
+        o, n = len(s.x), len(x); s.parts[name] = slice(o, o + n); s.x = np.r_[s.x, x]; s.uv = np.r_[s.uv, uv]; s.panel = np.r_[s.panel, np.zeros(n, int) + panel + (s.panel.max() + 1 if len(s.panel) else 0)]; s.layer = np.r_[s.layer, np.zeros(n) + layer]; s.mass = np.r_[s.mass, np.zeros(n) + mass]; s.bt = np.r_[s.bt, np.full(n, thick)]; return o
 
     def add(s, name, x, T, rest, uv, panel, layer=1, tl=None, flip=None, rho=.16, bend=1e-5, bendT=None, stretch=2e-7, shear=2e-6, thick=.0025):
         """rest: (triangles, 3, 2), the flat shape of every triangle as it was cut. bendT: bending stiffness per triangle in newton metres."""

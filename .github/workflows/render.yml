@@ -18,6 +18,7 @@ concurrency:
 env:
   NEU_ASSETS: ${{ github.workspace }}/blender/.assets
   PIP_DISABLE_PIP_VERSION_CHECK: 1
+  PYTHONHASHSEED: "0"      # every machine must build exactly the same campus
 
 jobs:
   plan:

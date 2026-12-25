@@ -181,9 +181,10 @@ def scatter(D, only=("plants", "street", "people")):
             for o in group:
                 for u in list(o.users_collection):
                     if u is not c: u.objects.unlink(o)
-        for i, (x, y, z, r, s) in enumerate(rows):
+        for i, (x, y, z, r, s, *slope) in enumerate(rows):
             e = bpy.data.objects.new(f"{kind}.{i}", None); e.instance_type = "COLLECTION"; e.instance_collection = cols[i * 7919 % len(cols)]
-            e.location = (x, -z, y); e.rotation_euler = (0, 0, r); e.scale = (s, s, s); S.collection.objects.link(e)
+            e.location = (x, -z, y); e.scale = (s, s, s); S.collection.objects.link(e)
+            e.rotation_euler = (Vector((0, 0, 1)).rotation_difference(Vector((-slope[0], slope[1], 1))).to_matrix() @ Matrix.Rotation(r, 3, "Z")).to_euler() if any(slope) else (0, 0, r)
 
 
 def main():

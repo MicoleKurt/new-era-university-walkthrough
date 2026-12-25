@@ -224,7 +224,9 @@ class Geo:
         """A long leaf as a bent strip with its sides hanging by `drop` radians."""
         k = np.linspace(0, len(pts) - 1, seg + 1); at = lambda A: np.stack([np.interp(k, np.arange(len(pts)), A[:, i]) for i in range(3)], 1); P, S, U = at(pts), unit(at(S)), unit(at(U)); t = k / k[-1]; V, N, UV = [], [], []
         for x in (-1, 0, 1): V.append(P + (S * x * math.cos(drop) - U * abs(x) * math.sin(drop)) * half); N.append(unit(U + S * x * 0.6)); UV.append(np.stack([np.full(seg + 1, rect[0] + (x + 1) / 2 * (rect[2] - rect[0])), rect[1] + t * (rect[3] - rect[1])], 1))
-        m = seg + 1; F = [t for c in (0, 1) for i in range(seg) for t in ((c * m + i, (c + 1) * m + i, (c + 1) * m + i + 1), (c * m + i, (c + 1) * m + i + 1, c * m + i + 1))]; self.add(mat, np.concatenate(V), F, np.concatenate(UV), col, np.concatenate(N))
+        m = seg + 1; F = [t for c in (0, 1) for i in range(seg) for t in ((c * m + i, (c + 1) * m + i, (c + 1) * m + i + 1), (c * m + i, (c + 1) * m + i + 1, c * m + i + 1))]
+        if (np.cross(S, np.gradient(P, axis=0)) * U).sum() < 0: F = [t[::-1] for t in F]          # faces look the way their normals do
+        self.add(mat, np.concatenate(V), F, np.concatenate(UV), col, np.concatenate(N))
 
 
 # where the edge of a leaf runs: distance from the stalk and share of the full width
@@ -846,13 +848,19 @@ def light_skin(rng, kind, size, skin, bunch, tone=1.0, lift=0.0, stems=0, cards=
         else:
             h = np.array([0.5, size[0] / 2, size[1] / 2]); R = 0.07; I = np.clip(Q * h, -(h - [0, R, R]), h - [0, R, R]); E = unit(Q * h - I + 1e-6 * Q); E[:, 0] = 0; V = I + unit(E + 1e-9) * R * (np.linalg.norm(E, axis=1, keepdims=True) > 0.5) + UP * size[1] / 2; N = unit(unit(E + 1e-9) + o * 0.6)
         i = np.arange(div)[:, None] * (div + 1) + np.arange(div)[None]; i = i.ravel(); j = i + div + 1; F = np.concatenate([np.stack([i, i + 1, j + 1], 1), np.stack([i, j + 1, j], 1)]); c = tone * ((0.62 if kind == "ball" else 0.74) + (0.38 if kind == "ball" else 0.26) * np.clip((V[:, 2] - lift) / (size[-1] * 0.9), 0, 1)); G.add(mat, V, F, np.stack([u0 + (A.ravel() + 1) / 2 * (u1 - u0), v0 + (B.ravel() + 1) / 2 * (v1 - v0)], 1), c[:, None] * np.ones(3), N)
-    X, Y, Z = np.eye(3); sides = [(X, Y, Z), (-X, -Y, Z), (Y, -X, Z), (-Y, X, Z), (Z, X, Y)] + ([(-Z, X, -Y)] if lift else []); [face(o, a, b) for o, a, b in (sides if kind == "ball" else sides[:5])]
+    X, Y, Z = np.eye(3); sides = [(X, Y, Z), (-X, -Y, Z), (Y, -X, Z), (-Y, X, Z), (Z, X, Y)] + ([(-Z, X, -Y)] if lift else []); [face(o, a, b) for o, a, b in (sides if kind == "ball" else ())]
+    if kind == "hedge":          # rounded shoulders and a slightly uneven middle; the ends are closed and match the next piece
+        w2, h = size[0] / 2, size[1]; prof = np.array([(-1, 0, -1, 0), (-1.02, 0.45, -1, 0.1), (-0.97, 0.80, -0.9, 0.45), (-0.80, 0.95, -0.5, 0.85), (-0.42, 1.0, -0.1, 1), (0.42, 1.0, 0.1, 1), (0.80, 0.95, 0.5, 0.85), (0.97, 0.80, 0.9, 0.45), (1.02, 0.45, 1, 0.1), (1, 0, 1, 0)]); V, N, UV = [], [], []
+        run = np.concatenate([[0], np.cumsum(np.hypot(np.diff(prof[:, 0]) * w2, np.diff(prof[:, 1]) * h))])
+        for x, wob in ((-0.5, 0), (0.0, 0.022), (0.5, 0)): e = rng.normal(0, 1, (10, 2)) * wob; V.append(np.column_stack([np.full(10, x), prof[:, 0] * w2 + e[:, 0], prof[:, 1] * h + e[:, 1] * (prof[:, 1] > 0)])); N.append(unit(np.column_stack([0 * run, prof[:, 2], prof[:, 3] + 0.35]))); UV.append(np.column_stack([np.full(10, u0 + (x + 0.5) * (u1 - u0)), v0 + np.abs((run / 0.95 + 1) % 2 - 1) * (v1 - v0)]))
+        F = [t for r in (0, 10) for i in range(9) for t in ((r + i, r + i + 10, r + i + 11), (r + i, r + i + 11, r + i + 1))]; V, N, UV = np.concatenate(V), np.concatenate(N), np.concatenate(UV); shade = lambda z: tone * (0.72 + 0.28 * np.clip(z / h, 0, 1))[:, None] * np.ones(3); G.add(mat, V, F, UV, shade(V[:, 2]), N)
+        for x, sg in ((-0.5, -1), (0.5, 1)): E = np.column_stack([np.full(10, x), prof[:, 0] * w2, prof[:, 1] * h]); G.add(mat, E, [(0, i, i + 1) if sg < 0 else (0, i + 1, i) for i in range(1, 9)], np.column_stack([u0 + (E[:, 1] / 0.9 + 0.5) * (u1 - u0), v0 + E[:, 2] / 0.9 * (v1 - v0)]), shade(E[:, 2]), np.tile(unit([sg, 0, 0.35]), (10, 1)))
     P, N = shell(rng, kind, size, cards * 3); k = P[:, 2] > 0.06; P, N = P[k][:cards], N[k][:cards]
     if kind == "hedge":          # hide the edges of the box: along the top, down the corners and over the ends
         w2, h = size[0] / 2, size[1]; q = [((x, y * w2, h - 0.03), (0, y, 1)) for y in (-1, 1) for x in np.linspace(-0.46, 0.46, 8) + rng.normal(0, 0.03, 8)] + [((x * 0.49, y * w2 * 0.96, z), (x, y, 0.3)) for x in (-1, 1) for y in (-1, 1) for z in (0.22 * h, 0.62 * h)] + [((x * 0.49, y, h - 0.04), (x, 0, 1)) for x in (-1, 1) for y in (-0.5 * w2, 0.5 * w2)]
         P = np.vstack([P, [a for a, _ in q]]); N = np.vstack([N, unit(np.array([b for _, b in q], float))])
     n = len(P); t = unit(np.cross(N, rng.normal(0, 1, (n, 3)))); F = unit(N * rng.uniform(0.35, 0.9, (n, 1)) + t); up = unit(N + UP * 0.35 + rng.normal(0, 0.2, (n, 3))); z = w * rng.uniform(0.8, 1.25, n)
-    c = tone * 0.62 * (0.75 + 0.35 * np.clip(P[:, 2] / size[-1], 0, 1)); G.cards(mat, P + UP * lift + N * w * 0.16, F, up, z, z, np.array([bunch[int(rng.integers(len(bunch)))] for _ in range(n)]), np.clip(c, 0, 1)[:, None] * np.ones(3), 0.1, 1, np.array([0, 0, lift + size[-1] * 0.4]) if kind == "ball" else np.stack([P[:, 0], 0 * P[:, 0], 0 * P[:, 0] - 0.25 * size[-1]], 1)[:, None], 0.85 if kind == "ball" else 0.60)
+    c = tone * (0.62 if kind == "ball" else 0.40) * (0.75 + 0.35 * np.clip(P[:, 2] / size[-1], 0, 1)); G.cards(mat, P + UP * lift + N * w * 0.16, F, up, z, z, np.array([bunch[int(rng.integers(len(bunch)))] for _ in range(n)]), np.clip(c, 0, 1)[:, None] * np.ones(3), 0.1, 1, np.array([0, 0, lift + size[-1] * 0.4]) if kind == "ball" else np.stack([P[:, 0], 0 * P[:, 0], 0 * P[:, 0] - 0.25 * size[-1]], 1)[:, None], 0.85 if kind == "ball" else 0.60)
     for q in range(stems): a = rng.random() * TAU; r = size[0] * 0.45 * math.sqrt(rng.random()); z = np.linspace(0, 1, 4); G.tube("BARK_grey", np.stack([np.cos(a) * r * (0.25 + 0.75 * z) + 0.05 * np.sin(z * 7 + a), np.sin(a) * r * (0.25 + 0.75 * z) + 0.05 * np.cos(z * 6 + a), z * (lift + 0.25)], 1), np.linspace(0.028, 0.016, 4), 4)
     return G
 
