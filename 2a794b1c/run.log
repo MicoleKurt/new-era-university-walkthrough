@@ -1,0 +1,37 @@
+  sewn 9.1 s, contacts 44086, stretch [0.85 1.01 1.18 1.42], fastest 0.09 m/s
+  0 points of hair were inside the clothes
+  hung 3.1 s, contacts 46544, stretch [0.83 1.01 1.2  2.22], fastest 0.34 m/s
+[f3] dressed in 15 s
+  f3 Walk: 26 moments 57.4 s, contacts 45187, stretch [0.85 1.   1.22 1.89], fastest 1.20 m/s
+f3 Walk: stitches x 1.0, pulled by 1.22
+stored /home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/people/f3_Walk_7abf8cec70.blend 42.4 MB
+  sewn 9.1 s, contacts 43248, stretch [0.85 1.01 1.18 1.41], fastest 0.14 m/s
+  0 points of hair were inside the clothes
+  hung 3.0 s, contacts 44142, stretch [0.84 1.01 1.19 1.51], fastest 0.16 m/s
+[f2] dressed in 15 s
+  f2 Talk: 84 moments 87.0 s, contacts 71403, stretch [0.75 1.01 1.37 3.98], fastest 0.96 m/s
+f2 Talk: stitches x 1.0, pulled by 1.37
+stored /home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/people/f2_Talk_7abf8cec70.blend 107.4 MB
+  sewn 7.5 s, contacts 5305, stretch [0.91 1.01 1.22 1.52], fastest 0.06 m/s
+  hung 2.8 s, contacts 7712, stretch [0.91 1.01 1.23 2.54], fastest 0.13 m/s
+[m4] dressed in 12 s
+  m4 Walk: 26 moments 318.6 s, contacts 533358, stretch [0.36 1.06 2.19 6.45], fastest 3.36 m/s
+m4 Walk: stitches x 1.0, pulled by 2.35
+  sewn 2.5 s, contacts 1604, stretch [0.95 1.   1.12 1.36], fastest 0.06 m/s
+  hung 1.3 s, contacts 3006, stretch [0.95 1.   1.14 1.73], fastest 0.06 m/s
+[m4] dressed in 5 s
+  m4 Walk: 26 moments 29.9 s, contacts 8777, stretch [0.85 1.01 1.27 2.95], fastest 1.37 m/s
+m4 Walk: stitches x 1.4, pulled by 1.29
+stored /home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/people/m4_Walk_7abf8cec70.blend 32.7 MB
+made in 496 s, code 0
+empty 0.66 GB
+f3:Walk 42 MB after loading 0.73 GB
+m4:Walk 33 MB after loading 0.78 GB
+f2:Talk 107 MB after loading 0.92 GB
+/tmp/tmp69ip7fh5/three.py:10: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = sc.world = bpy.data.worlds.new("w"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.55, .65, .8, 1); s = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); s.data.energy = 3; s.data.angle = .01; s.rotation_euler = (.7, .2, .5); sc.collection.objects.link(s); bpy.ops.mesh.primitive_plane_add(size=40)
+00:37.593  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/renders/farm/2a794b1c/main_5.jpg'
+frame 5: now 2.48 GB, most 3.43 GB, 37 s
+01:13.196  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/renders/farm/2a794b1c/main_17.jpg'
+frame 17: now 2.86 GB, most 3.56 GB, 73 s
+done

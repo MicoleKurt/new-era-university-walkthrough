@@ -1,0 +1,32 @@
+  sewn 9.8 s, contacts 39752, stretch [0.84 1.01 1.18 1.42], fastest 0.05 m/s
+  0 points of hair were inside the clothes
+  hung 3.1 s, contacts 42885, stretch [0.83 1.01 1.2  1.97], fastest 0.63 m/s
+[f4] dressed in 16 s
+  f4 Walk: 26 moments 61.2 s, contacts 48290, stretch [0.84 1.   1.22 1.85], fastest 1.13 m/s
+f4 Walk: stitches x 1.0, pulled by 1.22
+  sewn 10.0 s, contacts 43248, stretch [0.85 1.01 1.18 1.41], fastest 0.14 m/s
+  0 points of hair were inside the clothes
+  hung 3.2 s, contacts 44142, stretch [0.84 1.01 1.19 1.51], fastest 0.16 m/s
+[f2] dressed in 17 s
+  f2 Walk: 26 moments 62.4 s, contacts 44812, stretch [0.84 1.   1.22 1.68], fastest 0.95 m/s
+f2 Walk: stitches x 1.0, pulled by 1.22
+stored /home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/people/f4_Walk_7abf8cec70.blend 42.1 MB
+stored /home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/people/f2_Walk_7abf8cec70.blend 44.4 MB
+  sewn 6.9 s, contacts 4776, stretch [0.91 1.01 1.23 1.57], fastest 0.06 m/s
+  hung 2.5 s, contacts 6378, stretch [0.91 1.01 1.23 2.31], fastest 0.23 m/s
+[m3] dressed in 12 s
+  m3 Walk: 26 moments 49.7 s, contacts 8095, stretch [0.86 1.02 1.4  2.84], fastest 2.06 m/s
+m3 Walk: stitches x 1.0, pulled by 1.40
+stored /home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/blender/.assets/people/m3_Walk_7abf8cec70.blend 38.4 MB
+made in 196 s, code 0
+empty 0.66 GB
+f2:Walk 44 MB after loading 0.73 GB
+f4:Walk 42 MB after loading 0.80 GB
+m3:Walk 38 MB after loading 0.86 GB
+/tmp/tmpkzngmf57/three.py:10: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = sc.world = bpy.data.worlds.new("w"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.55, .65, .8, 1); s = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); s.data.energy = 3; s.data.angle = .01; s.rotation_euler = (.7, .2, .5); sc.collection.objects.link(s); bpy.ops.mesh.primitive_plane_add(size=40)
+00:50.740  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/renders/farm/d10c69ff/walk_5.jpg'
+frame 5: now 2.47 GB, most 3.79 GB, 50 s
+01:39.162  render           | Saved: '/home/runner/work/new-era-university-walkthrough/new-era-university-walkthrough/renders/farm/d10c69ff/walk_17.jpg'
+frame 17: now 2.65 GB, most 3.92 GB, 99 s
+done
