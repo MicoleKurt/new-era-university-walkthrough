@@ -35,8 +35,8 @@ export interface CampusAssets {
   light: BakedLight;
   /** Loads one of `data.later`, light maps included. */
   loadPart: (part: CampusData['later'][number]) => Promise<GLTF>;
-  /** Loads the lighter students. */
-  loadCrowd: () => Promise<CharacterAsset[]>;
+  /** Loads one of `data.crowd`. */
+  loadPeople: (file: string) => Promise<CharacterAsset>;
 }
 
 /** Downloads everything. The data file comes first, because it lists the extra models. */
@@ -104,9 +104,9 @@ export async function loadCampusAssets(
       await light.add(maps, (name) => rest[names.indexOf(name)]);
       return parseGlb(loader, buffer, model);
     },
-    loadCrowd: async () => {
-      const files = await downloadAll(data.crowd.map((name) => base + name), () => {});
-      return Promise.all(files.map(async (buffer, i) => new CharacterAsset(await parseGlb(loader, buffer, data.crowd[i]), data.crowd[i])));
+    loadPeople: async (file) => {
+      const [buffer] = await downloadAll([base + file], () => {});
+      return new CharacterAsset(await parseGlb(loader, buffer, file), file);
     },
   };
 }

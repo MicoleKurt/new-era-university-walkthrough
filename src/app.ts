@@ -1,6 +1,7 @@
 import { Euler, PerspectiveCamera, Quaternion, Scene, Vector3, type WebGLRenderer } from 'three';
 import type { Character, CharacterAsset } from './actors/character';
 import { Mover } from './actors/mover';
+import { EventCrowd } from './actors/event-crowd';
 import { NpcCrowd } from './actors/npcs';
 import { CharacterStage } from './actors/stage';
 import { Flight, viewFrom } from './camera/flight';
@@ -42,6 +43,7 @@ export class App {
   readonly campus: Campus;
   readonly tour: Tour;
   readonly npcs: NpcCrowd;
+  readonly events: EventCrowd;
   readonly still: StillDome;
   fps = 0;
 
@@ -59,6 +61,7 @@ export class App {
 
   private character: Character;
   private crowd: CharacterAsset[] = [];
+  private disposed = false;
   private characterId: CharacterId;
   private quality: QualityChoice;
   private readonly auto: AutoQuality;
@@ -103,6 +106,8 @@ export class App {
     this.npcs = new NpcCrowd(this.campus.collision);
     this.scene.add(this.npcs.root);
     if (data.crowd.length === 0) this.fillCampus();
+    this.events = new EventCrowd(data.events, (mesh) => assets.light.stand(mesh, true), assets.props.scene.getObjectByName('volleyball') ?? null);
+    this.scene.add(this.events.root);
     this.characterId = load('character', 'student_f', isOneOf('student_f', 'student_m'));
     this.stage = new CharacterStage(assets.characters, this.spawn, data.spawn.yaw, this.campus.collision, this.characterId);
     this.scene.add(this.stage.root);
@@ -161,17 +166,36 @@ export class App {
 
   /** Brings in the parts of the campus that are not needed to start. */
   async loadRest(): Promise<void> {
-    if (this.assets.data.crowd.length > 0) {
-      this.crowd = await this.assets.loadCrowd().catch((error: unknown) => (console.warn('The other students did not load.', error), []));
-      this.fillCampus();
-      await this.pipeline.renderer.compileAsync(this.npcs.root, this.camera, this.scene);
-      this.auto.hold();
-    }
+    const { crowd } = this.assets.data;
+    // The first two files hold everybody who walks about. The others only bring more faces to the events.
+    await this.loadPeople(crowd.slice(0, 2));
+    if (this.disposed) return;
+    if (this.crowd.length > 0) this.fillCampus();
+    await this.pipeline.renderer.compileAsync(this.npcs.root, this.camera, this.scene);
+    this.auto.hold();
     await this.campus.loadRest(async (part) => {
       await this.pipeline.renderer.compileAsync(part, this.camera, this.scene);
       this.auto.hold();
     });
+    if (this.disposed) return;
+    await this.loadPeople(crowd.slice(2));
+    if (this.disposed) return;
     this.complete = true;
+  }
+
+  private async loadPeople(files: string[]): Promise<void> {
+    for (const file of files) {
+      try {
+        const asset = await this.assets.loadPeople(file);
+        if (this.disposed) return asset.dispose();
+        this.crowd.push(asset);
+        this.events.add(asset);
+        await this.pipeline.renderer.compileAsync(this.events.root, this.camera, this.scene);
+        this.auto.hold();
+      } catch (error) {
+        console.warn(`${file} did not load, so some people are missing.`, error);
+      }
+    }
   }
 
   /** Puts the other students on the campus. Without crowd files the two main students stand in for them. */
@@ -272,10 +296,12 @@ export class App {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.stop();
     this.abort.abort();
     this.input.dispose();
     this.npcs.dispose();
+    this.events.dispose();
     this.stage.dispose();
     this.campus.dispose();
     for (const c of Object.values(this.assets.characters)) c.dispose();
@@ -428,6 +454,7 @@ export class App {
     const sin = Math.sin(follow.yaw);
     const cos = Math.cos(follow.yaw);
     mover.update(dt, sin * wish.y - cos * wish.x, cos * wish.y + sin * wish.x, wish.run);
+    this.events.makeRoom(mover.position);
     if (!this.reducedMotion.matches) follow.trail(dt, mover.yaw, mover.speed);
 
     const { root } = character;
@@ -489,7 +516,9 @@ export class App {
     environment.setShadow(shadowSize, this.mode === 'tour' ? shadowRange * 1.35 : shadowRange);
     environment.update(dt, this.focus, camera.position);
     campus.update(dt, this.chest, camera, environment, environment.state.night);
-    this.npcs.update(dt, this.mode === 'walk' ? this.mover.position : null, camera.position);
+    const player = this.mode === 'walk' ? this.mover.position : null;
+    this.npcs.update(dt, player, camera.position);
+    this.events.update(dt, camera, environment, player);
   }
 
   /** Shadows are worth most in front of the camera, so the shadow area is centred there. */
@@ -547,7 +576,7 @@ export class App {
     }
     if (this.currentPortal) hud.setPrompt(this.currentPortal.label);
     else if (this.currentStop && !panel.isOpen) hud.setPrompt(`Read about ${this.currentStop.title}`);
-    else if (!this.currentStop && this.npcs.nearestTo(this.mover.position) >= 0 && !this.character.isWaving) hud.setPrompt('Wave hello');
+    else if (!this.currentStop && this.somebodyNear && !this.character.isWaving) hud.setPrompt('Wave hello');
     else hud.setPrompt(null);
     minimap.draw(this.mapState());
   }
@@ -592,11 +621,14 @@ export class App {
       this.updateHud();
       return;
     }
-    const npc = this.npcs.nearestTo(this.mover.position);
-    if (npc >= 0) {
-      this.npcs.greet(npc);
-      this.character.wave();
-    }
+    if (!this.somebodyNear) return;
+    this.npcs.greet(this.npcs.nearestTo(this.mover.position));
+    this.events.greet(this.mover.position);
+    this.character.wave();
+  }
+
+  private get somebodyNear(): boolean {
+    return this.npcs.nearestTo(this.mover.position) >= 0 || this.events.isNear(this.mover.position);
   }
 
   private closePanel(): void {
@@ -728,6 +760,9 @@ export class App {
     this.campus.props.detail = settings.propDetail;
     this.campus.parts.detail = 0.3 + 0.7 * settings.propDetail;
     this.npcs.setRange(settings.crowdRange, settings.crowdShadows);
+    this.events.range = settings.crowdRange;
+    this.events.fullRange = settings.crowdFull;
+    this.events.shadows = settings.crowdShadows > 0;
     this.auto.hold();
     this.syncSettings();
   }

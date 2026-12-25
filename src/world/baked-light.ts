@@ -54,6 +54,7 @@ const VERTEX_MAIN: Record<Mode, string> = {
 };
 const FRAGMENT_PARS: Record<Mode, string> = {
   map: /* glsl */ `
+    #define BAKE_SUN_MAP
     uniform sampler2D uBakeSunMap;
     vec4 bakeTexel;
     vec4 bakedLight() { return vec4( bakeTexel.rgb * bakeTexel.rgb * uBakeScale, texture2D( uBakeSunMap, vLightMapUv ).r ); }`,
@@ -95,6 +96,10 @@ const LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin
         // Past the edge of the shadow map the baked sun decides.
         vec2 bakeEdge = abs( vDirectionalShadowCoord[ i ].xy / vDirectionalShadowCoord[ i ].w * 2.0 - 1.0 );
         directLight.color *= mix( 1.0, bakeLight.a, uBakeSun * smoothstep( 0.86, 0.99, max( bakeEdge.x, bakeEdge.y ) ) );
+        #ifdef BAKE_SUN_MAP
+          // Real-time shadows leak at the foot of a wall. Where the traced map knows no sun at all, there is none.
+          directLight.color *= mix( 1.0, smoothstep( 0.004, 0.05, bakeLight.a ), uBakeSun );
+        #endif
       }`,
   );
 const IRRADIANCE = 'irradiance += getIBLIrradiance( geometryNormal );';
@@ -200,12 +205,12 @@ export class BakedLight {
   }
 
   /** For trees, cars, people and other things that stand on the ground. */
-  stand(mesh: Mesh): void {
+  stand(mesh: Mesh, person = (mesh as Partial<SkinnedMesh>).isSkinnedMesh === true): void {
     if (!lightUniforms.uBakeGround.value) return;
     for (const m of materialsOf(mesh)) {
       if (!isStandard(m) || this.standing.has(m)) continue;
       this.standing.add(m);
-      patch(m, 'ground', { uBakePerson: { value: (mesh as Partial<SkinnedMesh>).isSkinnedMesh ? 1 : 0 } });
+      patch(m, 'ground', { uBakePerson: { value: person ? 1 : 0 } });
     }
   }
 

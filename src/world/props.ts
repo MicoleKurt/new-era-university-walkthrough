@@ -214,7 +214,7 @@ function finish(layers: Layer[], count: number): void {
 }
 
 /** Shadows reach the picture from things that stand outside it, so they have a list of their own. */
-function drawOnlyInShadows(mesh: InstancedMesh): void {
+export function drawOnlyInShadows(mesh: InstancedMesh): void {
   mesh.onBeforeShadow = () => {
     mesh.count = mesh.userData.count as number;
   };

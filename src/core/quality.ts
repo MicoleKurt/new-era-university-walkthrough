@@ -15,14 +15,16 @@ export interface QualitySettings {
   /** How far away students are drawn, and how far they cast shadows, in metres. */
   crowdRange: number;
   crowdShadows: number;
+  /** Up to this distance people at events are drawn in full. */
+  crowdFull: number;
   /** Scales the distances at which props lose detail or disappear. */
   propDetail: number;
 }
 
 export const QUALITY: Record<QualityLevel, QualitySettings> = {
-  low: { pixelRatio: 1, shadowSize: 1024, shadowRange: 40, composer: false, ao: false, bloom: false, lampLights: 2, grassDensity: 0, grassRadius: 0, crowdRange: 45, crowdShadows: 0, propDetail: 0.35 },
-  medium: { pixelRatio: 1.5, shadowSize: 2048, shadowRange: 60, composer: true, ao: false, bloom: true, lampLights: 4, grassDensity: 13, grassRadius: 13, crowdRange: 80, crowdShadows: 14, propDetail: 0.65 },
-  high: { pixelRatio: 2, shadowSize: 4096, shadowRange: 80, composer: true, ao: true, bloom: true, lampLights: 6, grassDensity: 22, grassRadius: 18, crowdRange: 130, crowdShadows: 28, propDetail: 1 },
+  low: { pixelRatio: 1, shadowSize: 1024, shadowRange: 40, composer: false, ao: false, bloom: false, lampLights: 2, grassDensity: 0, grassRadius: 0, crowdRange: 45, crowdShadows: 0, crowdFull: 6, propDetail: 0.35 },
+  medium: { pixelRatio: 1.5, shadowSize: 2048, shadowRange: 60, composer: true, ao: false, bloom: true, lampLights: 4, grassDensity: 13, grassRadius: 13, crowdRange: 80, crowdShadows: 14, crowdFull: 11, propDetail: 0.65 },
+  high: { pixelRatio: 2, shadowSize: 4096, shadowRange: 80, composer: true, ao: true, bloom: true, lampLights: 6, grassDensity: 22, grassRadius: 18, crowdRange: 130, crowdShadows: 28, crowdFull: 17, propDetail: 1 },
 };
 
 const LEVELS: QualityLevel[] = ['low', 'medium', 'high'];

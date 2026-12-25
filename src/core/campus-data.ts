@@ -1,4 +1,6 @@
-import type { CampusData, CampusMap, Interior, LightFiles, NpcSpec, PlacedModel, Placement, Portal, Stop, StopRender, Vec2, Vec3 } from '../types';
+import type {
+  CampusData, CampusEvent, CampusMap, Interior, LightFiles, NpcSpec, PlacedModel, Placement, Portal, Stop, StopRender, Vec2, Vec3,
+} from '../types';
 
 /** Thrown when an asset is missing or malformed. The message is shown to the visitor. */
 export class AssetError extends Error {
@@ -64,6 +66,32 @@ export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData 
       bounds: nums(o.bounds, 4, 'light.bounds') as LightFiles['bounds'],
       scale: num(o.scale, 'light.scale'),
       indoor: list(o.indoor ?? [], 'light.indoor').map((g, i) => str(g, `light.indoor[${i}]`)),
+    };
+  };
+
+  const event = (v: unknown, path: string): CampusEvent => {
+    const o = record(v, path);
+    return {
+      id: str(o.id, `${path}.id`),
+      period: num(o.period ?? 60, `${path}.period`),
+      ball: list(o.ball ?? [], `${path}.ball`).map((q, i) => nums(q, 4, `${path}.ball[${i}]`) as CampusEvent['ball'][number]),
+      people: list(o.people, `${path}.people`).map((q, i) => {
+        const p = `${path}.people[${i}]`;
+        const e = record(q, p);
+        const clips = list(e.do, `${p}.do`).map((c, j) => str(c, `${p}.do[${j}]`));
+        if (clips.length === 0) fail(`${p}.do`, 'at least one movement');
+        return {
+          model: str(e.model, `${p}.model`),
+          position: vec3(e.at, `${p}.at`),
+          yaw: num(e.yaw ?? 0, `${p}.yaw`),
+          clips,
+          acts: list(e.acts ?? [], `${p}.acts`).map((a, j): [number, string] => {
+            const [start, name] = list(a, `${p}.acts[${j}]`);
+            return [num(start, `${p}.acts[${j}][0]`), str(name, `${p}.acts[${j}][1]`)];
+          }),
+          tint: e.tint === undefined || e.tint === null ? null : str(e.tint, `${p}.tint`),
+        };
+      }),
     };
   };
 
@@ -165,6 +193,7 @@ export function parseCampusData(raw: unknown, file = 'campus.json'): CampusData 
     }),
     film: typeof root.film === 'string' && root.film !== '' ? root.film : null,
     crowd: list(root.crowd ?? [], 'crowd').map((v, i) => str(v, `crowd[${i}]`)),
+    events: list(root.events ?? [], 'events').map((v, i) => event(v, `events[${i}]`)),
   };
 }
 

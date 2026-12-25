@@ -120,15 +120,22 @@ export class Environment implements ShadowBox {
     this.envScene.add(this.envSky.mesh, ground);
 
     // The land beyond the modelled city, just under its ground, fading into the haze.
-    this.plain = new Mesh(new CircleGeometry(4000, 64).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: '#6e7466', roughness: 1 }));
+    const land = new MeshStandardMaterial({ color: '#6e7466', roughness: 1 });
+    // It lies under the campus as well. There it is dark, or it would shine through every hairline gap of the ground.
+    land.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\ndiffuseColor.rgb *= mix( 0.3, 1.0, smoothstep( 120.0, 320.0, length( vViewPosition ) ) );',
+      );
+    };
+    this.plain = new Mesh(new CircleGeometry(4000, 64).rotateX(-Math.PI / 2), land);
     this.plain.position.y = groundY;
+    this.plain.receiveShadow = true;
     this.plain.name = 'plain';
 
     scene.fog = this.fog;
     this.sun.castShadow = true;
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.035;
-    this.sun.shadow.radius = 2;
+    this.sun.shadow.radius = 1.2;
     scene.add(this.sky.mesh, this.plain, this.sun, this.sun.target);
     const open = skies.morning.info.sky;
     lightUniforms.uBakeOpen.value.setRGB(open[0] / Math.PI, open[1] / Math.PI, open[2] / Math.PI);
@@ -168,6 +175,10 @@ export class Environment implements ShadowBox {
       c.far = 420;
       c.updateProjectionMatrix();
     }
+    // Margins against speckles. The first, along the light, stays at two centimetres, because whatever is closer to a wall than that
+    // is lit as if the wall were not there. The second moves the point off its surface by about a pixel of the shadow map.
+    shadow.bias = -0.02 / (shadow.camera.far - shadow.camera.near);
+    shadow.normalBias = (3 * range) / size;
   }
 
   /** `focus`: where shadows matter most. `eye`: the camera, which the sky follows. */

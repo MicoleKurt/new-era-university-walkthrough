@@ -92,6 +92,29 @@ export interface LightFiles {
   indoor: string[];
 }
 
+/** Somebody who takes part in an event. */
+export interface EventPerson {
+  model: string;
+  position: Vec3;
+  yaw: number;
+  /** What they do: mostly the first, now and then one of the others. */
+  clips: string[];
+  /** What they do at fixed moments, in seconds since the event began. */
+  acts: [number, string][];
+  /** Colour of the T-shirt or jersey, where the model allows one. */
+  tint: string | null;
+}
+
+/** Something that goes on at school, over and over. */
+export interface CampusEvent {
+  id: string;
+  /** Seconds until it starts again. */
+  period: number;
+  people: EventPerson[];
+  /** Every contact of the ball: moment, x, y, z. Empty when there is no ball. */
+  ball: [number, number, number, number][];
+}
+
 /** x, y, z, yaw, scale, and for vehicles the slope of the road along x and z. */
 export type Placement = [number, number, number, number, number, number?, number?];
 
@@ -114,6 +137,7 @@ export interface CampusData {
   film: string | null;
   /** Models with lighter students, one mesh Crowd_<name> for each. Without them the two main students stand in. */
   crowd: string[];
+  events: CampusEvent[];
 }
 
 export type TimeOfDay = 'morning' | 'golden' | 'night';

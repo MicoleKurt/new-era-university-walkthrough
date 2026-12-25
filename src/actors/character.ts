@@ -18,11 +18,13 @@ import { AssetError } from '../core/campus-data';
 import { clamp, damp } from '../core/math';
 import { collectMaterials, disposeTree, isMesh, isStandard, materialsOf } from '../world/scene-utils';
 import { gaitFor } from './locomotion';
+import { PoseAtlas } from './pose-atlas';
 
 const HAIR = /^hair/i;
+export const isHair = (m: Material): boolean => HAIR.test(m.name);
 
 /** Hair is made of cards with strands on them. Soft edges and a duller shine keep them from looking like paper. */
-function dressHair(material: Material): void {
+export function dressHair(material: Material): void {
   material.alphaToCoverage = true;
   material.blending = CustomBlending;
   material.blendSrc = OneFactor;
@@ -45,6 +47,7 @@ const PERSON = 'Crowd_';
 /** A loaded student model that can be cloned any number of times. Clones share geometry and textures. */
 export class CharacterAsset {
   readonly clips: Record<ClipName, AnimationClip>;
+  private atlas: PoseAtlas | null = null;
 
   constructor(
     private readonly gltf: GLTF,
@@ -56,7 +59,7 @@ export class CharacterAsset {
       return clip;
     };
     this.clips = { Idle: find('Idle'), Walk: find('Walk'), Run: find('Run'), Wave: find('Wave') };
-    for (const m of collectMaterials(gltf.scene)) if (HAIR.test(m.name)) dressHair(m);
+    for (const m of collectMaterials(gltf.scene)) if (isHair(m)) dressHair(m);
   }
 
   /** `person`: in a file with several people, the one to keep. */
@@ -70,6 +73,37 @@ export class CharacterAsset {
     return this.gltf.scene.getObjectByName(PERSON + person) !== undefined;
   }
 
+  /** The meshes of a node, one for each material. */
+  parts(name: string): SkinnedMesh[] {
+    const out: SkinnedMesh[] = [];
+    this.gltf.scene.getObjectByName(name)?.traverse((o) => {
+      if (isSkinned(o)) out.push(o);
+    });
+    return out;
+  }
+
+  /** Things to hold, each named after the clip in which it shows: Item_Phone. */
+  get itemNames(): string[] {
+    const out: string[] = [];
+    this.gltf.scene.traverse((o) => {
+      if (/^Item_[A-Za-z]+$/.test(o.name)) out.push(o.name);
+    });
+    return out;
+  }
+
+  /** All movements as a picture for the graphics card, made when they are first needed. */
+  poses(): PoseAtlas {
+    if (!this.atlas) {
+      let skinned: SkinnedMesh | undefined;
+      this.gltf.scene.traverse((o) => {
+        if (!skinned && isSkinned(o)) skinned = o;
+      });
+      if (!skinned) throw new Error('This file has no skeleton.');
+      this.atlas = new PoseAtlas(this.gltf.scene, skinned.skeleton, this.gltf.animations);
+    }
+    return this.atlas;
+  }
+
   /** Everybody else in the file. Neither the parts of a person nor the node that holds them all count as a person. */
   private others(model: Object3D, person: string): Object3D[] {
     const wanted = PERSON + person;
@@ -81,9 +115,12 @@ export class CharacterAsset {
   }
 
   dispose(): void {
+    this.atlas?.dispose();
     disposeTree(this.gltf.scene);
   }
 }
+
+const isSkinned = (o: Object3D): o is SkinnedMesh => (o as Partial<SkinnedMesh>).isSkinnedMesh === true;
 
 const WAVE_FADE = 0.25;
 
