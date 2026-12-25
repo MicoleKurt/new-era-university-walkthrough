@@ -1,0 +1,14 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+medium 1280x720 started after 12466 ms
+complete after 19313 ms
+failed -3.5,-0.05,40,-3.5,1,10,60 TimeoutError: page.screenshot: Timeout 240000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+morning_medium_v1.png {"calls":840,"triangles":2401969,"geometries":581,"textures":899,"programs":81}
+morning_medium_v2.png {"calls":1041,"triangles":3711537,"geometries":846,"textures":1413,"programs":82}
+morning_medium_v3.png {"calls":996,"triangles":3627824,"geometries":846,"textures":1413,"programs":82}
+morning_medium_v4.png {"calls":771,"triangles":2228241,"geometries":879,"textures":1420,"programs":83}
+morning_medium_v5.png {"calls":879,"triangles":2763797,"geometries":893,"textures":1458,"programs":83}
