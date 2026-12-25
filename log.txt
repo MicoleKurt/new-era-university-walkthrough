@@ -1,0 +1,13 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+high 1280x720 started after 5385 ms
+complete after 11880 ms
+morning_high_school.png {"calls":896,"triangles":4027023,"geometries":625,"textures":929,"programs":81}
+morning_high_barn.png {"calls":400,"triangles":1677410,"geometries":642,"textures":938,"programs":81}
+morning_high_field.png {"calls":728,"triangles":3529034,"geometries":699,"textures":1042,"programs":82}
+morning_high_gate.png {"calls":946,"triangles":3138308,"geometries":778,"textures":1211,"programs":82}
+morning_high_v4.png {"calls":719,"triangles":2696368,"geometries":789,"textures":1264,"programs":82}
+morning_high_v5.png {"calls":943,"triangles":3363107,"geometries":802,"textures":1264,"programs":82}
+morning_high_v6.png {"calls":1029,"triangles":3895188,"geometries":851,"textures":1295,"programs":82}
+morning_high_v7.png {"calls":853,"triangles":3193576,"geometries":860,"textures":1295,"programs":82}
+textures [["storage 4x4 f8814",[367,5872]],["storage 1x1 f8236",[298,298]],["storage 20x20 f8814",[107,42800]],["storage 2x2 f8236",[69,276]],["storage 1024x1024 f8e8d",[39,40894464]],["storage 8x8 f8814",[37,2368]],["storage 512x512 f8e8c",[31,8126464]],["storage 1024x1024 f8c43",[28,29360128]],["storage 3x3 f8236",[27,243]],["storage 16x16 f8814",[26,6656]],["storage 1024x1024 f8e8c",[25,26214400]],["image 256x256 f881a",[24,1572864]],["storage 512x512 f8058",[22,5767168]],["storage 12x12 f8814",[16,2304]],["storage 5x5 f8236",[11,275]],["storage 2048x2048 f8e8d",[11,46137344]],["storage 4x4 f8236",[10,160]],["storage 512x512 f8c43",[8,2097152]],["storage 1536x1536 f8058",[8,18874368]],["storage 768x768 f8229",[8,4718592]],["image 1x1 f1908",[7,7]],["storage 7x7 f8236",[6,294]],["storage 512x512 f8e8d",[6,1572864]],["storage 6x6 f8236",[5,180]],["storage 10x10 f8236",[5,500]]]
+memory MB 624
