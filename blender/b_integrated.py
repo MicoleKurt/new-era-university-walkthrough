@@ -398,7 +398,7 @@ def stair(K, x, side, zs, zn, L):
         with fine(K):                                                    # welded grid of flat bars, 0.36 m square, from parapet to parapet (photograph of 22 November 2025)
             up = (m + STOREY - 0.55) if k < len(mids) - 1 else top - 1.15; c, h = 0.36, 0.013
             def strip(p, q, r, t, n):                                    # flat bar seen from both sides
-                for g in (1, -1): K.poly("is_grid", [p, q, r, t], (n[0] * g, 0, n[1] * g))
+                for g in (1, -1): K.poly("is_grid", [(v[0] + n[0] * g * 0.005, v[1], v[2] + n[1] * g * 0.005) for v in (p, q, r, t)], (n[0] * g, 0, n[1] * g))      # apart, or both sides shade each other black
             z = zs - s * 0.06; lo_, hi_ = m + 0.85, up
             for i in range(1, round(W / c)): a = x + side * c * i; strip((a - h, y(lo_), z), (a + h, y(lo_), z), (a + h, y(hi_), z), (a - h, y(hi_), z), (0, 1))
             for i in range(1, round((hi_ - lo_) / c) + 1): v = lo_ + c * i - 0.1; strip((x, y(v - h), z), (x1, y(v - h), z), (x1, y(v + h), z), (x, y(v + h), z), (0, 1)) if v < hi_ - 0.05 else None
@@ -508,7 +508,7 @@ def pebbles(n=768, seed=6):
         x, y, a, b = r.randrange(n), r.randrange(n), r.uniform(4, 9), r.uniform(4, 7); t = tuple(c + r.randint(-14, 14) for c in r.choice(tones)); k = tuple(int(c * 0.62) for c in t)
         for i in (0, -n):
             for j in (0, -n): d.ellipse((x + i - a, y + j - b + 2, x + i + a, y + j + b + 2), k); d.ellipse((x + i - a, y + j - b, x + i + a, y + j + b), t)
-    return im.filter(ImageFilter.GaussianBlur(0.8))
+    return Image.blend(im.filter(ImageFilter.GaussianBlur(0.8)), Image.new("RGB", im.size, (232, 208, 196)), 0.42)      # washed out by the weather
 
 
 look.define("is_pebble", "image", "#f2ece6", image=picture("is_pebble", pebbles()), roughness=0.9)
@@ -604,7 +604,7 @@ def hall_front(K, lv):
         rect_storey(F, a, b, band[1], L2, rng, "clear", pale, None); rect_storey(F, a, b, L2 + 0.13, L3, rng, "clear", pale, None)
         if wide:
             arch_storey(F, a, b, L3, upper[0], rng, "clear", pale, None); F.bar("is_cement", a + PIER / 2, b - PIER / 2, *upper, 0, 0.42, "e"); rect_storey(F, a, b, upper[1], top, rng, "clear", pale, None, False)
-        else: rect_storey(F, a, b, L3 + 0.13, L4, rng, "clear", pale, None, False); F.bar("is_trim", u0 + FIN, u1 - FIN, L4 - 0.33, L4 - 0.21, 0, OUT_FIN, "e"); F.quad("is_wall", u0, u1 if i == 0 else min(u1, cut), L4, top); (F.quad("is_wall", cut, u1, L4, low) if i == 5 and cut < u1 else None)
+        else: rect_storey(F, a, b, L3 + 0.13, L4, rng, "clear", pale, None, False); F.bar("is_trim", u0 + FIN, u1 - FIN, L4 - 0.33, L4 - 0.21, 0, OUT_FIN, "e"); [F.quad("is_wall", g, g + FIN, L4 - 0.24, L4) for g in (u0, u1 - FIN)]; F.quad("is_wall", u0, u1 if i == 0 else min(u1, cut), L4, top); (F.quad("is_wall", cut, u1, L4, low) if i == 5 and cut < u1 else None)
         # behind: solid between the windows, open where they are
         inside(a, u0 + FIN, lv[1], top if i < 5 else low); inside(u1 - FIN, b, lv[1], top if i < 5 else low); v = lv[1]
         for h in (L2, L3): inside(u0 + FIN, u1 - FIN, v, h - 2.22); v = h - 0.33

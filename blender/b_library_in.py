@@ -264,7 +264,9 @@ def pot(K, x, z, mat, seed, tall=False):
     for i in range(26 if tall else 34):
         a, l = r.uniform(0, 6.283), r.uniform(0.35, 0.75) * (1.5 if tall else 1); c, s = math.cos(a), math.sin(a); b = np.array([x + 0.12 * c, F0 + 0.57, z + 0.12 * s]); m = b + np.array([0.18 * l * c, 0.62 * l, 0.18 * l * s]); e = b + np.array([0.62 * l * c, 0.80 * l, 0.62 * l * s]); w = np.array([-s, 0, c]) * (0.075 if tall else 0.022)
         for n in (1, -1): K.poly("libin_leaf", [b - w * 0.6, b + w * 0.6, m + w, m - w], (n * c, 0.3 * n, n * s)); K.poly("libin_leaf", [m - w, m + w, e], (n * c * 0.4, n, n * s * 0.4))
-        if not tall and i % 3 == 0: f = b + np.array([0.35 * l * c, l * 1.05, 0.35 * l * s]); K.box("libin_flower", f[0] - 0.02, f[0] + 0.02, f[1] - 0.02, f[1] + 0.02, f[2] - 0.02, f[2] + 0.02, "")
+        if tall or i % 3: continue
+        f = b + np.array([0.30 * l * c, l, 0.30 * l * s]); K.tube("libin_leaf", b, f, 0.004, 3)
+        for _ in range(7): g = f + r.normal(0, 0.035, 3); K.box("libin_flower", g[0] - 0.012, g[0] + 0.012, g[1] - 0.007, g[1] + 0.007, g[2] - 0.012, g[2] + 0.012, "")
 
 
 TABLES = ((97.6, 50.2, 15), (103.6, 50.4, 200), (97.6, 56.1, 160), (103.6, 55.9, 330))
@@ -276,7 +278,7 @@ def furniture(K):
     for t in TABLES: table(K, *t)
     for c in _AROUND: chair(K, *c)
     for x, z, d in ((90.6, 49.0, 0), (95.0, 48.9, 0), (90.6, 57.3, 180)): sofa(K, x, z, d)
-    for x, z, m, tall in ((100.6, 53.1, "libin_blue", False), (106.6, 53.1, "libin_terra", False), (117.4, 49.0, "libin_dark", True), (117.4, 57.3, "libin_dark", True)): pot(K, x, z, m, int(x * 7 + z), tall)
+    for x, z, m, tall in ((100.6, 50.0, "libin_blue", False), (100.6, 56.3, "libin_terra", False), (117.4, 49.0, "libin_dark", True), (117.4, 57.3, "libin_dark", True)): pot(K, x, z, m, int(x * 7 + z), tall)
     x, z = 121.3, 49.55; K.box("libin_dark", x - 0.05, x, F0 + 0.95, F0 + 2.05, z - 0.95, z + 0.95, ""); K.poly("libin_screen", [(x - 0.053, F0 + 0.98, z - 0.92), (x - 0.053, F0 + 0.98, z + 0.92), (x - 0.053, F0 + 2.02, z + 0.92), (x - 0.053, F0 + 2.02, z - 0.92)], (-1, 0, 0))
     for q in (z - 0.45, z + 0.45): K.box("libin_dark", x - 0.04, x - 0.01, F0 + 0.05, F0 + 0.95, q - 0.03, q + 0.03, "yY"); K.box("libin_dark", x - 0.35, x + 0.25, F0, F0 + 0.05, q - 0.03, q + 0.03, "y")
     col(K, x - 0.1, x + 0.05, F0, F0 + 2.0, z - 0.95, z + 0.95); K.group = "library_in"
