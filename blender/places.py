@@ -64,7 +64,7 @@ def stops():
              at(-185.2, 0, 79.5), 9, at(-189.0, 1.65, 83.5), at(-184.5, 5.4, 66.0), "https://directory.iglesianicristo.net/locales/new-era-university"),
         stop("management", "School of Management", "Inaugurated August 2019", "Home of Business Administration, Accountancy and International Relations. The five floors end in a teal roof with bright green eaves.",
              at(-163, 0, 156.5), 11, at(-162.6, 1.65, 175.8), at(-167, 8.4, 149), NEU),
-        stop("unlad", "UNLAD Trade Center", "Central Avenue", "Shops and food stalls surround a tented courtyard next to the campus. UNLAD opened the centre in August 2023.",
+        stop("unlad", "UNLAD Trade Center", "Central Avenue", "Shops and food stalls stand round a tented yard on Central Avenue. UNLAD opened the centre in August 2023. The long court behind it is known only from above, so its walls and furniture are an estimate.",
              at(-121, 0, 173), 11, at(-127.0, 1.65, 187.9), at(-114.5, 2.8, 172.3), "https://www.facebook.com/UNLADInc/posts/a-new-chapter-delegates-have-witnessed-the-grand-opening-of-the-unlad-trade-cent/700710992101595/"),
         *utc_inside(),
         stop("library", "NEU Library", "University library since 2024", "The building housed the Iglesia ni Cristo Library until it was turned over to New Era University in 2024.",
