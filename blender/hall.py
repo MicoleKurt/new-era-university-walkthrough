@@ -8,6 +8,7 @@ the front row, z above the front floor (0.05 there, because the seals of the hea
 Set GLTFPACK to the path of gltfpack to compress the file.
 """
 import argparse
+import atexit
 import json
 import math
 import os
@@ -33,6 +34,7 @@ OFF = (0.0, 22.65, -0.90)
 SCALE = 2.6                       # light in the maps is stored as the square root of light / SCALE, as in bake.py
 rng, rnd = np.random.default_rng(1975), random.Random(1975)
 TMP = tempfile.mkdtemp(prefix="hall_")
+atexit.register(shutil.rmtree, TMP, ignore_errors=True)
 sin, cos, pi = math.sin, math.cos, math.pi
 
 # ------------------------------------------------------------------ measured layout
@@ -169,7 +171,7 @@ def tex_travertine(n=1024):
             x0, x1 = max(0, (q * n // 2) - (r % 2) * n // 4), min(n, ((q + 1) * n // 2) - (r % 2) * n // 4)
             if x1 <= x0: continue
             sh = rng.random(); at = np.s_[r * k:(r + 1) * k, x0:x1]; idx = (((yy + warp + sh) % 1) * 4096).astype(int)[at] % 4096
-            t = .50 + .17 * p1[idx] + .10 * p2[idx] + .05 * fnoise(n, n, .7, 7)[at]; s = mix(S("#756352"), S("#cbbba6"), t)
+            t = .50 + .17 * p1[idx] + .10 * p2[idx] + .05 * fnoise(n, n, .7, 7)[at]; s = mix(S("#6c5e54"), S("#c4b8aa"), t)
             line = np.exp(-(np.abs(p3[idx]) / .13) ** 2) * np.clip(.5 + .6 * fnoise(n, n, 5, 60)[at], 0, 1) * np.clip(.35 + .7 * p2[idx], 0, 1); s = mix(s, S("#3d2c20"), .85 * line)
             s[:1] *= .7; s[:, :1] *= .7; c[at] = s
     return c
@@ -415,7 +417,7 @@ def letters(mat, s, width, height, depth, c, tint=WHITE, res=2):
 
 
 # ------------------------------------------------------------------ lamps
-WARM, COOL, VIOLET, BLUE_L, PEACH, DAY = (1., .77, .52), (.93, .96, 1.), (.24, .10, 1.), (.24, .10, 1.), (1., .52, .30), (.95, .98, 1.)
+WARM, COOL, VIOLET, BLUE_L, PEACH, DAY = (1., .77, .52), (.93, .96, 1.), (.17, .09, 1.), (.20, .09, 1.), (1., .52, .30), (.95, .98, 1.)
 
 
 def lamp(p, d, w, color=COOL, size=.15, size_y=None, spread=170):
@@ -710,7 +712,7 @@ def ceiling():
     # black board between the band over the stage and the first cloud
     X = lambda u: -8.1 + 16.2 * u; bf = lambda x: min(B_R(x), tile_y(x) - .1 if abs(x) > 6.2 else 9); surf("mesh", lambda u, v: (X(u), bf(X(u)) * (1 - v) + (C_F(X(u)) - .02) * v, 5.38 * (1 - v) + (plane(C_F(X(u))) + .24) * v), 40, 2, (0, 0, -1), dens=.7, uv=lambda q, a, b: (a / .32, b / .32))
     for s in (-1, 1): quad("gloss", (s * 7.05, -.4, 5.9), (s * 10.3, -.4, 5.9), (s * 10.3, 4.2, 5.75), (s * 7.05, 4.2, 5.75), (0, 0, -1), tint=lin("#15161a"), dens=.4)
-    arc_light(C_R, 6.9, up(.30), (0, -1, .05), 2.5, (.80, .84, 1.), o=-.10); arc_light(D_R, 7.9, up(.30), (0, -1, .05), 2.5, (.80, .84, 1.), o=-.10); arc_light(C_F, 6.8, up(.27), (0, .4, 1), 4, (.55, .60, 1.), o=.06); arc_light(E_R, 7.9, up(.08), (0, -1, .5), 5, PEACH, 30, o=-.05); arc_light(B_R, 7.4, lambda y: B_Z + .37, (0, -1, .55), 5, (.42, .40, 1.), 30, o=-.06)
+    arc_light(C_R, 6.9, up(.42), (0, -1, .45), 3.5, (.80, .84, 1.), o=-.07); arc_light(D_R, 7.9, up(.42), (0, -1, .45), 3.5, (.80, .84, 1.), o=-.07); arc_light(C_F, 6.8, up(.27), (0, .4, 1), 4, (.55, .60, 1.), o=.06); arc_light(E_R, 7.9, up(.08), (0, -1, .5), 5, PEACH, 30, o=-.05); arc_light(B_R, 7.4, lambda y: B_Z + .37, (0, -1, .55), 5, (.42, .40, 1.), 30, o=-.06)
     beam = arc(-10.44, 60); surf("paint", lambda u, v: (-8.35 + 16.7 * u, E_R(-8.35 + 16.7 * u) * (1 - v) + (beam(-8.35 + 16.7 * u) + .02) * v, plane(E_R(-8.35 + 16.7 * u)) + .26), 20, 1, (0, 0, -1), tint=CEILING, dens=.8)
     surf("paint", lambda u, v: (-8.35 + 16.7 * u, beam(-8.35 + 16.7 * u), 6.44 + .36 * v), 20, 1, (0, 1, 0), tint=CEILING); surf("paint", lambda u, v: (-8.6 + 17.2 * u, beam(-8.6 + 17.2 * u) - .70 * v, 6.44 + .03 * v), 20, 1, (0, 0, -1), tint=CEILING, dens=.8)
     surf("paint", lambda u, v: (-8.9 + 17.8 * u, beam(-8.9 + 17.8 * u) - .70, 6.47 + 1.28 * v), 20, 1, (0, -1, 0), tint=CEILING, dens=.7)
@@ -957,14 +959,14 @@ def lobby():
         for o, f in ((.006, 1), (-.006, -1)): quad("GLASS_front", (x + o, G - .02, Z(.02)), (x + o, G - .90, Z(.02)), (x + o, G - .90, Z(2.06)), (x + o, G - .02, Z(2.06)), (f, 0, 0))
         with fine(): [box("steel", x - .02, x + .02, G - .90, G - .02, Z(h), Z(h) + .07, tint=STEEL) for h in (.01, 2.0)]; [tube("chrome", [(x + o, G - .80, Z(.45)), (x + o, G - .80, Z(1.75))], .019, 8, STEEL) for o in (-.07, .07)]; [tube("chrome", [(x - .07, G - .80, Z(h)), (x + .07, G - .80, Z(h))], .010, 6, STEEL) for h in (.60, 1.60)]
     # outside: a shallow porch that ends in daylight
-    quad("LAMP_day", (-4.2, -22.98, F), (4.2, -22.98, F), (4.2, -22.98, Z(3.0)), (-4.2, -22.98, Z(3.0)), (0, 1, 0)); LAMPS.append(((-.4, -22.9, Z(1.6)), (0, 1, 0), 330.0, DAY, 7.6, 2.8, 180, (1, 0, 0))); quad("paint", (-4.2, -23, Z(2.95)), (4.2, -23, Z(2.95)), (4.2, G, Z(2.95)), (-4.2, G, Z(2.95)), (0, 0, -1), tint=CEILING, dens=.4); [quad("paint", (s * 4.2, -23, F), (s * 4.2, G, F), (s * 4.2, G, Z(3)), (s * 4.2, -23, Z(3)), (-s, 0, 0), tint=CREAM, dens=.4) for s in (-1, 1)]; quad("paint", (-4.2, G - .06, top - .02), (4.2, G - .06, top - .02), (4.2, G - .06, Z(3)), (-4.2, G - .06, Z(3)), (0, -1, 0), tint=CREAM, dens=.4); quad("gloss", (-.1, G - .06, F), (4.2, G - .06, F), (4.2, G - .06, top), (-.1, G - .06, top), (0, -1, 0), tint=lin("#1d1715"), dens=.4)
+    quad("LAMP_day", (-4.2, -22.98, F), (4.2, -22.98, F), (4.2, -22.98, Z(3.0)), (-4.2, -22.98, Z(3.0)), (0, 1, 0)); LAMPS.append(((-.4, -22.9, Z(1.6)), (0, 1, 0), 210.0, DAY, 7.6, 2.8, 180, (1, 0, 0))); quad("paint", (-4.2, -23, Z(2.95)), (4.2, -23, Z(2.95)), (4.2, G, Z(2.95)), (-4.2, G, Z(2.95)), (0, 0, -1), tint=CEILING, dens=.4); [quad("paint", (s * 4.2, -23, F), (s * 4.2, G, F), (s * 4.2, G, Z(3)), (s * 4.2, -23, Z(3)), (-s, 0, 0), tint=CREAM, dens=.4) for s in (-1, 1)]; quad("paint", (-4.2, G - .06, top - .02), (4.2, G - .06, top - .02), (4.2, G - .06, Z(3)), (-4.2, G - .06, Z(3)), (0, -1, 0), tint=CREAM, dens=.4); quad("gloss", (-.1, G - .06, F), (4.2, G - .06, F), (4.2, G - .06, top), (-.1, G - .06, top), (0, -1, 0), tint=lin("#1d1715"), dens=.4)
     # ceiling with two coffers, their perforated middle and a chandelier in each
     cy0, cy1 = L - 1.92, L - .34; C = [(-3.35, -.45), (.45, 3.35)]; xs = [-X, C[0][0], C[0][1], C[1][0], C[1][1], X]
     for a, b in ((G, cy0), (cy1, L)): quad("paint", (-X, a, top), (X, a, top), (X, b, top), (-X, b, top), (0, 0, -1), tint=CEILING)
     for a, b in zip(xs[::2], xs[1::2]): quad("paint", (a, cy0, top), (b, cy0, top), (b, cy1, top), (a, cy1, top), (0, 0, -1), tint=CEILING)
     for a, b in C:
         u, v = top + .16, top + .34; e = .42
-        for p, q, f in (((a, cy0), (b, cy0), (0, 1, 0)), ((b, cy0), (b, cy1), (-1, 0, 0)), ((b, cy1), (a, cy1), (0, -1, 0)), ((a, cy1), (a, cy0), (1, 0, 0))): quad("paint", (*p, top), (*q, top), (*q, u), (*p, u), f, tint=CEILING); n = Vector(f); strip(Vector((*p, u - .03)) - n * -.02, Vector((*q, u - .03)) - n * -.02, n * .4 + Vector((0, 0, .6)), 3.5, (1., .72, .62), .02)
+        for p, q, f in (((a, cy0), (b, cy0), (0, 1, 0)), ((b, cy0), (b, cy1), (-1, 0, 0)), ((b, cy1), (a, cy1), (0, -1, 0)), ((a, cy1), (a, cy0), (1, 0, 0))): quad("paint", (*p, top), (*q, top), (*q, u), (*p, u), f, tint=CEILING); n = Vector(f); strip(Vector((*p, u - .03)) - n * -.02, Vector((*q, u - .03)) - n * -.02, n * .4 + Vector((0, 0, .6)), 2.2, (1., .72, .62), .02)
         for p0, p1, q0, q1 in ((a - .06, b + .06, cy0 - .06, cy0 + e), (a - .06, b + .06, cy1 - e, cy1 + .06), (a - .06, a + e, cy0 + e, cy1 - e), (b - e, b + .06, cy0 + e, cy1 - e)): quad("paint", (p0, q0, u), (p1, q0, u), (p1, q1, u), (p0, q1, u), (0, 0, -1), tint=CEILING)
         for p, q, f in (((a + e, cy0 + e), (b - e, cy0 + e), (0, 1, 0)), ((b - e, cy0 + e), (b - e, cy1 - e), (-1, 0, 0)), ((b - e, cy1 - e), (a + e, cy1 - e), (0, -1, 0)), ((a + e, cy1 - e), (a + e, cy0 + e), (1, 0, 0))): quad("paint", (*p, u), (*q, u), (*q, v), (*p, v), f, tint=CEILING)
         quad("mesh", (a + e, cy0 + e, v), (b - e, cy0 + e, v), (b - e, cy1 - e, v), (a + e, cy1 - e, v), (0, 0, -1), uv=lambda q, s, t: (q.x / .32, q.y / .32)); chandelier((a + b) / 2, (cy0 + cy1) / 2, v)
@@ -1392,16 +1394,23 @@ def trace(objs, seats, side, spp):
     return light, seats
 
 
+def people(seats, start=12.0, first=0, last=0):
+    """Real seats at all places, and the audience of the forum on them."""
+    for o, q in seats: spread_out(o, q)
+    try: import event_people, places; print("people:", event_people.place(["forum"], start=start, first=first, last=last, move=tuple(-v for v in places.HALL)), flush=True)
+    except Exception as e: print("without people:", repr(e), flush=True)
+
+
+def scene(start=12.0, first=0, last=0):
+    """The hall with lamps and audience for a film, in its own coordinates: those of the page minus places.HALL."""
+    build(); assemble(True); seats = seat_objects(taken(notes())); lamps(); people(seats, start, first, last); w = bpy.data.worlds.new("dark"); bpy.context.scene.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0, 0, 0, 1)
+
+
 def main():
     p = argparse.ArgumentParser(); a = p.add_argument; a("--out", default=ROOT); a("--spp", type=int, default=0); a("--size", type=int, default=2048); a("--still"); a("--quick", action="store_true"); a("--front", action="store_true"); a("--no-bake", action="store_true"); A = p.parse_args()
     bpy.ops.wm.read_factory_settings(use_empty=True); build(); data = notes(); down = taken(data); data["taken"] = sorted(down); objs, seats = assemble(bool(A.still)), seat_objects(down); count = lambda o: sum(len(f.vertices) - 2 for f in o.data.polygons)
     print("triangles:", sum(map(count, objs.values())), "and in seats", sum(count(o) * len(q) for o, q in seats), "lamps", len(LAMPS), "seats down", len(down), flush=True); lamps(); trace_scene(A.spp or 64)
-    if A.still:
-        import places, shot, stills
-        for o, q in seats: spread_out(o, q)
-        try: import event_people; print("people:", event_people.place(["forum"], start=12.0, move=tuple(-v for v in places.HALL)), flush=True)
-        except Exception as e: print("without people:", repr(e), flush=True)
-        os.makedirs(A.still, exist_ok=True); shot.engine(64, 64, A.spp or 40, int(os.environ.get("NEU_THREADS", 0))); return stills.take(places.hall()[1], A.still, A.spp or 40, A.quick, A.front, None, tuple(-v for v in places.HALL))
+    if A.still: import places, shot, stills; people(seats); os.makedirs(A.still, exist_ok=True); shot.engine(64, 64, A.spp or 40, int(os.environ.get("NEU_THREADS", 0))); return stills.take(places.hall()[1], A.still, A.spp or 40, A.quick, A.front, None, tuple(-v for v in places.HALL))
     collision(); cols = [mesh("COL_hall_" + n, V, F, None, None, None, 0) for n, V, F in COLS]; light = None
     for o in cols: o.hide_render = True
     if not A.no_bake: light, seats = trace(objs, seats, A.size, A.spp or 96)
@@ -1451,6 +1460,4 @@ def build():
         for q, n in (((((-x, a, c), (x, a, c), (x, b, c), (-x, b, c))), (0, 0, 1)), (((-x, a, d), (x, a, d), (x, b, d), (-x, b, d)), (0, 0, -1)), (((-x, a, c), (x, a, c), (x, a, d), (-x, a, d)), (0, 1, 0)), (((-x, b, c), (x, b, c), (x, b, d), (-x, b, d)), (0, -1, 0)), (((-x, a, c), (-x, b, c), (-x, b, d), (-x, a, d)), (1, 0, 0)), (((x, a, c), (x, b, c), (x, b, d), (x, a, d)), (-1, 0, 0))): quad("gloss", *q, n, tint=lin("#08080a"))
 
 
-if __name__ == "__main__":
-    try: main()
-    finally: shutil.rmtree(TMP, ignore_errors=True)
+if __name__ == "__main__": main()

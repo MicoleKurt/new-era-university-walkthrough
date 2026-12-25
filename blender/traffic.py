@@ -50,7 +50,7 @@ def shapes():
 
 # ------------------------------------------------------------------ the roads, as points (x, z) the middle of a vehicle passes
 _C = ((-700, 200.6), (-500, 198.8), (-420, 197.75), (-345, 197.0), (-305, 196.7), (-255, 196.1), (-180, 195.2), (-100, 194.5), (-50, 193.9), (0, 193.6), (50, 193.2), (100, 192.85), (150, 192.4), (200, 192.15), (240, 191.05), (390, 192.4), (534, 193.1))
-EAST, WEST = 430.0, -470.0        # where vehicles come into being, far beyond the last place a visitor can reach
+EAST, WEST = 384.0, -398.0        # where vehicles come into being, before the first houses of the town model that reach into the road
 
 
 def avenue(x, off):
@@ -75,10 +75,11 @@ IN = [*stretch(EAST, 32, -OUTER), (22, 188.2), (14.5, 187.6), (9.0, 184.6), (5.6
 ACROSS = [*stretch(WEST, -26, INNER), (-14, 195.9), (-7, 195.0), (-1.2, 191.8), (2.4, 186.8), (3.6, 181), (3.8, 174.5), *IN[IN.index((3.7, 169)):]]
 OUT = [(-7.0, 54.6), (-5.4, 60.0), (-5.1, 66), (-5.1, 100), (-5.1, 140), (-5.1, 168), (-5.15, 178), (-5.9, 183.2), (-8.6, 186.8), (-13.5, 188.3), (-22, 188.6), *stretch(-34, WEST, -OUTER)]
 # past the Main Building: the lower road eastwards, up at its end and back on the road at the steps
-FRONT = [(11.6, 28.9), (17, 26.6), (24, 25.6), (34, 25.4), (60, 25.4), (100, 25.3), (140, 25.2), (150, 24.9), (155.6, 22.3), (156.3, 18.6), (152, 16.4), (140, 16.7), (100, 16.7), (60, 16.7), (30, 16.7), (0, 16.9), (-22, 16.7), (-31, 17.0), (-35.0, 20.4), (-33.4, 25.8), (-26.0, 29.4), (-17.8, 34.2), (-13.6, 40.2), (-11.8, 46.6), (-9.3, 51.2)]
-SCHOOL = [(-6, 28.8), (-14, 28.2), (-23, 28.2), (-30.0, 26.6), (-32.6, 22.4), (-35.8, 18.6), (-42, 17.0), (-60, 16.9), (-100, 16.9), (-150, 16.6), (-196, 14.8), (-206.6, 14.8), (-211.4, 19.6), (-208.0, 28.5), (-207.2, 36), (-208.4, 46), (-212.0, 60), (-214.6, 74), (-216.0, 88), (-217.0, 104), (-217.0, 150), (-216.4, 166), (-216.1, 172), (-215.6, 178), (-215.5, 184), (-215.7, 187.2), (-218.2, 190.2), (-224, 190.8), (-234, 190.4), *stretch(-250, WEST, -OUTER)]
-MANAGEMENT = [*stretch(EAST, -140, -OUTER), (-157, 189.9), (-165.6, 189.9), (-167.2, 187.2), (-166.2, 180.6), (-161.0, 174.6), (-159.1, 168), (-159.2, 163), (-161.4, 158.4), (-166.5, 156.5), (-176, 156.1), (-196, 156.1), (-205.5, 155.6), (-210.0, 151), (-210.9, 144), (-210.9, 126), (-209.2, 121.8), (-203.5, 119.0), (-190, 118.9), (-150, 119.0), (-131, 119.0), (-124.8, 121.4), (-122.6, 127), (-122.6, 148), (-123.6, 154.2), (-129, 157.0), (-140, 157.0), (-155, 157.0), (-160.4, 159.0), (-162.7, 164), (-163.0, 171), (-165.6, 176.6), (-168.3, 181), (-169.2, 186.6), (-171.6, 190.2), (-179, 190.3), *stretch(-196, WEST, -OUTER)]
+FRONT = [(11.6, 28.9), (17, 26.6), (24, 25.6), (34, 25.4), (60, 25.4), (100, 25.3), (140, 25.2), (150, 24.9), (155.6, 22.3), (156.3, 18.6), (152, 16.4), (140, 17.6), (100, 18.3), (60, 18.4), (30, 18.4), (0, 18.4), (-22, 18.4), (-31, 18.6), (-35.0, 21.2), (-33.4, 25.8), (-26.0, 29.4), (-17.8, 34.2), (-13.6, 40.2), (-11.8, 46.6), (-9.3, 51.2)]
+SCHOOL = [(-6, 28.8), (-14, 28.2), (-23, 28.2), (-30.0, 26.6), (-32.6, 22.6), (-35.8, 19.4), (-42, 18.4), (-60, 18.3), (-92, 18.1), (-110, 17.6), (-150, 17.2), (-196, 14.8), (-206.6, 14.8), (-211.4, 19.6), (-208.0, 28.5), (-207.2, 36), (-208.4, 46), (-212.0, 60), (-214.6, 74), (-216.0, 88), (-217.0, 104), (-217.0, 150), (-216.4, 166), (-216.1, 172), (-215.6, 178), (-215.5, 184), (-215.7, 187.2), (-218.2, 190.2), (-224, 190.8), (-234, 190.4), *stretch(-250, WEST, -OUTER)]
+MANAGEMENT = [*stretch(EAST, -140, -OUTER), (-157, 189.9), (-165.2, 189.9), (-167.0, 187.4), (-165.8, 183.0), (-165.3, 179.0), (-161.6, 174.0), (-159.1, 168), (-159.2, 163), (-161.4, 158.4), (-166.5, 156.5), (-176, 156.1), (-196, 156.1), (-205.5, 155.6), (-210.0, 151), (-210.9, 144), (-210.9, 126), (-209.2, 121.8), (-203.5, 119.0), (-190, 118.9), (-150, 119.0), (-131, 119.0), (-124.8, 121.4), (-122.6, 127), (-122.6, 148), (-123.6, 154.2), (-129, 157.0), (-140, 157.0), (-155, 157.0), (-160.4, 159.0), (-162.7, 164), (-162.9, 170.5), (-164.6, 175.0), (-167.2, 180), (-167.4, 183.0), (-168.8, 187.2), (-171.6, 190.2), (-179, 190.3), *stretch(-196, WEST, -OUTER)]
 JEEPNEYS = ("jeepney",)
+RESTING = ("management",)      # journeys nobody makes for now: the gate of the School of Management is only 1.7 m open
 
 
 def journeys():
@@ -89,9 +90,9 @@ def journeys():
         "west": dict(p=stretch(EAST, WEST, -OUTER), every=9.5, beside="west_inner", line=-1, stops=[curb(52, -1), curb(-54, -1), curb(-242, -1)]), "west_inner": dict(p=stretch(EAST, WEST, -INNER), every=9.0, beside="west", line=1),
         "east": dict(p=stretch(WEST, EAST, OUTER), every=9.5, beside="east_inner", line=-1, stops=[curb(-214, 1), curb(-36, 1), curb(66, 1)]), "east_inner": dict(p=stretch(WEST, EAST, INNER), every=9.0, beside="east", line=1),
         "visit": dict(p=[*inn, *home], every=70, who=GUESTS, stops=[guard, steps]), "visit_across": dict(p=[*ACROSS, *ring(48, 172), *home], every=115, who=GUESTS, stops=[guard, steps]),
-        "front": dict(p=[*IN, *ring(48, 138), *FRONT, *OUT], every=120, who=GUESTS, stops=[guard, dict(at=(-1.0, 16.9), share=0.4, wait=(6, 12), who=None, aside=0.0)]),
+        "front": dict(p=[*IN, *ring(48, 138), *FRONT, *OUT], every=120, who=GUESTS, stops=[guard, dict(at=(-1.0, 18.4), share=0.4, wait=(6, 12), who=None, aside=0.0)]),
         "school": dict(p=[*inn, *SCHOOL], every=150, who=GUESTS, stops=[guard, dict(at=(-215.5, 181.6), share=0.7, wait=(2, 4), who=None, aside=0.0)]),
-        "management": dict(p=MANAGEMENT, every=95, who=GUESTS, stops=[dict(at=(-166.2, 180.6), share=0.8, wait=(2, 5), who=None, aside=0.0), dict(at=(-176, 156.1), share=0.6, wait=(8, 16), who=None, aside=0.0)]),
+        "management": dict(p=MANAGEMENT, every=95, who=GUESTS, stops=[dict(at=(-165.4, 180.0), share=0.8, wait=(2, 5), who=None, aside=0.0), dict(at=(-176, 156.1), share=0.6, wait=(8, 16), who=None, aside=0.0)]),
     }
 
 
@@ -128,6 +129,7 @@ def routes():
     if _routes: return _routes
     out = {}
     for name, j in journeys().items():
+        if name in RESTING: continue
         p = along(j["p"]); r = dict(id=name, p=p, y=heights(p), v=speeds(p, name), every=j["every"], beside=j.get("beside"), line=j.get("line", 0), who=j.get("who"), stops=[])
         for s in j.get("stops", ()): r["stops"].append(dict(at=int(np.hypot(*(p - s["at"]).T).argmin()), share=s["share"], wait=s["wait"], who=s["who"], aside=s["aside"]))
         out[name] = r
@@ -141,11 +143,11 @@ def routes():
                 k = i
                 while k + 1 < len(near) and near[k + 1] and k - i < 9: k += 1
                 before = max(0, i - 4); j0, j1 = int(D[i].argmin()), int(D[k].argmin()); j0, j1 = min(j0, j1), max(j0, j1); bb = max(0, j0 - 4)
-                if rank(a, before) < rank(b, bb) or (rank(a, before) == rank(b, bb) and j0 - bb > 2 and D[before].min() > 2.3 and a["id"] > b["id"] and rank(a, before) < 3): a["yield"].append(dict(at=int(i) - 1, to=b["id"], span=(int(j0), int(j1) + 1)))
+                if rank(a, before) < rank(b, bb) or (rank(a, before) == rank(b, bb) and j0 - bb > 2 and D[before].min() > 2.3 and a["id"] > b["id"] and rank(a, before) < 3): a["yield"].append(dict(at=int(i) - 1, to=b["id"], span=(int(j0), int(j1) + 1), way=int(k - i) + 2))
         # nobody waits between two lanes that belong together: all of them have to be free before the first
         a["yield"].sort(key=lambda y: y["at"])
         for y, z in zip(a["yield"], a["yield"][1:]):
-            if z["at"] - y["at"] < 14: z["at"] = y["at"]
+            if z["at"] - y["at"] < 14: z["way"] += z["at"] - y["at"]; z["at"] = y["at"]
     _routes.update(out); return _routes
 
 
@@ -230,20 +232,21 @@ class Traffic:
         s = GAP * (0.7 if c.moto else 1) + max(0.0, c.v * AHEAD + c.v * (c.v - speed) / (2 * math.sqrt(c.pull * 2.0))); return c.pull * max(min(free, 1 - (s / max(gap, 0.1)) ** 2), -7 / c.pull)
 
     def think(self, c):
-        r = c.route; i = min(int(c.at), len(r["v"]) - 1); want = r["v"][i] * c.pace; front = c.at + c.L / 2; gap, speed = self.leader(c, r, c.at, c.side); a = self.pull(c, gap, speed, want); aside = c.home
+        r = c.route; i = min(int(c.at), len(r["v"]) - 1); want = r["v"][i] * c.pace; front = c.at + c.L / 2; gap, speed = self.leader(c, r, c.at, c.side); a = self.pull(c, gap, speed, want); aside = c.home; room = GAP * (0.7 if c.moto else 1)
         if c.stops:
             s = c.stops[0]; left = s["at"] - front
             if left < 30 and s["aside"]: aside = s["aside"] * step01((30 - left) / 22)
-            if left < 45: a = min(a, self.pull(c, max(left, 0.05) + GAP - 0.2, 0.0, want))
+            if left < 45: a = min(a, self.pull(c, max(left, 0.05) + room - 0.2, 0.0, want))
             if left < 1.2 and c.v < 0.15:
                 s["seconds"] -= RATE
                 if s["seconds"] <= 0: c.stops.pop(0)
             elif left < -2: c.stops.pop(0)
         for y in r["yield"]:
             left = y["at"] - front
-            if not -0.4 < left < 28: continue
-            o_ = routes()[y["to"]]; clear = (2.2 + (left + c.L + 6) / max(2.8, c.v + 1.0)) * (0.8 if c.idle > 12 else 1)      # who has waited for long takes smaller gaps
-            if any(o.route is o_ and y["span"][0] - max(o.v, 1.0) * clear - o.L / 2 - 2 < o.at < y["span"][1] + o.L / 2 + 0.5 and not (o.v < 0.2 and o.at < y["span"][0] - 6) for o in self.cars if o is not c): a = min(a, self.pull(c, max(left, 0.05) + GAP - 0.4, 0.0, want))
+            if not -0.8 < left < 28: continue
+            # metres until the tail is out of the way, and the seconds that takes from the present speed
+            o_ = routes()[y["to"]]; d = max(left, 0) + y["way"] + c.L + 1; clear = 1.4 + min(d / max(2.5, c.v), (math.sqrt(c.v**2 + 2 * c.pull * 0.8 * d) - c.v) / (c.pull * 0.8))
+            if any(o.route is o_ and y["span"][0] - max(o.v, 1.0) * clear - o.L / 2 - 2 < o.at < y["span"][1] + o.L / 2 + 0.5 and not (o.v < 0.2 and o.at < y["span"][0] - 6) for o in self.cars if o is not c): a = min(a, self.pull(c, max(left, 0.05) + room - 0.4, 0.0, want))
         c.calm -= RATE
         if r["beside"] and c.calm < 0 and not c.stops and c.v < want * 0.75 and gap < 30 and (c.v > 1.5 or gap > 6) and 30 < c.at < len(r["p"]) - 60: self.change(c, a, want)
         c.side_to = c.side if self.beside(c, aside) else aside; c.a += (max(a, -7.0) - c.a) * 0.55
@@ -343,7 +346,7 @@ def data():
                 j = i + max(1, (j - i) * 2 // 3)
             keep.append(j); i = j
         p = [[round(float(a), 2) for a in (x, y, z)] + [round(float(v), 2)] for (x, z), y, v in ((r["p"][i], r["y"][i], r["v"][i]) for i in keep)]
-        out.append({k: v for k, v in dict(id=r["id"], points=p, every=r["every"], beside=r["beside"], line=r["line"], who=list(r["who"] or []), stops=[dict(at=s["at"], share=s["share"], wait=list(s["wait"]), who=list(s["who"] or []), aside=s["aside"]) for s in r["stops"]], give=[dict(at=y["at"], to=y["to"], span=list(y["span"])) for y in r["yield"]]).items() if v})
+        out.append({k: v for k, v in dict(id=r["id"], points=p, every=r["every"], beside=r["beside"], line=r["line"], who=list(r["who"] or []), stops=[dict(at=s["at"], share=s["share"], wait=list(s["wait"]), who=list(s["who"] or []), aside=s["aside"]) for s in r["stops"]], give=[dict(at=y["at"], to=y["to"], span=list(y["span"]), way=y["way"]) for y in r["yield"]]).items() if v})
     from vehicles import PAINT
     kinds = {k: dict(size=[round(v, 3) for v in S[k]], share=c["share"], pull=c["pull"], pace=c["pace"], paint=[[*PAINT[n], w] for n, w in c["paint"]]) for k, c in KINDS.items()}
     return dict(model="models/traffic.glb", kinds=kinds, routes=out)
@@ -373,10 +376,8 @@ def lamps(M, L):
         m = V.Model(); m.parts = []
         for q in (head, tail):
             if not q.parts: continue
-            far = max(p[1][:, 0].max() for p in q.parts)
-            for mat, v, t, n, u in q.parts:
-                v2, t2 = V.clip(v + n * 0.002, t, max(far * 0.80, 0.03) - v[:, 0] * s)
-                if len(t2): m.parts.append([mat, v2, t2, np.tile(n.mean(0), (len(v2), 1)), np.zeros((len(v2), 2))])
+            P, N = np.vstack([p[1] for p in q.parts]), np.vstack([p[3] for p in q.parts]); far = (P[:, 0] * s).max(); k = P[:, 0] * s > max(far * 0.86, 0.02); c, n = np.median(P[k], 0), V.unit(N[k].mean(0)); a = V.unit(np.cross((0, 0, 1.0), n)); b = np.cross(n, a); t = np.arange(12) * 2 * math.pi / 12
+            big = 0.045 if L > 2.5 else 0.022; m.flat("lens_amber", [c + n * 0.012 + a * big * np.cos(t)[:, None] + b * big * 0.6 * np.sin(t)[:, None]])      # a small round lamp at the outer end
         out[name] = m
     return out
 

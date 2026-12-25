@@ -25,7 +25,7 @@ for n, f, c, o in (
     ("ri_deck", "seam", "#34363a", dict(pitch=0.25, dirt=0.1)), ("ri_beam", "metal", "#24262b", dict(dirt=0.15)), ("ri_duct", "steel", "#b9bcbc", dict(dirt=0.3)), ("ri_wood", "wood", "#d3a76c", dict(keep=0.4, dirt=0.1)), ("ri_line", "plastic", "#efeee8", {}), ("ri_mat", "plastic", "#2b3140", dict(dirt=0.3)), ("ri_pad", "plastic", "#2c3364", dict(dirt=0.15)),
     ("ri_blind", "fabric", "#b9b3a6", dict(dirt=0.1)), ("ri_black", "metal", "#1b1c1e", dict(dirt=0.15)), ("ri_bench", "plastic", "#23302e", dict(dirt=0.2)), ("ri_white", "plastic", "#ecebe6", dict(dirt=0.1)), ("ri_glass", "clear", "#8fa39a", {}), ("ri_frost", "plastic", "#93aeb4", dict(dirt=0.05)), ("ri_olive", "glass", "#4d5230", {}),
     ("ri_tile", "granite", "#4a4b50", dict(dirt=0.15, rough=(0.12, 0.35))), ("ri_joint", "plain", "#2c2d30", {}), ("ri_coffer", "smooth", "#e9e6dd", dict(dirt=0.12, streak=0)), ("ri_rib", "smooth", "#cfcbc1", dict(dirt=0.15, streak=0)), ("ri_steel", "steel", "#c3c5c6", dict(dirt=0.1)), ("ri_ply", "wood", "#d9b07a", dict(keep=0.35)), ("ri_top", "smooth", "#8d9198", dict(dirt=0.05, rough=(0.2, 0.4))),
-    ("ri_rubber", "plastic", "#22302b", dict(dirt=0.3)), ("ri_carpet", "fabric", "#3b4149", {}), ("ri_leather", "plastic", "#3a1f1c", dict(dirt=0.1, rough=(0.3, 0.5))), ("ri_red", "plastic", "#b3202a", dict(dirt=0.05)), ("ri_blue", "plastic", "#2f62b4", {}), ("ri_mint", "plastic", "#45b7a6", {}), ("ri_lane", "wood", "#e0c08d", dict(keep=0.3, rough=(0.08, 0.2))), ("ri_gutter", "plastic", "#33373c", {}), ("ri_cap", "plastic", "#b9bdc2", {}),
+    ("ri_rubber", "plastic", "#22302b", dict(dirt=0.3)), ("ri_carpet", "fabric", "#3b4149", {}), ("ri_leather", "plastic", "#3a1f1c", dict(dirt=0.1, rough=(0.3, 0.5))), ("ri_red", "plastic", "#b3202a", dict(dirt=0.05)), ("ri_blue", "plastic", "#2f62b4", {}), ("ri_banner", "fabric", "#9c2230", {}), ("ri_mint", "plastic", "#45b7a6", {}), ("ri_lane", "wood", "#e6cfa9", dict(keep=0.3, rough=(0.08, 0.2))), ("ri_gutter", "plastic", "#33373c", {}), ("ri_cap", "plastic", "#b9bdc2", {}),
     ("ri_leaf", "plastic", "#3f6a34", {}), ("ri_rope", "plastic", "#efeee6", {}), ("ri_canvas", "fabric", "#e4e0d2", {}), ("ri_skirt", "fabric", "#1d3a24", {}), ("ri_ball_a", "plastic", "#2a6f9e", dict(rough=(0.05, 0.15))), ("ri_ball_b", "plastic", "#7d2130", dict(rough=(0.05, 0.15))), ("ri_ball_c", "plastic", "#1a1a1d", dict(rough=(0.05, 0.15))), ("ri_plate", "plastic", "#d1a423", {}),
     # names that begin with utc_ keep their light by day on the page
     ("utc_rec_lamp", "light", "#fff8ea", dict(power=30.0)), ("utc_rec_sky", "light", "#eef4fb", dict(power=2.6)), ("utc_rec_slot", "light", "#f0f5f2", dict(power=2.0)), ("utc_rec_glow", "light", "#ffd9a0", dict(power=5.0)), ("utc_rec_red", "light", "#ff3020", dict(power=1.5)),
@@ -109,12 +109,12 @@ def name_wall(): im = Image.new("RGB", (900, 420), "#d9b665"); name_mark(ImageDr
 
 
 def masks():
-    """Eight pin covers of the lanes, black, white, grey and yellow triangles with the numbers."""
-    k = 150; im = Image.new("RGB", (8 * k, 180), "#2c2d30"); d = ImageDraw.Draw(im); h = im.height
+    """Eight pin covers of the lanes: two rows of triangles, yellow and white in turn on grey and black, with the numbers (crfc2019_b.jpg)."""
+    k = 150; h = 184; im = Image.new("RGB", (8 * k, h), "#3a3b3e"); d = ImageDraw.Draw(im); y, w, g, b = "#e6a81e", "#eceae4", "#6c6d70", "#2c2d30"; m = h // 2
     for i in range(8):
-        x = i * k; c = ("#e6a81e", "#eceae4", "#2c2d30", "#77787a"); a = (0, 3, 1, 2) if i % 2 else (1, 2, 0, 3); m = (x + k / 2, h / 2)
-        for t, j in (((x, 0, x + k, 0), a[0]), ((x + k, 0, x + k, h), a[1]), ((x + k, h, x, h), a[2]), ((x, h, x, 0), a[3])): d.polygon([(t[0], t[1]), (t[2], t[3]), m], fill=c[j])
-        d.line([(x, 0), (x, h)], fill="#17181a", width=4); d.text((x + k / 2, h - 34), str(i + 1), "#ffffff", font=font(46), anchor="mm", stroke_width=3, stroke_fill="#17181a")
+        x = i * k; odd = i % 2; a, c = (w, y) if odd else (y, w); d.rectangle([x, 0, x + k, m], fill=g if odd else b); d.rectangle([x, m, x + k, h], fill=b if odd else g)
+        d.polygon([(x, 0), (x + k, 0), (x + k, m)] if not odd else [(x, 0), (x + k, 0), (x, m)], fill=a); d.polygon([(x, m), (x, h), (x + k, h)] if odd else [(x + k, m), (x + k, h), (x, h)], fill=c)
+        d.line([(x, 0), (x, h)], fill="#17181a", width=4); d.line([(x, m), (x + k, m)], fill="#17181a", width=2); d.text((x + k / 2, h - 30), str(i + 1), "#ffffff", font=font(44), anchor="mm", stroke_width=4, stroke_fill="#17181a")
     return im
 
 
@@ -236,6 +236,7 @@ def hall_walls(B):
         K.group = "rec_in"
     S = B.south; K.group = "rec_in_d"; y = f + 4.9
     for a in (BAY[3], BAY[4], BAY[5], BAY[6], BAY[3] - 3.2, BAY[6] + 3.4): B.pic(S, "net", a - 0.55, a + 0.55, y - 2.3, y + 0.35, 1.26)
+    for a in (BAY[2] + 1.9, COURT + 2.6, BAY[7] - 2.4): S.box("ri_banner", a - 1.15, a + 1.15, y - 0.75, y + 0.30, 1.255, 1.265)              # red cloths, their print cannot be read
     S.box("ri_black", COURT - 1.15, COURT + 1.15, f + 3.2, f + 4.45, 1.25, 1.38); B.pic(S, "score", COURT - 1.15, COURT + 1.15, f + 3.2, f + 4.45, 1.385)
 
 
@@ -273,7 +274,7 @@ def hall_floor(B):
         for v in (-3.05, -2.59, 2.59 - t, 3.05 - t): line(A(v), A(v + t), c0 - 6.7, c0 + 6.7)
         for v in (-6.7, -5.94, -1.98, 1.98 - t, 5.94 - t, 6.7 - t): line(A(-3.05), A(3.05), c0 + v, c0 + v + t)
         for s in (-1, 1):
-            line(A(-t / 2), A(t / 2), *sorted((c0 + s * 1.98, c0 + s * 6.7))); B.box("ri_blue", A(s * 3.12) - 0.16, A(s * 3.12) + 0.16, f, f + 0.12, c0 - 0.45, c0 + 0.45); B.tube("ri_blue", (A(s * 3.12), f, c0), (A(s * 3.12), f + 1.55, c0), 0.025, 6); B.col(A(s * 3.12) - 0.16, A(s * 3.12) + 0.16, f, f + 1.5, c0 - 0.45, c0 + 0.45); n = (0, 0, s); K.poly("ri_line", [(x0, f + 1.475, z), (x1, f + 1.475, z), (x1, f + 1.55, z), (x0, f + 1.55, z)], n)
+            line(A(-t / 2), A(t / 2), *sorted((c0 + s * 1.98, c0 + s * 6.7))); B.box("ri_blue", A(s * 3.12) - 0.16, A(s * 3.12) + 0.16, f, f + 0.12, c0 - 0.45, c0 + 0.45); B.tube("ri_blue", (A(s * 3.12), f, c0), (A(s * 3.12), f + 1.55, c0), 0.025, 6); B.col(A(s * 3.12) - 0.16, A(s * 3.12) + 0.16, f, f + 1.5, c0 - 0.45, c0 + 0.45); n = (0, 0, s); z = B.C + c0 + 0.003 * s; K.poly("ri_line", [(x0, f + 1.475, z), (x1, f + 1.475, z), (x1, f + 1.55, z), (x0, f + 1.55, z)], n)
             for i in range(9): v = f + 0.78 + 0.0868 * i; K.poly("ri_black", [(x0, v, z), (x1, v, z), (x1, v + 0.005, z), (x0, v + 0.005, z)], n)
             for i in range(63): x = x0 + (x1 - x0) * i / 62; K.poly("ri_black", [(x, f + 0.78, z), (x + 0.005, f + 0.78, z), (x + 0.005, f + 1.48, z), (x, f + 1.48, z)], n)
         B.col(A(-3.1), A(3.1), f, f + 1.5, c0 - 0.05, c0 + 0.05)
@@ -429,7 +430,7 @@ def reception(B):
         flat = z0 == z1; o = 0.035
         for i in range(n + 1): x, z = a0 + (a1 - a0) * i / n, z0 + (z1 - z0) * i / n; B.box("ri_black", x - 0.04, x + 0.04, f, top, z - 0.04, z + 0.04, "y")
         for v0, v1 in ((f, f + 0.08), (top - 0.08, top)): B.box("ri_black", a0 - (0 if flat else o), a1 + (0 if flat else o), v0, v1, z0 - (o if flat else 0), z1 + (o if flat else 0))
-        for v0, v1, m, z in ((f + 0.08, f + 0.88, "ri_frost", 0.004), (f + 0.88, top - 0.08, "ri_glass", 0.0)):
+        for v0, v1, m, z in ((f + 0.08, f + 0.88, "ri_frost", 0.004), (f + 0.88, top - 0.08, "ri_glass", 0.003)):
             for g in (-1, 1): N = (0, g) if flat else (g, 0); B.wall(m, a0 + N[0] * z, z0 + N[1] * z, a1 + N[0] * z, z1 + N[1] * z, v0, v1, N)
         B.col(a0 - 0.05, a1 + 0.05, f, top, z0 - 0.05, z1 + 0.05)
     pane(p, r0, q, r0, 5); pane(q, r0, q, s0, 5)
@@ -480,7 +481,7 @@ def bowling(B):
     for c, g in ((-SIDE + 0.36, 1), (GYMW, -1)):                                          # short light strips in both side walls
         S = Face(K, (B.X, 0, B.C + c), "Z" if g > 0 else "z")
         for i in range(24): a = rng.uniform(9.4, m0 - 2.2); l = rng.uniform(0.5, 1.8); v = rng.choice((0.75, 1.0, 1.25, 1.5, 1.75, 2.0)); S.quad("utc_rec_glow", *((-a - l, -a) if g > 0 else (a, a + l)), v, v + 0.05, 0.006 + 0.0002 * i)
-    B.wall("ri_dark", 9.0, -SIDE + 0.36, m0, -SIDE + 0.36, f, 2.6, (0, 1)); B.flat("ri_dark", 9.0, m0, -SIDE, -SIDE + 0.36, 2.6); B.wall("ri_dark", 9.0, -SIDE, 9.0, -SIDE + 0.36, f, 2.6, (-1, 0))
+    B.wall("ri_dark", 9.0, -SIDE + 0.36, a1 + 0.35, -SIDE + 0.36, f, 2.6, (0, 1)); B.flat("ri_dark", 9.0, a1 + 0.35, -SIDE, -SIDE + 0.36, 2.6); B.wall("ri_dark", 9.0, -SIDE, 9.0, -SIDE + 0.36, f, 2.6, (-1, 0))
     for i in range(0, n, 2):                                                            # a ball return for each pair of lanes, white and red seats
         c = Z[i] + L + e / 2 - L / 2 + 0.0; q = [(8.75 - 0.75 * math.cos(math.pi * t / 8), f + 0.02 + 0.78 * math.sin(math.pi * t / 8) ** 0.8) for t in range(9)]
         for (a, v), (b, w) in zip(q, q[1:]): B.poly("ri_cap", [(a, v, c - 0.23), (b, w, c - 0.23), (b, w, c + 0.23), (a, v, c + 0.23)], ((a + b) / 2 - 8.75, 0.6, 0), None, True)
