@@ -1,0 +1,16 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+medium 1280x720 started after 5208 ms
+complete after 8940 ms
+golden_medium_gate.png {"calls":901,"triangles":2826181,"geometries":751,"textures":1250,"programs":81}
+golden_medium_rotunda.png {"calls":919,"triangles":3284084,"geometries":793,"textures":1336,"programs":81}
+golden_medium_main.png {"calls":752,"triangles":2925555,"geometries":811,"textures":1352,"programs":81}
+golden_medium_covered-court.png {"calls":701,"triangles":2675137,"geometries":845,"textures":1385,"programs":83}
+golden_medium_unlad.png {"calls":982,"triangles":3605401,"geometries":863,"textures":1401,"programs":83}
+golden_medium_utc-hall.png {"calls":984,"triangles":3776977,"geometries":883,"textures":1401,"programs":83}
+golden_medium_lokal.png {"calls":849,"triangles":2824557,"geometries":905,"textures":1410,"programs":83}
+golden_medium_library-hall.png {"calls":540,"triangles":1558431,"geometries":913,"textures":1410,"programs":83}
+golden_medium_recreation-hall.png {"calls":743,"triangles":2016556,"geometries":913,"textures":1416,"programs":83}
+night_medium_gate.png {"calls":824,"triangles":2575910,"geometries":914,"textures":1422,"programs":84}
+night_medium_rotunda.png {"calls":867,"triangles":2613161,"geometries":914,"textures":1422,"programs":84}
+night_medium_main.png {"calls":687,"triangles":2338059,"geometries":914,"textures":1422,"programs":84}
+night_medium_covered-court.png {"calls":677,"triangles":2349036,"geometries":914,"textures":1422,"programs":84}
