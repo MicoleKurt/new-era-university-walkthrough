@@ -512,7 +512,7 @@ FLOOR, GLASS, TOP = 0.17, 2.46, 3.90                                     # shop 
 EDGE, RISE = (3.83, 4.40), 1.18                                          # lower and upper edge of the blue eave above the yard; how much the roof gains from the back wall to the edge of the western part
 # glass front of each shop and the opening of its door, as u = x + 128
 UNITS = dict(officially=(-0.26, 8.53, 2.95, 4.65), goodwill=(8.71, 14.73, 8.77, 10.37), haircuts=(14.95, 18.55, 15.00, 16.84))
-CAFE = dict(floor=0.12, top=2.42, door=(5.13, 6.93), panes=((3.35, 5.08), (6.98, 8.71)), z=(171.2, 181.26), x=-147.05)      # Embrace Cafe: along the east wall from its south end; extent of its room
+CAFE = dict(floor=0.12, top=2.42, door=(5.13, 6.93), panes=((3.35, 5.08), (6.98, 8.71)), z=(171.2, 181.25), x=-147.05)      # Embrace Cafe: along the east wall from its south end; extent of its room
 
 
 def link(K, y):
@@ -521,9 +521,9 @@ def link(K, y):
     slope(K, "unlad_roof", [(XL, e, zb), (xm, e, zb), (xm, h(zw), zw), (XL, h(zw), zw)]); slope(K, "unlad_roof", [(xm, e, zb), (x0, e, zb), (x1, h(zf), zf), (xm, h(zf), zf)])
     xe = lambda z: x0 + (x1 - x0) * (z - zb) / (zf - zb)                 # the east end follows the corner of the court building
     for z0, z1, v in ((zb, ZS, e - 0.02), (ZS, zf, y + EDGE[0])): K.poly("unlad_wall", [(xe(z0), v, z0), (xe(z1), v, z1), (xe(z1), h(z1), z1), (xe(z0), max(v, h(z0)), z0)], (0.9, 0, -0.4))
-    K.poly("unlad_wall", [(XL, e, zb), (XL, y + 2.9, zb), (XL, y + 2.9, zw), (XL, h(zw), zw)], (-1, 0, 0))
+    K.poly("unlad_wall", [(XL + 0.012, e, zb), (XL + 0.012, y + 2.9, zb), (XL + 0.012, y + 2.9, zw - 0.09), (XL + 0.012, h(zw), zw - 0.09)], (-1, 0, 0))
     wall(K, "unlad_wall", [(XL, ZN), (-110.4, ZN)], y, h(ZN) - 0.05, 0.2); beam(K, "unlad_blue", (XL, e - 0.07, zb), (-110.4, e - 0.07, zb), 0.06, 0.18); block(K, [(XL, 161.3), (XL, ZN), (-110.4, ZN)], y, y + 3.4, 0.3)
-    wall(K, "unlad_wall", [(XL + 0.1, ZN - 0.1), (XL + 0.1, 161.3)], y, e - 0.02, 0.2)          # closes the slot towards the front building
+    wall(K, "unlad_wall", [(XL + 0.11, ZN + 0.1), (XL + 0.11, 161.3)], y, e - 0.02, 0.2)          # closes the slot towards the front building
     # raised floor with the striped kerb
     K.poly("unlad_floor", [(XM, f, ZS - 0.1), (XR + 0.5, f, ZS - 0.1), (XR + 0.5, f, 166.1), (XM, f, 166.1)], (0, 1, 0))
     K.poly("unlad_floor", [(XL, f, ZW - 0.1), (XM + 0.3, f, ZW - 0.1), (XM + 0.3, f, 168.3), (XL, f, 168.3)], (0, 1, 0)); col(K, XM, XR + 0.5, y - 0.3, f, ZN, 166.1); col(K, XL, XM + 0.3, y - 0.3, f, ZW, 168.3)
@@ -538,7 +538,7 @@ def link(K, y):
     for a, b, m in ((L, -0.26, "unlad_wall"), (8.53, 8.71, "unlad_pier"), (14.73, 14.95, "unlad_wall"), (18.55, R, "unlad_wall")): bx(F, m, a, b, 0, GLASS, -0.16, 0.0, "yYb")
     for (k, (a, b, p, q)), posts in zip(UNITS.items(), ((1.35, 5.95, 7.25), (11.62, 13.2), ())): glazed(K, F, a, b, GLASS, [(p, q)], posts=posts, frost=0.84 if k == "haircuts" else 0.72)
     for k, w in (("officially", 0.83), ("goodwill", 0.78)): p, q = UNITS[k][2:]; leaf(K, F, p + 0.03, 1, w, GLASS, frame="unlad_mullion"); leaf(K, F, q - 0.03, -1, w, GLASS, frame="unlad_mullion")
-    p, q = UNITS["haircuts"][2:]; leaf(K, F, p + 0.02, 1, 0.90, GLASS, frost=0.84); leaf(K, F, q - 0.02, -1, 0.90, GLASS, frost=0.84)
+    p, q = UNITS["haircuts"][2:]; leaf(K, F, p + 0.04, 1, 0.88, GLASS, frost=0.84); leaf(K, F, q - 0.04, -1, 0.88, GLASS, frost=0.84)
     # western part: its shops have never been photographed from near by, their glass stays dark
     G = Face(K, (XL, f, ZW), "Z"); LG = XM - XL; G.quad("unlad_wall", 0, LG, GLASS, TOP + 0.24); bx(G, "unlad_wall", LG - 0.36, LG, 0, GLASS, -0.1, 0, "yYbr")
     for a, b, dr in ((0.0, 3.6, (0.3, 1.5)), (3.6, 7.4, (3.8, 5.0)), (7.4, LG - 0.36, (9.6, 10.8))): bx(G, "unlad_wall", a, a + 0.14, 0, GLASS, -0.12, 0, "yYb"); shopfront(K, G, a + 0.14, b, GLASS, dr)
