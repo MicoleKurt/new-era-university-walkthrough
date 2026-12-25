@@ -38,6 +38,10 @@ def _colours(m):
     for l in [l for l in t.links if l.to_socket in (p.inputs["Roughness"], p.inputs["Metallic"])]: t.links.remove(l)
     if not link: return
     source = link.from_socket; image = source.node
+    while image.type != "TEX_IMAGE":                                 # a vertex colour or a factor may stand between the picture and the shader
+        up = next((l.from_node for l in t.links if l.to_node == image and l.from_node.type in ("TEX_IMAGE", "MIX")), None)
+        if not up: break
+        image = up
     N = t.nodes.new; L = t.links.new; attr = lambda name: (lambda n: (setattr(n, "attribute_type", "OBJECT"), setattr(n, "attribute_name", name), n)[2])(N("ShaderNodeAttribute"))
     mix = lambda a, b: (lambda n: (setattr(n, "data_type", "RGBA"), setattr(n, "blend_type", "MULTIPLY"), n.inputs[0].__setattr__("default_value", 1.0), L(a, n.inputs[6]), L(b, n.inputs[7]), n.outputs[2])[-1])(N("ShaderNodeMix"))
     if hair: L(mix(source, attr("shade").outputs["Color"]), p.inputs["Base Color"]); return
