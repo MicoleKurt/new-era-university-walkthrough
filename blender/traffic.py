@@ -206,7 +206,7 @@ class Traffic:
         return 1.8 + self.r.expovariate(1 / max(0.1, r["every"] / self.share - 1.8))
 
     def enter(self, r, at=3.5):
-        names = [k for k in self.kinds if r["who"] is None or k in r["who"]]; kind = self.r.choices(names, [KINDS[k]["share"] for k in names])[0]; paint = self.r.choices(*zip(*KINDS[kind]["paint"]))[0]; c = Vehicle(kind, paint, self.sizes[kind], r, at, self.r); c.settle(); self.cars.append(c); return c
+        names = [k for k in self.kinds if r["who"] is None or k in r["who"]]; kind = self.r.choices(names, [KINDS[k]["share"] for k in names])[0]; paint = self.r.choices(*zip(*KINDS[kind]["paint"]))[0]; c = Vehicle(kind, paint, self.sizes[kind], r, at, self.r); c.settle(); self.count = getattr(self, "count", 0) + 1; c.number = self.count; self.cars.append(c); return c
 
     def leader(self, c, r, at, side, room=0.0):
         """Free metres before a vehicle on a route, and how fast what limits them moves away."""
@@ -290,7 +290,7 @@ def step01(t):
 
 
 def moving(t0, t1, fps=24, seed=1, people=lambda: (), warm=60.0):
-    """Every vehicle between two moments: a list of (kind of model, paint, frames), a frame being (number, x, y, z, yaw, climb, wheel angle, steering angle, share of the brakes).
+    """Every vehicle between two moments: a list of (kind of model, paint, frames, its number, which stays the same whatever the moments), a frame being (number, x, y, z, yaw, climb, wheel angle, steering angle, share of the brakes).
     Coordinates are those of the campus: y up, z south, yaw 0 facing south. The road has been busy for `warm` seconds before."""
     T = Traffic(seed, people); dt = 1 / fps; first, last = int(round(t0 * fps)), int(round(t1 * fps)); seen = {}
     for _ in range(int(warm / RATE)): T.move(RATE)
@@ -298,15 +298,21 @@ def moving(t0, t1, fps=24, seed=1, people=lambda: (), warm=60.0):
         if n >= first:
             for c in T.cars: seen.setdefault(id(c), (MODEL.get(c.kind, c.kind), c.paint, [], c))[2].append((n, float(c.x), float(c.y), float(c.z), float(c.yaw), float(c.climb), float(c.turn), float(c.steer), min(1.0, max(0.0, -c.a - 0.4))))
         T.move(dt)
-    return [q[:3] for q in seen.values()]
+    return [(*q[:3], q[3].number) for q in seen.values()]
 
 
-def scene(t0, t1, fps=24, seed=1, near=None, warm=60.0, first=0):
+PEOPLE = ("motorcycle_ridden", "jeepney", "tricycle")      # their riders and passengers can be seen, and have no faces
+
+
+def scene(t0, t1, fps=24, seed=1, near=None, warm=60.0, first=0, without=(), clear=0.0, path=()):
     """Puts the traffic between two moments into the Blender scene: bodies on their springs, wheels that turn and steer. One frame for t0 == t1, keys for
-    every frame otherwise, the first of them at frame `first`. `near`: x, z, metres; whoever never comes that close is left out."""
+    every frame otherwise, the first of them at frame `first`. `near`: x, z, metres; whoever never comes that close is left out.
+    `without`: kinds that stay away. `clear`: whoever has visible people on board and would come closer than this many metres to the camera is left out.
+    `path`: the way of the camera over the whole shot, (second, x, z) in order. Who is left out is decided over all of it, so that parts of a shot which
+    are rendered on different machines show the same vehicles."""
     import bpy
     import b_street as B, vehicles as V
-    S = bpy.context.scene.collection.objects; bikes = {}; count = 0; r = random.Random(seed)
+    S = bpy.context.scene.collection.objects; bikes = {}; count = 0; r = None
 
     def parts(kind, paint):
         """Objects of the body, and wheels as (objects, x, y, z in the vehicle's frame, does it steer)."""
@@ -316,19 +322,26 @@ def scene(t0, t1, fps=24, seed=1, near=None, warm=60.0, first=0):
             m, w = bikes[i]; return [bpy.data.objects.new("rider", m)], [([bpy.data.objects.new("wheel", q)], 0.0, y, z, y < 0) for q, (y, z) in zip(w, ((-0.65, 0.252), (0.625, 0.260)))]
         objs = V.model(kind, paint, 3) if kind in V.CARS else V.model(kind, paint) if kind in V.HEAVY else V.model(kind); rolling = [o for o in objs if "_wheel" in o.name]; return [o for o in objs if o not in rolling], [([o], *o.location, o.location.y < -0.3) for o in rolling]
 
-    for kind, paint, frames in moving(t0, max(t1, t0 + 0.01), fps, seed, warm=warm):
+    a, b = (min(t0, path[0][0]), max(t1, path[-1][0])) if path else (t0, t1); way = np.array(path, float) if path else None; f0, f1 = round(t0 * fps), round(t1 * fps); left = 0
+    for kind, paint, frames, number in moving(a, max(b, a + 0.01), fps, seed, warm=warm):
+        gap = lambda f: math.hypot(f[1] - np.interp(f[0] / fps, way[:, 0], way[:, 1]), f[3] - np.interp(f[0] / fps, way[:, 0], way[:, 2])) if path else math.hypot(f[1] - near[0], f[3] - near[1]) if near else math.inf
         if near and min(math.hypot(f[1] - near[0], f[3] - near[1]) for f in frames) > near[2]: continue
-        body, wheels = parts(kind, paint); e, spring = (bpy.data.objects.new(n, None) for n in ("moving", "spring")); S.link(e); S.link(spring); spring.parent = e; hubs = []; count += 1
+        if kind in without or clear and kind in PEOPLE and min(map(gap, frames)) < clear + 1.5: left += 1; continue      # measured from the middle of the vehicle
+        frames = [f for f in frames if f0 <= f[0] <= max(f1, f0)]
+        if not frames: continue
+        r = random.Random(seed * 1000 + number)
+        body, wheels = parts(kind, paint); e, spring = (bpy.data.objects.new(n, None) for n in (f"moving_{number}", f"spring_{number}")); S.link(e); S.link(spring); spring.parent = e; hubs = []; count += 1
+        for k, o in enumerate([*body, *(q for w in wheels for q in w[0])]): o.name = f"vehicle_{number}_{k}"      # dirt, film and number plate follow from the name
         for o in body: S.link(o); o.parent = spring
         for objs, x, y, z, front in wheels:
-            h = bpy.data.objects.new("hub", None); S.link(h); h.parent = spring if kind.startswith("motorcycle") else e; h.location = (x, y, z); hubs.append((h, front))
+            h = bpy.data.objects.new(f"hub_{number}", None); S.link(h); h.parent = spring if kind.startswith("motorcycle") else e; h.location = (x, y, z); hubs.append((h, front))
             for o in objs: S.link(o); o.parent = h; o.location = (0, 0, 0)
         start = round(t0 * fps); still = t0 == t1
         for n, x, y, z, yaw, climb, turn, steer, brake in frames[:1] if still else frames:
             f = first + n - start; e.location = (x, -z, y); e.rotation_euler = (-climb, 0, yaw); spring.rotation_euler = (0.018 * brake, 0, 0); moved = [(e, "location"), (e, "rotation_euler"), (spring, "rotation_euler")]
             for h, front in hubs: h.rotation_euler = (turn, 0, steer if front else 0); moved.append((h, "rotation_euler"))
             if not still: [o.keyframe_insert(k, frame=f) for o, k in moved]
-    print("moving vehicles in the scene:", count, flush=True)
+    print("moving vehicles in the scene:", count, "left out:", left, flush=True)
 
 
 # ------------------------------------------------------------------ for the page
@@ -376,10 +389,8 @@ def lamps(M, L):
         m = V.Model(); m.parts = []
         for q in (head, tail):
             if not q.parts: continue
-            far = max(p[1][:, 0].max() for p in q.parts)
-            for mat, v, t, n, u in q.parts:
-                v2, t2 = V.clip(v + n * 0.002, t, max(far * 0.80, 0.03) - v[:, 0] * s)
-                if len(t2): m.parts.append([mat, v2, t2, np.tile(n.mean(0), (len(v2), 1)), np.zeros((len(v2), 2))])
+            P, N = np.vstack([p[1] for p in q.parts]), np.vstack([p[3] for p in q.parts]); far = (P[:, 0] * s).max(); k = P[:, 0] * s > max(far * 0.86, 0.02); c, n = np.median(P[k], 0), V.unit(N[k].mean(0)); a = V.unit(np.cross((0, 0, 1.0), n)); b = np.cross(n, a); t = np.arange(12) * 2 * math.pi / 12
+            big = 0.045 if L > 2.5 else 0.022; m.flat("lens_amber", [c + n * 0.012 + a * big * np.cos(t)[:, None] + b * big * 0.6 * np.sin(t)[:, None]])      # a small round lamp at the outer end
         out[name] = m
     return out
 
