@@ -470,17 +470,13 @@ def signbox(K, F, u, v, image, w=2.55, h=0.79, d=0.16):
     for q in ((a, b, v, v + t), (a, b, v + h - t, v + h), (a, a + t, v + t, v + h - t), (b - t, b, v + t, v + h - t)): bx(F, "unlad_case", *q, d - 0.01, d + 0.004, "b")
 
 
-def court_side(K, facing, origin, L, y, seed, first=0.0):
-    """Units facing the court: shutters, glazed fronts and plain sign boards under the blue eave. An estimate after the street side."""
-    F = Face(K, (origin[0], y, origin[1]), facing); rng = np.random.default_rng(seed); n = max(1, round((L - first) / 3.9)); w = (L - first) / n; K.group = "unlad"
-    if first: F.quad("unlad_wall", 0, first, 0, HIGH)
-    for i in range(n):
-        a, b = first + i * w, first + (i + 1) * w; bx(F, "unlad_wall", a, a + 0.18, 0, 2.45, -0.12, 0.0, "yYb"); bx(F, "unlad_wall", b - 0.18, b, 0, 2.45, -0.12, 0.0, "yYb")
-        F.quad("unlad_wall", a, b, 2.45, HIGH); K.poly("unlad_soffit", [F.p(a, 2.45, -0.12), F.p(b, 2.45, -0.12), F.p(b, 2.45, 0), F.p(a, 2.45, 0)], (0, -1, 0))
-        if rng.random() < 0.45: F.quad("unlad_shutter", a + 0.18, b - 0.18, 0, 2.45, -0.08); bx(F, "unlad_box", a + 0.18, b - 0.18, 2.2, 2.45, -0.08, 0.10, "b")
-        else: shopfront(K, F, a + 0.18, b - 0.18, 2.45, door=(a + 0.2, a + 1.4) if rng.random() < 0.5 else (b - 1.4, b - 0.2), posters=[(a + 1.9 + rng.random() * 0.4, 1.1, 0.5, 0.7)] if rng.random() < 0.6 else ())
-        if rng.random() < 0.75: K.group = "unlad_d"; c = ("unlad_white", "unlad_sign", "unlad_grey")[rng.integers(3)]; bx(F, c, (a + b) / 2 - 1.05, (a + b) / 2 + 1.05, 2.68, 3.22, 0, 0.09, "b"); K.group = "unlad"
-    return F
+def court_side(K, facing, origin, L, y):
+    """Wall towards the court. No photograph shows it, so it is only a plain cream wall with the shallow pillars, down pipes and power boxes that the walls of this place have in the videos of 2021."""
+    F = Face(K, (origin[0], y, origin[1]), facing); n = max(1, round(L / 3.9)); K.group = "unlad"; F.quad("unlad_wall", 0, L, 0, HIGH)
+    for i in range(n + 1): u = min(max(L * i / n, 0.13), L - 0.13); bx(F, "unlad_wall", u - 0.13, u + 0.13, 0, HIGH - 0.40, 0, 0.09, "byY")
+    K.group = "unlad_d"
+    for i in range(1, n, 3): u = L * i / n; c = F.p(u + 0.22, 0, 0.05); K.cyl("unlad_soffit", (c[0], c[2]), 0.04, y, y + HIGH - 0.42, 8, caps=False); bx(F, "unlad_box", u + 0.55, u + 0.80, 1.55, 1.92, 0, 0.11, "b"); bx(F, "unlad_soffit", u + 0.66, u + 0.69, 1.92, HIGH - 0.42, 0, 0.03, "byY")
+    K.group = "unlad"
 
 
 def building(K, y):
@@ -498,7 +494,7 @@ def building(K, y):
     K.poly("unlad_wall", [(x1 + 0.09, e - 0.05, zw + 0.05), (sw[0] + 0.09, e - 0.05, sw[1] + 0.05), (x1 + 0.09, h, zw + 0.05)], (0.8, 0, 0.5))
     beam(K, "unlad_blue", (x1 + 0.12, e - 0.07, zw + 0.1), (sw[0] + 0.12, e - 0.07, sw[1] + 0.1), 0.06, 0.18); block(K, out, y, y + 3.4, 0.3); block(K, [(x1, zw), (XR, ZS)], y, y + 3.4, 0.3)
     # court fronts
-    court_side(K, "X", (x1, zw), zw - zn, y, 21, 0.0); court_side(K, "Z", (x1, zn), e0 - x1, y, 22); court_side(K, "x", (e0, zn), ze - zn, y, 23)
+    court_side(K, "X", (x1, zw), zw - zn, y); court_side(K, "Z", (x1, zn), e0 - x1, y); court_side(K, "x", (e0, zn), ze - zn, y)
     fascia(K, [(e0 - 0.02, ze), (e0 - 0.02, zn + 0.02), (x1 + 0.02, zn + 0.02), (x1 + 0.02, zw)][::-1], h - 0.44, 0.44)
     block(K, [(x1, zw), (x1, zn), (e0, zn), (e0, ze)], y, y + 3.5, 0.16)
     link(K, y); front(K, y)
@@ -754,7 +750,7 @@ def table(K, D, x, z, deg, y, rng, seats=4):
         K.box("table_top", -0.6, 0.6, y + 0.72, y + 0.75, -0.38, 0.38)
         for a in (-0.52, 0.52):
             for b in (-0.3, 0.3): K.box("tent_pole", a - 0.015, a + 0.015, y, y + 0.72, b - 0.015, b + 0.015, "yY")
-    c = ("mono_white", "mono_blue", "mono_green")[rng.choice(3, p=(0.6, 0.2, 0.2))]; T = turned(x, z, deg); col(K, x - 0.5, x + 0.5, y, y + 0.8, z - 0.5, z + 0.5)
+    c = ("mono_white", "mono_blue")[rng.choice(2, p=(0.7, 0.3))]; T = turned(x, z, deg); col(K, x - 0.5, x + 0.5, y, y + 0.8, z - 0.5, z + 0.5)
     for i in range(seats): s = 1 if i % 2 else -1; u = -0.3 + 0.6 * (i // 2); q = T(u + rng.normal(0, 0.05), 0, s * (0.62 + rng.uniform(0, 0.25))); chair(K, q[0], q[2], deg + (180 if s > 0 else 0) + rng.normal(0, 12), y, c)
 
 
@@ -948,19 +944,15 @@ def ring_wheel(K, x, y, z, r, n=14):
 
 
 def court(K, D, y, rng):
-    """Furniture of the court: stalls along both sides, tables in the middle, plants and bulbs on strings. Placed by estimate."""
-    for i, z in enumerate((121.9, 125.9, 129.7, 133.4, 137.2, 140.7)): stall(K, -95.95, z, -90, y, rng, 1.6, poster=i in (1, 4), rack=False)
-    for i, z in enumerate((126.0, 129.8, 133.6, 137.0)): stall(K, -102.95, z, 90, y, rng, 1.6, poster=False, rack=False)
-    for x, z, d in ((-100.9, 122.0, 90), (-100.6, 127.8, 88), (-100.7, 131.7, 92), (-100.5, 135.4, 90), (-97.6, 123.9, 92), (-97.7, 131.5, 88), (-97.6, 135.2, 90), (-100.8, 140.4, 90), (-101.3, 146.4, 4), (-97.6, 146.6, -3)):
-        table(K, D, x, z, d, y, rng)
+    """Furniture of the court. An estimate: only the tents are known, from above. It has the same stalls, tables, lamps and cables as the front yard in g1.jpg, and nothing else."""
+    for z, p in ((122.15, 1), (125.85, 0), (133.15, 0), (136.80, 1)): stall(K, -97.0, z, 90, y, rng, 1.5, poster=bool(p))
+    for x, z, d in ((-101.1, 122.0, 90), (-101.3, 127.2, 88), (-101.3, 131.2, 92), (-101.3, 135.2, 90), (-101.1, 140.4, 90), (-101.3, 146.4, 4), (-97.6, 146.6, -3)): table(K, D, x, z, d, y, rng)
+    for a, b, h in (((-103.4, 131.0), (-98.9, 124.1), 2.45), ((-98.8, 138.5), (-95.4, 131.5), 2.38), ((-95.4, 127.6), (-103.4, 131.0), 2.42)):
+        q = [(a[0] + (b[0] - a[0]) * t, y + h - 0.7 * t * (1 - t), a[1] + (b[1] - a[1]) * t) for t in np.linspace(0, 1, 7)]; [K.tube("iron_black", u, v, 0.006, 3) for u, v in zip(q, q[1:])]
     K.group = "unlad_d"
     for a, b, h in (((-103.4, 124.2), (-98.9, 130.6), 2.35), ((-98.9, 130.6), (-103.4, 137.9), 2.35), ((-98.7, 120.6), (-95.4, 127.5), 2.3), ((-95.4, 127.5), (-98.7, 134.8), 2.3),
             ((-98.7, 134.8), (-95.4, 142.0), 2.3), ((-132.3, 169.2), (-124.0, 173.9), 2.4), ((-124.0, 173.9), (-115.5, 169.2), 2.4), ((-123.4, 174.8), (-117.6, 176.4), 2.3)):
         strand(K, a, b, y + h)
-    for x, z, k, s in ((-104.0 + 0.45, 143.4, "croton", 0.9), (-95.3, 143.3, "croton", 0.8), (-110.0, 167.3, "bush_green", 0.8), (-128.45, 165.05, "bush_green", 0.7), (-110.1, 165.05, "croton", 0.9),
-            (-136.0, 168.2, "croton", 0.8), (-140.0, 183.0, "bush_green", 0.8), (-144.2, 183.2, "croton", 0.9), (-114.2, 167.6, "bush_green", 0.7)):
-        f = y + (FLOOR if XM < x < XR + 0.5 and ZS < z < 166.1 or XL < x < XM + 0.3 and ZW < z < 168.3 else 0); K.cyl("pot_clay", (x, z), 0.17, f, f + 0.36, 12, 0.23, topmat="soil")
-        D.put(k, x, z, x, s, f + 0.32); col(K, x - 0.2, x + 0.2, y, y + 0.8, z - 0.2, z + 0.2)
 
 
 def strand(K, a, b, h, sag=0.28, n=11):

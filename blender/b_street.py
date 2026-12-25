@@ -437,10 +437,10 @@ BIKES = [(68.6, 50.0, 0), (57.0, 28.2, 90), (84.7, 35.9, 20), (86.0, 36.1, 8), (
 LAMPS = [("lamp_single", 28.0, 28.9, 0), ("lamp_single", 26.4, 51.0, 0), ("lamp_single", 24.8, 73.0, 0)] + [("lamp_double", x, z, 0) for x, z in ((43.5, 30.4), (42.4, 51.0), (41.1, 73.0), (59.6, 29.0), (58.9, 51.0), (56.6, 70.5))] + [("lamp_double", -0.7, z, 0) for z in (62.6, 86.8, 109.8, 132.8, 155.6)] \
     + [("lamp_globe", x, z, 0) for x, z in ((-3.5, 46.1), (-5.6, 37.8), (5.7, 42.6), (3.2, 36.4))] + [("lamp_twin", x, 10.95, 0) for x in (-11.0, -26.0, 13.0, 31.0, 49.0, 67.0, 85.0, 103.0)] + [("lamp_curved", x, z, a) for x, z, a in ((-176.6, 159.8, 122), (-168.9, 159.3, 122), (-147.8, 158.6, 122), (-197.9, 158.9, 138), (-206.7, 158.9, 138), (-199.0, 165.6, 60))] \
     + [("lamp_single", x, z, a) for x, z, a in ((-260.0, -224.1, 236.5), (-222.9, -206.9, 236.5), (-237.6, -216.6, 236.5), (-218.5, -187.2, 146.5), (-223.2, -167.8, 146.5), (-235.7, -148.9, 146.5), (-248.1, -130.2, 146.5), (-260.5, -111.4, 146.5))] + [("lamp_globe", x, 193.45, 0) for x in (-77.0, -67.0, -57.0, -47.0, -37.0)] + [("lamp_globe", x, 192.75, 0) for x in (26.9, 38.9, 51.8, 64.8, 76.2)]
-AVENUE = [(-304.0, 188.3), (-272.0, 188.0), (-241.0, 187.8), (-193.0, 185.8), (-143.0, 186.9), (-113.0, 186.6), (-80.0, 186.4), (-45.8, 186.0), (-10.9, 185.3), (20.6, 183.7), (47.3, 184.0), (82.0, 184.6), (116.0, 184.4), (146.5, 184.2)]
+AVENUE = [(-304.0, 188.3), (-283.0, 188.7), (-271.8, 188.5), (-243.0, 188.2), (-193.0, 185.8), (-143.0, 186.9), (-113.0, 186.6), (-80.0, 186.4), (-45.8, 186.0), (-10.9, 185.3), (20.6, 183.7), (47.3, 184.0), (82.0, 184.6), (116.0, 184.4), (146.5, 184.2)]
 SOUTH = [(-94.0, 202.3), (-8.0, 202.6), (78.0, 201.4)]
 LANE = [("pole_tall", -224.0, 151.0), ("pole_multi", -204.7, 94.0), ("pole_arms", -205.6, 75.2), ("pole_transformer", -204.9, 69.4), ("pole_line", -200.0, 45.0)]
-DROPS = [((20.6, 183.7), (15.5, 4.9, 171.6)), ((47.3, 184.0), (57.0, 6.0, 177.0)), ((-45.8, 186.0), (-41.0, 5.4, 179.5)), ((-80.0, 186.4), (-80.0, 5.2, 183.6)), ((-113.0, 186.6), (-104.5, 4.4, 160.2)), ((-143.0, 186.9), (-144.0, 4.2, 181.2)), ((-204.9, 69.4), (-192.5, 5.2, 57.5)), ((-204.9, 69.4), (-225.0, 7.4, 62.0)), ((-224.0, 151.0), (-230.0, 3.2, 156.0)), ((-204.7, 94.0), (-200.5, 4.7, 97.2)), ((-241.0, 187.8), (-244.6, 4.4, 181.6))]
+DROPS = [((20.6, 183.7), (15.5, 4.9, 171.6)), ((47.3, 184.0), (57.0, 6.0, 177.0)), ((-45.8, 186.0), (-41.0, 5.4, 179.5)), ((-80.0, 186.4), (-80.0, 5.2, 183.6)), ((-113.0, 186.6), (-104.5, 4.4, 160.2)), ((-143.0, 186.9), (-144.0, 4.2, 181.2)), ((-204.9, 69.4), (-192.5, 5.2, 57.5)), ((-204.9, 69.4), (-225.0, 7.4, 62.0)), ((-224.0, 151.0), (-230.0, 3.2, 156.0)), ((-204.7, 94.0), (-200.5, 4.7, 97.2)), ((-243.0, 188.2), (-244.6, 4.4, 181.6))]
 
 
 def cable(K, mat, a, b, sag, r, n=9, rnd=None):
@@ -452,17 +452,18 @@ def cable(K, mat, a, b, sag, r, n=9, rnd=None):
         for i in range(3): j = (i + 1) % 3; K.poly(mat, [p + o[i], p + o[j], q + o[j], q + o[i]], o[i] + o[j], smooth=True)
 
 
-def bundle(K, a, b, sag, rnd, n=12, strands=7):
+def bundle(K, a, b, sag, rnd, n=12, strands=7, flat=0):
     """Telecom cables lashed together over the years: strands that wander round a core, some hang lower, now and then a cut end."""
     a, b = np.array(a, float), np.array(b, float); t = np.linspace(0, 1, n + 1); C = a + (b - a) * t[:, None]; s = unit(np.cross(b - a, (0, 1, 0))); C[:, 1] -= 4 * sag * t * (1 - t) - np.interp(t, np.linspace(0, 1, 6), [0, *[rnd.gauss(0, 0.05) for _ in range(4)], 0])
     def tube(P, r):
         for p, q in zip(P, P[1:]):
             o = [s * r * math.cos(w) + np.array((0, r * math.sin(w), 0)) for w in (math.pi / 2, math.pi / 2 + TAU / 3, math.pi / 2 + 2 * TAU / 3)]
             for i in range(3): j = (i + 1) % 3; K.poly("st_cable", [p + o[i], p + o[j], q + o[j], q + o[i]], o[i] + o[j], smooth=True)
-    tube(C, 0.034)
+    tube(C, 0.055)
     for i in range(strands):
-        w = rnd.uniform(0, TAU) + np.cumsum([rnd.gauss(0.5, 0.5) for _ in t]); r = np.array([rnd.uniform(0.03, 0.085) for _ in t]); low = rnd.uniform(0.15, 0.55) if i > strands - 3 else 0.0
+        w = rnd.uniform(0, TAU) + np.cumsum([rnd.gauss(0.5, 0.5) for _ in t]); r = np.array([rnd.uniform(0.045, 0.125) for _ in t]); low = rnd.uniform(0.08, 0.50) if i > strands - 6 else 0.0
         tube(C + s * (r * np.cos(w))[:, None] + np.c_[0 * t, r * np.sin(w) - low * 4 * t * (1 - t) * (1 + 0.3 * np.sin(5 * t + i)), 0 * t], rnd.choice((0.007, 0.009, 0.013, 0.018)))
+    for i in range(flat): y = rnd.uniform(-0.65, 0.65); tube(C + np.c_[0 * t, y - rnd.uniform(-0.12, 0.2) * 4 * t * (1 - t), 0 * t], rnd.choice((0.007, 0.009, 0.012)))          # a band of single cables, one above the other
     k = rnd.randrange(2, n - 1); tube([C[k] - unit(b - a) * 0.16, C[k], C[k] + unit(b - a) * 0.16], 0.075)          # splice box
     if rnd.random() < 0.6: p = C[rnd.randrange(2, n - 1)]; l = rnd.uniform(0.5, 1.5); tube([p, p + s * 0.05 - (0, l * 0.5, 0), p + s * 0.09 - (0, l, 0)], 0.006)
 
@@ -474,8 +475,8 @@ def wires(K, level):
         (hp, xp, zp), (hq, xq, zq) = p, q; yp, yq = level(xp, zp) + hp, level(xq, zq) + hq; L = math.hypot(xq - xp, zq - zp); k = (L / 33) ** 2; n = 9 if L < 45 else 14; side = lambda u: (0, u) if along_x else (u, 0)
         for u, up in ((-0.95, -0.16), (0.1, 0.24), (0.95, -0.16)): dx, dz = side(u); cable(K, "st_wire", (xp + dx, yp + up, zp + dz), (xq + dx, yq + up, zq + dz), 0.55 * k + rnd.uniform(0, 0.25), 0.007, n)
         for u, v, h, g in ((0.16, -0.12, 2.9, 3.6), (-0.10, 0.20, 3.9, 3.0)): (dx, dz), (ex, ez) = side(u), side(v); cable(K, "st_cable", (xp + dx, yp - h, zp + dz), (xq + ex, yq - g, zq + ez), 0.6 * k + rnd.uniform(0, 0.35), 0.009, n)
-        dx, dz = side(-0.16); bundle(K, (xp + dx, yp - low(hp), zp + dz), (xq + dx, yq - low(hq), zq + dz), 0.8 * k, rnd, 10 if L < 45 else 15)
-    P = [(11.5, x, z) for x, z in AVENUE]; [run(a, b, True) for a, b in zip(P, P[1:])]; Q = [(H[k], x, z) for k, x, z in LANE]; [run(a, b, False) for a, b in zip([P[3]] + Q, Q)]
+        dx, dz = side(-0.16); bundle(K, (xp + dx, yp - low(hp), zp + dz), (xq + dx, yq - low(hq), zq + dz), 0.8 * k, rnd, 10 if L < 45 else 15, 12, 16 if along_x and max(xp, xq) < -190 else 0)
+    P = [(11.5, x, z) for x, z in AVENUE]; [run(a, b, True) for a, b in zip(P, P[1:])]; Q = [(H[k], x, z) for k, x, z in LANE]; [run(a, b, False) for a, b in zip([P[4]] + Q, Q)]
     for x, z in SOUTH:      # lines crossing the avenue to the poles on the other side
         a = min(AVENUE, key=lambda p: abs(p[0] - x)); [cable(K, "st_cable", (a[0], level(*a) + 6.6 - 0.2 * i, a[1]), (x, level(x, z) + 6.9 - 0.2 * i, z), rnd.uniform(0.3, 0.8), rnd.choice((0.008, 0.012, 0.02)), 8, rnd) for i in range(4)]
     for (x, z), (u, v, w) in DROPS: [cable(K, "st_cable", (x, level(x, z) + (5.7 if (x, z) in [q[1:] for q in LANE] else 6.5) - 0.12 * i, z), (u + 0.25 * i, level(u, w) + v, w), rnd.uniform(0.25, 0.6), rnd.choice((0.006, 0.009, 0.012)), 7, rnd) for i in range(3)]
@@ -505,6 +506,9 @@ def build(K, D):
     for k, x, z, a in LAMPS: D.put(k, x, z, math.radians(a), 0.70 if k == "lamp_curved" else 1.0); posts.append((x, z, 0.2))
     for i, (x, z) in enumerate(AVENUE + SOUTH): D.put("pole_line", x, z, 0.0); posts.append((x, z, 0.2))
     for k, x, z in LANE: D.put(k, x, z, math.radians(90)); posts.append((x, z, 0.22))
+    D.put("pole_line", -244.7, 188.3, 0.4); posts.append((-244.7, 188.3, 0.2))          # the group in front of the School for Ministers, sfm_video_3
+    for x, z in ((-243.9, 188.3), (-283.9, 188.6)): D.put("lamp_single", x, z, math.radians(-90)); posts.append((x, z, 0.2))
+    D.put("sign_noparking", -281.7, 188.2, math.radians(0)); posts.append((-281.7, 188.2, 0.1))
     D.put("pole_mast", -200.3, 73.1, math.radians(35)); posts.append((-200.3, 73.1, 0.26))
     D.put("flag_ph", -7.1, 22.7, 0.45, 1.0, 0.95); D.put("flag_neu", 7.1, 22.7, 0.45, 1.0, 0.95)      # they stand in the planters of the lower stairs
     D.put("board_directory", 11.7, 23.62, math.radians(-6), 1.0, level(11.7, 26.4) + 0.56)              # on the stepped pedestal
