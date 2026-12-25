@@ -19,7 +19,7 @@ from shapely.geometry import Polygon
 R = random.Random(2019)
 for _n, _f, _c, _o in (
     ("som_wall", "smooth", "#eae4d6", dict(dirt=0.3, streak=0.3)), ("som_green", "smooth", "#0f6b4a", dict(dirt=0.2, streak=0.15)), ("som_eave", "smooth", "#079d6c", dict(dirt=0.25, streak=0.2)), ("som_soffit", "smooth", "#0c5c42", dict(dirt=0.2, streak=0.0)),
-    ("som_roof", "seam", "#64807a", dict(pitch=0.26, dirt=0.35)), ("som_ridge", "metal", "#718b85", dict(dirt=0.4)), ("som_groove", "smooth", "#aeaba4", dict(dirt=0.3)), ("som_mirror", "mirror", "#93b0b8", {}), ("som_mull", "metal", "#23474a", dict(dirt=0.1)),
+    ("som_roof", "seam", "#4c6157", dict(pitch=0.26, dirt=0.35)), ("som_ridge", "metal", "#587065", dict(dirt=0.4)), ("som_groove", "smooth", "#aeaba4", dict(dirt=0.3)), ("som_mirror", "mirror", "#93b0b8", {}), ("som_mull", "metal", "#23474a", dict(dirt=0.1)),
     ("som_frame", "metal", "#eceae4", dict(dirt=0.25)), ("som_glass", "glass", "#0b1114", {}), ("som_glass2", "glass", "#141f24", {}), ("som_blind", "glass", "#8a9092", {}), ("som_slab", "concrete", "#8d7a57", dict(dirt=0.9)), ("som_cream", "smooth", "#d9cda9", dict(dirt=0.4, streak=0.35)),
     ("som_floor", "tile", "#b5ada0", dict(dirt=0.4)), ("som_step", "slab", "#c3b9a8", dict(dirt=0.5)), ("som_rail", "steel", "#b4b8ba", {}), ("som_dark", "metal", "#1f2322", {}), ("som_door", "metal", "#1c4a39", {}), ("som_unit", "metal", "#d3cec3", dict(dirt=0.5)), ("som_cage", "metal", "#cbb594", dict(dirt=0.5)),
     ("som_post", "smooth", "#e4dccb", dict(dirt=0.4, streak=0.35)), ("som_bars", "metal", "#b7a68a", dict(dirt=0.4)), ("som_lantern", "light", "#efe9da", dict(power=0.30)), ("som_letter", "plastic", "#ecebf0", {}), ("som_stone", "smooth", "#cdc5bb", dict(dirt=0.3, streak=0.25)),
@@ -31,6 +31,7 @@ SOFFIT, LIP, EAVE, RIDGE, OUT = 17.58, 17.74, 18.33, 21.1, 1.2
 SILL, HEAD = (1.70, 5.18, 8.58, 11.95, 15.38), (3.10, 6.50, 9.92, 13.33, 16.75)
 PIERS, PIER_W, PIER_D = (-199.77, -193.01, -186.14, -179.20, -150.95, -143.75, -136.85), 0.86, 0.07      # flat piers of the south front
 GLASS = ["som_glass", "som_glass", "som_glass2", "som_glass2"]
+OPEN = False                                            # True lets visitors in: b_management_in.py brings lobby, corridor and hall
 WALL_AT, WALL_TURN = (-177.4, 184.1), -17.5             # left end of the name wall, turned to splay towards the gate
 WALL_L, WALL_TOP, POST2 = 5.9, 2.46, (8.8, 0.24)        # its size; second lantern post, along and in front of it
 
@@ -56,11 +57,11 @@ def surfaces():
 
 
 # ------------------------------------------------------------------ main building
-def window(K, F, u0, u1, v0, v1, n=4, m=3, open_=()):
-    """White window of small panes in three rows, as in every classroom."""
+def window(K, F, u0, u1, v0, v1, n=4, m=3, open_=(), clear=False):
+    """White window of small panes in three rows, as in every classroom. `clear` where a room is built behind it."""
     us = [u0 + (u1 - u0) * i / n for i in range(n + 1)]; vs = [v0 + (v1 - v0) * i / m for i in range(m + 1)]; b = R.random()
     pick = lambda i, j: "som_blind" if (b < 0.18 and j > 0) or R.random() > 0.94 else R.choice(GLASS)
-    panes(K, F, us, vs, -0.15, pick, "som_frame", 0.085, 0.05, 0.07, 0.004, set(open_))
+    panes(K, F, us, vs, -0.15, (lambda i, j: "somin_clear" if pick(i, j) else "") if clear else pick, "som_frame", 0.085, 0.05, 0.07, 0.004, set(open_))
     for i, j in open_: F.quad("som_dark", us[i], us[i + 1], vs[j], vs[j + 1], -0.17); sash(K, F, us[i] + 0.04, us[i + 1] - 0.04, vs[j] + 0.03, vs[j + 1] - 0.03, -0.09, R.uniform(22, 36), "som_glass2", "som_frame")
 
 
@@ -80,8 +81,8 @@ def facade(K, F, L, bays, stairs, strips, singles, gap=None, aside=(), tilted=No
     for u in bays:
         for f in range(5):
             a = u[0] if isinstance(u, tuple) else u
-            a = a - 0.25 if (a, f) == aside else a; half = isinstance(u, tuple) and f == 0; b = a + (1.88 if half else W); o = [(R.randrange(4), 1)] if R.random() < 0.12 and not half else ()
-            add(a, b, SILL[f], HEAD[f], lambda a=a, b=b, f=f, n=2 if half else 4, o=o: window(K, F, a, b, SILL[f], HEAD[f], n, 3, o))
+            a = a - 0.25 if (a, f) == aside else a; half = isinstance(u, tuple) and f == 0; b = a + (1.88 if half else W); o = [(R.randrange(4), 1)] if R.random() < 0.12 and not half else (); see = OPEN and f == 4 and F.p(a, 0, 0)[0] > -143.6; o = () if see else o
+            add(a, b, SILL[f], HEAD[f], lambda a=a, b=b, f=f, n=2 if half else 4, o=o, see=see: window(K, F, a, b, SILL[f], HEAD[f], n, 3, o, see))
     for u in stairs:
         add(u, u + 1.90, 14.53, 16.77, lambda u=u: window(K, F, u, u + 1.90, 14.53, 16.77, 2, 3))
         for y in (12.90, 11.18, 9.47, 7.76, 6.04, 4.34, 2.62): add(u, u + 1.90, y, y + 0.86, lambda u=u, y=y: window(K, F, u, u + 1.90, y, y + 0.86, 2, 2))
@@ -110,6 +111,7 @@ def ledge(K, x0, x1, z0, z1, y0, y1, rim, inner):
 
 
 def main_building(K):
+    if OPEN: import b_management_in
     K.group = "management"; S, N = Face(K, (X0, 0, Z1), "Z"), Face(K, (X1, 0, Z0), "z"); L = X1 - X0; u = lambda x: x - X0
     g0, g1 = -172.5, -157.65                                          # entrance: outer edges of the green frame
     facade(K, S, L, [(u(-198.14),), u(-191.54), u(-156.72), u(-149.71), u(-142.54), u(-135.82)], [u(-185.44)], [u(-182.02), u(-178.53)],
@@ -120,7 +122,7 @@ def main_building(K):
     for p, q in ((u(g0), a), (b, u(g1))): S.box("som_green", p, q, 4.0, SOFFIT, 0, 0.60, "yY")
     S.box("som_soffit", a, b, 17.40, SOFFIT, 0, 0.52, "yY"); ledge(K, g0 + 0.02, g1 - 0.02, Z1, 152.55, 3.85, 4.31, 0.16, "z"); doors = ((u(-171.42), u(-165.47)), (u(-164.55), u(-158.6)))
     wall_with_openings(K, S, "som_cream", u(g0), u(g1), -0.25, 3.90, [(p, q, 0.75, 3.15) for p, q in doors], 0.55, "som_cream"); S.box("som_cream", u(g0) + 0.02, u(g1) - 0.02, 3.17, 3.42, 0, 0.18)
-    for k, (p, q) in enumerate(doors):
+    for k, (p, q) in enumerate(() if OPEN else doors):
         us = [p + (q - p) * i / 6 for i in range(7)]; t = lambda v: (v - u(g0)) / (g1 - g0)
         for i in range(6):
             for v0, v1 in ((0.78, 2.62), (2.62, 3.15)): K.poly("som_lobby", [S.p(us[i], v0, -0.55), S.p(us[i + 1], v0, -0.55), S.p(us[i + 1], v1, -0.55), S.p(us[i], v1, -0.55)], (0, 0, 1), [(t(us[i]), v0 / 3.2), (t(us[i + 1]), v0 / 3.2), (t(us[i + 1]), v1 / 3.2), (t(us[i]), v1 / 3.2)])
@@ -130,7 +132,7 @@ def main_building(K):
     for x in (-171.95, -165.0, -158.1): S.box("som_dark", u(x) - 0.06, u(x) + 0.06, 2.72, 2.98, 0, 0.13); S.box("som_lantern", u(x) - 0.05, u(x) + 0.05, 2.74, 2.96, 0.13, 0.15)
     porch(K, S, u)
     # rear side: no photograph, the same bays with a stair, washrooms and a back door
-    facade(K, N, L, [3.0, 10.0, 17.0, 31.6, 38.6, 45.6, 52.6, 59.6, 67.3], [24.4], [27.6], [])
+    facade(K, N, L, [2.62, 9.34, 16.5, 31.6, 38.6, 45.6, 52.6, 59.6, 67.3], [24.4], [27.6], [])
     N.quad("som_door", 22.3, 23.3, 0.12, 2.25, 0.012); bar(K, N, "som_frame", 22.22, 23.38, 2.25, 2.33, 0, 0.05); ledge(K, X1 - 24.2, X1 - 21.4, Z0 - 1.4, Z0, 2.75, 3.0, 0.1, "Z")
     end(K, True); end(K, False)
     # eave: soffit, thin lip, bright ledge, gutter wall set back, hipped roof with caps
@@ -143,7 +145,7 @@ def main_building(K):
     a, b, c, d = -147.75, -143.6, 127.6, 133.5; K.box("som_eave", a, b, 18.3, 21.75, c, d, "yY"); K.box("som_eave", a - 0.12, b + 0.12, 21.75, 21.87, c - 0.12, d + 0.12); Face(K, (a, 0, c), "x").box("som_dark", 1.6, 2.7, 20.9, 21.7, 0, 0.03); Face(K, (b, 0, d), "X").box("som_door", 2.4, 3.3, 19.6, 21.6, 0, 0.03)
     # flat piers between the bays, narrower ones round the corners; the rear is an estimate
     w = PIER_W / 2
-    for F, at in ((S, [u(x) for x in PIERS]), (N, (8.4, 15.4, 37.0, 44.0, 51.0, 58.0, 65.2))):
+    for F, at in ((S, [u(x) for x in PIERS]), (N, (7.45, 14.35, 37.0, 44.0, 51.0, 58.0, 65.2))):
         for c in at: F.box("som_wall", c - w, c + w, -0.25, SOFFIT, 0, PIER_D, "yYZ" if F is N else "yYz")
     for x, sx in ((X0, 1), (X1, -1)):
         for z, sz in ((Z0, 1), (Z1, -1)): K.box("som_wall", x - sx * PIER_D, x + sx * 0.60, -0.25, SOFFIT, z - sz * PIER_D, z + sz * 0.02, "yY" + ("Z" if sz > 0 else "z")); K.box("som_wall", x - sx * PIER_D, x + sx * 0.02, -0.25, SOFFIT, z + sz * 0.02, z + sz * 0.60, "yY" + ("X" if sx > 0 else "x"))
@@ -158,7 +160,9 @@ def main_building(K):
     for y in (c, (c + d) / 2, d): K.box("som_cage", a + t, b - t, y - t, y + t, e - t, e + t, "xX")
     for x in (a + 0.44, b - 0.44): K.box("som_unit", x - 0.37, x + 0.37, c + 0.03, c + 0.62, Z1 + 0.14, Z1 + 0.42, ""); K.poly("som_dark", [(x - 0.07 + 0.23 * math.cos(p), c + 0.32 + 0.23 * math.sin(p), Z1 + 0.424) for p in [math.pi * k / 8 for k in range(16)]], (0, 0, 1))
     for x in (X0 + 1.2, X0 + 44.0, X1 - 1.4): K.cyl("som_wall", (x, Z0 - 0.09), 0.055, 0.05, SOFFIT, 8, caps=False)
-    col(K, X0, X1, 0, 6, Z0, Z1); K.group = "management"
+    if OPEN: b_management_in.rooms(K)          # brings its own walls for people
+    else: col(K, X0, X1, 0, 6, Z0, Z1)
+    K.group = "management"
 
 
 def caps(K, x0, x1, z0, z1, y, top, w):
@@ -192,7 +196,7 @@ def end(K, west):
     wall_with_openings(K, F, "som_wall", 0, L, -0.25, SOFFIT, slots + [door], 0.12, "som_wall")
     for q in slots: strip(K, F, *q, 2, R.random() < 0.45)
     for a, b in ((f0, g0), (g1, f1)): F.box("som_green", a, b, 3.9, SOFFIT, 0, 0.5, "yY")
-    n = 4 if west else 2; panes(K, F, [door[0] + (door[1] - door[0]) * i / n for i in range(n + 1)], [0.2, 2.2, door[3]], -0.12, GLASS, "som_door", 0.07, 0.05)
+    n = 4 if west else 2; panes(K, F, [door[0] + (door[1] - door[0]) * i / n for i in range(n + 1)], [0.2, 2.2, door[3]], -0.12, "somin_clear" if OPEN else GLASS, "som_door", 0.07, 0.05)
     if west: curtain(K, F, g0, g1, 4.0, 17.5, 2, 12, 0.10)
     else:                               # dark windows with pale sheets at the floors, fine pale joints across the green, a grille beside the corner
         vs = [4.0, *[q for f in range(1, 5) for q in (1.75 + 3.42 * f - 0.50, 1.75 + 3.42 * f + 0.10, 1.75 + 3.42 * f + 1.45)], 17.5]
