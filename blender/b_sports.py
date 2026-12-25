@@ -1015,7 +1015,7 @@ def rec_window(K, F, u0, u1, v0, v1, n, deep=0.16):
 
 def recreation(K):
     """Front solved from the 2023 photograph taken before it and the 2019 view from the air; long sides and back are not in any photo."""
-    inside = os.environ.get("NEU_REC") == "in"
+    inside = os.environ.get("NEU_REC") != "bare"       # "bare" leaves the rooms out
     if inside: import b_recreation_in               # the rooms; it takes helpers from here, so it is loaded late
     b = B["recreation"]; x0, z0, x1, z1 = b["roof"]; C = (z0 + z1) / 2; H = (z1 - z0) / 2; g = sp.ground(x1 + 4, C); He, Hr = 13.6, 17.1; X = x1 - 0.1; XW = x0 + 0.1; s = (Hr - He) / H
     rake = lambda u, off=0.0: He + s * (H - abs(u)) - off

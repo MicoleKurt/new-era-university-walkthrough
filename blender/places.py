@@ -211,8 +211,8 @@ def data(D):
         lamps=[dict(position=[x, 5.6, z], color="#fff1dc", intensity=30.0, distance=24.0) for x in (-104.0, -90.0, -76.0, -62.0) for z in (-67.0, -55.0)] +
               [dict(position=[-97.0, 7.3, z], color="#fff1dc", intensity=4.5, distance=14.0) for z in (141.0, 133.0, 125.0, 117.0)],
         interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[]), room,
-                   dict(name="UNLAD shops", min=[-128.76, 4.87, 160.42], max=[-109.18, 7.63, 164.44], exposure=1.05, envIntensity=0.55, lights=[]),
-                   *library_room(), dict(name="Embrace Cafe", min=[-147.05, 4.82, 171.2], max=[-140.85, 7.76, 181.25], exposure=1.05, envIntensity=0.55, lights=[])],
+                   dict(name="UNLAD shops", min=[-128.76, 4.87, 160.42], max=[-109.18, 7.63, 164.44], exposure=1.05, envIntensity=0.55, lights=[dict(position=[x, 7.35, 162.4], color="#fff6e8", intensity=4.5, distance=9.0) for x in (-126.4, -121.6, -116.6, -111.6)]),
+                   *library_room(), dict(name="Embrace Cafe", min=[-147.05, 4.82, 171.2], max=[-140.85, 7.76, 181.25], exposure=1.05, envIntensity=0.55, lights=[dict(position=[-144.0, 7.4, z], color="#ffe6c2", intensity=4.5, distance=9.0) for z in (173.6, 176.4, 179.2)])],
         portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym", to=dict(position=on(-67.3, 9.45, -9.6), yaw=-2.61)),
                  dict(position=on(-67.3, 9.45, -7.7), radius=1.3, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),
                  dict(position=on(x, y, z + 1.3), radius=1.7, label="Enter University Hall", to=dict(position=put(room_file().get("arrive", [0, 0, -2.6, math.pi])[:3]), yaw=room_file().get("arrive", [0, 0, 0, math.pi])[3])),
