@@ -506,9 +506,9 @@ def spray(rng, bark, L, per, width, thick, arch, leaf, gap, step, tip, base, twi
     d = twigs(G, bark, pos, r, T, unit(T * [1, 1, 0] + 1e-6), rng, twig, bow=0.05); leaf(G, rng, T, d); return G
 
 
-def talisay(rng, H=8.5, R=4.4, trunk=0.17, tiers=8):
+def talisay(rng, H=8.5, R=4.4, trunk=0.17, tiers=8, r0=3.2):
     """Terminalia catappa: storeys of level branches, big paddle leaves, some of them red."""
-    return tiered(rng, "bark_grey", H, trunk, tiers, R, ([0, 0.2, 0.6, 1], [0.92, 1.0, 0.75, 0.25]), (5, 8), 3.2, 4, rise=-0.06, low=0.36)
+    return tiered(rng, "bark_grey", H, trunk, tiers, R, ([0, 0.2, 0.6, 1], [0.92, 1.0, 0.75, 0.25]), (5, 8), r0, 4, rise=-0.06, low=0.36)
 
 
 def talisay_branch(rng, i=0, L=3.2):
@@ -795,7 +795,7 @@ def pot(rng, plant, col="#7a4630", R=0.24, H=0.30, mat="stalk"):
 
 
 # ------------------------------------------------------------------ grass and what lies in it
-def turf(rng, W=0.5, n=620, h=(0.030, 0.085), w=0.0065, col=("#586c2c", "#8c9546"), dry=0.08, lean=0.55, shape="rhomb", weeds_=5):
+def turf(rng, W=0.5, n=620, h=(0.030, 0.085), w=0.0065, col=("#687d35", "#a0aa56"), dry=0.08, lean=0.55, shape="rhomb", weeds_=5):
     """A mat of carabao grass: short blades in tufts, some straw, a few flat weeds. Edges are ragged so that mats run into each other."""
     G = Geo(); k = max(6, n // 14); c = rng.uniform(-0.5, 0.5, (k, 2)) * W * 1.04; P = c[rng.integers(0, k, n)] + rng.normal(0, W * 0.075, (n, 2)); s = rng.normal(0, 1, (3, 2)) * 6 / W; bare = np.sin(P @ s.T + rng.random(3) * 6).sum(1); go = rng.random(n) < 0.96 - 0.25 * np.clip(bare - 0.6, 0, 1); P = P[go]; bare = bare[go]; m = len(P)
     d = unit(np.column_stack([rng.normal(0, lean, (m, 2)), np.ones(m)])); L = rng.uniform(*h, m) * (1 + 0.18 * bare); C = jitter(rng, blend(*col, np.clip(rng.normal(0.25, 0.25, m) + 0.1 * bare, 0, 1)), m, 0.15, 0.07); q = rng.random(m) < dry; C[q] = jitter(rng, lin("#b39f68"), int(q.sum()), 0.2, 0.08); d[q] = unit(d[q] * [1.6, 1.6, 0.35])
@@ -813,10 +813,10 @@ def tallgrass(rng, H=0.75, R=0.20, n=120, col=("#6b8238", "#b5b266"), dry=0.18, 
     return G
 
 
-def fallen(rng, n=9, R=0.45, L=(0.08, 0.22), twigs_=2):
+def fallen(rng, n=9, R=0.45, L=(0.07, 0.17), twigs_=2):
     """Dry leaves and twigs lying about."""
-    G = Geo(); a, q = rng.random(n) * TAU, np.sqrt(rng.random(n)) * R; P = np.column_stack([np.cos(a) * q, np.sin(a) * q, rng.uniform(0.004, 0.03, n)]); b = rng.random(n) * TAU; d = np.column_stack([np.cos(b), np.sin(b), rng.normal(0.05, 0.12, n)]); l = rng.uniform(*L, n); pal = np.array([lin(c) for c in ("#7a5230", "#9a7038", "#5d4028", "#b08a45", "#8a4a26", "#a09040")])
-    G.leaves("leaf_matt", P, d, unit(np.column_stack([rng.normal(0, 0.35, (n, 2)), np.ones(n)])), l, l * rng.uniform(0.26, 0.5, n), rng.choice(CELL["long"] + CELL["broad"], n), jitter(rng, pal[rng.integers(0, 6, n)], n, 0.18, 0.06), "lance", rng.uniform(-1.4, 0.6, n), rng.uniform(0.2, 0.8, n), 0.0)
+    G = Geo(); a, q = rng.random(n) * TAU, np.sqrt(rng.random(n)) * R; P = np.column_stack([np.cos(a) * q, np.sin(a) * q, rng.uniform(0.006, 0.018, n)]); b = rng.random(n) * TAU; d = np.column_stack([np.cos(b), np.sin(b), rng.normal(0.0, 0.05, n)]); l = rng.uniform(*L, n); pal = np.array([lin(c) for c in ("#7a5230", "#9a7038", "#5d4028", "#b08a45", "#8a4a26", "#a09040")])
+    G.leaves("leaf_matt", P, d, unit(np.column_stack([rng.normal(0, 0.16, (n, 2)), np.ones(n)])), l, l * rng.uniform(0.26, 0.5, n), rng.choice(CELL["long"] + CELL["broad"], n), np.hstack([jitter(rng, pal[rng.integers(0, 6, n)], n, 0.18, 0.06), np.full((n, 1), 0.12)]), "lance", rng.uniform(-0.35, 0.45, n), rng.uniform(0.15, 0.6, n), 0.0)
     for k in range(twigs_): p = np.append(rng.normal(0, R * 0.6, 2), 0.008); t = unit(np.append(rng.normal(0, 1, 2), 0.02)); u = p + t * rng.uniform(0.10, 0.35); G.tube("bark_grey", np.array([p, (p + u) / 2 + [0.01, -0.01, 0.01], u]), [0.004, 0.003, 0.002], 4, tile=0.2)
     return G
 
@@ -857,7 +857,7 @@ def light_skin(rng, kind, size, skin, bunch, tone=1.0, lift=0.0, stems=0, cards=
         i = np.arange(div)[:, None] * (div + 1) + np.arange(div)[None]; i = i.ravel(); j = i + div + 1; F = np.concatenate([np.stack([i, i + 1, j + 1], 1), np.stack([i, j + 1, j], 1)]); c = tone * (0.62 + 0.38 * np.clip((V[:, 2] - lift) / (size[-1] * 0.9), 0, 1)); G.add(mat, V, F, np.stack([u0 + (A.ravel() + 1) / 2 * (u1 - u0), v0 + (B.ravel() + 1) / 2 * (v1 - v0)], 1), c[:, None] * np.ones(3), N)
     X, Y, Z = np.eye(3); sides = [(X, Y, Z), (-X, -Y, Z), (Y, -X, Z), (-Y, X, Z), (Z, X, Y)] + ([(-Z, X, -Y)] if lift else []); [face(o, a, b) for o, a, b in (sides if kind == "ball" else sides[2:5])]
     P, N = shell(rng, kind, size, cards * 3); k = P[:, 2] > 0.06; P, N = P[k][:cards], N[k][:cards]; n = len(P); t = unit(np.cross(N, rng.normal(0, 1, (n, 3)))); F = unit(N * rng.uniform(0.35, 0.9, (n, 1)) + t); up = unit(N + UP * 0.35 + rng.normal(0, 0.2, (n, 3))); z = w * rng.uniform(0.8, 1.25, n)
-    c = tone * (0.70 + 0.35 * np.clip(P[:, 2] / size[-1], 0, 1)); G.cards(mat, P + UP * lift + N * w * 0.22, F, up, z, z, np.array([bunch[int(rng.integers(len(bunch)))] for _ in range(n)]), np.clip(c, 0, 1)[:, None] * np.ones(3), 0.1, 1, np.array([0, 0, lift + size[-1] * 0.4]), 0.85)
+    c = tone * 0.62 * (0.75 + 0.35 * np.clip(P[:, 2] / size[-1], 0, 1)); G.cards(mat, P + UP * lift + N * w * 0.16, F, up, z, z, np.array([bunch[int(rng.integers(len(bunch)))] for _ in range(n)]), np.clip(c, 0, 1)[:, None] * np.ones(3), 0.1, 1, np.array([0, 0, lift + size[-1] * 0.4]), 0.85)
     for q in range(stems): a = rng.random() * TAU; r = size[0] * 0.45 * math.sqrt(rng.random()); z = np.linspace(0, 1, 4); G.tube("BARK_grey", np.stack([np.cos(a) * r * (0.25 + 0.75 * z) + 0.05 * np.sin(z * 7 + a), np.sin(a) * r * (0.25 + 0.75 * z) + 0.05 * np.cos(z * 6 + a), z * (lift + 0.25)], 1), np.linspace(0.028, 0.016, 4), 4)
     return G
 

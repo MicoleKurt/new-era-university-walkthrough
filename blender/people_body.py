@@ -169,24 +169,28 @@ class Person:
     def __init__(s, sex, height, race, detail=None, shoe=.022, **sliders):
         B = s.B = base(); s.sex = sex; s.shoe = shoe; m = macro(sex, race, **sliders); m.update(detail or {}); v = B.morph(m); v = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1) / 10; b = v[B.body]; v = v * (height / np.ptp(b[:, 2])); v[:, 2] -= v[B.body][:, 2].min(); s.v = v; s.height = height; s.morphs = m; s.k = height / np.ptp(b[:, 2]) / 10
         s.rig = Rig(v, B); s.q = B.q[B.m == 0]; s.quv = B.quv[B.m == 0]; s.dom = d = np.array(s.rig.order)[s.rig.wi[np.arange(len(v)), s.rig.ww.argmax(1)]]; has = lambda *k: np.char.startswith(d, k[0]) if len(k) == 1 else np.any([np.char.startswith(d, x) for x in k], 0)
-        s.part = dict(hand=has("wrist", "metacarpal", "finger"), arm=has("upperarm", "lowerarm"), foot=has("foot", "toe"), leg=has("lowerleg", "upperleg"), neck=has("neck"), head=has("head", "special", "oculi", "oris", "levator", "temporalis", "risorius", "orbicularis", "jaw", "tongue", "eye"))
+        s.part = dict(hand=has("wrist", "metacarpal", "finger"), arm=has("upperarm", "lowerarm"), foot=has("foot", "toe"), leg=has("lowerleg", "upperleg"), neck=has("neck"), head=has("head", "special", "oculi", "oris", "levator", "temporalis", "risorius", "orbicularis", "jaw", "tongue", "eye")); s.v = s.plain(v)
 
     def target(s, name):
         """Displacement of all vertices for a face target, in metres."""
         r = sum(s.B.raw[s.B.idx[n]] for n in ([name.replace("?", c) for c in ("left", "right")] if "?" in name else [name])) * 1e-3 * s.k; return np.stack([r[:, 0], -r[:, 2], r[:, 1]], 1)
 
+    def plain(s, v):
+        """The figure under its clothes is a tailor's dummy: trunk, hips and thighs are smoothed away and the chest becomes one flat curved sheet. Head, neck, arms and lower legs stay as they are."""
+        n = len(v); d = s.dom; w = np.array([1. if k.startswith(("spine", "root", "pelvis", "breast", "upperleg01", "clavicle")) else .8 if k.startswith(("upperleg02", "shoulder")) else 0. for k in d]); e = np.r_[s.q[:, [0, 1]], s.q[:, [1, 2]], s.q[:, [2, 3]], s.q[:, [3, 0]]]; e = np.r_[e, e[:, ::-1]]; A = sp.csr_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)); A.data[:] = 1; A = sp.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A; body = np.zeros(n, bool); body[s.q] = True; v = v.copy(); x = v.copy()
+        for _ in range(2): w = w * .5 + .5 * (A @ w)
+        w = (w * body)[:, None]
+        for _ in range(8): x = x + w * (A @ x - x) * .60; x = x - w * (A @ x - x) * .55
+        for _ in range(6): x = x + w * (A @ x - x) * .5
+        # front of the chest: a low polynomial in breadth and height, blended in towards the sides, the collarbones and the waist
+        sh, wz = s.rig.bn["upperarm01.L"][0], s.rig.bn["spine03"][0][2]; X, Y, Z = x.T; ax = abs(sh[0]); z0, z1 = wz + .02, sh[2] + .005; mid = s.rig.bn["spine02"][0][1]; k = body & (Y < mid - .015) & (np.abs(X) < ax * .72) & (Z > z0 - .05) & (Z < z1 + .03) & (w[:, 0] > .5)
+        B = lambda X, Z: np.stack([((Z - z0) / (z1 - z0)) ** j for j in range(4)] + [(X / ax) ** 2, (X / ax) ** 4], 1); c = np.linalg.lstsq(B(X[k], Z[k]), Y[k], rcond=None)[0]; m = body & (Y < mid) & (w[:, 0] > .3); t = lambda a, b, q: np.clip((q - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((q - a) / (b - a), 0, 1)); g = np.where(m, t(ax * .97, ax * .74, np.abs(X)) * t(z0 - .05, z0 + .02, Z) * t(z1 + .04, z1 - .01, Z) * t(mid, mid - .03, Y), 0); Y = Y * (1 - g) + (B(np.clip(X, -ax, ax), Z) @ c) * g; x[:, 1] = np.where(m, Y, x[:, 1])
+        for _ in range(12): x = x + w * (A @ x - x) * .5
+        nrm = np.zeros((n, 3)); f = s.q; np.add.at(nrm, f.ravel(), np.repeat(np.cross(x[f[:, 2]] - x[f[:, 0]], x[f[:, 3]] - x[f[:, 1]]), 4, 0)); return x + nrm / (np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12) * w * .006          # smoothing shrinks a form, this gives the girth back
+
     def dummy(s):
-        """Collision form for the cloth: the figure's outline with trunk, hips and thighs smoothed to a plain tailor's dummy. Never drawn or saved."""
-        if not hasattr(s, "_c"):
-            n = len(s.v); d = s.dom; w = np.array([1. if k.startswith(("spine", "root", "pelvis", "breast", "upperleg01", "clavicle")) else .8 if k.startswith(("upperleg02", "shoulder")) else 0. for k in d]); q = s.q[~np.array([k.startswith(("finger", "toe")) for k in d])[s.q].any(1)]
-            e = np.r_[s.q[:, [0, 1]], s.q[:, [1, 2]], s.q[:, [2, 3]], s.q[:, [3, 0]]]; e = np.r_[e, e[:, ::-1]]; A = sp.csr_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)); A.data[:] = 1; A = sp.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
-            for _ in range(2): w = w * .5 + .5 * (A @ w)
-            m = sp.diags(w); I = sp.identity(n); L = I
-            for _ in range(7): L = (I - m @ (A - I) * .56) @ ((I + m @ (A - I) * .60) @ L)
-            c = sp.diags(np.clip(w, 0, 1) * np.array([k.startswith(("breast", "spine01", "spine02", "spine03")) for k in d]))
-            for _ in range(3): L = (I + m @ (A - I) * .5) @ L
-            for _ in range(14): L = (I + c @ (A - I) * .6) @ L
-            S, Q = catmull(q, n); use = np.unique(Q); mp = -np.ones(S.shape[0], int); mp[use] = np.arange(len(use)); Q = mp[Q]; s._c = ((S[use] @ L).tocsr(), np.r_[Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
+        """The same form refined for cloth to lie on, without fingers and toes: matrix from the base vertices, and triangles."""
+        if not hasattr(s, "_c"): q = s.q[~np.array([k.startswith(("finger", "toe")) for k in s.dom])[s.q].any(1)]; S, Q = catmull(q, len(s.v)); use = np.unique(Q); mp = -np.ones(S.shape[0], int); mp[use] = np.arange(len(use)); Q = mp[Q]; s._c = (S[use].tocsr(), np.r_[Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
         return s._c
 
     def shown(s, arm_from, neck_low=.115, leg_top=None, half=.080):
