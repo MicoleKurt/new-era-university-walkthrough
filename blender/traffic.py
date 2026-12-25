@@ -30,7 +30,7 @@ CAR = (("white", 38), ("silver", 17), ("grey", 14), ("black", 16), ("darkred", 4
 KINDS = dict(
     sedan=dict(share=17, pull=1.5, pace=1.0, paint=CAR), hatch=dict(share=8, pull=1.4, pace=0.98, paint=CAR), mpv=dict(share=11, pull=1.3, pace=0.96, paint=CAR), suv=dict(share=9, pull=1.5, pace=1.02, paint=CAR),
     pickup=dict(share=4, pull=1.4, pace=1.0, paint=(("white", 30), ("grey", 25), ("silver", 15), ("black", 20), ("bronze", 10))), van=dict(share=4, pull=1.1, pace=0.94, paint=(("white", 8), ("silver", 2))),
-    truck=dict(share=2.5, pull=0.8, pace=0.85, paint=(("white", 1),)), jeepney=dict(share=5, pull=0.9, pace=0.86, paint=(("steel", 1),)), tricycle=dict(share=2, pull=1.0, pace=0.72, paint=(("darkblue", 1),)),
+    truck=dict(share=2.5, pull=0.8, pace=0.85, paint=(("white", 1),)), jeepney=dict(share=5, pull=0.9, pace=0.86, paint=(("red", 3), ("darkblue", 3), ("green", 2), ("steel", 3), ("yellow", 1))), tricycle=dict(share=2, pull=1.0, pace=0.72, paint=(("darkblue", 1),)),
     motorcycle=dict(share=30, pull=2.3, pace=1.14, paint=(("black", 5), ("grey", 3), ("white", 3), ("darkblue", 2), ("darkred", 2), ("silver", 1))),
 )
 MODEL = dict(motorcycle="motorcycle_ridden")

@@ -38,6 +38,8 @@ def shots():
         "covered-walk": dict(seconds=4, fov=70, ev=0.3, keys=[(0, 9.5, 1.62, 113, 9.9, 1.9, 90), (1, 9.4, 1.62, 107.5, 10.3, 2.0, 80)], people=[("f2", "Walk", 0.0, 9.1, 105.5, N), ("f4", "Walk", 0.45, 9.9, 105, N), ("m3", "Walk", 0.2, 12.5, 90, S), ("m1", "Walk", 0.7, 12.9, 80, S)]),
         "rotunda": dict(seconds=4.5, fov=72, keys=[(0, 8.6, 1.62, 61.5, -1.6, 4.6, 28), (1, 5.4, 1.62, 56.8, -1.6, 7.4, 12)], people=[("m2", "Walk", 0.3, -3.5, 24.5, E), ("f1", "Walk", 0.6, 7.0, 24.4, W), ("f5", "Walk", 0.1, -9.6, 52, N)]),
         "main": dict(seconds=5, fov=74, keys=[(0, -13.5, 1.62, 19.8, 0, 5.2, 0), (1, -7.5, 1.62, 17.6, 1.5, 8.6, -1)], people=[("f3", "Walk", 0.2, -3.0, 13.6, E), ("m4", "Walk", 0.55, 6.5, 13.0, W), ("f2", "Talk", 0.0, 4.6, 14.6, W), ("m1", "Talk", 0.5, 3.6, 14.4, E)]),
+        # the forum in University Hall: down from the balcony over the audience towards the stage, in the coordinates of docs/hall.json
+        "hall": dict(seconds=5, fov=72, hall=True, ev=-0.7, absolute=True, steady=True, keys=[(0, 0.9, 4.25, -11.2, 0.2, 1.3, -28.0), (1, 0.25, 3.25, -14.6, 0.0, 1.35, -28.0)], people=[]),
         "gym": dict(seconds=4, fov=80, absolute=True, keys=[(0, -83.0, 13.95, -27.4, -71, 10.2, -17), (1, -82.8, 13.85, -23.6, -69, 10.2, -19)], people=[]),
         "school": dict(seconds=4.5, fov=74, ev=0.3, keys=[(0, -212.0, 1.62, -48.2, -160, 5.6, -48.2), (1, -206.0, 1.62, -48.0, -150, 6.2, -48.2)], people=[("f4", "Talk", 0.1, -196, -46.4, E), ("f1", "Talk", 0.6, -195.0, -46.6, W), ("m2", "Walk", 0.3, -186, -52, W)]),
         "professional": dict(seconds=4, fov=74, ev=0.25, keys=[(0, -241.0, 1.62, -217.3, -257, 7.4, -190), (1, -242.5, 1.62, -214.4, -257, 8.6, -190)], people=[("m3", "Walk", 0.0, -250.5, -211.0, W), ("f2", "Walk", 0.4, -249.0, -209.8, E)]),
@@ -110,11 +112,14 @@ def main():
         for n, s in all_shots.items(): print(n, int(s["seconds"] * FPS))
         return
     s = all_shots[a.shot]; total = int(s["seconds"] * FPS); first, last = (int(v) for v in (a.frames or f"0:{total}").split(":")); seed = sum(map(ord, a.shot))
-    bpy.ops.wm.read_factory_settings(use_empty=True); K, D = shot.make([*shot.ORDER] if a.mods == "all" else a.mods.split(","), slopes=True); shot.emit(K); shot.scatter(D)
-    w, h = map(int, a.size.split("x")); shot.engine(w, h, a.spp, int(os.environ.get("NEU_THREADS", 0)), 0.35 + s.get("ev", 0)); shot.sky(152.0); shot.air(); S = bpy.context.scene; S.render.fps = FPS
+    bpy.ops.wm.read_factory_settings(use_empty=True); inside = s.get("hall", False)
+    if inside: import hall; hall.scene(12.0, 0, total)            # always the whole shot, so that everybody moves on evenly from one machine's frames to the next
+    else: K, D = shot.make([*shot.ORDER] if a.mods == "all" else a.mods.split(","), slopes=True); shot.emit(K); shot.scatter(D)
+    w, h = map(int, a.size.split("x")); shot.engine(w, h, a.spp, int(os.environ.get("NEU_THREADS", 0)), 0.35 + s.get("ev", 0)); S = bpy.context.scene; S.render.fps = FPS
+    if not inside: shot.sky(152.0); shot.air()
     S.render.use_motion_blur = True; S.render.motion_blur_shutter = SHUTTER; S.render.motion_blur_position = "CENTER"; S.frame_start, S.frame_end = first, last
     if not a.no_people: crowd(s, first, last)
-    sway(first, last); traffic(s, first, last)
+    if not inside: sway(first, last); traffic(s, first, last)
     cam = shot.camera(a.shot, 0, 2, 0, 0, 2, -10, s["fov"]); cam.rotation_mode = "XYZ"; S.camera = cam; os.makedirs(a.out, exist_ok=True)
     for n in range(first - 1, last + 2):
         cam.location, cam.rotation_euler = pose(s, n / max(1, total - 1), s["seconds"], seed); cam.keyframe_insert("location", frame=n); cam.keyframe_insert("rotation_euler", frame=n)
