@@ -67,6 +67,7 @@ def stops():
         stop("unlad", "UNLAD Trade Center", "Central Avenue", "Shops and food stalls stand round a tented yard on Central Avenue. UNLAD opened the centre in August 2023. A passage leads to the food hall behind the shops.",
              at(-121, 0, 173), 11, at(-127.0, 1.65, 187.9), at(-114.5, 2.8, 172.3), "https://www.facebook.com/UNLADInc/posts/a-new-chapter-delegates-have-witnessed-the-grand-opening-of-the-unlad-trade-cent/700710992101595/"),
         *utc_inside(),
+        *library_inside(),
         stop("library", "NEU Library", "University library since 2024", "The building housed the Iglesia ni Cristo Library until it was turned over to New Era University in 2024.",
              at(79, 0, 47), 10, at(71.8, 1.75, 50), at(84, 7.5, 51), FB + "fact-45-in-2024-the-building-that-once-housed-the-iglesia-ni-cristo-library-was/747001731005685/"),
         stop("barn", "The Barn Studio", "East of the library", "The curved roof belongs to a studio on the edge of the campus, next to the radio station DZEM.",
@@ -78,6 +79,26 @@ def stops():
 # sight below the campus. Visitors enter through the door at the back of the lobby.
 HALL = (0.0, -90.0, 0.0)
 HALL_DOOR = (0.0, 2.5, -10.3)       # x, height, z of the double door at the back of the lobby
+
+
+def library_inside():
+    """Stops in the hall of the library, once b_library.py lets visitors in."""
+    import relief
+    from b_library import OPEN
+    if not OPEN: return []
+    from b_library_in import STOPS
+    put = lambda q: [round(q[0], 2), round(P.LOW + float(relief.lift(q[0], q[1])) + q[2], 2), round(q[1], 2)]; hall, up = STOPS["library_in"], STOPS["gallery"]
+    return [stop("library-hall", "Library hall", "NEU Library", "Book walls about ten shelves high stand on both sides of the two-storey hall. It follows a photograph of 2025, and the parts behind the camera are an estimate.", put(hall["at"]), 6, put(hall["camera"]), put(hall["target"]), "https://neu.edu.ph/main/about-us"),
+            stop("library-gallery", "Library gallery", "NEU Library", "The split stair leads up to the galleries behind glass railings. What lies along them is an estimate.", put(up["at"]), 5, put(up["camera"]), put(up["target"]), "https://neu.edu.ph/main/about-us")]
+
+
+def library_room():
+    import relief
+    from b_library import OPEN
+    if not OPEN: return []
+    from b_library_in import ROOM
+    low = P.LOW + float(relief.lift((ROOM["min"][0] + ROOM["max"][0]) / 2, (ROOM["min"][2] + ROOM["max"][2]) / 2)); up = lambda q: [q[0], round(low + q[1], 2), q[2]]
+    return [dict(name="Library hall", min=up(ROOM["min"]), max=up(ROOM["max"]), exposure=1.05, envIntensity=0.55, lights=[])]
 
 
 def utc_inside():
@@ -189,7 +210,7 @@ def data(D):
         crowd=here, events=events.everything(), traffic=__import__("traffic").data(), spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[dict(url="models/hall.glb", position=list(HALL), yaw=0)],
         interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[]), room,
                    dict(name="UNLAD shops", min=[-128.76, 4.87, 160.42], max=[-109.18, 7.63, 164.44], exposure=1.05, envIntensity=0.55, lights=[]),
-                   dict(name="Embrace Cafe", min=[-147.05, 4.82, 171.2], max=[-140.85, 7.76, 181.25], exposure=1.05, envIntensity=0.55, lights=[])],
+                   *library_room(), dict(name="Embrace Cafe", min=[-147.05, 4.82, 171.2], max=[-140.85, 7.76, 181.25], exposure=1.05, envIntensity=0.55, lights=[])],
         portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym", to=dict(position=on(-67.3, 9.45, -9.6), yaw=-2.61)),
                  dict(position=on(-67.3, 9.45, -7.7), radius=1.3, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),
                  dict(position=on(x, y, z + 1.3), radius=1.7, label="Enter University Hall", to=dict(position=put(room_file().get("arrive", [0, 0, -2.6, math.pi])[:3]), yaw=room_file().get("arrive", [0, 0, 0, math.pi])[3])),
