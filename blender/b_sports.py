@@ -322,7 +322,7 @@ def gym(K):
     with K.transform(lambda a, b, c: (X - c, Y + b, Z + a)):      # a runs south along the court, c west towards the balcony; the seats are at negative c
         gym_shell(K); gym_seats(K); gym_balcony(K); gym_roof(K)
         for s in (-1, 1): gym_loge(K, s); gym_hoop(K, s)
-        gym_things(K)
+        gym_things(K); gym_litter(K)
 
 
 def gym_shell(K):
@@ -591,10 +591,49 @@ def monobloc(K, m, x, y, z, t):
     for a in (-0.215, 0.215): bx(a - 0.02, a + 0.02, 0, 0.64, 0.17, 0.21); bx(a - 0.02, a + 0.02, 0, 0.64, -0.24, -0.20); bx(a - 0.025, a + 0.025, 0.62, 0.645, -0.22, 0.21)
 
 
+def hanging(K, F, m, u0, u1, v0, v1, k, n=14, r=4):
+    """Printed cloth tied to the wall at its corners and along the top: soft waves that grow towards the foot, and short ropes to hooks."""
+    d = lambda a, b: 0.075 + (1 - 0.75 * b) * (0.022 * math.sin(9.0 * a + k) + 0.012 * math.sin(23.0 * a + 2 * k + 2.0 * b)) - 0.03 * (1 - b) * abs(2 * a - 1) ** 6; P = lambda a, b: F.p(u0 + (u1 - u0) * a, v0 + (v1 - v0) * b - (0.035 * math.sin(math.pi * a * 5) ** 2 if b == 1 else 0), d(a, b))
+    for i in range(n):
+        for j in range(r):
+            q = [(i / n, j / r), ((i + 1) / n, j / r), ((i + 1) / n, (j + 1) / r), (i / n, (j + 1) / r)]
+            for t in ((0, 1, 2), (0, 2, 3)): K.poly(m, [P(*q[c]) for c in t], (F.n[0], 0, F.n[1]), [q[c] for c in t], smooth=True)
+    g, K.group = K.group, "gym_d"
+    for i in range(6): a = i / 5; p = P(a, 1.0); u = u0 + (u1 - u0) * a; K.tube("gym_white", p, F.p(u + (0.12 if i in (0, 5) else 0.0) * (1 if i else -1), v1 + 0.16, 0.01), 0.006, 4)
+    for a, e in ((0, -1), (1, 1)): K.tube("gym_white", P(a, 0), F.p(u0 + (u1 - u0) * a + 0.14 * e, v0 - 0.12, 0.01), 0.006, 4)
+    K.group = g
+
+
+def gym_litter(K):
+    """What lies about on a training day: ball rack, bottles, a bag, towels, mop bucket. Kind and place are free, the photographs show the hall during ceremonies only."""
+    K.group = "gym_d"; rng = random.Random(7)
+    def ball(x, y, z, r=0.12):
+        R = lambda i, j: (x + r * math.sin(math.pi * i / 6) * math.cos(math.pi * j / 5), y + r * math.cos(math.pi * i / 6), z + r * math.sin(math.pi * i / 6) * math.sin(math.pi * j / 5))
+        for i in range(6):
+            for j in range(10): q = [R(i, j), R(i + 1, j), R(i + 1, j + 1), R(i, j + 1)]; q = q[1:] if i == 0 else [q[0], q[1], q[3]] if i == 5 else q; c = np.mean(q, 0) - (x, y, z); K.poly("gym_ball", q, tuple(c), None, True)
+    x0, x1, z0, z1 = 5.3, 6.62, -10.10, -9.78
+    for x in (x0, x1):
+        for z in (z0, z1): K.tube("gym_steel", (x, 0.06, z), (x, 1.02, z), 0.014, 5); K.cyl("gym_black", (x, z), 0.028, 0, 0.06, 8)
+    for v in (0.30, 0.66, 1.0):
+        for z in (z0 + 0.06, z1 - 0.06): K.tube("gym_steel", (x0, v, z), (x1, v, z), 0.011, 5)
+        for i in range(5):
+            if rng.random() < 0.8: ball(x0 + 0.14 + 0.26 * i, v + 0.095, (z0 + z1) / 2)
+    ball(4.6, 0.12, -9.7)
+    for x, h, m in ((1.1, 0.23, "gym_pad"), (1.22, 0.21, "gym_white"), (-4.3, 0.23, "gym_white"), (-4.16, 0.20, "gym_pad"), (-7.0, 0.22, "gym_white"), (7.9, 0.23, "gym_pad")): K.cyl("gym_bottle", (x, -10.27), 0.032, 1.45, 1.45 + h * 0.8, 10, 0.030); K.cyl(m, (x, -10.27), 0.016, 1.45 + h * 0.8, 1.45 + h, 8)
+    for x, m in ((-1.9, "gym_black"), (2.35, "gym_pad")):                                    # sports bags in front of the seats
+        q = [(0.27 * math.cos(a) * 0.55, 0.13 + 0.13 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 11)[:-1]]
+        for (a, b), (c, d) in zip(q, q[1:] + q[:1]): K.poly(m, [(x - 0.27, b, -10.02 + a), (x + 0.27, b, -10.02 + a), (x + 0.27, d, -10.02 + c), (x - 0.27, d, -10.02 + c)], (0, (b + d) / 2 - 0.13, (a + c) / 2))
+        for e in (-1, 1): K.poly(m, [(x + 0.27 * e, b, -10.02 + a) for a, b in q], (e, 0, 0))
+        for e in (-0.10, 0.10): pts = [(x + 0.13 * math.cos(t), 0.20 + 0.16 * math.sin(t), -10.02 + e) for t in np.linspace(0, math.pi, 6)]; [K.tube(m, p, r, 0.009, 4) for p, r in zip(pts, pts[1:])]
+    for x, m in ((-3.6, "gym_white"), (4.05, "gym_towel")):                                  # towels over the parapet
+        for a, b, n in (([(x, 1.458, -10.18), (x + 0.32, 1.458, -10.18), (x + 0.33, 1.458, -10.37), (x, 1.458, -10.37)], 0, (0, 1, 0)), ([(x, 1.06, -10.185), (x + 0.31, 1.03, -10.185), (x + 0.32, 1.458, -10.185), (x, 1.458, -10.185)], 0, (0, 0, 1))): K.poly(m, a, n)
+    x, z = -8.45, -9.9; K.cyl("gym_mop", (x, z), 0.14, 0.03, 0.30, 14, 0.17); K.cyl("gym_black", (x, z), 0.155, 0.22, 0.225, 14); K.tube("gym_mopstick", (x + 0.05, 0.1, z), (x + 0.22, 1.42, z - 0.27), 0.012, 6)
+
+
 def gym_things(K):
     F = Wall(K, (0, 0, -SEATS), "Z"); K.group = "gym"
     F.box("gym_black", -0.90, 0.90, 5.5, 6.68, 0.0, 0.14, "fb"); F.quad("scoreboard", -0.90, 0.90, 5.5, 6.68, 0.14, UV)
-    F.quad("banner_blue", -8.48, -2.62, 2.84, 5.78, 0.05, UV); F.quad("banner_green", 2.98, 8.97, 2.84, 5.74, 0.05, UV)
+    for m, u0, u1, v1, k in (("banner_blue", -8.48, -2.62, 5.78, 0.0), ("banner_green", 2.98, 8.97, 5.74, 1.3)): hanging(K, F, m, u0, u1, 2.84, v1, k)
     Wall(K, (0, 0, BALC - 0.30), "z").quad("banner_dark", -2.5, 3.72, 4.96, 7.74, 0.0, UV)
     for s in (-1, 1): Wall(K, (0, 0, -8.84), "Z").quad("notice", *sorted((s * 10.30, s * 11.10)), 1.12, 4.36, 0.0, UV); Wall(K, (0, 0, -8.85), "z").quad("gym_white", *sorted((-s * 10.30, -s * 11.10)), 1.12, 4.36, 0.0)
     K.group = "gym_d"
@@ -620,6 +659,7 @@ def gym_things(K):
 
 # ------------------------------------------------------------------ the covered court
 for _n, _f, _c, _o in (
+    ("gym_ball", "plastic", "#b4582a", {}), ("gym_bottle", "plastic", "#b9cdd3", {}), ("gym_towel", "fabric", "#4f7fa8", {}), ("gym_mop", "plastic", "#e0b52a", {}), ("gym_mopstick", "metal", "#b9bcbc", {}),
     ("cc_roof", "seam", "#e8e6de", dict(pitch=0.28, dirt=0.30)), ("cc_edge", "metal", "#dddbd2", dict(dirt=0.4)), ("cc_steel", "metal", "#8d948d", dict(dirt=0.45, streak=0.2, rust=0.04)), ("cc_purlin", "metal", "#6a6960", dict(dirt=0.3, streak=0)),
     ("cc_column", "smooth", "#e6cf90", dict(dirt=0.35, streak=0.35, base=-1.38)), ("cc_tan", "seam", "#cbb088", dict(pitch=0.25, dirt=0.14, base=-99)), ("cc_back", "corrugated", "#93978f", dict(dirt=0.8)), ("cc_board", "wood", "#7a4f30", dict(dirt=0.6)), ("cc_slab", "concrete", "#a9a59b", {}), ("cc_kerb", "wood", "#b99a70", dict(dirt=0.5)),
     ("cc_green_post", "metal", "#123a22", dict(dirt=0.4)), ("cc_orange", "metal", "#cf4a20", dict(dirt=0.3)), ("haz_yellow", "metal", "#e0b41c", dict(dirt=0.3)), ("haz_black", "metal", "#1b1b1b", dict(dirt=0.3)), ("cc_trim", "metal", "#d9cba6", dict(dirt=0.3)), ("cc_line", "metal", "#6b5636", dict(dirt=0)),
@@ -907,7 +947,7 @@ def goal(K, x, z0, z1):
 for _n, _f, _c, _o in (
     ("rec_cream", "metal", "#e4dcbc", dict(dirt=0.16, streak=0.14)), ("rec_grey", "metal", "#b9bab1", dict(dirt=0.16, streak=0.14)), ("rec_white", "metal", "#d4d6db", dict(dirt=0.16, streak=0.14)), ("rec_pale", "metal", "#dddcd9", dict(dirt=0.16, streak=0.14)),
     ("rec_frame", "metal", "#c6c8cb", dict(dirt=0.25, streak=0.3)), ("rec_joint", "metal", "#8f918f", dict(dirt=0.2, streak=0)), ("rec_groove", "metal", "#3c3d38", dict(dirt=0.2, streak=0)), ("rec_cap", "metal", "#e9e9e6", dict(dirt=0.3)), ("rec_fascia", "metal", "#868a8d", dict(dirt=0.3, streak=0.3)),
-    ("rec_base", "smooth", "#eceeef", dict(dirt=0.16, streak=0.10)), ("rec_side", "smooth", "#cfd0cd", dict(dirt=0.5, streak=0.6)), ("rec_soffit", "metal", "#64655f", dict(dirt=0.2, streak=0)), ("rec_roof", "seam", "#668f7e", dict(pitch=0.45, dirt=0.35)), ("rec_win", "metal", "#3d474c", dict(dirt=0.1, streak=0)),
+    ("rec_base", "smooth", "#eceeef", dict(dirt=0.16, streak=0.10)), ("rec_side", "smooth", "#cfd0cd", dict(dirt=0.5, streak=0.6)), ("rec_soffit", "metal", "#64655f", dict(dirt=0.2, streak=0)), ("rec_roof", "seam", "#6b8479", dict(pitch=0.45, dirt=0.35)), ("rec_win", "metal", "#3d474c", dict(dirt=0.1, streak=0)),
     ("rec_glass", "mirror", "#bfd9e2", {}), ("rec_letters", "metal", "#1c1d20", dict(dirt=0.1, streak=0)), ("rec_sink", "steel", "#aeb1b2", dict(dirt=0.3)), ("rec_dark", "metal", "#15171a", dict(dirt=0.1, streak=0)), ("rec_kerb", "paint", "#d8ab3a", dict(wear=0.45)), ("rec_block", "stucco", "#cdc0a4", dict(dirt=1.0, streak=0.4)), ("rec_block_b", "stucco", "#b9ad95", dict(dirt=1.0, streak=0.5)), ("rec_rubber", "plastic", "#1a1a1b", dict(dirt=0.45, streak=0)), ("rec_spot", "light", "#e9ebe6", dict(power=0.7)),
     ("shed_floor", "slab", "#b4afa4", dict(dirt=0.3)), ("shed_green", "seam", "#1f7064", dict(pitch=0.30, dirt=0.35)), ("shed_gutter", "metal", "#1c4a40", dict(dirt=0.4)), ("shed_under", "smooth", "#cfccc2", dict(dirt=0.45, streak=0)), ("shed_post", "metal", "#d9d6cc", dict(dirt=0.5, streak=0.4, rust=0.15)), ("shed_cream", "seam", "#d8c9ab", dict(pitch=0.32, dirt=0.35)), ("shed_red", "metal", "#73392c", dict(dirt=0.5, rust=0.2)),
     ("shed_board", "wood", "#a59484", dict(dirt=0.3, keep=0.35)), ("shed_batten", "wood", "#6a5a4e", dict(dirt=0.3, keep=0.35)), ("shed_pale", "smooth", "#bdb1a1", dict(dirt=0.35)), ("rec_blue", "metal", "#2f6fa8", dict(dirt=0.1, streak=0)), ("shed_wall", "smooth", "#c9b99d", dict(dirt=0.7, streak=0.6)), ("shed_panel", "metal", "#dcdcd6", dict(dirt=0.6, streak=0.5)), ("event_tent", "fabric", "#eceae6", dict(dirt=0.45, streak=0.35)), ("event_skirt", "fabric", "#cfd1d3", dict(dirt=0.8, streak=0.7)),

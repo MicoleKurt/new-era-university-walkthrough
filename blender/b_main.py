@@ -19,18 +19,19 @@ from parts import FONTS, col, gable, hip, picture, rail, slope, text
 
 for _n, _f, _c, _o in (
     ("main_wall", "stucco", "#ccb39c", dict(dirt=0.7, streak=0.85)), ("main_pil", "stucco", "#d2bba5", dict(dirt=0.6, streak=0.75)), ("main_stain", "stucco", "#bfa78f", dict(dirt=0.7, streak=0.8)), ("main_stain_b", "stucco", "#ae967e", dict(dirt=0.8, streak=0.9)), ("main_stain_c", "stucco", "#97806a", dict(dirt=0.9, streak=1.0)),
-    ("main_trim", "smooth", "#e8dfd0", dict(dirt=0.5, streak=0.5)), ("main_field", "stucco", "#c9b39e", dict(dirt=0.4, streak=0.4)), ("main_column", "smooth", "#d2bfab", dict(dirt=0.4, streak=0.4)), ("main_groove", "smooth", "#b0967e", dict(dirt=0.4, streak=0.4)), ("main_red", "tilebrick", "#7d3c32", dict(dirt=0.4, streak=0.35)), ("main_redpaint", "smooth", "#83392a", dict(dirt=0.5, streak=0.5)),
+    ("main_trim", "smooth", "#e8dfd0", dict(dirt=0.5, streak=0.5)), ("main_field", "stucco", "#c9b39e", dict(dirt=0.4, streak=0.4)), ("main_column", "smooth", "#d2bfab", dict(dirt=0.4, streak=0.4)), ("main_groove", "smooth", "#b0967e", dict(dirt=0.4, streak=0.4)), ("main_red", "tilebrick", "#95513e", dict(dirt=0.4, streak=0.35)), ("main_redpaint", "smooth", "#83392a", dict(dirt=0.5, streak=0.5)),
     ("main_algae", "castcrete", "#423f38", dict(dirt=0.6, streak=0.6)), ("main_algae_b", "castcrete", "#4c4941", dict(dirt=0.6, streak=0.6)), ("main_soffit", "smooth", "#5b3428", dict(dirt=0.3)), ("main_joist", "smooth", "#7a5444", dict(dirt=0.3)), ("main_fascia", "castcrete", "#57534b", dict(dirt=1.0, streak=1.0)), ("main_ledge", "concrete", "#8d8073", dict(dirt=0.9, streak=0.6)), ("main_plinth", "castcrete", "#8b8074", dict(dirt=0.8, streak=0.6)),
     ("main_roof", "seam", "#ebe9e2", dict(dirt=0.45)), ("main_roof_grey", "seam", "#c6c7c2", dict(dirt=0.55)), ("main_cap", "metal", "#c9c6bd", dict(dirt=0.8, streak=0.5)), ("main_corner", "stucco", "#c5bfb5", dict(dirt=0.6, streak=0.6)),
     ("main_frame", "metal", "#e2dacc", dict(dirt=0.5, streak=0.4)), ("main_munt", "metal", "#7f796e", dict(dirt=0.5)), ("main_glass", "glass", "#141b1a", {}), ("main_pane", "plastic", "#c3beb2", dict(dirt=0.6, streak=0.5)), ("main_pane_b", "plastic", "#aeaea4", dict(dirt=0.6, streak=0.5)), ("main_pane_c", "plastic", "#7f857f", dict(dirt=0.5, streak=0.4)), ("main_pane_m", "plastic", "#a9bdb5", dict(dirt=0.5, streak=0.4)), ("main_pane_sky", "plastic", "#8f979a", dict(dirt=0.5, streak=0.4)), ("main_pane_tan", "plastic", "#968a7b", dict(dirt=0.5, streak=0.4)), ("main_void", "plain", "#11100e", dict(dirt=0.0)),
     ("main_ac", "metal", "#d3cdbf", dict(dirt=0.8, streak=0.6, rust=0.08)), ("main_ac_dark", "metal", "#2b2c2a", {}), ("main_ac_blue", "metal", "#8db9c4", dict(dirt=0.5)), ("main_iron", "metal", "#4b3a30", dict(rust=0.5)), ("main_pipe", "plastic", "#6f665b", dict(dirt=0.5)), ("main_pvc", "plastic", "#cfc8ba", dict(dirt=0.7, streak=0.6)),
-    ("main_step", "smooth", "#94918e", dict(dirt=0.45, streak=0.15, rough=(0.30, 0.55), var=0.35)), ("main_riser", "smooth", "#84817d", dict(dirt=0.5, streak=0.3, rough=(0.30, 0.55), var=0.35)), ("main_joint", "plain", "#55524e", {}), ("main_band", "slab", "#dcd8d0", dict(dirt=0.4)), ("main_tile", "tile", "#ddd6c8", dict(dirt=0.4)), ("main_tile_b", "tile", "#d3c8bf", dict(dirt=0.4)), ("main_tileband", "slab", "#978f84", dict(dirt=0.5)), ("main_floor", "granite", "#b3aa9d", {}),
-    ("main_gate", "metal", "#c8ab7c", dict(dirt=0.4, rust=0.08)), ("main_copper", "metal", "#c49080", dict(dirt=0.25)), ("main_gold", "light", "#e8a04c", dict(power=1.1)), ("main_spot", "light", "#ffe9cc", dict(power=22.0)), ("main_tube", "light", "#eef4ff", dict(power=3.0)), ("main_cove", "light", "#ff9a45", dict(power=1.6)), ("main_strip", "light", "#ffdcae", dict(power=0.7)), ("main_halo", "light", "#5b56ff", dict(power=0.9)),
+    ("main_step", "smooth", "#8a8784", dict(dirt=0.85, streak=0.25, rough=(0.30, 0.55), var=0.7)), ("main_riser", "smooth", "#84817d", dict(dirt=0.5, streak=0.3, rough=(0.30, 0.55), var=0.35)), ("main_joint", "plain", "#55524e", {}), ("main_band", "slab", "#dcd8d0", dict(dirt=0.4)), ("main_tile", "tile", "#ddd6c8", dict(dirt=0.4)), ("main_tile_b", "tile", "#d3c8bf", dict(dirt=0.4)), ("main_tileband", "slab", "#978f84", dict(dirt=0.5)), ("main_floor", "granite", "#b3aa9d", {}),
+    ("main_gate", "steel", "#a67f48", dict(dirt=0.5)), ("main_copper", "metal", "#c49080", dict(dirt=0.25)), ("main_gold", "light", "#86522a", dict(power=0.05)), ("main_spot", "light", "#ffe9cc", dict(power=1.2)), ("main_tube", "light", "#eef4ff", dict(power=3.0)), ("main_cove", "light", "#a87848", dict(power=0.05)), ("main_strip", "light", "#d8bf9c", dict(power=0.05)), ("main_halo", "light", "#5b56ff", dict(power=0.4)),
     ("main_inner", "smooth", "#d6ccbb", dict(dirt=0.4, streak=0.25)), ("main_ceiling", "smooth", "#d9d2c5", dict(dirt=0.25)), ("main_maroon", "smooth", "#5d2620", dict(dirt=0.3)), ("main_door", "wood", "#5c3c2b", {}), ("main_rail", "metal", "#8f9193", dict(dirt=0.5)), ("main_lattice", "stucco", "#c6ae96", dict(dirt=0.6, streak=0.5)), ("main_slab", "slab", "#a8a297", {}),
     ("main_deck", "slab", "#7d8a80", dict(dirt=0.7)), ("main_dome", "plastic", "#d5d7d4", dict(dirt=0.5)), ("main_tank", "steel", "#c3c6c8", {}), ("main_white", "metal", "#e6e6e1", dict(dirt=0.6, streak=0.5)), ("main_black", "metal", "#1d1d1f", {}), ("main_blue", "metal", "#2d78b0", dict(dirt=0.4)), ("main_sign", "metal", "#11703f", {}),
     ("main_cement", "castcrete", "#a39b8e", dict(dirt=0.6, streak=0.4)), ("main_panel", "stucco", "#cbb6a0", dict(dirt=0.5, streak=0.4)), ("main_woodframe", "metal", "#bb9a7a", dict(dirt=0.4)), ("main_milk", "glass", "#6f7f79", {}), ("main_mauve", "smooth", "#a58783", dict(dirt=0.3)), ("main_awning", "castcrete", "#726c62", dict(dirt=1.0, streak=1.0)),
     ("main_duct", "steel", "#b4babb", dict(dirt=0.5)), ("main_galv", "metal", "#969b9c", dict(dirt=0.5, streak=0.3)), ("main_frp", "plastic", "#9db0b6", dict(dirt=0.5, streak=0.4)), ("main_conduit", "metal", "#b2502f", dict(dirt=0.3)), ("main_brownpost", "metal", "#5f4535", dict(dirt=0.4)), ("main_strip_walk", "asphalt", "#5e5f5b", dict(dirt=0.5)),
-    ("main_peach", "smooth", "#d9b48e", dict(dirt=0.25, streak=0.1)), ("main_archwhite", "smooth", "#e9e6de", dict(dirt=0.2)), ("main_hexiron", "metal", "#d9d3c4", {}), ("main_string", "smooth", "#74271c", dict(dirt=0.25)), ("main_handrail", "wood", "#6a2417", {}), ("main_marblefloor", "terrazzo", "#d6c0a8", dict(rough=(0.10, 0.28))), ("main_marblestrip", "terrazzo", "#a4674c", dict(rough=(0.10, 0.28))),
+    ("main_corr", "smooth", "#dabb9a", dict(dirt=0.3, streak=0.25)), ("main_steeldoor", "metal", "#b58f79", dict(dirt=0.3)), ("main_jamb", "metal", "#6f4435", dict(dirt=0.3)), ("main_green", "slab", "#48534c", dict(dirt=0.6)), ("main_terr", "concrete", "#a89f8d", dict(dirt=0.4, relief=0.8)), ("main_redpipe", "metal", "#b8452f", dict(dirt=0.3)), ("main_bench", "wood", "#b59a72", {}),
+    ("main_peach", "smooth", "#d9b48e", dict(dirt=0.25, streak=0.1)), ("main_archwhite", "smooth", "#e9e6de", dict(dirt=0.2)), ("main_hexiron", "metal", "#d9d3c4", {}), ("main_string", "smooth", "#74271c", dict(dirt=0.25)), ("main_handrail", "wood", "#6a2417", {}), ("main_marblefloor", "terrazzo", "#d6c0a8", dict(rough=(0.10, 0.28))), ("main_marblestrip", "terrazzo", "#a4674c", dict(rough=(0.10, 0.28))), ("main_nosing", "smooth", "#c99a2c", dict(dirt=0.5)),
     ("main_court_a", "slab", "#a59c86", dict(dirt=0.8)), ("main_court_b", "slab", "#8f957c", dict(dirt=0.8)), ("main_stageroof", "seam", "#84918f", dict(dirt=0.7)), ("main_marble", "terrazzo", "#a8957d", {}), ("main_paper", "plain", "#e4e0d4", {}), ("main_cork", "plain", "#8d6b47", {}),
 ):
     look.define(_n, _f, _c, **_o)
@@ -295,40 +296,101 @@ def pierced(F, a, b, y, d=-0.20, solid=False, step=0.50, rail=("main_cement", 0.
         for i in range(n + 1): u = min(max(a + (b - a) * i / n, a + 0.026), b - 0.026); F.box("main_panel", u - 0.026, u + 0.026, y + 0.18, y + 1.16 - tall, d - 0.045, d + 0.045, "yY")
 
 
-def rooms(F, a, b, y, top, d, door, rng):
-    """Inner wall of a gallery bay: door or windows of a classroom under a dark red band, glass louvres above it."""
-    band = y + 2.12; hi = min(top - 0.12, y + 2.95); x0, x1 = a + 0.25, b - 0.25; F.quad("main_inner", a, b, y, top, d)
+PANELS = []                                             # terrazzo fields of the gallery floors as (storey, shape), collected by gallery() for corridors()
+SLIT = [(0, 0), (1, 0), (1, 1), (0, 1)]
+
+
+def corridor_pictures():
+    """Signs, floor arrows and the cast vents of the galleries, wording and layout from the corridor films of 2023 and 2024."""
+    f = lambda n, k="sans": ImageFont.truetype(FONTS[k], n)
+    im = Image.new("RGB", (512, 296), "#b99f84"); d = ImageDraw.Draw(im); x = np.arange(512) % 64
+    for i in range(8): c = 64 * i + 32; d.rounded_rectangle([c - 13, 14, c + 13, 282], 13, fill="#2b241d"); d.line([(c + 13, 26), (c + 13, 270)], fill="#d8c0a4", width=4)
+    d.rectangle([0, 288, 511, 295], fill="#8d765f"); look.define("main_slits", "image", image=picture("main_slits", im), roughness=0.8)
+    im = Image.new("RGB", (420, 280), "#17150f"); d = ImageDraw.Draw(im); ink = "#e8d48a"
+    d.rectangle([5, 5, 414, 136], outline=ink, width=4); d.text((210, 45), "AVOID ACCIDENTS", ink, font=f(43), anchor="mm"); d.text((210, 98), "WALK, DON'T RUN!", ink, font=f(42), anchor="mm"); d.rectangle([5, 146, 414, 274], outline=ink, width=4); d.text((210, 210), "WALK TO THE RIGHT", ink, font=f(39), anchor="mm")
+    look.define("main_walk", "image", image=picture("main_walk", im), roughness=0.5)
+    im = Image.new("RGB", (128, 128), "#d9a520"); d = ImageDraw.Draw(im); d.polygon([(64, 24), (104, 66), (80, 66), (80, 100), (48, 100), (48, 66), (24, 66)], fill="#2a2618"); look.define("main_arrow", "image", image=picture("main_arrow", im), roughness=0.7)
+    im = Image.new("RGB", (200, 84), "#1b1a18"); ImageDraw.Draw(im).text((100, 42), "M301", "#e9e3d2", font=f(62), anchor="mm"); look.define("main_m301", "image", image=picture("main_m301", im), roughness=0.5)
+
+
+def steel_door(F, u, y, d, s=1, w=0.86, h=2.10):
+    """Peach door with a narrow glass slit, knob and overhead closer. s: side of the knob."""
+    v = u + w; k = v - 0.17 if s > 0 else u + 0.17; F.quad("main_steeldoor", u, v, y, y + h, d + 0.022)
+    for a, b in ((u - 0.045, u), (v, v + 0.045)): F.bar("main_jamb", a, b, y, y + h + 0.045, d, d + 0.05, "yY")
+    F.bar("main_jamb", u, v, y + h, y + h + 0.045, d, d + 0.05, "eY"); F.quad("main_jamb", k - 0.075, k + 0.075, y + 1.17, y + 1.73, d + 0.027); F.quad("main_milk", k - 0.05, k + 0.05, y + 1.20, y + 1.70, d + 0.032)
+    n = v - 0.07 if s > 0 else u + 0.07; F.bar("alu", n - 0.03, n + 0.03, y + 0.96, y + 1.02, d + 0.022, d + 0.085); c = u + w / 2 + s * 0.1; F.bar("main_rail", c - 0.11, c + 0.11, y + h - 0.09, y + h - 0.02, d + 0.022, d + 0.09, "Y"); F.bar("main_rail", c - s * 0.35 - 0.16, c - s * 0.35 + 0.16, y + h - 0.02, y + h, d + 0.10, d + 0.12, "eY")
+
+
+def bench(F, u, y, d, w=1.9):
+    for i in range(3): F.box("main_bench", u - w / 2, u + w / 2, y + 0.42, y + 0.455, d + 0.05 + 0.125 * i, d + 0.15 + 0.125 * i, F.ends if i == 1 else "")
+    for q in (-1, 1): F.box("main_bench", u + q * (w / 2 - 0.16) - 0.03, u + q * (w / 2 - 0.16) + 0.03, y, y + 0.42, d + 0.07, d + 0.37, "yY")
+    F.stop(u - w / 2, u + w / 2, y, y + 0.46, d, d + 0.40)
+
+
+def noticeboard(F, u, y, d, w=1.55):
+    """Glazed cabinet on scrolled brackets."""
+    F.box("main_black", u - w / 2, u + w / 2, y + 1.10, y + 2.18, d + 0.001, d + 0.15, F.back); F.quad("main_glass", u - w / 2 + 0.05, u + w / 2 - 0.05, y + 1.15, y + 2.13, d + 0.156)
+    for i in range(4): c = u - w / 2 + 0.15 + (w - 0.3) * i / 3; F.bar("main_black", c - 0.018, c + 0.018, y + 0.86, y + 1.10, d, d + 0.09, "Y")
+
+
+def rooms(F, a, b, y, top, d, i, l, rng, counters=False):
+    """Inner wall of a gallery bay: plain apricot wall over a brown-red skirting, cast vents high up, and either a pair of doors or what hangs and stands on the wall."""
+    m = (a + b) / 2; F.quad("main_corr", a, b, y, top, d); hi = min(top - 0.20, y + 3.05); v0, v1 = a + 0.20, b - 0.20; n = (v1 - v0) / 1.04; F.quad("main_slits", v0, v1, y + 2.46, hi, d + 0.006, [(0, 0), (n, 0), (n, 1), (0, 1)])
+    door = (i + l) % 2 == 1
     with fine(F.k):
-        F.bar("main_maroon", a, b, band, band + 0.11, d, d + 0.03, "e"); F.bar("main_maroon", a, b, y, y + 0.14, d, d + 0.02, "ey")
+        F.bar("main_maroon", a, b, y, y + 0.14, d, d + 0.018, "ey")
         if door:
-            F.quad("main_door", x0, x0 + 1.5, y, band, d + 0.024)
-            for u in (x0, x0 + 0.75, x0 + 1.5): F.bar("main_trim", u - 0.035, u + 0.035, y, band, d, d + 0.05, "yY")
-            for s in (-0.09, 0.09): F.bar("alu", x0 + 0.75 + s - 0.012, x0 + 0.75 + s + 0.012, y + 0.95, y + 1.15, d + 0.02, d + 0.07)
-            if rng.random() < 0.7:
-                F.bar("main_trim", x0 + 1.8, x0 + 2.9, y + 1.05, y + 1.95, d, d + 0.03); F.quad("main_cork", x0 + 1.85, x0 + 2.85, y + 1.10, y + 1.90, d + 0.034)
-                for i in range(3):
-                    for j in range(2):
-                        if rng.random() < 0.7: F.quad("main_paper", x0 + 1.92 + i * 0.3, x0 + 2.13 + i * 0.3, y + 1.45 - j * 0.32, y + 1.74 - j * 0.32, d + 0.038)
+            u = m - 1.10 + rng.uniform(-0.4, 0.4); steel_door(F, u, y, d, 1); steel_door(F, u + 1.32, y, d, -1)
+            if counters and (i, l) == (1, 2): F.bar("main_black", u + 0.29, u + 0.57, y + 2.20, y + 2.32, d, d + 0.05); F.quad("main_m301", u + 0.30, u + 0.56, y + 2.205, y + 2.315, d + 0.055, SLIT)     # the one number seen in a photo; which door carries it is not known
+        elif counters and l == 1:                                                         # service windows with a wooden counter, INCTV film
+            x0, x1 = a + 0.25, b - 0.25; F.quad("main_milk", x0, x1, y + 1.08, y + 2.02, d + 0.012); F.bar("main_door", x0 - 0.05, x1 + 0.05, y + 1.02, y + 1.08, d, d + 0.24)
+            for k in range(6): u = x0 + (x1 - x0) * k / 5; F.bar("main_frame", u - 0.03, u + 0.03, y + 1.08, y + 2.02, d, d + 0.045, "yY")
+            F.bar("main_frame", x0 - 0.03, x1 + 0.03, y + 2.02, y + 2.07, d, d + 0.045)
+        elif l == 0:                                                           # row of framed pictures, or a cabinet
+            if i % 4: noticeboard(F, m, y, d, 2.2)
+            else:
+                for k in range(4): c = m - 1.35 + 0.9 * k; F.bar("main_door", c - 0.27, c + 0.27, y + 1.30, y + 2.0, d, d + 0.025); F.quad("main_paper", c - 0.235, c + 0.235, y + 1.335, y + 1.965, d + 0.03)
         else:
-            F.quad(rng.choice(("main_glass", "main_pane_c", "main_pane_tan")), x0, x1, y + 1.05, band, d + 0.012)
-            for i in range(6): u = x0 + (x1 - x0) * i / 5; F.bar("main_frame", u - 0.02, u + 0.02, y + 1.05, band, d, d + 0.04, "yY")
-            desk = y == FL[1] and F.f == "z"; F.bar("main_door" if desk else "main_trim", x0 - 0.05, x1 + 0.05, y + 0.99, y + 1.05, d, d + (0.24 if desk else 0.07))      # service windows with a wooden counter on the main floor
-        F.quad("main_glass", x0, x1, band + 0.14, hi, d + 0.012)
-        for i in range(13): u = x0 + (x1 - x0) * i / 12; F.quad("main_frame", u - 0.02, u + 0.05, band + 0.14, hi, d + 0.03)
+            if (i // 2 + l) % 2: noticeboard(F, m + 0.9, y, d)
+            else: bench(F, m + rng.uniform(-0.5, 0.5), y, d)
+            c = m - 1.3; F.quad("main_paper", c - 0.12, c + 0.12, y + 1.40, y + 1.74, d + 0.006)
 
 
-def gallery(F, us, seed, depth=GAL, low=(), solid=True, end=1.50):
+def red_pipes(F, u0, u1, y, d):
+    """Four red conduits on hanging struts along the wall."""
+    K = F.k
+    with fine(K):
+        for i in range(4): c = d + 0.26 + 0.075 * i; K.tube("main_redpipe", F.p(u0, y + 2.78, c), F.p(u1, y + 2.78, c), 0.021, 5)
+        n = round((u1 - u0) / 1.5)
+        for i in range(n):
+            u = u0 + (u1 - u0) * (i + 0.5) / n; F.box("main_ac_dark", u - 0.02, u + 0.02, y + 2.715, y + 2.755, d + 0.16, d + 0.72, "Y")
+            for c in (0.20, 0.68): K.tube("main_ac_dark", F.p(u, y + 2.755, d + c), F.p(u, y + 3.31, d + c), 0.006, 3)
+
+
+def gallery(F, us, seed, depth=GAL, low=(), solid=True, end=1.50, pipes=(2,)):
     """Four storeys of open corridor. us: axes of the piers. low: bays without balustrade on the ground floor. Floors and ceilings come from corridors()."""
     K = F.k; rng = random.Random(seed); pw = 0.23
     for u in us:
         F.box("main_pil", u - pw, u + pw, -0.99, SOF, -0.36, 0.0, "yY"); F.box("main_plinth", u - pw - 0.01, u + pw + 0.01, FOOT, -0.985, -0.37, 0.012, "y"); bracket(F, u, end); F.stop(u - pw, u + pw, FOOT, SOF, -0.36, 0.0)
+    for l in pipes: red_pipes(F, us[0], us[-1], FL[l], -depth)
+    for i, u in enumerate(us[1:-1]):                                             # house rules on the posts, facing whoever keeps to the right
+        for l in range(3):
+            v = FL[l] + 1.75; s = -1 if (i + l) % 2 else 1; e = u + s * (pw + 0.006); w = [F.p(e, v, -0.34), F.p(e, v, -0.02), F.p(e, v + 0.22, -0.02), F.p(e, v + 0.22, -0.34)]
+            with fine(K): K.poly("main_walk", w, (s * F.u[0], 0, s * F.u[1]), SLIT if s < 0 else [SLIT[k] for k in (1, 0, 3, 2)])
     for i, (p, q) in enumerate(zip(us, us[1:])):
         a, b = p + pw, q - pw; m = (a + b) / 2
         for l, y in enumerate(FL):
+            PANELS.append((l, F.flat(p + 0.22, q - 0.22, -depth + 0.40, -0.70)))
+            if l < 3:
+                with fine(K):                                                    # joists between the beams
+                    for k in range(6): c = p + 0.13 + (q - p - 0.26) * (k + 0.5) / 6; F.box("main_ceiling", c - 0.035, c + 0.035, TOPS[l] - 0.10, TOPS[l], -depth, -0.32, "Y" + F.f + F.back)
+                    if l and (i + l) % 2:
+                        for s in (-1, 1):
+                            x, o = q - 0.75, (-depth - 0.30) / 2 + 0.42 * s; e = [(math.cos(math.pi * k / 5), math.sin(math.pi * k / 5)) for k in range(10)]; K.poly("main_arrow", [F.p(x + 0.13 * c, y + 0.004, o + 0.13 * z) for c, z in e], (0, 1, 0), [(0.5 + 0.5 * z * s, 0.5 + 0.5 * c * s) for c, z in e])
             top = TOPS[l]; free = l == 0 and i in low
             if l or not free: F.bar("main_wall", a, b, y - 0.73 if l else FOOT, y + 0.20, -0.32, -0.10, "e" if l else "ey"); F.inside("main_wall", a, b, y - 0.73 if l else y, y + 0.20, -0.32)
             else: F.bar("main_plinth", a, b, FOOT, y, -0.32, -0.10, "ey", top="main_slab"); F.bar("main_slab", a + 0.1, b - 0.1, FOOT, -1.11, -0.10, 0.25, "y"); deck(K, F.flat(a, b, -0.5, 0.0), y); deck(K, F.flat(a, b, -0.05, 0.25), -1.11)
-            F.box("main_ceiling", p - 0.13, p + 0.13, top - 0.42, top, -depth, -0.34, F.back + F.f + "Y")
+            F.box("main_corr", p - 0.13, p + 0.13, top - 0.42, top, -depth, -0.34, F.back + F.f + "Y")
             if not free:
                 with fine(K):
                     pierced(F, a, b, y, -0.21, solid and l == 1)
@@ -336,7 +398,7 @@ def gallery(F, us, seed, depth=GAL, low=(), solid=True, end=1.50):
             if l == 3:
                 gabled(F, a, b, d0=-0.32, d1=-0.10, spring=12.12, apex=12.62)
                 for s, t in (((a, 12.12), (m, 12.62)), ((m, 12.62), (b, 12.12))): K.poly("main_ceiling", [F.p(*s, -0.32), F.p(*t, -0.32), F.p(t[0], top, -0.32), F.p(s[0], top, -0.32)], (-F.n[0], 0, -F.n[1]))
-            rooms(F, p, q, y, top, -depth, (i + l) % 2 == 1, rng)
+            rooms(F, p, q, y, top, -depth, i, l, rng, seed == 101)
             if (i + l) % 2 == 0:
                 with fine(K):
                     F.box("main_white", m - 0.62, m + 0.62, top - 0.09, top, -depth / 2 - 0.09, -depth / 2 + 0.09, "Y")
@@ -350,14 +412,15 @@ def corridors(K):
     walls = [("z", zi, ((a, -54.27), (-14.53, 0.06 - TO), (TO - 0.06, HALL_E + 0.23), (C1_E - 0.23, C2_W + 0.23), (C2_E - 0.23, b))), ("X", a, ((-zi, -N_FRONT + 0.23), (-N_WEST - 0.23, -zw))), ("Z", zw, ((a, -54.27), (-9.83, HALL_W))), ("x", HALL_W, ((zw, N_WEST),)),
              ("x", c, ((ze, N_EAST + 0.23), (N_FRONT - 0.23, N_FRONT))), ("Z", ze, ((HALL_E, HALL_E + 0.23), (C1_E - 0.23, c), (d, C2_W + 0.23), (C2_E - 0.23, b))), ("X", HALL_E, ((-N_EAST, -ze),)), ("X", d, ((-N_FRONT, -N_FRONT + 0.23), (-N_EAST - 0.23, -ze))), ("x", b, ((ze, N_EAST + 0.23), (N_FRONT - 0.23, zi))), ("Z", N_FRONT, ((c, d), (TO, HALL_E))), ("X", -TO, ((-N_FRONT, 10.30),)), ("x", TO, ((-10.30, N_FRONT),))]
     for y, t in zip(FL, TOPS):
-        K.flat("main_deck" if y == FL[1] else "main_slab", S, y); K.flat("main_ceiling", S, t, -1); deck(K, S.buffer(0.2, join_style=2), y)
+        T = unary_union([q for l, q in PANELS if FL[l] == y] + [rect(x, N_FRONT + 0.45, x + 3.9, zi - 0.45) for x in (24.6, 29.0, 33.4, 37.8)]); K.flat("main_deck" if y == FL[1] else "main_terr", T, y); K.flat("main_green", S.difference(T), y); K.flat("main_ceiling", S, t, -1); deck(K, S.buffer(0.2, join_style=2), y)
         for f, at, L in walls:
             F = Wall(K, at, f)
             for p, q in L:
-                p, q = sorted((-p, -q)) if f == "z" else (p, q); F.quad("main_inner", p, q, y, t)
+                p, q = sorted((-p, -q)) if f == "z" else (p, q); F.quad("main_corr", p, q, y, t)
                 with fine(K): F.bar("main_maroon", p, q, y, y + 0.14, 0.0, 0.02, "ey")
         with fine(K):
-            for x in (28.4, 33.0, 37.6): Wall(K, N_FRONT, "Z").quad("main_door", x - 0.5, x + 0.5, y, y + 2.1, 0.024); K.box("main_tube", x - 0.6, x + 0.6, t - 0.06, t - 0.02, N_FRONT + 1.1, N_FRONT + 1.2, "Y")
+            for x in (28.4, 33.0, 37.6): steel_door(Wall(K, N_FRONT, "Z"), x - 0.43, y, 0.0); K.box("main_tube", x - 0.6, x + 0.6, t - 0.06, t - 0.02, N_FRONT + 1.1, N_FRONT + 1.2, "Y")
+    PANELS.clear()
     for x0, z0, x1, z1 in ((HALL_W, zw, HALL_W + 0.3, N_WEST), (HALL_E - 0.3, ze, HALL_E, N_EAST), (c, ze, d, N_FRONT), (a - 0.3, zw, a, zi), (b, ze, b + 0.3, zi)): col(K, x0, x1, FOOT, 13.0, z0, z1)
 
 
@@ -473,7 +536,7 @@ def rear(K):
 def courts(K):
     """Galleries, hall walls, the corner block and what stands in the courts."""
     K.group = "main"; n, w, e = N_FRONT, N_WEST, N_EAST
-    gallery(Wall(K, n, "z"), [14.53] + [18.96 + 4.47 * k for k in range(8)] + [54.27], 101, low=(3,)); gallery(Wall(K, w, "Z"), [-54.27] + [-50.02 + 4.47 * k for k in range(9)] + [-9.83], 102, low=(5,)); gallery(Wall(K, WEST_X, "X"), even(-n + 0.23, -w - 0.23, 5), 103, 58.1 + WEST_X)
+    gallery(Wall(K, n, "z"), [14.53] + [18.96 + 4.47 * k for k in range(8)] + [54.27], 101, low=(3,), pipes=(0, 1, 2)); gallery(Wall(K, w, "Z"), [-54.27] + [-50.02 + 4.47 * k for k in range(9)] + [-9.83], 102, low=(5,)); gallery(Wall(K, WEST_X, "X"), even(-n + 0.23, -w - 0.23, 5), 103, 58.1 + WEST_X)
     gallery(Wall(K, n, "z"), even(-C1_E + 0.23, -HALL_E - 0.23, 3), 104, low=(1,)); gallery(Wall(K, e, "Z"), even(HALL_E + 0.23, C1_E - 0.23, 3), 105, solid=False); gallery(Wall(K, C1_E, "x"), even(e + 0.23, n - 0.23, 5), 106, low=(4,), solid=False)
     gallery(Wall(K, n, "z"), even(-C2_E + 0.23, -C2_W - 0.23, 3), 107, low=(1,), solid=False); gallery(Wall(K, e, "Z"), even(C2_W + 0.23, C2_E - 0.23, 3), 108, solid=False); gallery(Wall(K, C2_W, "X"), even(-n + 0.23, -e - 0.23, 5), 109, solid=False); gallery(Wall(K, C2_E, "x"), even(e + 0.23, n - 0.23, 5), 110, 58.6 - C2_E, solid=False)
     # the hall between the courts has windows and pilasters like the wings
@@ -765,15 +828,8 @@ def fins(H, x0, x1, z, slits, back=0.25):
                     for k in range(n + 1): v = lo + (hi - lo) * k / n; F.bar("main_trim", u0, u1, v - 0.022, v + 0.022, -0.04, 0.05, "e")
 
 
-def tanks(K, L, y):
-    """Stainless water tanks: ribbed drum with a low cone on a round base."""
-    for x, z, r, h in L:
-        K.cyl("main_tank", (x, z), r, y + 0.12, y + 0.12 + h, 18, caps=False); K.cyl("main_tank", (x, z), r, y + 0.12 + h, y + 0.12 + h + r * 0.32, 18, r1=0.16); K.cyl("main_fascia", (x, z), r + 0.05, y, y + 0.12, 14)
-        with fine(K): [K.cyl("main_tank", (x, z), r + 0.018, y + 0.12 + h * i / 4 - 0.025, y + 0.12 + h * i / 4 + 0.025, 18, caps=False) for i in (1, 2, 3)]
-
-
 def end_towers(K):
-    """Plain red towers at both ends of the front, and three at the back, all with water tanks on the roof."""
+    """Plain red towers at both ends of the front, and three at the back."""
     slits = [(-0.2, 0.65, 2), (1.90, 4.11, 6), (5.35, 7.58, 6), (8.81, 11.03, 6), (12.28, 12.72, 1)]
     for s, xa, xb in ((-1, 63.65, 67.2), (1, 64.1, 68.2)):
         K.group = "main"; H = Half(K, s); xm = xa + 1.95; T, z0, z1 = 15.00, -6.7, 1.80
@@ -783,9 +839,11 @@ def end_towers(K):
         K.flat("main_deck", H.area(xa, z0, xb, z1), T + 0.02); c = s * (xa + xb) / 2
         for q0, q1, w0, w1 in ((xa, xb, z1 - 0.18, z1), (xa, xb, z0, z0 + 0.18), (xa, xa + 0.18, z0 + 0.18, z1 - 0.18), (xb - 0.18, xb, z0 + 0.18, z1 - 0.18)): H.box("main_red", q0, q1, T, T + 0.30, w0, w1, "y", top="main_fascia")
         H.col(xa, xb, FOOT, T, z0, z1)
-        tanks(K, [(c + 0.2, -3.6, 0.85, 1.55), (c + 0.35, 0.2, 0.85, 1.55), (c - 0.9, -1.8, 0.45, 1.0)] if s < 0 else [(c, -5.6 + 1.45 * i, 0.55, 1.05) for i in range(5)], T + 0.02)
-    for x0, x1, z0, z1, T, L in ((-67.0, -63.4, -45.3, -38.7, 15.6, ((-65.4, -44.2, 0.55, 1.0), (-65.2, -42.4, 0.85, 1.5), (-65.1, -40.0, 0.80, 1.5))), (6.4, 10.8, -45.0, -36.0, 15.6, ((8.4, -43.2, 0.85, 1.4), (8.7, -40.6, 0.7, 1.2), (8.4, -38.0, 0.85, 1.4))), (64.5, 68.8, -42.0, -36.0, 15.6, ((66.0, -40.6, 0.85, 1.4),))):
-        K.box("main_red", x0, x1, FOOT, T, z0, z1, "y", top="main_deck"); tanks(K, L, T); col(K, x0, x1, FOOT, T, z0, z1); F = Wall(K, z0, "z"); u0, u1 = -x1 + 1.2, -x0 - 1.2
+        for z in (-3.6, -0.4) if s < 0 else ():          # two white domed tanks, the only ones left in the drone picture of 22 February 2026
+            K.cyl("main_dome", (c + 0.2, z), 0.62, T, T + 0.95, 16, caps=False)
+            for a, b in ((0, 1), (1, 2), (2, 3)): K.cyl("main_dome", (c + 0.2, z), 0.62 * math.cos(math.pi * a / 6), T + 0.95 + 0.42 * math.sin(math.pi * a / 6), T + 0.95 + 0.42 * math.sin(math.pi * b / 6), 16, r1=max(0.02, 0.62 * math.cos(math.pi * b / 6)))
+    for x0, x1, z0, z1, T in ((-67.0, -63.4, -45.3, -38.7, 15.6), (6.4, 10.8, -45.0, -36.0, 15.6), (64.5, 68.8, -42.0, -36.0, 15.6)):
+        K.box("main_red", x0, x1, FOOT, T, z0, z1, "y", top="main_deck"); col(K, x0, x1, FOOT, T, z0, z1); F = Wall(K, z0, "z"); u0, u1 = -x1 + 1.2, -x0 - 1.2
         for v in (0.8, 4.3, 7.8, 11.2):
             F.bar("main_trim", u0 - 0.1, u1 + 0.1, v - 0.1, v + 1.5, 0.0, 0.06); F.quad("main_glass", u0, u1, v, v + 1.4, 0.065)
             with fine(K): [F.bar("main_trim", u0, u1, v + 0.19 * k, v + 0.03 + 0.19 * k, 0.06, 0.12, "e") for k in range(1, 8)]
@@ -851,7 +909,7 @@ def flight(H, x0, x1, za, ya, zb, yb, n=NS, show=False):
     K = H.k; r = (yb - ya) / n; t = (zb - za) / (n - 1); q = -1 if t > 0 else 1; e = math.copysign(0.05, t); face = lambda m, y, z, u, w, up: H.poly(m, [(x0, y, z), (x1, y, z), (x1, u, w), (x0, u, w)], up)
     for i in range(n):
         y, z = ya + i * r, za + i * t                                          # the last riser is the edge of the landing
-        if i < n - 1: face("main_slab", y, z, y + r, z, (0, 0, q)); face("main_ledge", y + r, z, y + r, z + e, (0, 1, 0)); face("main_floor", y + r, z + e, y + r, z + t, (0, 1, 0))
+        if i < n - 1: face("main_slab", y, z, y + r, z, (0, 0, q)); face("main_nosing", y + r, z, y + r, z + e, (0, 1, 0)); face("main_floor", y + r, z + e, y + r, z + t, (0, 1, 0))
     under = lambda i: ya + (i + 1) * r - 0.50; H.poly("main_ceiling", [(x0, under(0), za), (x1, under(0), za), (x1, under(n - 1), zb), (x0, under(n - 1), zb)], (0, -1, 0))
     for x, s in ((x0, -1), (x1, 1)):
         for i in range(n - 1): y, z = ya + (i + 1) * r, za + i * t; H.poly("main_string", [(x, y - 0.28, z), (x, y - 0.28, z + t), (x, y, z + t), (x, y, z)], (s, 0, 0)); H.poly("main_trim", [(x, under(i), z), (x, min(under(i + 1), y - 0.28), z + t), (x, y - 0.28, z + t), (x, y - 0.28, z)], (s, 0, 0))
@@ -1013,7 +1071,7 @@ def gates(K):
 def steps(K):
     K.group = "main"; W = 6.20
 
-    def run(z, y, n, t, r, nose="yellow", W=W):
+    def run(z, y, n, t, r, nose="main_step", W=W):
         for i in range(n):
             q = y - (i + 1) * r; w = z + i * t; K.poly("main_riser", [(-W, q, w), (W, q, w), (W, q + r, w), (-W, q + r, w)], (0, 0, 1))
             with fine(K):
@@ -1232,5 +1290,6 @@ def planting(D):
 
 
 def build(K, D):
+    corridor_pictures(); PANELS.clear()
     rng = random.Random(3); curtain("main_curtain", "#c9bda2", rng, 0.0); curtain("main_curtain_b", "#8fa58f", rng, 0.12); curtain("main_curtain_c", "#a58f80", rng, 0.28)
     front(K); rear(K); courts(K); corridors(K); roofs(K); pavilions(K); west_stair(K); west_yard(K); end_towers(K); towers(K); parapet(K); sign_box(K); tulips(K); gates(K); steps(K); under_terrace(K); underpass(K); lobby(K); terrace_roof(K); outbuildings(K); planting(D); wing_beds(K, D)

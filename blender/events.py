@@ -45,7 +45,7 @@ class Scene:
         p = list(spot[1:]) if spot[0] == "=" else places.at(*spot)
         self.people.append({k: v for k, v in dict(model=who, at=[round(c, 3) for c in p], yaw=round(yaw, 3), do=list(do), acts=[[round(t, 2), c] for t, c in sorted(acts)], tint=tint).items() if v})
 
-    def group(self, x, z, n, size=0.75, h=0.0, outfits=("uniform",), do=("Talk", "Idle", "Phone")):
+    def group(self, x, z, n, size=0.75, h=0.0, outfits=("uniform", "shirt"), do=("Talk", "Idle", "Phone")):
         """People who stand together and talk."""
         turn = self.r.uniform(0, 6.28)
         for i in range(n): a = turn + 2 * math.pi * i / n + self.r.uniform(-.2, .2); d = list(do); self.r.shuffle(d); self.add(self.who(*outfits), (x + size * math.sin(a), h, z + size * math.cos(a)), a + math.pi + self.r.uniform(-.25, .25), *d)
