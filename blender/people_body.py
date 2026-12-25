@@ -189,8 +189,8 @@ class Person:
         nrm = np.zeros((n, 3)); f = s.q; np.add.at(nrm, f.ravel(), np.repeat(np.cross(x[f[:, 2]] - x[f[:, 0]], x[f[:, 3]] - x[f[:, 1]]), 4, 0)); return x + nrm / (np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12) * w * .006          # smoothing shrinks a form, this gives the girth back
 
     def dummy(s):
-        """The same form refined for cloth to lie on, without fingers and toes: matrix from the base vertices, and triangles."""
-        if not hasattr(s, "_c"): q = s.q[~np.array([k.startswith(("finger", "toe")) for k in s.dom])[s.q].any(1)]; S, Q = catmull(q, len(s.v)); use = np.unique(Q); mp = -np.ones(S.shape[0], int); mp[use] = np.arange(len(use)); Q = mp[Q]; s._c = (S[use].tocsr(), np.r_[Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
+        """The same form refined for cloth to lie on, without forearms, hands and toes: matrix from the base vertices, and triangles."""
+        if not hasattr(s, "_c"): q = s.q[~np.array([k.startswith(("finger", "toe", "wrist", "metacarpal", "lowerarm02")) for k in s.dom])[s.q].any(1)]; S, Q = catmull(q, len(s.v)); use = np.unique(Q); mp = -np.ones(S.shape[0], int); mp[use] = np.arange(len(use)); Q = mp[Q]; s._c = (S[use].tocsr(), np.r_[Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
         return s._c
 
     def shown(s, arm_from, neck_low=.115, leg_top=None, half=.080):
@@ -259,7 +259,7 @@ class Poser:
         G = s.g(); H = s.r.at(G, f"upperarm01.{sd}"); a, b, w = (s.head(f"{n}.{sd}") for n in ("upperarm01", "lowerarm01", "wrist")); l1, l2 = np.linalg.norm(b - a), np.linalg.norm(w - b); D = np.asarray(wrist, float) - H; dist = np.linalg.norm(D); dd = np.clip(dist, abs(l1 - l2) * 1.05, (l1 + l2) * .995); e = D / dist
         p = np.asarray(pole, float); p = n_(p - (p @ e) * e); ca = (l1 * l1 + dd * dd - l2 * l2) / (2 * l1 * dd); K = H + e * l1 * ca + p * l1 * np.sqrt(max(0, 1 - ca * ca)); return s.arm(sd, K - H, H + e * dd - K, pron, hand, "world")
 
-    def fingers(s, sd, curl=(16, 21, 26, 31), close=.75, thumb=(10, 14, 16), bend=(1.0, 1.2, .75)):
+    def fingers(s, sd, curl=(9, 12, 15, 18), close=.75, thumb=(6, 9, 10), bend=(1.0, 1.2, .75)):
         """curl from index to little finger; close brings the spread fingers of the rest pose together."""
         ax, side, pn = s.palm(sd)
         for i, c in enumerate(curl):
@@ -332,11 +332,11 @@ class Walk:
             k = s.arms[i]
             if sd in s.hold: s.hold[sd](P, ph); continue
             w = C(ph + o - .03); f = math.radians((3 + 15 * w) * k + 2 * n[5]); e = math.radians((15 + 13 * (C(ph + o - .10) + 1) / 2) * (.75 + .25 * k)); ab = math.radians(7.0 + 1.2 * n[6 + i] + w * w); P.shoulder(sd, up=-3.0 + .8 * w, fwd=1.5 + 3 * w * k); q = 3 * n[8 + i]
-            P.arm(sd, (sg * math.sin(ab), -math.sin(f), -math.cos(f)), (sg * (.040 - .05 * max(w, 0)), -math.sin(f + e), -math.cos(f + e)), pron=10 + 6 * w, hand=(6 - 5 * C(ph + o - .16), 2)); P.fingers(sd, (17 + q, 23 + q, 28 + q, 33))
+            P.arm(sd, (sg * math.sin(ab), -math.sin(f), -math.cos(f)), (sg * (.040 - .05 * max(w, 0)), -math.sin(f + e), -math.cos(f + e)), pron=10 + 6 * w, hand=(6 - 5 * C(ph + o - .16), 2)); P.fingers(sd, (9 + q, 13 + q, 16 + q, 19))
         return P
 
 
-def standing(p, side=1, T=7.0, seed=0, amount=0.0, gesture="R", hold=None, stance=1.0):
+def standing(p, side=1, T=7.0, seed=0, amount=0.0, gesture="R", hold=None, stance=.86):
     """Standing with the weight on one leg: breathing, small shifts and looks; amount > 0 adds nods and a speaking hand. Returns f(phase) -> Poser."""
     rig = p.rig; r = np.random.default_rng(seed); n = r.uniform(-1, 1, 16); ank = rig.bn["foot.L"][0]; shoe = p.shoe; hold = hold or {}
     def f(ph):
@@ -348,8 +348,8 @@ def standing(p, side=1, T=7.0, seed=0, amount=0.0, gesture="R", hold=None, stanc
             P.shoulder(sd, up=-3.5 + .5 * br, fwd=2)
             if sd in hold: hold[sd](P, ph)
             elif amount and sd == gesture:
-                e = min(1.1, amount * (g(.18, .006) + .85 * g(.40, .004) + g(.72, .006))); m = Sn(ph * 6 + n[10]); P.arm(sd, (sg * (.17 + .10 * e), -.03 - .30 * e, -1), (sg * (.03 + (.10 + .16 * m) * e), -.36 - 1.7 * e, -1 + 1.05 * e + .12 * m * e), pron=10 - 60 * e, hand=(6 - 16 * e + 6 * m * e, 3)); P.fingers(sd, (16 - 6 * e, 22 - 4 * e, 27 + 2 * e, 32 + 4 * e), close=.75 - .3 * e)
-            else: P.arm(sd, (sg * .165, .02, -1), (sg * .045, -.22 - .02 * br, -1), pron=12, hand=(7, 3)); P.fingers(sd, (17, 23, 28, 33))
+                e = min(1.1, amount * (g(.18, .006) + .85 * g(.40, .004) + g(.72, .006))); m = Sn(ph * 6 + n[10]); P.arm(sd, (sg * (.17 + .10 * e), -.03 - .30 * e, -1), (sg * (.03 + (.10 + .16 * m) * e), -.36 - 1.7 * e, -1 + 1.05 * e + .12 * m * e), pron=10 - 60 * e, hand=(6 - 16 * e + 6 * m * e, 3)); P.fingers(sd, (8 - 3 * e, 12 - 2 * e, 15 + 2 * e, 18 + 4 * e), close=.75 - .3 * e)
+            else: P.arm(sd, (sg * .160, .02, -1), (sg * .045, -.20 - .02 * br, -1), pron=12, hand=(6, 3)); P.fingers(sd, (8, 12, 15, 18))
         return P
     return f
 

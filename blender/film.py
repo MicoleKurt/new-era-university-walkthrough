@@ -11,6 +11,7 @@ import math
 import os
 import sys
 import time
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
@@ -75,7 +76,7 @@ def sway(first, last):
     for o in bpy.data.objects:
         kind = o.name.split(".")[0]
         if o.instance_type != "COLLECTION" or not kind.startswith(("tree", "palm", "mango", "acacia", "bamboo", "mast")): continue
-        r = np.random.default_rng(abs(hash(o.name)) % 2**32); p, f, g = r.random(3) * 6.28, r.uniform(0.18, 0.3), r.uniform(0.7, 1.1)
+        r = np.random.default_rng(zlib.crc32(o.name.encode())); p, f, g = r.random(3) * 6.28, r.uniform(0.18, 0.3), r.uniform(0.7, 1.1)
         for n in range(first - 1, last + 2, 2):
             t = n / FPS; k = 0.0045 * (math.sin(6.28 * f * t + p[0]) + 0.35 * math.sin(6.28 * g * t + p[1]))
             o.rotation_euler[0], o.rotation_euler[1] = k, k * 0.6; o.keyframe_insert("rotation_euler", index=0, frame=n); o.keyframe_insert("rotation_euler", index=1, frame=n)

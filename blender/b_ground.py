@@ -104,7 +104,7 @@ def areas():
 
 
 KIND = dict(road="roads", lot="lots", walk="walks", lawn="lawns", wild="wild", soil="soil", field="field", yard="yards", bed="beds")
-CLOSED = ("ministry", "mid road bank", "rear bank", "garden", "psb palms", "avenue south walk", "west garden", "dorm road", "dorm strip")   # not open to visitors
+CLOSED = ("ministry", "mid road bank", "rear bank", "garden", "psb palms", "avenue south walk", "south entrance", "west garden", "dorm road", "dorm strip")   # not open to visitors
 
 
 @lru_cache(None)

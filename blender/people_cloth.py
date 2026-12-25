@@ -4,6 +4,7 @@ Garments are cut as flat panels in metres from measurements of the wearer, sewn 
 shape it was cut in. Blender's own cloth keeps one rest shape per vertex, which a seam between two flat panels cannot have, and it is
 some twenty times slower on one core.
 """
+import importlib
 import math
 import os
 import subprocess
@@ -18,10 +19,10 @@ import assets
 from people_body import Poser, V, blend, rot
 
 try: from numba import njit
-except ImportError:
-    LIB = os.path.join(assets.DIR, "pylib"); sys.path.append(LIB)
-    try: from numba import njit
-    except ImportError: subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", LIB, "--no-deps", "numba", "llvmlite"], check=True); from numba import njit
+except ImportError:                                         # not in requirements.txt: only people.py needs it
+    LIB = os.path.join(assets.DIR, "pylib"); os.makedirs(LIB, exist_ok=True); sys.path.append(LIB)
+    if not os.path.exists(os.path.join(LIB, "numba")): subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", LIB, "--no-deps", "numba", "llvmlite"], check=True)
+    importlib.invalidate_caches(); from numba import njit
 
 F = dict(fastmath=True, cache=True)
 A = lambda *a: np.array(a, float)
@@ -310,7 +311,7 @@ def shirt(M, ease=.15, long=.70, sleeve=.235, sleeve_w=.70, hem_w=.93, neck_d=.0
         p = flat(p); u = np.clip(p[:, 0], -Ln / 2, Ln / 2); b = np.stack([np.interp(u, sb, base[:, k]) for k in range(3)], 1); r = b[:, :2] - cen; r /= np.linalg.norm(r, axis=1, keepdims=True) + 1e-9; f = fold(u); up = np.minimum(p[:, 1], f); dn = np.maximum(p[:, 1] - f, 0); X = np.c_[b[:, :2] + r * np.where(dn > 0, .006 + lean * dn, 0)[:, None], b[:, 2] + up - dn * np.sqrt(1 - lean * lean)]; X[:, 0] += (p[:, 0] - u) * .8; return X, np.c_[r, np.where(dn > 0, .3, 0)]
     hc = collar_h
     if collar == "polo": tip = A(Ln / 2 + .010, hc); outer = bez(tip, A(Ln / 2 * .55, hc - .004), A(Ln / 2 * .2, hc - .006), A(0, hc - .006)); ends = seg(A(Ln / 2, 0), tip)
-    else: wd = Ln / 2 + .012; ends = bez(A(Ln / 2, 0), A(Ln / 2 + .012, .006), A(wd + .006, hc * .40), A(wd - .004, hc * .70)); outer = np.r_[bez(ends[-1], A(wd - .012, hc * 1.02), A(Ln / 2 * .80, hc + .002), A(Ln / 2 * .5, hc)), [A(0, hc)]]
+    else: wd = Ln / 2 - .006; ends = bez(A(Ln / 2 - .002, 0), A(wd + .002, .010), A(wd + .004, hc * .45), A(wd - .010, hc * .76)); outer = np.r_[bez(ends[-1], A(wd - .022, hc * 1.03), A(Ln / 2 * .78, hc + .002), A(Ln / 2 * .5, hc)), [A(0, hc)]]; ends[0] = A(Ln / 2, 0)
     fine = lambda c: np.vstack([resample(c, max(2, int(length(c) / .004)))]); P.append(Panel("collar", [(n, bend(fine(c))) for n, c in (("neck_R", seg(A(-Ln / 2, 0), A(-lb / 2, 0))), ("neck_B", seg(A(-lb / 2, 0), A(lb / 2, 0))), ("neck_L", seg(A(lb / 2, 0), A(Ln / 2, 0))), ("end_L", ends), ("outer", np.r_[outer, m(outer)[1:]]), ("end_R", m(ends)))], cplace)); Z += [(("collar", "neck_B"), ("back", "neck"), False), (("collar", "neck_L"), ("front_L", "neck"), True), (("collar", "neck_R"), ("front_R", "neck"), True)]
     g = sew(P, Z, h); g.update(kind="shirt", links=[], info=dict(q=q, ad=ad, sw=sw, nw=nw, neck_d=neck_d, long=long, slit=slit, sleeve=sleeve, cap=ch, sW=sW, hW=hW, Ln=Ln, hc=hc, collar=collar)); n, nt = len(g["x"]), len(g["T"]); g["layer"] = np.zeros(n); g["tl"] = np.zeros(nt); g["flip"] = np.zeros(nt, bool)
     c = g["names"].index("collar"); k = g["panel"] == c; ct = g["tp"] == c; cu = flat(g["uv"]); u, v_ = cu.T; f = fold(u); g["layer"][k & (v_ > f + .002)] = .5; cr = flat(g["rest"]).mean(1); tu = np.where(ct, cr[:, 0], g["rest"][:, :, 0].mean(1)); up = ct & (cr[:, 1] > fold(cr[:, 0])); g["tl"][up] = .5; g["flip"][ct & ~up] = True; g["fall"] = up
