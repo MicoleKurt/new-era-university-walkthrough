@@ -33,7 +33,7 @@ for _n, _f, _c, _o in (
     ("g_road_a", "concrete", "#a19c92", CONC), ("g_road_b", "concrete", "#9a958b", CONC), ("g_road_c", "concrete", "#a9a499", CONC), ("g_road_d", "concrete", "#948f85", CONC), ("g_drive_brown", "concrete", "#82786a", dict(OLD, dirt=0.7)),
     ("g_old_a", "concrete", "#7e7a72", OLD), ("g_old_b", "concrete", "#76726a", OLD), ("g_old_c", "concrete", "#868279", OLD), ("g_lot_a", "concrete", "#8f8b82", OLD), ("g_lot_b", "concrete", "#858178", OLD), ("g_lot_c", "concrete", "#97938a", CONC),
     ("g_walk", "concrete", "#a8a399", FINE), ("g_walk_old", "concrete", "#918c82", dict(OLD, dirt=0.4)), ("g_path", "concrete", "#8c8172", OLD), ("g_apron", "concrete", "#9b978f", FINE), ("g_gutter", "concrete", "#b4ad9d", FINE), ("g_kerb", "concrete", "#c6bfb0", dict(FINE, dirt=0.6)),
-    ("g_kerb_white", "paint", "#dedad0", dict(wear=0.45)), ("g_kerb_yellow", "paint", "#dca226", dict(wear=0.35)), ("g_kerb_black", "paint", "#23221f", dict(wear=0.25)),
+    ("g_kerb_white", "paint", "#e2ded5", dict(wear=0.18)), ("g_kerb_yellow", "paint", "#dca226", dict(wear=0.35)), ("g_kerb_black", "paint", "#23221f", dict(wear=0.25)),
     ("g_asphalt", "asphalt", "#6b6c69", dict(TAR, dirt=0.3)), ("g_asphalt_dark", "asphalt", "#62635f", dict(TAR, dirt=0.4)), ("g_asphalt_old", "asphalt", "#73726d", dict(TAR, dirt=0.5)), ("g_gravel", "soil", "#747772", dict(tex="asphalt_04", m=4.0, keep=0.2, var=0.8, rough=(0.8, 1.0), relief=6.0)),
     # zigzag stones of 11 x 22 cm, nearly even in tone (roam_1.jpg, neu_header.jpg)
     ("g_paver", "pavers", "#7a7169", dict(STONES)), ("g_paver_dark", "pavers", "#6b645e", dict(STONES)), ("g_paver_brown", "pavers", "#8b8072", dict(STONES)), ("g_paver_walk", "pavers", "#786c65", dict(STONES)), ("g_paver_pale", "pavers", "#a59c8b", dict(STONES)), ("g_brick", "brickpave", "#a07866", dict(keep=0.3, var=0.8)),
@@ -168,7 +168,7 @@ FLAT = 0.010                   # terrain.shape() cuts faces that bend by more th
 
 
 @lru_cache(None)
-def cells(upper=False, x0=-416, z0=-256, x1=224, z1=224, big=32, small=2, far=False):
+def cells(upper=False, x0=-448, z0=-256, x1=224, z1=224, big=32, small=2, far=False):
     """Squares over which the finished ground is flat within a centimetre, or as small as terrain.shape() leaves alone. All surfaces
     are cut along them. With `far`, 3 cm are enough beyond 150 m from the campus."""
     n = 9; u = np.linspace(0, 1, n); U, V = (q.ravel() for q in np.meshgrid(u, u)); A = np.c_[U, V, np.ones(n * n)]; Q = np.eye(n * n) - A @ np.linalg.pinv(A); done = []; c = np.array([(x, z) for x in range(x0, x1, big) for z in range(z0, z1, big)], float); s = float(big)
@@ -422,14 +422,14 @@ def surface(K, seed=8):
 def cracks(K, S, rnd):
     """Broken slabs: a few traced from tiktok_tour_a.jpg beside the stairs, the others scattered over the old concrete."""
     start = [(8.6, 27.4, 60, 7.5), (12.4, 31.6, 40, 5.0), (14.2, 33.5, 100, 4.0), (16.2, 26.4, 35, 5.5), (-9.5, 27.6, 170, 6.0), (-17.5, 28.4, 15, 5.0), (-14.6, 36.6, 118, 11.0), (4.0, 28.2, 20, 5.0)]; items = []
-    old = [a["g"] for a in areas() if a["n"] in ("upper road", "mid road", "lower road", "staff parking", "north lane", "rear lane", "front lane west", "front lane east", "east lane", "west road", "library lane", "Lokal south yard", "field road", "forecourt", "school front yard")]
+    old = [a["g"] for a in areas() if a["n"] in ("upper road", "mid road", "lower road", "staff parking", "north lane", "rear lane", "front lane west", "front lane east", "east lane", "west road", "library lane", "Lokal south yard", "field road", "forecourt", "school front yard", "library pavement", "library pavement")]
     for g in old:
         x0, z0, x1, z1 = g.bounds
         for _ in range(max(2, int(g.area / 130))):
             for _ in range(20):
                 x, z = rnd.uniform(x0, x1), rnd.uniform(z0, z1)
                 if g.contains(Point(x, z)): start.append((x, z, rnd.choice((0, 90, 180, 270)) + rnd.uniform(-35, 35), rnd.uniform(1.6, 5.5))); break
-    ok = unary_union([a["g"] for a in areas() if a["h"] == 0 and a["m"] not in SOFT]).difference(cuts()).buffer(-0.1); shapely.prepare(ok)
+    ok = unary_union([a["g"] for a in areas() if a["h"] == 0 and a["m"] not in SOFT]).difference(cuts()).buffer(-0.1).union(next(a["g"] for a in areas() if a["n"] == "library pavement").difference(cuts()).buffer(-0.2)); shapely.prepare(ok)
     for x, z, t, l in start:
         p = [(x, z)]; w = rnd.uniform(0.010, 0.024)
         while l > 0: s = rnd.uniform(0.18, 0.5); a = math.radians(t + rnd.gauss(0, 24)); p.append((p[-1][0] + s * math.cos(a), p[-1][1] + s * math.sin(a))); l -= s; t += rnd.gauss(0, 6)

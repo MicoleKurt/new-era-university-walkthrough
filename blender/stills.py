@@ -22,7 +22,7 @@ from PIL import Image
 import places
 import shot
 
-ROOT = shot.ROOT
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 K = 0.9                # code = (1 - exp(-K * light)) ^ (1 / 2.2)
 FOV = 94.0             # width of the main view in degrees
 
@@ -49,7 +49,7 @@ def strew(eye, name):
 
 def main():
     p = argparse.ArgumentParser(); A = p.add_argument; A("--stops"); A("--quick", action="store_true"); A("--front", action="store_true", help="only the main view"); A("--spp", type=int, default=40); A("--mods", default="all"); A("--out", default=os.path.join(ROOT, "public/stills"))
-    a = p.parse_args(); path = os.path.join(ROOT, "public/data/campus.json")
+    a = p.parse_args()
     bpy.ops.wm.read_factory_settings(use_empty=True); K_, D = shot.make([*shot.ORDER, "people"] if a.mods == "all" else a.mods.split(","), slopes=True)
     shot.emit(K_); shot.scatter(D); stops = [s for s in places.stops() if not a.stops or s["id"] in a.stops.split(",")]
     shot.engine(64, 64, a.spp, int(os.environ.get("NEU_THREADS", 0))); shot.sky(152.0); shot.air(); os.makedirs(a.out, exist_ok=True); S = bpy.context.scene
@@ -60,11 +60,19 @@ def main():
         if a.front: continue
         # an equirectangular camera looking north, level: its left edge is south, as the page expects
         cam.data.type = "PANO"; cam.data.panorama_type = "EQUIRECTANGULAR"; cam.rotation_euler = (math.pi / 2, 0, 0); picture(os.path.join(a.out, s["id"] + "_around"), *wide, spp)
-        if os.path.exists(path) and a.out.endswith("public/stills"):
-            d = json.load(open(path)); half = math.tan(math.radians(FOV / 2))
-            for t in d["stops"]:
-                if t["id"] == s["id"]: t["camera"] = s["camera"]; t["render"] = dict(front=f"stills/{s['id']}_front.webp", around=f"stills/{s['id']}_around.webp", tan=[round(half, 5), round(half * big[1] / big[0], 5)], k=K)
-            json.dump(d, open(path, "w"), separators=(",", ":"))
+        half = math.tan(math.radians(FOV / 2)); note = os.path.join(a.out, s["id"] + ".json")
+        json.dump(dict(id=s["id"], camera=s["camera"], render=dict(front=f"stills/{s['id']}_front.webp", around=f"stills/{s['id']}_around.webp", tan=[round(half, 5), round(half * big[1] / big[0], 5)], k=K)), open(note, "w"))
+        if a.out.endswith("public/stills"): enter([note])
+
+
+def enter(notes):
+    """Adds finished pictures to public/data/campus.json. Pictures of a stop whose camera has moved since are left out."""
+    path = os.path.join(ROOT, "public/data/campus.json"); d = json.load(open(path)); stops = {t["id"]: t for t in d["stops"]}
+    for n in notes:
+        q = json.load(open(n)); t = stops.get(q["id"]); os.remove(n)
+        if t and t["camera"] == q["camera"]: t["render"] = q["render"]
+        else: print("the camera of", q["id"], "has moved, its picture is out of date")
+    json.dump(d, open(path, "w"), separators=(",", ":"))
 
 
 if __name__ == "__main__":

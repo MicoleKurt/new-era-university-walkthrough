@@ -9,7 +9,7 @@ import random
 from contextlib import contextmanager
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 from shapely.geometry import Polygon
 
 import look
@@ -27,13 +27,13 @@ def level(x, z):
 
 
 for _n, _f, _c, _o in (
-    ("is_wall", "stucco", "#e4cfb6", dict(dirt=0.55, streak=0.42)), ("is_pier", "stucco", "#e7d4bb", dict(dirt=0.55, streak=0.38)), ("is_trim", "smooth", "#eee5d5", dict(dirt=0.7, streak=0.5)),
+    ("is_wall", "stucco", "#e2d6c2", dict(dirt=0.55, streak=0.42)), ("is_pier", "stucco", "#e6dbc9", dict(dirt=0.55, streak=0.38)), ("is_trim", "smooth", "#eee8dc", dict(dirt=0.7, streak=0.5)),
     ("is_frame", "metal", "#c89d88", dict(dirt=0.4, streak=0.2)), ("is_frame_pale", "metal", "#d9d2c4", dict(dirt=0.5, streak=0.3)),
-    ("is_pane", "plastic", "#cfd0b8", dict(dirt=0.45, streak=0.4)), ("is_pane_out", "plastic", "#c3c6c1", dict(dirt=0.45, streak=0.4)), ("is_pane_b", "plastic", "#bcc3ae", dict(dirt=0.45, streak=0.4)), ("is_pane_c", "plastic", "#d6d0b5", dict(dirt=0.5, streak=0.5)), ("is_pane_sky", "plastic", "#8ea4aa", dict(dirt=0.3, streak=0.3)),
+    ("is_pane", "plastic", "#cfd0b8", dict(dirt=0.45, streak=0.4)), ("is_pane_out", "plastic", "#c8c7bd", dict(dirt=0.45, streak=0.4)), ("is_pane_b", "plastic", "#bcc3ae", dict(dirt=0.45, streak=0.4)), ("is_pane_c", "plastic", "#d6d0b5", dict(dirt=0.5, streak=0.5)), ("is_pane_sky", "plastic", "#8ea4aa", dict(dirt=0.3, streak=0.3)),
     ("is_curtain", "plastic", "#979c99", dict(dirt=0.2, streak=0.2)), ("is_curtain_b", "plastic", "#aca699", dict(dirt=0.2, streak=0.2)), ("is_veil", "plastic", "#b3b3b5", dict(dirt=0.2, streak=0.2)), ("is_dark", "plain", "#15140f", dict(dirt=0.0)), ("is_core", "smooth", "#7d756a", dict(dirt=0.6)),
     ("is_soffit", "seam", "#6e3527", dict(pitch=0.17, dirt=0.35)), ("is_fascia", "castcrete", "#938a80", dict(dirt=0.9, streak=0.9)), ("is_plinth", "castcrete", "#8b7e6c", dict(dirt=0.7, streak=0.4)),
     ("is_ac", "metal", "#ddd4bf", dict(dirt=0.8, streak=0.6, rust=0.12)), ("is_mesh", "metal", "#2b2a27", {}), ("is_louvre", "metal", "#454036", dict(dirt=0.6)), ("is_slat", "metal", "#8f8877", dict(dirt=0.6, streak=0.5)), ("is_shelf", "metal", "#8d8674", dict(dirt=0.9, streak=0.6, rust=0.35)), ("is_strut", "metal", "#7f8286", dict(rust=0.3)),
-    ("is_stain", "stucco", "#ccb79d", dict(dirt=0.6, streak=0.7)), ("is_rust", "stucco", "#c4a27e", dict(dirt=0.6, streak=0.7)), ("is_cement", "concrete", "#aeaaa0", dict(dirt=0.8, streak=0.9)), ("is_cement_pale", "concrete", "#c3c0b8", dict(dirt=0.7, streak=0.9)),
+    ("is_stain", "stucco", "#cbbda3", dict(dirt=0.6, streak=0.7)), ("is_rust", "stucco", "#c3a684", dict(dirt=0.6, streak=0.7)), ("is_cement", "concrete", "#aeaaa0", dict(dirt=0.8, streak=0.9)), ("is_cement_pale", "concrete", "#c3c0b8", dict(dirt=0.7, streak=0.9)),
     ("is_cap", "metal", "#cfcdc6", dict(dirt=0.8)), ("is_flash", "metal", "#9b9990", dict(dirt=0.9)), ("is_vent", "metal", "#a39d92", dict(dirt=0.6)), ("is_barge", "metal", "#d9d2b4", dict(dirt=0.6)), ("is_inner", "smooth", "#b39a8a", dict(dirt=0.4)), ("is_pipe", "plastic", "#c9c3b4", dict(dirt=0.6)),
     ("is_globe", "plastic", "#eeeae0", dict(dirt=0.2)), ("is_walkroof", "seam", "#7f9b94", dict(pitch=0.22, dirt=0.7)), ("is_purlin", "metal", "#a8a294", dict(dirt=0.6, rust=0.15)), ("is_liner", "metal", "#c6c4b8", dict(dirt=0.5)), ("is_post", "metal", "#d8d4c8", dict(dirt=0.6, rust=0.1)), ("is_barge_white", "metal", "#dcd8ce", dict(dirt=0.6)),
     ("is_greyroof", "corrugated", "#97968f", dict(dirt=0.9)), ("is_soffit_pale", "smooth", "#cfc6b5", dict(dirt=0.4)), ("lamp_off", "plastic", "#e8e8e2", {}), ("is_bench", "wood", "#3a2f28", {}),
@@ -418,6 +418,30 @@ def papers(seed):
     return im
 
 
+def shop():
+    """Shelves of a canteen stall: jars, bottles, packs and strips of sachets, without any lettering."""
+    r = random.Random(12); W, H = 1200, 760; im = Image.new("RGB", (W, H), (98, 88, 74)); d = ImageDraw.Draw(im); tones = ((196, 60, 44), (214, 164, 60), (228, 222, 204), (72, 116, 70), (60, 92, 140), (146, 88, 52), (204, 120, 58), (170, 176, 176), (120, 52, 44))
+    for k in range(4):
+        y = 190 + k * 180; x = 10
+        d.rectangle((0, y - 168, W, y), (70, 62, 52)); d.rectangle((0, y, W, y + 12), (150, 138, 116)); d.rectangle((0, y + 12, W, y + 20), (52, 46, 38))
+        while x < W - 30:
+            t = r.choice(tones); kind = r.random(); n = r.randint(2, 6)
+            for _ in range(n):
+                v = tuple(max(0, min(255, c + r.randint(-14, 14))) for c in t)
+                if kind < 0.4: w, h = 26, 92; d.rectangle((x, y - h + 24, x + w, y), v); d.polygon([(x + 2, y - h + 24), (x + w - 2, y - h + 24), (x + w - 8, y - h + 6), (x + 8, y - h + 6)], v); d.rectangle((x + 8, y - h - 2, x + w - 8, y - h + 6), (225, 222, 214))
+                elif kind < 0.75: w, h = 48, r.choice((70, 96, 118)); d.rectangle((x, y - h, x + w, y), v); d.rectangle((x + 6, y - h * 0.72, x + w - 6, y - h * 0.38), tuple(min(255, int(c * 0.45 + 140)) for c in v))
+                else: w, h = 40, 66; d.rounded_rectangle((x, y - h, x + w, y), 8, v); d.rectangle((x + 4, y - h - 9, x + w - 4, y - h + 2), (190, 60, 50))
+                x += w + r.randint(2, 6)
+                if x > W - 30: break
+            x += r.randint(6, 40)
+    for x in range(20, W, 64):                                               # sachets hanging from the top
+        if r.random() < 0.7:
+            t = r.choice(tones)
+            for i in range(r.randint(2, 5)): d.rectangle((x, 4 + i * 34, x + 30, 34 + i * 34), tuple(max(0, c - i * 6) for c in t)); d.line((x, 34 + i * 34, x + 30, 34 + i * 34), (230, 226, 214), 2)
+    return im.filter(ImageFilter.GaussianBlur(1.6))
+
+
+look.define("is_shop", "image", "#b5aea2", image=picture("is_shop", shop()))
 for _i in range(3): look.define(f"is_papers_{_i}", "image", "#ffffff", image=picture(f"is_papers_{_i}", papers(40 + _i)))
 
 
@@ -702,7 +726,7 @@ def walks(K):
             for i in range(int((b - a) // 9)):
                 z = a + 4.5 + 9 * i; K.box("is_purlin", xc - 0.05, xc + 0.05, y(e - 0.10), y(e - 0.05), z - 0.6, z + 0.6); K.box("lamp_off", xc - 0.02, xc + 0.02, y(e - 0.14), y(e - 0.10), z - 0.58, z + 0.58)
     with fine(K):                                                        # benches between the western posts near the south end
-        for z in (8.4, 5.3, 2.2, -4.0, -10.1): K.box("is_bench", x0 + 0.55, x0 + 0.92, y(fl + 0.42), y(fl + 0.47), z - 1.25, z + 1.25); [K.box("is_purlin", x0 + 0.70, x0 + 0.76, y(fl - 0.4), y(fl + 0.42), z + s - 0.03, z + s + 0.03, "yY") for s in (-1.0, 1.0)]
+        for z in (8.4, 5.3, 2.2, -4.0, -10.1): K.box("is_bench", x0 + 0.55, x0 + 0.92, y(fl + 0.42), y(fl + 0.47), z - 1.25, z + 1.25); col(K, x0 + 0.55, x0 + 0.92, y(fl), y(fl + 0.5), z - 1.25, z + 1.25); [K.box("is_purlin", x0 + 0.70, x0 + 0.76, y(fl - 0.4), y(fl + 0.42), z + s - 0.03, z + s + 0.03, "yY") for s in (-1.0, 1.0)]
     # link to the Main Building
     a, b, c, d = -104.6, -92.0, -25.5, -19.0; e = 3.65; h = (d - c) / 2; r = 1.15
     q = [(a, y(e), c), (b, y(e), c), (b, y(e), d), (a, y(e), d)]; m0, m1 = (a + h, y(e + r), c + h), (b, y(e + r), c + h)
@@ -750,10 +774,13 @@ def container(K, x0, x1, z0, z1, y0, h=2.59, sides="xXzZ", doors="", roof="is_ro
 
 def shutter(F, u0, u1, v0, v1, down, tone):
     """Roller shutter in its opening, let down by the share `down`, with the box it rolls into; behind it a dark shop."""
-    K = F.k; F.quad("is_dark", u0, u1, v0, v1 + 0.02, -0.5); K.poly("is_dark", [F.p(u0, v1 + 0.02, -0.5), F.p(u1, v1 + 0.02, -0.5), F.p(u1, v1 + 0.02, -0.05), F.p(u0, v1 + 0.02, -0.05)], (0, -1, 0)); y = v1 - (v1 - v0) * down
+    K = F.k; y = v1 - (v1 - v0) * down
+    if down < 0.95:                                                      # shelves at the back of the stall
+        d = -1.7; F.quad("is_shop", u0, u1, v0 - 0.1, v1 + 0.15, d, UV)
+        K.poly("is_core", [F.p(u0, v1 + 0.15, d), F.p(u1, v1 + 0.15, d), F.p(u1, v1 + 0.15, -0.05), F.p(u0, v1 + 0.15, -0.05)], (0, -1, 0)); K.poly("is_core", [F.p(u0, v0 - 0.1, d), F.p(u1, v0 - 0.1, d), F.p(u1, v0 - 0.1, -0.05), F.p(u0, v0 - 0.1, -0.05)], (0, 1, 0))
+        for u, s in ((u0, 1), (u1, -1)): K.poly("is_core", [F.p(u, v0 - 0.1, d), F.p(u, v1 + 0.15, d), F.p(u, v1 + 0.15, -0.05), F.p(u, v0 - 0.1, -0.05)], (s * F.u[0], 0, s * F.u[1]))
     if down: F.quad(tone, u0, u1, y, v1, -0.06); F.bar("is_strut", u0, u1, y, y + 0.05, -0.07, -0.03, "e")
     F.box("is_cap", u0 - 0.05, u1 + 0.05, v1, v1 + 0.28, -0.1, 0.18); [F.bar("is_strut", u, u + 0.06, v0, v1, -0.1, 0.02, "yY") for u in (u0 - 0.03, u1 - 0.03)]
-    for u, s in ((u0, 1), (u1, -1)): K.poly("is_dark", [F.p(u, v0, -0.5), F.p(u, v1, -0.5), F.p(u, v1, -0.06), F.p(u, v0, -0.06)], (s * F.u[0], 0, s * F.u[1]))
 
 
 def goods(F, a, b, rng):
@@ -764,23 +791,38 @@ def goods(F, a, b, rng):
     for i in range(3): F.box(rng.choice(("is_food", "is_food_b", "is_crate")), u + 0.05 + i * 0.215, u + 0.22 + i * 0.215, v + 0.07, v + rng.uniform(0.12, 0.19), -0.36, -0.08, F.back + "y")
     c = a + 0.15 if u > a + 0.3 else u + w + 0.16
     while c < (u - 0.1 if u > a + 0.3 else b - 0.12):
-        x, y, z = F.p(c, v, rng.uniform(-0.30, -0.10)); r = rng.choice((0.05, 0.065, 0.08)); h = rng.uniform(0.14, 0.26); K.cyl(rng.choice(("is_chair_red", "is_crate", "is_tarp_white", "is_food_b")), (x, z), r, y, y + h, 9); K.cyl(rng.choice(("is_chair_blue", "is_tarp_white", "is_chair_red")), (x, z), r * 0.8, y + h, y + h + 0.03, 9)
+        x, y, z = F.p(c, v, rng.uniform(-0.30, -0.10)); r = rng.choice((0.05, 0.065, 0.08)); h = rng.uniform(0.14, 0.26); K.cyl(rng.choice(("is_food", "is_crate", "is_tarp_white", "is_tarp_white", "is_food")), (x, z), r, y, y + h, 9); K.cyl(rng.choice(("is_chair_blue", "is_tarp_white", "is_chair_red")), (x, z), r * 0.8, y + h, y + h + 0.03, 9)
         c += rng.uniform(0.17, 0.30)
 
 
 def chair(K, x, z, yaw, tone):
-    """Stackable monobloc chair."""
-    c, s = math.cos(yaw), math.sin(yaw); f = lambda a, b, d: (x + a * c - d * s, BASE + b, z + a * s + d * c)
-    with K.transform(f):
-        K.box(tone, -0.21, 0.21, 0.42, 0.45, -0.21, 0.21); K.box(tone, -0.20, 0.20, 0.52, 0.84, -0.24, -0.21); K.box(tone, -0.19, -0.05, 0.45, 0.53, -0.235, -0.215); K.box(tone, 0.05, 0.19, 0.45, 0.53, -0.235, -0.215)
-        for a in (-0.2, 0.17):
-            for d in (-0.21, 0.18): K.box(tone, a, a + 0.03, 0, 0.42, d, d + 0.03, "yY")
+    """Moulded plastic chair: seat with rounded corners, splayed legs, curved back with slots. It faces +z before it is turned."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    def bar(a, b, w, t, side=(1, 0, 0)):                                 # tapering strip from a to b, w wide along side, t thick
+        a, b, e = np.array(a, float), np.array(b, float), np.array(side, float); n = np.cross(b - a, e); n = n / np.linalg.norm(n); q = [(p + e * h * k / 2, m * t / 2 * n) for p, k in ((a, w[0]), (b, w[1])) for h in (-1, 1) for m in (1,)]
+        A, B = [v + o for v, o in q], [v - o for v, o in q]
+        for f, m in (((A[0], A[1], A[3], A[2]), n), ((B[0], B[1], B[3], B[2]), -n), ((A[0], B[0], B[2], A[2]), -e), ((A[1], B[1], B[3], A[3]), e)): K.poly(tone, f, m)
+    with K.transform(lambda a, b, d: (x + a * c - d * s, BASE + b, z + a * s + d * c)):
+        seat = [(-0.15, -0.21), (0.15, -0.21), (0.21, -0.14), (0.22, 0.15), (0.16, 0.22), (-0.16, 0.22), (-0.22, 0.15), (-0.21, -0.14)]
+        K.poly(tone, [(a, 0.435, d) for a, d in seat], (0, 1, 0)); K.poly(tone, [(a * 0.9, 0.41, d * 0.9) for a, d in seat], (0, -1, 0))
+        for (a, d), (e, g) in zip(seat, seat[1:] + seat[:1]): K.poly(tone, [(a, 0.435, d), (e, 0.435, g), (e, 0.395, g), (a, 0.395, d)], (a + e, 0, d + g))
+        for a in (-1, 1): bar((a * 0.17, 0.40, 0.18), (a * 0.215, 0, 0.225), (0.055, 0.035), 0.04); bar((a * 0.16, 0.40, -0.17), (a * 0.205, 0, -0.245), (0.055, 0.035), 0.04); bar((a * 0.185, 0.42, -0.17), (a * 0.205, 0.80, -0.245), (0.045, 0.04), 0.025)
+        arc = [(-0.225, -0.243), (-0.09, -0.285), (0.09, -0.285), (0.225, -0.243)]
+        for (a, d), (e, g) in zip(arc, arc[1:]):                         # top rail
+            n = (g - d, 0, -(e - a)); K.poly(tone, [(a, 0.74, d), (e, 0.74, g), (e, 0.835, g), (a, 0.835, d)], n); K.poly(tone, [(a, 0.74, d + 0.02), (e, 0.74, g + 0.02), (e, 0.835, g + 0.02), (a, 0.835, d + 0.02)], tuple(-v for v in n)); K.poly(tone, [(a, 0.835, d), (e, 0.835, g), (e, 0.835, g + 0.02), (a, 0.835, d + 0.02)], (0, 1, 0))
+        for a, d in ((-0.105, -0.268), (-0.035, -0.275), (0.035, -0.275), (0.105, -0.268)): bar((a * 0.9, 0.42, -0.195), (a, 0.75, d), (0.045, 0.05), 0.014)
 
 
 def table(K, x, z, cloth):
-    y = BASE; K.box(cloth, x - 0.6, x + 0.6, y + 0.72, y + 0.75, z - 0.36, z + 0.36); K.box(cloth, x - 0.6, x + 0.6, y + 0.60, y + 0.72, z - 0.365, z - 0.36, "yY"); K.box(cloth, x - 0.6, x + 0.6, y + 0.60, y + 0.72, z + 0.36, z + 0.365, "yY")
+    """Folding table under a cloth whose hem hangs unevenly."""
+    y = BASE; K.poly(cloth, [(x - 0.6, y + 0.75, z - 0.36), (x + 0.6, y + 0.75, z - 0.36), (x + 0.6, y + 0.75, z + 0.36), (x - 0.6, y + 0.75, z + 0.36)], (0, 1, 0)); r = random.Random(int(x * 100)); hem = lambda: y + 0.75 - r.uniform(0.12, 0.24)
+    ring = [(x - 0.6 + 0.3 * i, z - 0.36) for i in range(4)] + [(x + 0.6, z - 0.36 + 0.36 * i) for i in range(2)] + [(x + 0.6 - 0.3 * i, z + 0.36) for i in range(4)] + [(x - 0.6, z + 0.36 - 0.36 * i) for i in range(2)]; low = [(a + (a - x) * 0.03 + r.uniform(-0.012, 0.012), hem(), b + (b - z) * 0.05 + r.uniform(-0.012, 0.012)) for a, b in ring]
+    for i in range(len(ring)):
+        (a, b), (c, d), p, q = ring[i], ring[(i + 1) % len(ring)], low[i], low[(i + 1) % len(ring)]; n = ((a + c) / 2 - x if abs(a - c) < 1e-6 else 0, 0, (b + d) / 2 - z if abs(b - d) < 1e-6 else 0)
+        for f in ([(a, y + 0.75, b), (c, y + 0.75, d), p], [(c, y + 0.75, d), q, p]): K.poly(cloth, f, n); K.poly(cloth, f, tuple(-v for v in n))
     for a in (-0.52, 0.49):
-        for b in (-0.3, 0.27): K.box("is_strut", x + a, x + a + 0.03, y, y + 0.72, z + b, z + b + 0.03, "yY")
+        for b in (-0.3, 0.27): K.box("is_strut", x + a, x + a + 0.03, y, y + 0.74, z + b, z + b + 0.03, "yY")
+    col(K, x - 0.6, x + 0.6, y, y + 0.8, z - 0.4, z + 0.4)
 
 
 def stalls(K):
@@ -834,20 +876,21 @@ def stalls(K):
     F = Wall(K, (-125.25, BASE, 10.4), "Z"); ribbed(F, "is_mint", 0.14, 1.72, 0.16, 1.0, -0.02); F.box("is_counter", 0.12, 1.74, 1.0, 1.05, -0.5, 0.12); shutter(F, 0.17, 1.68, 1.05, 2.12, 0.12, "is_shutter"); F.quad("is_mint", 0.14, 1.72, 2.12, 2.47, -0.03); F.quad("is_mint", 1.72, 2.26, 0.16, 2.47, -0.02)
     with fine(K): goods(F, 0.17, 1.68, rng); F.box("is_cap", 0.2, 1.65, 2.14, 2.42, 0.18, 0.21)                      # blank sign board
     with fine(K): F.bar("is_cap", 1.80, 2.18, 1.15, 1.75, 0, 0.03); F.quad("is_mesh", 1.84, 2.14, 1.19, 1.71, 0.036); [F.bar("is_cap", 1.84, 2.14, 1.24 + j * 0.1, 1.26 + j * 0.1, 0.03, 0.055, "e") for j in range(5)]
-    for a in (-122.75, -120.3): container(K, a, a + 2.42, 4.8, 10.85, 2.75, sides="xXz", doors="Z", roof="is_roofred")
-    K.box("is_dark", -121.6, -119.2, y(5.34), y(5.36), 7.0, 8.6, "y"); K.box("is_strut", -122.75, -117.9, y(2.62), y(2.75), 4.7, 10.95)
-    for a in (-122.6, -120.35, -118.05):
-        for b in (4.85, 10.7): K.box("is_mint", a - 0.07, a + 0.07, y(0), y(2.62), b - 0.07, b + 0.07, "yY"); col(K, a - 0.1, a + 0.1, y(0), y(2.6), b - 0.1, b + 0.1)
-    container(K, -120.3, -117.88, 4.95, 10.7, 0.0, h=2.6, sides="xXzZ"); col(K, -120.3, -117.88, y(0), y(2.6), 4.95, 10.7)
-    F = Wall(K, (-120.3, BASE, 10.72), "Z")                              # its end towards the road: a small window and a unit
-    with fine(K): F.bar("is_cap", 1.15, 2.05, 1.05, 1.85, 0, 0.05); F.quad("glass", 1.21, 1.99, 1.11, 1.79, 0.055); F.bar("is_cap", 1.58, 1.62, 1.11, 1.79, 0.05, 0.075, "yY"); aircon(Wall(K, (-120.3, BASE, 10.35), "Z"), 0.6, 1.62)
-    K.box("is_dark", -122.7, -120.32, y(0.0), y(2.6), 6.2, 6.3, "yxX"); K.box("is_counter", -122.6, -120.35, y(1.0), y(1.06), 5.0, 5.6); ribbed(Wall(K, (-120.35, BASE, 5.05), "z"), "is_mint", 0, 2.25, 0, 1.0); K.box("is_mint", -122.7, -120.3, y(2.2), y(2.62), 4.9, 4.98)
-    with fine(K): table(K, -121.5, 8.0, "is_cloth_blue"); [chair(K, -121.5 + a, 8.0 + b, r, "is_chair_white") for a, b, r in ((-0.35, -0.6, 0.1), (0.3, 0.62, math.pi))]; [K.box("is_mint", -122.68, -122.62, y(v), y(v + 0.09), 6.4, 10.6) for v in (0.35, 0.65, 0.95)]
-    with fine(K): condenser_unit(K, -120.4, 4.62)
+    with K.transform(lambda px, py, pz: (px, py, pz - 0.6)):             # leaves a strip for the mast trees in front, as photographed
+        for a in (-122.75, -120.3): container(K, a, a + 2.42, 4.8, 10.85, 2.75, sides="xXz", doors="Z", roof="is_roofred")
+        K.box("is_dark", -121.6, -119.2, y(5.34), y(5.36), 7.0, 8.6, "y"); K.box("is_strut", -122.75, -117.9, y(2.62), y(2.75), 4.7, 10.95)
+        for a in (-122.6, -120.35, -118.05):
+            for b in (4.85, 10.7): K.box("is_mint", a - 0.07, a + 0.07, y(0), y(2.62), b - 0.07, b + 0.07, "yY"); col(K, a - 0.1, a + 0.1, y(0), y(2.6), b - 0.1, b + 0.1)
+        container(K, -120.3, -117.88, 4.95, 10.7, 0.0, h=2.6, sides="xXzZ"); col(K, -120.3, -117.88, y(0), y(2.6), 4.95, 10.7)
+        F = Wall(K, (-120.3, BASE, 10.72), "Z")                              # its end towards the road: a small window and a unit
+        with fine(K): F.bar("is_cap", 1.15, 2.05, 1.05, 1.85, 0, 0.05); F.quad("glass", 1.21, 1.99, 1.11, 1.79, 0.055); F.bar("is_cap", 1.58, 1.62, 1.11, 1.79, 0.05, 0.075, "yY"); aircon(Wall(K, (-120.3, BASE, 10.35), "Z"), 0.6, 1.62)
+        K.box("is_dark", -122.7, -120.32, y(0.0), y(2.6), 6.2, 6.3, "yxX"); K.box("is_counter", -122.6, -120.35, y(1.0), y(1.06), 5.0, 5.6); ribbed(Wall(K, (-120.35, BASE, 5.05), "z"), "is_mint", 0, 2.25, 0, 1.0); K.box("is_mint", -122.7, -120.3, y(2.2), y(2.62), 4.9, 4.98)
+        with fine(K): table(K, -121.5, 8.0, "is_cloth_blue"); [chair(K, -121.5 + a, 8.0 + b, r, "is_chair_white") for a, b, r in ((-0.35, -0.6, 0.1), (0.3, 0.62, math.pi))]; [K.box("is_mint", -122.68, -122.62, y(v), y(v + 0.09), 6.4, 10.6) for v in (0.35, 0.65, 0.95)]
+        with fine(K): condenser_unit(K, -120.4, 4.62)
     # translucent sheet over the gap and the white hipped roof at the end
-    K.box("is_sheet", -117.7, -115.3, y(2.72), y(2.75), 3.0, 10.8)
+    K.box("is_sheet", -117.7, -115.3, y(2.72), y(2.75), 2.9, 10.2)
     for x in (-117.5, -115.45):
-        for z in (3.2, 6.9, 10.6): K.box("is_strut", x - 0.03, x + 0.03, y(0), y(2.72), z - 0.03, z + 0.03, "yY")
+        for z in (3.1, 6.6, 10.0): K.box("is_strut", x - 0.03, x + 0.03, y(0), y(2.72), z - 0.03, z + 0.03, "yY")
     a, b, c, d = -115.1, -111.8, 4.2, 10.5; e = 2.45; h = (b - a) / 2; q = [(a, y(e), c), (b, y(e), c), (b, y(e), d), (a, y(e), d)]; m0, m1 = (a + h, y(e + 0.75), c + h), (a + h, y(e + 0.75), d - h)
     for f in ([q[0], q[1], m0], [q[1], q[2], m1, m0], [q[2], q[3], m1], [q[3], q[0], m0, m1]): slope(K, "is_whiteroof", f)
     K.box("is_tarp_white", a, b, y(e - 0.28), y(e), c, d, "yY"); K.poly("is_tarp_white", [(p[0], y(e - 0.02), p[2]) for p in q], (0, -1, 0))
