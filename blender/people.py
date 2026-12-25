@@ -1,7 +1,7 @@
 """The students: who they are, how they move, and the files made from them.
 
-    python people.py --caches [f1:Walk stand:3 ...]   # high-detail people for Blender, stored in blender/.assets/people (all when none is named)
-    python people.py --web [f|m|crowd]                # student_f.glb, student_m.glb and people_crowd.glb for the page
+    python people.py --caches [film|stills|f1:Walk ...]   # high-detail people for Blender, stored in blender/.assets/people (all when none is named)
+    python people.py --web [f|m|crowd]                    # student_f.glb, student_m.glb and people_crowd.glb for the page
 
 Bodies come from MakeHuman (CC0, fetched on first use), clothes are cut and draped by people_cloth.py, hair, trims and materials are made here.
 Needs numba besides requirements.txt; it is fetched into blender/.assets when it is missing. One person and clip takes two to five minutes on one core.
@@ -265,7 +265,12 @@ def tie_ring(c, r=.0125, t=.0045):
 def cache(job): return os.path.join(B.DIR, job.replace(":", "_") + f"_{VERSION}.blend")
 
 
-def jobs(): return [f"{k}:{c}" for k in CAST for c in ("Walk", "Idle", "Talk")]
+def jobs(what="all"):
+    """Clips to store. film: walking and talking; stills: what b_people.STILLS shows; all: both and the waving pair."""
+    film = [f"{k}:{c}" for k in CAST for c in ("Walk", "Talk")]
+    if what == "film": return film
+    import b_people; still = sorted({f"{r[0]}:{r[1]}" for v in b_people.STILLS.values() for g in v for r in g})
+    return still if what == "stills" else list(dict.fromkeys(film + still + ["f1:Wave", "m1:Wave"]))
 
 
 def store(job, objects):
@@ -283,8 +288,8 @@ def make(group):
 
 
 def caches(want):
-    want = [j for j in (want or jobs()) if not os.path.exists(cache(j))]; groups = {}
-    for j in want: groups.setdefault(j.split(":")[0], []).append(j)
+    want = [j for j in (jobs(*want) if len(want) < 2 and ":" not in "".join(want) else want) if not os.path.exists(cache(j))]; groups = {}
+    for j in sorted(want, key=lambda j: j[0] == "m"): groups.setdefault(j.split(":")[0], []).append(j)          # women take twice as long, so they start first
     if not groups: print("people are ready"); return
     for f in ("human.json", "targets.bin"): B.source(f)
     run = [[sys.executable, os.path.abspath(__file__), "--make", *g] for g in groups.values()]; n = max(1, int(os.environ.get("NEU_JOBS", os.cpu_count() or 1))); live = []; bad = 0

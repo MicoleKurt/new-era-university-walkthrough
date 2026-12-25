@@ -69,8 +69,9 @@ def _grid(x, T, r, lo, h, n):
 
 
 @njit(**F)
-def _pairs(x, layered, T, r, start, items, lo, h, n, uv, panel, allow, layer, tl, skip, rf, rn, P, Pb, Ps, thick):
-    """Vertices lying over triangles closer than r. Between layers the outer one belongs outside; inside a layer the present side is kept."""
+def _pairs(x, vn, layered, T, r, start, items, lo, h, n, uv, panel, allow, layer, tl, skip, rf, rn, P, Pb, Ps, thick):
+    """Vertices lying over triangles closer than r. Of two layers that face the same way the outer one belongs outside; everywhere else, as in
+    a fold where two outer sides meet, the present side is kept. vn: normals of the vertices, zero for hair."""
     m = 0; cap = len(P); z = np.empty(3)
     for i in range(len(x)):
         a = int((x[i, 0] - lo[0]) / h); b = int((x[i, 1] - lo[1]) / h); c = int((x[i, 2] - lo[2]) / h)
@@ -92,6 +93,7 @@ def _pairs(x, layered, T, r, start, items, lo, h, n, uv, panel, allow, layer, tl
             if d2 > r * r: continue
             dl = layer[i] - tl[t] if panel[i] != panel[i0] else 0.0; e0, e1, e2 = B[0] - q[0], B[1] - q[1], B[2] - q[2]; f0, f1, f2 = D[0] - q[0], D[1] - q[1], D[2] - q[2]; nx = e1 * f2 - e2 * f1; ny = e2 * f0 - e0 * f2; nz = e0 * f1 - e1 * f0; l = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-15; s = (z[0] * nx + z[1] * ny + z[2] * nz) / l
             if d2 - s * s > 2.3e-6: continue                 # not above this triangle: a neighbour in the same sheet, or past a rim
+            if dl != 0 and vn[i, 0] * vn[i, 0] + vn[i, 1] * vn[i, 1] + vn[i, 2] * vn[i, 2] > .25 and vn[i, 0] * nx + vn[i, 1] * ny + vn[i, 2] * nz < .15 * l: dl = 0.0
             if dl == 0:
                 if layered or abs(s) > 2.6 * thick: continue
                 s = 1.0 if s >= 0 else -1.0
@@ -223,7 +225,7 @@ class Cloth:
         """The body moves from b0 to b1 while this frame passes. layered: only sheets of different layers keep apart, for the time in which seams close."""
         tri, bary = nearest_on(s.x, b1, bT, reach); n0, n1 = vnormals(b0, bT), vnormals(b1, bT); s.count += 1
         if s.count % 2 or not s.m:                          # finding the pairs costs as much as everything else, every other frame is enough
-            r = 4.5 * thick; h = max(.012, 1.6 * s.h); lo = s.x.min(0) - 2 * h - r; n = np.minimum(((s.x.max(0) - lo) / h + 3 + r / h).astype(np.int64), 220); start, items = _grid(s.x, s.T, r, lo, h, n); s.m = _pairs(s.x, layered, s.T, r, start, items, lo, h, n, s.uv, s.panel, s.allow, s.layer, s.tl, 1.9 * s.h, s.rf, s.rn, s.P, s.Pb, s.Ps, thick)
+            r = 4.5 * thick; h = max(.012, 1.6 * s.h); lo = s.x.min(0) - 2 * h - r; n = np.minimum(((s.x.max(0) - lo) / h + 3 + r / h).astype(np.int64), 220); start, items = _grid(s.x, s.T, r, lo, h, n); s.m = _pairs(s.x, vnormals(s.x, s.T), layered, s.T, r, start, items, lo, h, n, s.uv, s.panel, s.allow, s.layer, s.tl, 1.9 * s.h, s.rf, s.rn, s.P, s.Pb, s.Ps, thick)
         p = [np.concatenate([q[k] for q in s.pins]) for k in range(5)] if s.pins else [np.zeros(0), np.zeros(0), np.zeros((0, 3)), np.zeros(0), np.zeros(0)]
         _run(s.x, s.v, s.w, s.eE, s.eL, s.eA, s.eQ, s.eK, s.eQa, s.cC, s.cL, s.cA, p[0].astype(np.int64), p[1].astype(np.int64), p[2], p[3], p[4], bT, b0, b1, n0, n1, tri, bary, s.bt, s.P, s.Pb, s.Ps, s.m, thick, sub, 1 / fps / sub, np.array(g, float), damp, mu, mus)
 

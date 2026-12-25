@@ -5,6 +5,7 @@ Positions are x, z in the campus frame with heights above the finished ground, s
 import json
 import math
 import os
+from itertools import cycle
 
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
@@ -86,14 +87,19 @@ def hall():
     return room, view, put
 
 
+CROWD = "models/people_crowd.glb"             # six light students of people_web.py
+
+
 def walkers():
     """Students on their way (closed loops: out along the points, back beside them) and small groups that stand and talk."""
+    person = {"f": cycle(("f2", "f3", "f4")), "m": cycle(("m2", "m3", "m5"))}
+
     def loop(model, speed, tint, pts, back=0.9):
         ret = list(LineString(pts).parallel_offset(back, "left").coords)
         if math.dist(ret[0], pts[-1]) > math.dist(ret[-1], pts[-1]): ret.reverse()
-        return dict(model=model, speed=speed, tint=tint, yaw=0, path=[at(x, 0, z) for x, z in list(pts) + ret])
+        return dict(model=next(person[model]), speed=speed, tint=tint, yaw=0, path=[at(x, 0, z) for x, z in list(pts) + ret])
 
-    F, M = "student_f", "student_m"
+    F, M = "f", "m"
     out = [
         loop(F, 1.2, 0.1, [(10.2, 148), (10.2, 110), (10.2, 62)]), loop(M, 1.35, 0.6, [(11.6, 66), (11.6, 105), (11.6, 146)]), loop(F, 1.25, 0.35, [(10.9, 130), (10.9, 90)], 0.7),
         loop(M, 1.3, 0.25, [(-26, 12.3), (30, 12.3), (88, 12.3)], 0.5), loop(F, 1.2, 0.75, [(80, 20.4), (20, 20.4)], 0.5),
@@ -110,7 +116,7 @@ def walkers():
     for (x, z), r, who in groups:
         for i, (model, tint) in enumerate(who):
             a = 2 * math.pi * i / len(who) + x; px, pz = x + r * math.sin(a), z + r * math.cos(a)
-            out.append(dict(model=model, speed=0, tint=tint, yaw=round(a + math.pi, 3), path=[at(px, 0, pz)]))
+            out.append(dict(model=next(person[model]), speed=0, tint=tint, yaw=round(a + math.pi, 3), path=[at(px, 0, pz)]))
     return out
 
 
@@ -149,8 +155,9 @@ def campus_map():
 
 def data(D):
     S = stops(); room, view, put = hall(); S.insert(next(i for i, s in enumerate(S) if s["id"] == "main") + 1, view); x, y, z = HALL_DOOR
+    here = os.path.exists(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", CROWD))
     return dict(
-        spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[dict(url="models/hall.glb", position=list(HALL), yaw=0)],
+        **(dict(crowd=CROWD) if here else {}), spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[dict(url="models/hall.glb", position=list(HALL), yaw=0)],
         interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[]), room],
         portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym", to=dict(position=on(-67.3, 9.45, -9.6), yaw=-2.61)),
                  dict(position=on(-67.3, 9.45, -7.7), radius=1.3, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),

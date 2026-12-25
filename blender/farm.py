@@ -91,7 +91,8 @@ def install(parts):
         new = json.load(open(data)); was = {s["id"]: s for s in old.get("stops", [])}
         for s in new["stops"]:
             if was.get(s["id"], {}).get("render") and was[s["id"]]["camera"] == s["camera"]: s["render"] = was[s["id"]]["render"]
-        if old.get("film"): new["film"] = old["film"]
+        for k in ("film", "crowd"):
+            if old.get(k): new[k] = old[k]
         json.dump(new, open(data, "w"), separators=(",", ":"))
     notes = [f for f in glob.glob(os.path.join(parts, "*.json")) if os.path.exists(f[:-5] + "_front.webp")]
     if notes:

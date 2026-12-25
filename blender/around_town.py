@@ -55,7 +55,7 @@ class Town:
     def settle(self):
         """Takes off what terrain.shape adds at each corner and adds the lift of the ground at the middle of the house."""
         for key, mid in self.mid.items():
-            V = self.K.parts[key][0]; v, m = np.array(V), np.array(mid); at, back = np.unique(m, axis=0, return_inverse=True); v[:, 1] += terrain.ground(at[:, 0], at[:, 1])[back.ravel()] - relief.lift(v[:, 0], v[:, 2]); V[:] = [tuple(p) for p in v.tolist()]
+            V = self.K.parts[key][0]; v, m = np.array(V), np.array(mid); at, back = np.unique(m, axis=0, return_inverse=True); v[:, 1] += terrain.ground(at[:, 0], at[:, 1])[back.ravel()] - terrain.building(v[:, 0], v[:, 2]); V[:] = [tuple(p) for p in v.tolist()]
 
     def face(self, mat, pts, uv, detail=False, both=False):
         self.K.group = self.square + ("_d" if detail else ""); V, F, U, S = self.K._p(mat); mid = self.mid.setdefault((self.K.group, mat), [])
@@ -83,7 +83,7 @@ class Town:
         for i in range(n):
             for j in range(m):
                 p = [L(i / n, j / m), L((i + 1) / n, j / m), L((i + 1) / n, (j + 1) / m), L(i / n, (j + 1) / m)]; q = np.array([[np.dot(v - p[0], e), np.dot(v - p[0], g)] for v in p]); q -= q.min(0); q = q / np.maximum(q.max(0), 6.4); q += r.uniform(0, 1, 2) * (1 - q.max(0)); self.face("ar_roofs", p, art.spot("roofs", k, q), detail)
-        if under: u = art.uv("walls", 9, 0, min(1, w / 6.4), 0, min(1, h / 3.2)); down = np.array([0, 0.035, 0]); self.face("ar_walls", [b - down, a - down, d - down, c - down], u, detail)
+        if under: u = art.uv("walls", 9, 0, min(1, w / 6.4), 0, min(1, h / 3.2)); down = np.array([0, 0.012, 0]); self.face("ar_walls", [b - down, a - down, d - down, c - down], u, detail)
 
     def cover(self, k, poly, top):
         """Roof over any outline; `top(x, z)` gives its height."""
@@ -139,7 +139,7 @@ class Town:
                 for t in range(c_):
                     u = l * (t + 0.5) / c_ + (0 if big else r.uniform(-0.25, 0.25))
                     if j == 0 and i == door and t == c_ // 2:
-                        if shop is not None and l > 2.6: n_ = self.shops.get(shop, 0); self.shops[shop] = n_ + 1; self.opening(40 + FRONT[shop][n_ % len(FRONT[shop])], a, b, u, min(l - 0.4, 2.7), ground + 0.02, ground + 2.32, 0.05); self.opening(48 + shop, a, b, u, min(l, 3.6), ground + 2.45, ground + 3.25, 0.12)
+                        if shop is not None and l > 2.6: n_ = self.shops.get(shop, 0); self.shops[shop] = n_ + 1; self.opening(40 + FRONT[shop][n_ % len(FRONT[shop])], a, b, u, min(l - 0.4, 2.7), ground + 0.02, ground + 2.32, 0.05); self.opening(48 + shop, a, b, min(max(u, min(l, 3.6) / 2), l - min(l, 3.6) / 2), min(l, 3.6), ground + 2.45, ground + 3.25, 0.12)
                         elif r.random() < 0.12 and l > 3: self.opening(int(r.choice([40, 43, 46])), a, b, u, 2.4, ground, ground + 2.3, 0.05)
                         else: self.opening(32 + int(r.integers(8)), a, b, u, 0.95, ground, ground + 2.05, 0.05)
                         continue
@@ -222,14 +222,16 @@ def houses(T, walkable):
         i = int(np.argmin(np.hypot(*(cent[:first] - c).T)))
         if np.hypot(*(cent[i] - c)) < 6: known[i] = s
     corner = [np.array(p.exterior.coords)[:-1, :2] for p in poly]; low = terrain.ground(*np.concatenate(corner).T); at = np.cumsum([0] + [len(c) for c in corner]); middle = terrain.ground(*cent.T)
-    # a wall that touches a neighbour is left out up to the neighbour's height
-    mid, own = [], []
+    # a wall is left out as far up as neighbours stand close to it along its whole length (far away: at its middle)
+    spot, own = [], []
     for i, p in enumerate(poly):
-        q = np.array(p.exterior.coords)[:, :2]; a, b = q[:-1], q[1:]; e = b - a; l = np.hypot(*e.T)[:, None] + 1e-9; n = np.c_[e[:, 1], -e[:, 0]] / l; mid += [(a + b) / 2 + n * 0.45]; own += [(i, k) for k in range(len(a))]
-    mid = np.concatenate(mid); cover = {}
-    for a, b in zip(*tree.query(shapely.points(mid), predicate="within")):
-        i, k = own[a]
-        if b != i: cover[i, k] = max(cover.get((i, k), 0.0), high[b] * 0.88)
+        q = np.array(p.exterior.coords)[:, :2]; a, b = q[:-1], q[1:]; e = b - a; l = np.hypot(*e.T)[:, None] + 1e-9; n = np.c_[e[:, 1], -e[:, 0]] / l; far = dist[i] > MID
+        for t in (0.5,) if far else (0.03, 0.26, 0.5, 0.74, 0.97): spot.append(a + e * t + n * (0.45 if far else 0.3)); own += [(i, k, t) for k in range(len(a))]
+    at_ = {o: 0.0 for o in own}; cover = {}
+    for a, b in zip(*tree.query(shapely.points(np.concatenate(spot)), predicate="within")):
+        o = own[a]
+        if b != o[0]: at_[o] = max(at_[o], high[b] * 0.88 + middle[b] - middle[o[0]])
+    for (i, k, _), v in at_.items(): cover[i, k] = min(cover.get((i, k), 1e9), v)
     count = [0, 0, 0]
     for i, p in enumerate(poly):
         n = len(p.exterior.coords) - 1; s = dict(known.get(i, {})); lod = 0 if dist[i] < NEAR else 1 if dist[i] < MID else 2; count[lod] += 1
@@ -261,7 +263,7 @@ def apartments(K):
 def level(x, z, turn=lambda a, b, c: (a, b, c)):
     """For K.transform: moves a building that is made at the origin or in place, and keeps it level on the slope at (x, z)."""
     y = P.ground(x, z) + terrain.lift(x, z)
-    def f(a, b, c): p = turn(a, b, c); return p[0], p[1] + y - relief.lift(p[0], p[2]), p[2]
+    def f(a, b, c): p = turn(a, b, c); return p[0], p[1] + y - float(terrain.building(p[0], p[2])[0]), p[2]
     return f
 
 

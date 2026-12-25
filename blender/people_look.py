@@ -94,7 +94,7 @@ def shade_m(s, cut, P):
 
 
 STYLES = {  # women: length from the root, parting, how far the front falls forward of the ear, short front hair
-    "long": dict(length=.50, part=.012, front=72), "long_side": dict(length=.54, part=.032, front=76), "tucked": dict(length=.46, part=-.010, front=104), "bangs": dict(length=.48, part=.0, front=74, bangs=.092),
+    "long": dict(length=.50, part=.006, front=67), "long_side": dict(length=.54, part=.032, front=76), "tucked": dict(length=.46, part=-.010, front=104), "bangs": dict(length=.48, part=.0, front=74, bangs=.092),
     "bob": dict(length=.245, part=-.024, front=70, curl=.35), "shoulder": dict(length=.335, part=.020, front=74, curl=.15), "pony": dict(length=.36, part=.0, front=110, tie=(.158, .030)),
 }
 
@@ -104,15 +104,17 @@ def guides_f(s, style, rng, n=460, K=24, body=None):
     body: vertices and normals of the trunk, so that hair starts on the shoulders and not inside them."""
     c = STYLES[style]; tree = cKDTree(body[0]) if body is not None else None; P, N = s.roots(6000, rng); i = [0]; d = np.full(len(P), 9.)
     for _ in range(min(n, len(P)) - 1): d = np.minimum(d, ((P - P[i[-1]]) ** 2).sum(1)); i.append(int(d.argmax()))
-    P, N = P[i], N[i]; n = len(P); L = np.full(n, c["length"]) * (.97 + .06 * rng.random(n)); tie = c.get("tie"); x = P[:, 0] - s.E[0]; y = P[:, 1] - s.E[1]; sg = np.where(x > c["part"] * ss(.16, .06, y), 1., -1.); th0, _ = s.polar(P); th0 = np.where(np.sign(x) == sg, th0, -th0); drop = np.interp(th0, [-60, 0, 45, 60, 90, 130, 180], [c["front"] - 8, c["front"] - 4, c["front"], c["front"] + 6, max(100, c["front"] + 8), 136, 172]) + rng.normal(0, 3, n)
+    P, N = P[i], N[i]; n = len(P); L = np.full(n, c["length"]) * (.97 + .06 * rng.random(n)); tie = c.get("tie"); x = P[:, 0] - s.E[0]; y = P[:, 1] - s.E[1]; sg = np.where(x > c["part"] * ss(.16, .06, y), 1., -1.); th0, _ = s.polar(P); th0 = np.where(np.sign(x) == sg, th0, -th0); drop = np.interp(th0, [-60, 0, 45, 60, 90, 130, 180], [c["front"] - 8, c["front"] - 4, c["front"], c["front"] + 10, 104, 140, 174]) + rng.normal(0, 3, n)
     G = np.empty((n, K, 3)); G[:, 0] = P; seg = L / (K - 1); on = np.ones(n, int); alive = np.ones(n, bool)
+    part = np.where(drop < 96, np.minimum(drop, c["front"] + 6), np.maximum(drop, 131))                      # below the ear it parts at the shoulder: to the front or down the back, never over the arm
+    q = np.maximum(drop, 96); q = np.radians(q + (np.interp(y - s.ear[1], [-.08, -.03, .02, .06], [96, 108, 142, 174]) - q) * ss(.80, .95, (P[:, 2] - s.E[2]) / s.hh)); away = np.stack([np.sin(q) * sg, -np.cos(q), 0 * q], 1)          # each hair sets out in the direction where it will hang; along the parting they fan out from sideways to backwards
     if tie is not None:
         T_ = s.E + V(0, tie[0], tie[1]); G = np.empty((n, K, 3)); G[:, 0] = P
         for k in range(1, K): u = k / (K - 1); q = G[:, k - 1]; d = T_ - q; r = np.linalg.norm(d, axis=1, keepdims=True); q = q + d / r * r / (K - k); h, M, _ = s.height(q); fl = .004 + .007 * min(1, 3 * u) * (1 - .3 * u); G[:, k] = q + M * np.maximum(fl - h, 0)[:, None] * (1 if k < K - 1 else 0)
         return G, np.full(n, K), None
     for k in range(1, K):
         q = G[:, k - 1]; h, M, _ = s.height(q); d = q - s.E; th = np.degrees(np.arctan2(d[:, 0] * sg, -(d[:, 1] - s.ear[1] + .012))); around = np.stack([-d[:, 1] + s.ear[1] - .012, d[:, 0], 0 * h], 1) * sg[:, None]; around /= np.linalg.norm(around, axis=1, keepdims=True) + 1e-9; w = np.clip((drop - th) / 24, -.6, 1); z = d[:, 2] / s.hh; steep = ss(.95, .1, z)
-        a = around * (w * (1.15 - .75 * steep))[:, None] + V(0, 0, -1) * (.35 + .9 * steep)[:, None]; a = a - (a * M).sum(1, keepdims=True) * M * (alive * 1.0)[:, None]; a /= np.linalg.norm(a, axis=1, keepdims=True) + 1e-9; a = np.where(alive[:, None], a, V(0, 0, -1)); q = q + a * seg[:, None]; h, M, dd = s.height(q); fl = .0030 + .0070 * np.clip(k * seg / .11, 0, 1); q = q + M * np.where(dd < .035, np.maximum(fl - h, 0), 0)[:, None]
+        a = around * (w * (1.15 - .75 * steep))[:, None] + V(0, 0, -1) * (.35 + .9 * steep)[:, None] + away * (.9 * (1 - steep))[:, None]; a = a - (a * M).sum(1, keepdims=True) * M * (alive * 1.0)[:, None]; a /= np.linalg.norm(a, axis=1, keepdims=True) + 1e-9; a = np.where(alive[:, None], a, V(0, 0, -1)) + around * (np.clip((part - th) / 20, -1, 1) * ss(-.055, -.115, d[:, 2]) * 1.2)[:, None]; a /= np.linalg.norm(a, axis=1, keepdims=True); q = q + a * seg[:, None]; h, M, dd = s.height(q); fl = .0030 + .0070 * np.clip(k * seg / .11, 0, 1); q = q + M * np.where(dd < .035, np.maximum(fl - h, 0), 0)[:, None]
         if tree is not None:
             for _ in range(3): d, j = tree.query(q); h = ((q - body[0][j]) * body[1][j]).sum(1); q = q + body[1][j] * np.where((d < .09) & ~alive, np.maximum(.020 - h, 0), 0)[:, None]; e = q - G[:, k - 1]; q = G[:, k - 1] + e / (np.linalg.norm(e, axis=1, keepdims=True) + 1e-9) * seg[:, None]
         G[:, k] = q
@@ -129,8 +131,8 @@ def strands_f(s, style, G, rng, n=24000, spread=.0034, flyaway=.03):
 
 
 def astray(s, G, a):
-    """Hairs (points around the head joint a, in head axes) that cross the face or hang in front of the throat."""
-    d = G + a - s.E; x, y, z = np.abs(d[..., 0]), d[..., 1], d[..., 2]; return ((x < .050) & (y < .045) & (z < .050) & (z > -.34)).any(1)
+    """Hairs (points around the head joint a, in head axes) that cross the face, hang in front of the throat or slide off the shoulder onto the arm."""
+    d = G + a - s.E; x, y, z = np.abs(d[..., 0]), d[..., 1], d[..., 2]; return ((x < .058) & (y < .030) & (z < .040) & (z > -.34) | (x < .048) & (y < .048) & (z < -.10) & (z > -.34) | (x > .122) & (z < -.17)).any(1)
 
 
 def mix(G, i, w, o): return (G[i] * w[:, :, None, None]).sum(1) + o
@@ -283,8 +285,10 @@ def lanyard(D, T, name, colour="lanyard"):
         q /= np.linalg.norm(q, axis=1, keepdims=True); return p + q * lift, q
     for j in (0, 1): T.add(colour, lambda m, j=j: ribbon(m, *(lambda a: (a[0], .015, .0011, a[1]))(path(m, j))), band_faces(k), np.stack([np.tile([0, .1, .9, 1], k), np.repeat(np.linspace(0, 20, k), 4)], 1))
     v, f = box_mesh(.058, .090, .0022, .004); c, fc = box_mesh(.012, .022, .005, .003)
-    def frame_(m): (a, n), (b, _) = path(m, 0), path(m, 1); o = (a[-1] + b[-1]) / 2; y = n_(n[-1] * V(1, 1, .25)); s = n_(np.cross(-y, V(0, 0, 1))); s = s if s[0] > 0 else -s; return o, np.stack([s, -y, V(0, 0, 1)])
-    T.add("card", lambda m: (lambda o, F: o + (v + V(0, -.0045, -.064)) @ F)(*frame_(m)), f, np.c_[v[:, 0] / .058 + .5, v[:, 2] / .090 + .5]); T.add("steel", lambda m: (lambda o, F: o + (c + V(0, 0, -.012)) @ F)(*frame_(m)), fc)
+    under = [on_pattern(g, f"front_{sd}", np.array([[sg * .026, low - q] for q in (.015, .045, .075, .108)])) for sd, sg in (("L", 1), ("R", -1))]
+    def frame_(m):                                          # the card hangs from the ribbon and rests on the outermost points of the shirt below
+        (a, n), (b, _) = path(m, 0), path(m, 1); o = (a[-1] + b[-1]) / 2; y = n_(n[-1] * V(1, 1, 0)); x = m.cloth[name]; P = np.concatenate([(x[t] * w[:, :, None]).sum(1) for t, w in under]) - o; t = float(np.clip(np.arctan2(P @ y + .0055, np.maximum(-P[:, 2], .01)).max(), -.05, .5)); z = V(0, 0, 1) * math.cos(t) - y * math.sin(t); s = n_(np.cross(z, -y)); s = s if s[0] > 0 else -s; return o, np.stack([s, -n_(y * math.cos(t) + V(0, 0, 1) * math.sin(t)), z])
+    T.add("card", lambda m: (lambda o, F: o + (v + V(0, -.0012, -.064)) @ F)(*frame_(m)), f, np.c_[v[:, 0] / .058 + .5, v[:, 2] / .090 + .5]); T.add("steel", lambda m: (lambda o, F: o + (c + V(0, 0, -.012)) @ F)(*frame_(m)), fc)
 
 
 def watch(D, T, sd="L"):
