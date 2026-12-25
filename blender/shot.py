@@ -29,7 +29,7 @@ from kit import Kit
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ORDER = ["ground", "main", "integrated", "sports", "professional", "management", "library", "lokal", "unlad", "gate", "around", "plants", "street"]
 SKY = "kloofendal_48d_partly_cloudy_puresky"
-HAZE = json.load(open(os.path.join(ROOT, "public/sky/sky.json")))["morning"]["haze"]        # light of the air near the horizon
+HAZE, VEIL = (json.load(open(os.path.join(ROOT, "public/sky/sky.json")))["morning"][k] for k in ("haze", "veil"))        # light of the air near the horizon; colour and share of the humid air in front of the rest of the sky
 
 
 class Tiles:
@@ -96,7 +96,11 @@ def sky(azimuth, elevation=None, strength=1.0, name=SKY, res="8k"):
     nt.links.new(c.outputs["Generated"], m.inputs[0]); nt.links.new(m.outputs[0], env.inputs[0])
     # milky air above the horizon, the same curve as in src/world/sky.ts
     up = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(c.outputs["Generated"], up.inputs[0]); r = nt.nodes.new("ShaderNodeMapRange"); r.interpolation_type = "SMOOTHSTEP"; r.inputs[1].default_value, r.inputs[2].default_value = -0.012, 0.16; nt.links.new(up.outputs[2], r.inputs[0])
-    x = nt.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; A, B = [q for q in x.inputs if q.type == "RGBA"]; A.default_value = (*HAZE, 1); nt.links.new(r.outputs[0], x.inputs[0]); nt.links.new(env.outputs[0], B); nt.links.new([q for q in x.outputs if q.type == "RGBA"][0], bg.inputs[0])
+    def mix(share, a, b):
+        x = nt.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; sides = [q for q in x.inputs if q.type == "RGBA"]
+        for q, v in ((x.inputs[0], share), *zip(sides, (a, b))): nt.links.new(v, q) if isinstance(v, bpy.types.NodeSocket) else setattr(q, "default_value", v)
+        return [q for q in x.outputs if q.type == "RGBA"][0]
+    nt.links.new(mix(r.outputs[0], (*HAZE, 1), mix(VEIL[3], env.outputs[0], (*VEIL[:3], 1))), bg.inputs[0])
     W.cycles.sampling_method = "MANUAL"; W.cycles.sample_map_resolution = 4096
     return (v - 0.5) * 180
 
@@ -181,9 +185,10 @@ def scatter(D, only=("plants", "street", "people")):
             for o in group:
                 for u in list(o.users_collection):
                     if u is not c: u.objects.unlink(o)
-        for i, (x, y, z, r, s) in enumerate(rows):
+        for i, (x, y, z, r, s, *slope) in enumerate(rows):
             e = bpy.data.objects.new(f"{kind}.{i}", None); e.instance_type = "COLLECTION"; e.instance_collection = cols[i * 7919 % len(cols)]
-            e.location = (x, -z, y); e.rotation_euler = (0, 0, r); e.scale = (s, s, s); S.collection.objects.link(e)
+            e.location = (x, -z, y); e.scale = (s, s, s); S.collection.objects.link(e)
+            e.rotation_euler = (Vector((0, 0, 1)).rotation_difference(Vector((-slope[0], slope[1], 1))).to_matrix() @ Matrix.Rotation(r, 3, "Z")).to_euler() if any(slope) else (0, 0, r)
 
 
 def main():

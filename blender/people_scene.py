@@ -1,4 +1,5 @@
 """Turns the numbers of people_body, people_cloth and people_look into Blender objects: materials, meshes with one shape key per moment, and hair curves."""
+import io
 import math
 import os
 
@@ -20,11 +21,13 @@ def skin_picture(sex):
     """The skin map without anything that clothes cover: only head, arms, hands, lower legs and feet are kept, the rest is one flat tone."""
     path = os.path.join(DIR, f"skin_{sex}.png")
     if not os.path.exists(path):
-        from people_body import base
-        B = base(); im = Image.open(source(f"skins/young_asian_{'female' if sex == 'f' else 'male'}_2k.webp")).convert("RGB"); W = im.width; dom = np.array([B.wn[i].split("____")[0] for i in B.wi[np.arange(len(B.v)), B.ww.argmax(1)]]); ok = ~np.array([d.startswith(("spine", "root", "pelvis", "breast", "upperleg", "clavicle", "shoulder", "upperarm01")) for d in dom]); y = B.v[:, 1]; ok |= y > B.v[B.joints["neck01____head"]].mean(0)[1] - .9
+        from people_body import SKINS, base, fetch        # the original stays in memory, only the cleared picture is stored
+        B = base(); im = Image.open(io.BytesIO(fetch(f"{SKINS}skins/young_asian_{'female' if sex == 'f' else 'male'}_2k.webp"))).convert("RGB"); W = im.width; dom = np.array([B.wn[i].split("____")[0] for i in B.wi[np.arange(len(B.v)), B.ww.argmax(1)]]); ok = ~np.array([d.startswith(("spine", "root", "pelvis", "breast", "upperleg", "clavicle", "shoulder", "upperarm01")) for d in dom]); y = B.v[:, 1]; ok |= y > B.v[B.joints["neck01____head"]].mean(0)[1] - .9
         q = B.q[B.m == 0]; uv = B.uv[B.quv[B.m == 0]]; keep = ok[q].all(1); m = Image.new("L", im.size, 0); d = ImageDraw.Draw(m)
         for t in uv[keep]: d.polygon([(float(u) * W, (1 - float(v)) * W) for u, v in t], fill=255)
-        a = np.asarray(im, np.float32); m = np.asarray(m.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(3)), np.float32)[..., None] / 255; tone = np.median(a[(m[..., 0] > .9)], 0); im = Image.fromarray((a * m + tone * (1 - m)).astype(np.uint8)); tmp = f"{path}.{os.getpid()}.png"; im.save(tmp); os.replace(tmp, path)
+        g = Image.new("L", im.size, 255); d = ImageDraw.Draw(g); y = B.v[:, 1]; h = (y[q].mean(1) - y[B.body].min()) / np.ptp(y[B.body])          # the feet of the original are paler than the legs, which shows as a ring above the shoe
+        for t, z in zip(uv[keep & (h < .10)], h[keep & (h < .10)]): d.polygon([(float(u) * W, (1 - float(v)) * W) for u, v in t], fill=int(255 * (.885 + .115 * ss(.045, .090, z))))
+        a = np.asarray(im, np.float32) * np.asarray(g.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(4)), np.float32)[..., None] / 255; m = np.asarray(m.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(3)), np.float32)[..., None] / 255; tone = np.median(a[(m[..., 0] > .9)], 0); im = Image.fromarray((a * m + tone * (1 - m)).astype(np.uint8)); tmp = f"{path}.{os.getpid()}.png"; im.save(tmp); os.replace(tmp, path)
     return path
 
 
@@ -64,12 +67,12 @@ rgba = lambda c: (*[float(x) for x in c], 1.0)
 def skin_material(name, sex, tone, lips="#a8564e", makeup=0.0, freckle=.3):
     n = Nodes(name); img = bpy.data.images.load(skin_picture(sex), check_existing=True); a = np.asarray(Image.open(skin_picture(sex)).convert("RGB"), np.float32)[900:1020, 1560:1640].reshape(-1, 3) / 255; ref = np.median(np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4), 0); gain = lin(tone) / ref
     uv = n("UVMap"); c = n("TexImage", put={0: uv}, image=img, interpolation="Cubic"); rest = n("Attribute", 1, attribute_name="rest"); z = n("SeparateColor", put={0: n("Attribute", 0, attribute_name="zones")}); oil, lip, scalp = (z.node.outputs[i] for i in range(3))
-    c = n.mul(c, (*[float(g) for g in gain],)); m1 = n.ramp(n.noise(rest, 190, 3), .3, .7); m2 = n.ramp(n.noise(rest, 900, 2), .3, .7); c = n.mix(m1, n.mul(c, (.95, .915, .90)), n.mul(c, (1.03, 1.03, 1.03))); c = n.mix(m2, n.mul(c, (.97, .955, .95)), n.mul(c, (1.02, 1.025, 1.03)))
+    c = n.mul(c, (*[float(g) for g in gain],)); c = n("HueSaturation", put={"Saturation": .88, "Color": c}); m1 = n.ramp(n.noise(rest, 190, 3), .3, .7); m2 = n.ramp(n.noise(rest, 900, 2), .3, .7); m0 = n.ramp(n.noise(rest, 42, 3, .6), .32, .68); c = n.mix(m0, n.mul(c, (.955, .90, .885)), n.mul(c, (1.03, 1.045, 1.05))); c = n.mix(m1, n.mul(c, (.94, .905, .895)), n.mul(c, (1.04, 1.045, 1.05))); c = n.mix(m2, n.mul(c, (.95, .93, .925)), n.mul(c, (1.03, 1.035, 1.04)))
     spots = n.ramp(n("TexVoronoi", 0, {"Vector": rest, "Scale": 85.0}), .055, .015); c = n.mix(n.math("MULTIPLY", spots, freckle), c, n.mul(c, (.62, .48, .42)))
     c = n.mix(n.math("MULTIPLY", lip, .30 + .45 * makeup), c, rgba(lin(lips))); c = n.mix(scalp, c, (.013, .010, .009, 1))
-    pore = n.ramp(n("TexVoronoi", 0, {"Vector": rest, "Scale": 1150.0}), .0, .55); h = n.math("ADD", n.math("MULTIPLY", pore, .55), n.math("MULTIPLY", n.noise(rest, 520, 4, .6), .9)); bump = n("Bump", put={"Strength": .22, "Distance": .00045, "Height": h})
-    r = n.math("SUBTRACT", .50, n.math("ADD", n.math("MULTIPLY", oil, .13), n.math("MULTIPLY", lip, .13 + .06 * makeup))); r = n.math("ADD", r, n.math("MULTIPLY", n.math("SUBTRACT", m2, .5), .10)); r = n.math("ADD", r, n.math("MULTIPLY", scalp, .2))
-    return n.end(n("BsdfPrincipled", put={"Base Color": c, "Roughness": r, "IOR": 1.40, "Subsurface Weight": .85, "Subsurface Radius": (1.0, .36, .17), "Subsurface Scale": .0030, "Normal": bump, "Coat Weight": .06, "Coat Roughness": .25}, subsurface_method="RANDOM_WALK_SKIN"))
+    pore = n.ramp(n("TexVoronoi", 0, {"Vector": rest, "Scale": 1250.0}), .0, .50); c = n.mix(n.math("MULTIPLY", n.math("SUBTRACT", 1.0, pore), .16), c, n.mul(c, (.55, .45, .42))); h = n.math("ADD", n.math("MULTIPLY", pore, .80), n.math("MULTIPLY", n.noise(rest, 560, 5, .65), 1.0)); bump = n("Bump", put={"Strength": .38, "Distance": .00060, "Height": h})
+    r = n.math("SUBTRACT", .53, n.math("ADD", n.math("MULTIPLY", oil, .12), n.math("MULTIPLY", lip, .03 + .05 * makeup))); r = n.math("ADD", r, n.math("MULTIPLY", n.math("SUBTRACT", m2, .5), .10)); r = n.math("ADD", r, n.math("MULTIPLY", scalp, .2))
+    return n.end(n("BsdfPrincipled", put={"Base Color": c, "Roughness": r, "IOR": 1.40, "Subsurface Weight": .85, "Subsurface Radius": (1.0, .42, .22), "Subsurface Scale": .0021, "Normal": bump, "Coat Weight": .04, "Coat Roughness": .30}, subsurface_method="RANDOM_WALK_SKIN"))
 
 
 def cloth_material(name, colour, thin=0.0, sheen=.12, rough=.86, grain=.35, crease=1.0, bands=(), stitch=.021, band_colour="#262d3c", twill=False):
@@ -94,16 +97,18 @@ def plain_material(name, colour, rough=.5, metal=0.0, coat=0.0, bump=0.0, scale=
     return n.end(n("BsdfPrincipled", put=put))
 
 
-def eye_material(name, iris="#3a2115"):
-    n = Nodes(name); x = n("SeparateXYZ", put={0: n("UVMap")}).node; a, turn = x.outputs[0], x.outputs[1]; an = n.math("MULTIPLY", turn, 2 * math.pi); ring = n("CombineXYZ", put={0: n("Math", put={0: an}, operation="COSINE"), 1: n("Math", put={0: an}, operation="SINE"), 2: n.math("MULTIPLY", a, 9.0)}); fib = n.noise(ring, 9.0, 4, .7); g = n("NewGeometry", 0)
-    c0 = rgba(lin(iris)); ir = n.mix(n.ramp(fib, .32, .70), n.mul(c0, (.45, .42, .40)), n.mul(c0, (2.0, 1.9, 1.7))); ir = n.mix(n.ramp(a, .080, .052), ir, n.mul(c0, (1.5, 1.2, .9))); ir = n.mix(n.ramp(a, .118, .152), ir, (.010, .007, .006, 1)); ir = n.mix(n.ramp(a, .056, .050), ir, (.0015, .0015, .0015, 1))
-    vein = n.math("MULTIPLY", n.ramp(n.noise(g, 420, 6, .7, 2.0), .56, .72), n.ramp(a, .22, .42)); sc = n.mix(n.math("MULTIPLY", vein, .35), (.70, .655, .625, 1), (.55, .22, .18, 1)); sc = n.mix(n.ramp(a, .26, .50), sc, (.60, .45, .41, 1)); c = n.mix(n.ramp(a, .150, .168), ir, sc)
-    return n.end(n("BsdfPrincipled", put={"Base Color": c, "Roughness": .35, "Specular IOR Level": .3, "Subsurface Weight": .15, "Subsurface Radius": (1.0, .5, .3), "Subsurface Scale": .001}))
+def eye_material(name, inner="#5a3a22", outer="#3a2416"):
+    """Iris with radial fibres, round pupil of four millimetres, dark rim; the white is shaded towards the lids and has fine veins."""
+    n = Nodes(name); x = n("SeparateXYZ", put={0: n("UVMap")}).node; a, turn = x.outputs[0], x.outputs[1]; an = n.math("MULTIPLY", turn, 2 * math.pi); cs, sn = n("Math", put={0: an}, operation="COSINE"), n("Math", put={0: an}, operation="SINE"); g = n("NewGeometry", 0)
+    fib = n.noise(n("CombineXYZ", put={0: n.math("MULTIPLY", cs, 3.2), 1: n.math("MULTIPLY", sn, 3.2), 2: n.math("MULTIPLY", a, 5.0)}), 9.0, 5, .72); broad = n.noise(n("CombineXYZ", put={0: cs, 1: sn, 2: n.math("MULTIPLY", a, 9.0)}), 3.0, 2); i0, o0 = rgba(lin(inner)), rgba(lin(outer))
+    ir = n.mix(n.ramp(a, .070, .125), n.mul(i0, (.62, .60, .58)), n.mul(o0, (.70, .68, .66))); ir = n.mix(n.ramp(fib, .34, .66), n.mul(ir, (.45, .43, .41)), n.mul(ir, (1.65, 1.60, 1.50))); ir = n.mix(n.ramp(broad, .3, .7), n.mul(ir, (.85, .82, .80)), n.mul(ir, (1.12, 1.12, 1.1))); ir = n.mix(n.ramp(a, .128, .156), ir, (.006, .004, .004, 1)); ir = n.mix(n.ramp(a, .0565, .0525), ir, (.0006, .0006, .0006, 1))
+    vein = n.math("MULTIPLY", n.ramp(n.noise(g, 420, 6, .7, 2.0), .56, .72), n.ramp(a, .22, .42)); sc = n.mix(n.math("MULTIPLY", vein, .30), (.62, .585, .560, 1), (.50, .22, .18, 1)); sc = n.mix(n.ramp(a, .24, .46), sc, (.44, .34, .315, 1)); lid = n.math("MULTIPLY", n.ramp(n.math("MULTIPLY", sn, a), .055, .20), .55); sc = n.mix(lid, sc, n.mul(sc, (.40, .36, .36))); ir = n.mix(n.math("MULTIPLY", n.ramp(sn, .1, .95), .45), ir, n.mul(ir, (.35, .33, .33))); c = n.mix(n.ramp(a, .152, .168), ir, sc)
+    return n.end(n("BsdfPrincipled", put={"Base Color": c, "Roughness": .45, "Specular IOR Level": .1, "Subsurface Weight": .1, "Subsurface Radius": (1.0, .5, .3), "Subsurface Scale": .001}))
 
 
-def cornea_material(name):
-    """Tear film and cornea: light passes straight through, the sky mirrors in it."""
-    n = Nodes(name); f = n("Fresnel", put={"IOR": 1.40}); return n.end(n("MixShader", put={0: f, 1: n("BsdfTransparent"), 2: n("BsdfAnisotropic", put={"Roughness": .02})}))
+def cornea_material(name, veil=.90):
+    """Tear film and cornea: light passes straight through, sun and sky mirror in it. The mirror is held back a little, or a bright sky would hide a dark iris."""
+    n = Nodes(name); f = n.math("MULTIPLY", n("Fresnel", put={"IOR": 1.376}), veil); return n.end(n("MixShader", put={0: f, 1: n("BsdfTransparent"), 2: n("BsdfAnisotropic", put={"Roughness": .015})}))
 
 
 def hair_material(name, melanin=.93, redness=.35, rough=.27):
@@ -115,14 +120,14 @@ COLOURS = dict(white="#f1f2f3", trousers="#363b41", skirt="#343a4c", navy="#262d
 
 def material(name, look):
     """Materials are made on demand and shared by name; those that depend on the person carry the person's name."""
-    who = look["id"]; per = {f"skin_{who}": lambda k: skin_material(k, look["sex"], look["tone"], look.get("lips", "#9c5049"), look.get("makeup", 0), look.get("freckle", .3)), f"hair_{who}": lambda k: hair_material(k, look.get("melanin", .93), look.get("redness", .35)), f"eye_{who}": lambda k: eye_material(k, look.get("iris", "#3a2115"))}
+    who = look["id"]; per = {f"skin_{who}": lambda k: skin_material(k, look["sex"], look["tone"], look.get("lips", "#9c5049"), look.get("makeup", 0), look.get("freckle", .3)), f"hair_{who}": lambda k: hair_material(k, look.get("melanin", .93), look.get("redness", .35)), f"eye_{who}": lambda k: eye_material(k)}
     key = f"{name}_{who}" if name in ("skin", "hair", "eye") else name
     if key in bpy.data.materials: return bpy.data.materials[key]
     P = plain_material; W = COLOURS; make = {
         "shirt": lambda k: cloth_material(k, W["white"], .20), "shirt_plain": lambda k: cloth_material(k, W["white"], .12, crease=.4), "blouse": lambda k: cloth_material(k, W["white"], .20, bands=((.020, .0265),)), "blouse_sleeve": lambda k: cloth_material(k, W["white"], .20, bands=((-.01, .0165), (.0245, .0300))), "collar": lambda k: cloth_material(k, W["white"], .06, crease=.35, stitch=.0050),
         "trousers": lambda k: cloth_material(k, W["trousers"], 0, .20, .82, 1.0, .8, twill=True), "skirt": lambda k: cloth_material(k, W["skirt"], 0, .20, .80, 1.0, .5, twill=True), "navy": lambda k: P(k, W["navy"], .85), "tie": lambda k: cloth_material(k, W["tie"], 0, .15, .62, 1.0, .5, twill=True), "button": lambda k: P(k, "#eceae4", .25, coat=.4),
         "lanyard": lambda k: P(k, "#93a83a", .6, sheen=.2), "lanyard_b": lambda k: P(k, "#8c1f4b", .6, sheen=.2), "card": lambda k: P(k, "#ffffff", .22, coat=.8, image=card_picture()), "steel": lambda k: P(k, "#b9bcc0", .28, 1.0), "leather": lambda k: P(k, "#0d0c0c", .30, coat=.35, bump=.00012, scale=700), "sole": lambda k: P(k, "#141313", .7), "flats": lambda k: P(k, "#0e0d0e", .36, coat=.2, bump=.0001, scale=800),
-        "lash": lambda k: P(k, "#0a0807", .5), "brow": lambda k: P(k, "#15100d", .55), "cornea": cornea_material, "strap": lambda k: P(k, "#15120f", .5, bump=.0002, scale=500), "watch": lambda k: P(k, "#14161a", .12, .2, coat=1.0), "bag_trim": lambda k: P(k, "#17181b", .75, bump=.0002, scale=900, sheen=.2),
+        "lash": lambda k: P(k, "#0a0807", .5), "brow": lambda k: P(k, "#15100d", .55), "cornea": cornea_material, "lens": cornea_material, "strap": lambda k: P(k, "#15120f", .5, bump=.0002, scale=500), "watch": lambda k: P(k, "#14161a", .12, .2, coat=1.0), "bag_trim": lambda k: P(k, "#17181b", .75, bump=.0002, scale=900, sheen=.2),
         "bag_a": lambda k: P(k, "#20242c", .80, bump=.0005, scale=700, sheen=.3), "bag_b": lambda k: P(k, "#2f4058", .80, bump=.0005, scale=700, sheen=.3), "bag_c": lambda k: P(k, "#5b2a31", .80, bump=.0005, scale=700, sheen=.3), "bag_black": lambda k: P(k, "#121214", .70, bump=.0005, scale=700, sheen=.3), "phone": lambda k: P(k, "#16171a", .2, coat=.6), "screen": lambda k: P(k, "#0b0d10", .06, coat=1.0),
         "folder": lambda k: P(k, "#2c6b8f", .35, coat=.3), "book_a": lambda k: P(k, "#9c3b2e", .45, coat=.3), "book_b": lambda k: P(k, "#d8d2c2", .55), "bottle": lambda k: P(k, "#5b8fa8", .12, coat=.5, trans=.55), "umbrella_a": lambda k: P(k, "#26304a", .55, sheen=.2), "umbrella_b": lambda k: P(k, "#7a2433", .55, sheen=.2), "lining": lambda k: P(k, "#14161c", .95)}
     return {**make, **per}[key](key)

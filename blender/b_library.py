@@ -19,10 +19,10 @@ from shapely.geometry import LineString, Polygon
 
 R = random.Random(2024)
 for _n, _f, _c, _o in (
-    ("lib_panel", "metal", "#b4b5bb", dict(dirt=0.35, streak=0.5)), ("lib_navy", "metal", "#2b4183", dict(dirt=0.45, streak=0.7)), ("lib_soffit", "metal", "#182247", dict(dirt=0.2, streak=0.0)), ("lib_plinth", "smooth", "#3f4762", dict(dirt=0.6, streak=0.3)),
-    ("lib_joint", "metal", "#4e5057", dict(dirt=0.2)), ("lib_navy_joint", "metal", "#182650", dict(dirt=0.2)), ("lib_beige", "metal", "#bfb6a7", dict(dirt=0.35, streak=0.4)), ("lib_mirror", "mirror", "#97a5a8", {}), ("lib_glass", "glass", "#0c1516", {}), ("lib_glass2", "glass", "#15262a", {}),
-    ("lib_frame", "metal", "#c4c7ca", dict(dirt=0.2)), ("lib_dark", "metal", "#1a1c20", {}), ("lib_green", "light", "#0b5a48", dict(power=0.25)), ("lib_white", "light", "#c9ced4", dict(power=0.22)), ("lib_red", "light", "#a3141a", dict(power=0.25)),
-    ("lib_letter", "metal", "#e4e4e4", dict(dirt=0.25, streak=0.3)), ("lib_roof", "seam", "#5ea3a4", dict(pitch=0.32, dirt=0.35)), ("lib_teal", "metal", "#2c8784", dict(dirt=0.4)), ("lib_step", "slab", "#cac4b9", dict(dirt=0.5)), ("lib_floor", "tile", "#b3ada4", dict(dirt=0.3)),
+    ("lib_panel", "metal", "#b4b5bb", dict(dirt=0.35, streak=0.5)), ("lib_navy", "metal", "#2b356d", dict(dirt=0.45, streak=0.8)), ("lib_soffit", "metal", "#10173a", dict(dirt=0.15, streak=0.0)), ("lib_plinth", "smooth", "#404457", dict(dirt=0.6, streak=0.3)),
+    ("lib_joint", "metal", "#7d7f86", dict(dirt=0.2)), ("lib_navy_joint", "metal", "#1c2450", dict(dirt=0.2)), ("lib_beige", "metal", "#b4ada5", dict(dirt=0.3, streak=0.3)), ("lib_mirror", "mirror", "#97a5a8", {}), ("lib_glass", "glass", "#0c1516", {}), ("lib_glass2", "glass", "#15262a", {}),
+    ("lib_frame", "metal", "#c4c7ca", dict(dirt=0.2)), ("lib_dark", "metal", "#1a1c20", {}), ("lib_green", "plastic", "#08332f", dict(dirt=0.2)), ("lib_white", "plastic", "#aeb5c1", dict(dirt=0.2)), ("lib_red", "plastic", "#741019", dict(dirt=0.2)),
+    ("lib_frost", "light", "#e3e5e6", dict(power=0.32)), ("lib_letter", "metal", "#e4e4e4", dict(dirt=0.25, streak=0.3)), ("lib_roof", "seam", "#5ea3a4", dict(pitch=0.32, dirt=0.35)), ("lib_teal", "metal", "#2c8784", dict(dirt=0.4)), ("lib_step", "slab", "#aaa59b", dict(dirt=0.5)), ("lib_floor", "tile", "#b3ada4", dict(dirt=0.3)),
     ("lib_rail", "steel", "#c6c9cb", {}), ("lib_cream", "smooth", "#cdbf9f", dict(dirt=0.45, streak=0.4)), ("lib_inside", "smooth", "#d6d0c0", dict(dirt=0.2, streak=0.0)), ("lib_yellow", "plastic", "#d9b21c", dict(dirt=0.4)), ("lib_brass", "metal", "#4b2a22", dict(dirt=0.4)),
 ): look.define(_n, _f, _c, **_o)
 
@@ -50,11 +50,18 @@ def _zone():
     im.paste(b.filter(ImageFilter.GaussianBlur(9)).crop((20, 352, 492, 496)), (20, 352)); return picture("lib_zone", im)
 
 
+def _board():
+    """White notice board behind the doors. Its writing cannot be read in the photograph and is only hinted at."""
+    im = Image.new("RGB", (768, 384), "#e9ebec"); d = ImageDraw.Draw(im); r = random.Random(8)
+    for x0 in (60, 420): [d.rectangle([x0, 60 + 34 * i, x0 + r.randint(150, 270), 72 + 34 * i], fill="#8d949c") for i in range(8)]
+    return picture("lib_board", im.filter(ImageFilter.GaussianBlur(5)))
+
+
 def surfaces():
-    look.define("lib_lobby", "image", image=_lobby(), roughness=0.05); look.define("lib_zone", "image", image=_zone(), roughness=0.4)
+    look.define("lib_board", "image", image=_board(), roughness=0.35); look.define("lib_lobby", "image", image=_lobby(), roughness=0.05); look.define("lib_zone", "image", image=_zone(), roughness=0.4)
 
 
-def joints(K, F, shape, us, vs, mat="lib_joint", w=0.007, d=0.003):
+def joints(K, F, shape, us, vs, mat="lib_joint", w=0.005, d=0.003):
     """Open joints between cladding panels: thin dark lines cut to the outline of a face."""
     x0, y0, x1, y1 = shape.bounds
     for l in [LineString([(u, y0 - 1), (u, y1 + 1)]) for u in us] + [LineString([(x0 - 1, v), (x1 + 1, v)]) for v in vs]:
@@ -92,7 +99,7 @@ def bay(K, F, u0, u1, ground, hide=(0.0, 0.0), floors=(True, True), v=(SILL, HEA
     show again in the panes. `hide` trims the ends that lie behind a leaning mass, `floors` tells which storeys have a window."""
     d = -RECESS; a, b = u0 + hide[0], u1 - hide[1]; v0, v1 = UPPER; n = max(2, round((b - a) / 1.12)); us = [a + (b - a) * i / n for i in range(n + 1)]
     if floors[1]:
-        F.quad("lib_beige", a, b, LEDGE[1] - 0.02, v0, d); F.quad("lib_beige", a, b, v1, SOFFIT, d); bar(K, F, "lib_dark", a, b, v1 - 0.01, v1 + 0.07, d, d + 0.05, "fd")
+        F.quad("lib_beige", a, b, LEDGE[1] - 0.02, v0, d); F.quad("lib_beige", u0, u1, v1, SOFFIT, d); bar(K, F, "lib_dark", a, b, v1 - 0.01, v1 + 0.07, d, d + 0.05, "fd")
         panes(K, F, us, [v0, (v0 + v1) / 2, v1], d + 0.03, "lib_mirror", "lib_frame", 0.03, 0.02, 0.05, 0.004)
     else: F.quad("lib_panel", a, b, LEDGE[1] - 0.02, SOFFIT, d)
     if floors[0] is None: F.quad("lib_beige", a, b, HEAD, LEDGE[0] + 0.02, d); return               # the entrance fills the rest
@@ -136,8 +143,8 @@ def entrance(K, F, ground):
     for u, s in ((a, -1), (b, 1)): K.poly("lib_navy", [q(u, lo, f), q(u, hi, d), q(u, LEDGE[1], d), q(u, LEDGE[1], f)], (s * F.u[0], 0, s * F.u[1]))
     K.poly("lib_soffit", [q(11.58, LEDGE[0], -RECESS), q(20.72, LEDGE[0], -RECESS), q(20.72, lo, f), q(11.58, lo, f)], (0, -1, 0))
     for i in range(5): u = 12.2 + i * 1.98; c = 1.05; v = lo + (hi - lo) * (c - f) / (d - f) - 0.006; K.poly("lamp", [q(u + 0.09 * math.cos(t), v, c + 0.09 * math.sin(t)) for t in [math.pi * k / 6 for k in range(12)]], (0, -1, 0))
-    # doors: dark frames, a pale panel in the middle
-    u0, u1, e = 11.58, 20.72, -RECESS - 0.10; F.quad("lib_panel", u0, u1, -0.25, FLOOR, -RECESS); us = [u0 + (15.7 - u0) * i / 4 for i in range(5)], [16.6 + (u1 - 16.6) * i / 4 for i in range(5)]; F.quad("lib_beige", 15.7, 16.6, FLOOR, HEAD, -RECESS); t = lambda u: (u - u0) / (u1 - u0)
+    # doors: dark frames, a translucent panel between the two groups (white by day, lit from inside in the evening), a notice board
+    u0, u1, e = 11.58, 20.72, -RECESS - 0.10; F.quad("lib_panel", u0, u1, -0.25, FLOOR, -RECESS); us = [u0 + (15.35 - u0) * i / 4 for i in range(5)], [16.95 + (u1 - 16.95) * i / 4 for i in range(5)]; F.quad("lib_frost", 15.35, 16.95, FLOOR, HEAD, -RECESS); t = lambda u: (u - u0) / (u1 - u0); bar(K, F, "lib_frame", 17.60, 19.15, 1.52, 2.36, -RECESS + 0.10, -RECESS + 0.125, "fudlr"); F.quad("lib_board", 17.63, 19.12, 1.55, 2.33, -RECESS + 0.127, UV)
     for g in us:
         for x, y in zip(g, g[1:]):
             for v0, v1 in ((FLOOR, 3.12), (3.12, HEAD)): K.poly("lib_lobby", [q(x, v0, e), q(y, v0, e), q(y, v1, e), q(x, v1, e)], (F.n[0], 0, F.n[1]), [(t(x), (v0 - FLOOR) / 2.3), (t(y), (v0 - FLOOR) / 2.3), (t(y), (v1 - FLOOR) / 2.3), (t(x), (v1 - FLOOR) / 2.3)])
@@ -174,7 +181,7 @@ def small_things(K):
         fitted(K, "LIBRARY", "lib_letter", 1.35, 8.55, 11.66, 12.90, 0.02, 0.12, "sans"); fitted(K, "NEW ERA UNIVERSITY", "lib_letter", 1.15, 8.50, 13.35, 13.86, 0.02, 0.09, "sans")
     K.group = "library_d"
     for x in (86.55, 87.05): K.tube("lib_brass", (x, 0.97, ZN), (x, 0.97, ZN - 0.16), 0.055, 10); K.tube("lib_dark", (x, 0.97, ZN - 0.16), (x, 0.97, ZN - 0.24), 0.085, 10); K.poly("lib_dark", [(x + 0.085 * math.cos(t), 0.97 + 0.085 * math.sin(t), ZN - 0.24) for t in [math.pi * k / 5 for k in range(10)]], (0, 0, -1))
-    g = RISE * 4.5; c, s = math.cos(math.radians(-18)), math.sin(math.radians(-18))
+    g = 0.085; c, s = math.cos(math.radians(-18)), math.sin(math.radians(-18))
     with K.transform(lambda x, y, z: (82.05 + x * c - z * s, g + y, ZN + 4.5 + x * s + z * c)):       # LIBRARY ZONE
         K.box("lib_dark", -0.34, 0.02, 0.0, 0.17, -0.13, 0.13, "y"); K.box("lib_yellow", 0.02, 0.38, 0.0, 0.17, -0.13, 0.13, "y"); [K.cyl(m, (0.02, 0.0), 0.026, a, b, 8, caps=False) for m, a, b in (("lib_dark", 0.17, 0.62), ("lib_yellow", 0.62, 0.98), ("lib_dark", 0.98, 1.62))]
         K.box("lib_frame", -0.39, 0.39, 1.60, 2.38, -0.045, -0.028); F = Face(K, (0.38, 1.61, -0.047), "z"); F.quad("lib_zone", 0, 0.76, 0, 0.76, 0, UV)

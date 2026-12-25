@@ -8,6 +8,7 @@ import shapely
 from shapely.geometry import Polygon
 
 import relief as R
+import site_plan as P
 
 CELL = 4.0
 EASE = 6.0                                      # metres over which the ground eases to a building's level
@@ -17,7 +18,7 @@ ON_SLOPE = ("library", "barn", "dzem", "dorm", "condominium", "grey_house", "war
 # the shops and their yard lie on one level
 _UNLAD = Polygon([(-153.6, 161.2), (-140, 160), (-110.7, 160), (-110.7, 111.5), (-88.7, 111.5), (-88.7, 150), (-104.1, 160), (-108.5, 167), (-112, 176), (-140.7, 176), (-140.7, 181.4), (-153.6, 181.4)])
 _ALL = [(Polygon(q), h) for n, q, h in R.HOLD if n != "walk_school"]
-_WALK, _AXIS = next(Polygon(q).buffer(0.4) for n, q, _ in R.HOLD if n == "walk_school"), -100.25      # this roof follows the slope along its length only
+_WALK = next(Polygon(q).buffer(0.4) for n, q, _ in R.HOLD if n == "walk_school")
 _LEVEL = [(Polygon(q), h) for n, q, h in R.HOLD if not n.startswith(ON_SLOPE + ("unlad", "main", "covered_court"))] + [(_UNLAD, next(h for n, _, h in R.HOLD if n == "unlad"))]
 
 
@@ -41,12 +42,21 @@ def building(x, z):
     x, z = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float)); h = np.atleast_1d(np.asarray(R.hold(x, z), float)); k = np.isnan(h)
     if k.any(): h[k] = _eased(x[k], z[k], _ALL)
     k = np.nonzero(shapely.contains_xy(_WALK, x, z))[0]
-    if len(k): h[k] = ground(np.full(len(k), _AXIS), z[k])
+    if len(k): h[k] = 0.14 + 0.60 * np.clip((z[k] + 5.0) / 16.7, 0, 1)      # a straight ramp, as its ridge shows in tiktok_tour_b.jpg
     return h
 
 
 def lift(x, z):
     return float(ground(x, z)[0])
+
+
+ON_WHEELS = ("hatch", "sedan", "suv", "mpv", "van", "truck", "bus", "jeepney", "tricycle", "motorcycle", "pickup", "car")
+
+
+def slope(x, z):
+    """How steep the road is along x and z at a parked vehicle. Kerbs and walls beside it do not count."""
+    top = lambda a, b: ground(a, b) + np.array([P.ground(float(p), float(q)) for p, q in zip(a, b)]); r = 1.1
+    g = np.stack([top(x + r, z) - top(x - r, z), top(x, z + r) - top(x, z - r)], 1) / (2 * r); return np.where(np.abs(g) < 0.13, g, 0.0)
 
 
 def _split(p, u, axis, at):
@@ -98,6 +108,6 @@ def shape(K, D):
                 for p, u in cut.get(i) or [(q[start[i] : start[i] + sizes[i]], UV[start[i] : start[i] + sizes[i]])]: f.append(tuple(range(len(v), len(v) + len(p)))); v.extend(p); uv.extend(map(tuple, u)); s.append(S[i])
             F, U, S, P = f, uv, s, np.array(v, np.float64)
         P[:, 1] += field(P[:, 0], P[:, 2]); K.parts[key] = ([tuple(p) for p in P.tolist()], F, U, S)
-    for rows in D.instances.values():
-        a = np.array(rows, float); y = np.round(a[:, 1] + ground(a[:, 0], a[:, 2]), 3)
-        for r, h in zip(rows, y): r[1] = float(h)
+    for kind, rows in D.instances.items():
+        a = np.array(rows, float); y = np.round(a[:, 1] + ground(a[:, 0], a[:, 2]), 3); wheels = kind.startswith(ON_WHEELS)
+        for r, h, g in zip(rows, y, slope(a[:, 0], a[:, 2]) if wheels else a): r[1] = float(h); r[5:] = [round(float(v), 3) for v in g] if wheels else []

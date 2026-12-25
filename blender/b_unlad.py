@@ -36,7 +36,9 @@ for n, f, c, o in (
     ("gen_red", "metal", "#b8242a", dict(dirt=0.5)), ("cooler_blue", "plastic", "#234a9c", {}), ("drum_green", "plastic", "#0f7a56", {}), ("cooler_dark", "plastic", "#14306b", {}),
     ("tarp_green", "fabric", "#2c8a5a", {}), ("coal", "concrete", "#1c1a19", {}), ("tray_foil", "metal", "#c9cbcc", dict(rough=(0.2, 0.4))), ("grill_black", "metal", "#22201f", dict(rust=0.2)),
     ("pot_clay", "stucco", "#9a5a44", {}), ("bulb", "light", "#ffe3b0", dict(power=1.2)),
-    ("sheet_blue", "corrugated", "#6fb2d8", dict(dirt=0.5)), ("grille_blue", "metal", "#2c6fb0", {}),
+    ("sheet_blue", "corrugated", "#6fb2d8", dict(dirt=0.5)), ("nb_wall", "stucco", "#dccfb4", dict(dirt=0.45, streak=0.5)), ("nb_band", "stucco", "#b85a4d", dict(dirt=0.6, streak=0.6)),
+    ("nb_roof", "corrugated", "#8f4a42", dict(dirt=0.6)), ("nb_frame", "metal", "#4b4f58", {}), ("nb_slat", "metal", "#787d86", dict(dirt=0.4)), ("teal_post", "metal", "#4bb0a2", {}),
+    ("shed_wall", "stucco", "#d3b3a6", dict(dirt=0.6)), ("grille_blue", "metal", "#2c6fb0", {}),
 ): look.define(n, f, c, **o)
 
 
@@ -96,10 +98,8 @@ def lightbox(kind):
     elif kind == "officially":
         d.ellipse([345, 20, 555, 230], outline="#c98a5a", width=7); d.polygon([(270, 96), (630, 96), (600, 128), (630, 160), (270, 160), (300, 128)], fill="#c8323a")
         d.text((450, 128), "UNLAD", font=_f(58, F_SERIF), fill="#fff", anchor="mm"); d.line([(385 + i * 6, 190 + math.sin(i * .8) * 6) for i in range(22)], fill="#c8323a", width=5)
-    elif kind == "embrace":
-        for r in range(9): d.arc([92 + r, 74 + r, 192 - r, 174 - r], 150, 360, fill="#a34d9c"); d.arc([172 + r, 74 + r, 272 - r, 174 - r], 180, 30, fill="#e0752c")
-        d.line([(100, 150), (182, 236)], fill="#a34d9c", width=9); d.line([(264, 150), (182, 236)], fill="#e0752c", width=9)
-        d.text((300, 150), "embrace", font=_f(112, F_BOLD), fill="#e0752c", anchor="lm"); d.text((835, 236), "café", font=_f(56, F_SERIF), fill="#a34d9c", anchor="rm")
+    elif kind == "embrace":                  # the orange lower-case word is partly visible in unlad_net25.jpg; no emblem is known
+        d.text((450, 118), "embrace", font=_f(138, F_BOLD), fill="#e0752c", anchor="mm"); d.text((450, 226), "café", font=_f(62, F_BOLD), fill="#e0752c", anchor="mm")
     return im
 
 
@@ -535,6 +535,8 @@ def tents(K, D, y):
     for a, b in ((120.3, 124.0), (124.0, 127.7), (127.7, 131.3), (131.3, 135.0), (135.0, 138.6), (138.6, 142.3)): tent(K, -98.75, -95.25, a, b, y, 2.45, 1.0)
     tent(K, -102.75, -98.95, 120.2, 123.8, y, 2.45, 1.0); tent(K, -103.55, -98.95, 123.9, 138.3, y, 2.55, 0.75, long="z"); tent(K, -102.75, -98.95, 138.5, 142.3, y, 2.45, 1.0)
     tent(K, -103.45, -95.1, 144.3, 148.7, y, 2.7, 0.55, long="x", mat="tent_peach"); K.poly("tent_top", [(-102.8, y + 2.9, 117.95), (-99.7, y + 2.9, 117.95), (-99.7, y + 2.75, 119.3), (-102.8, y + 2.75, 119.3)], (0, 1, 0))
+    for x, z, a, b, h, k in ((-98.5, 152.15, 2.2, 2.43, 2.45, 1.2), (-99.95, 156.05, 1.48, 1.40, 2.3, 0.8)):
+        with K.transform(turned(x, z, 26)): tent(K, -a, a, -b, b, y, h, k)
     # front yard; the barbecue tent stands a little turned in g1.jpg, with a steep roof
     tent(K, -132.6, -115.2, 168.95, 174.1, y, 2.6, 1.9, long="x"); tent(K, -122.1, -117.35, 176.2, 181.1, y, 2.3, 1.9, skirt="n", drop=0.24)
     with K.transform(turned(*BBQ)):
@@ -559,8 +561,8 @@ def stall(K, x, z, deg, y, rng, w=1.5, poster=False, rack=True):
                 K.box("pallet_b", s * b - 0.025, s * b + 0.025, y, y + 2.2, zb - 0.045, zb + 0.045, "yY"); beam(K, "pallet_b", (s * b, y + 0.42, zb), (s * b, y + 0.02, zb + 0.32), 0.04, 0.07)
                 beam(K, "pallet_b", (s * b, y + 0.42, zb), (s * b, y + 0.02, zb - 0.32), 0.04, 0.07)
             K.box("pallet_b", -b - 0.03, b + 0.03, y + 2.2, y + 2.25, zb - 0.05, zb + 0.05)
-            for i in range(7): K.box(mat(), -b, b, y + 0.95 + i * 0.145, y + 1.037 + i * 0.145, zb + 0.045, zb + 0.062, "xXz")
-            for i in range(7): K.poly("pallet_c", [(-b, y + 0.95 + i * 0.145, zb + 0.044), (b, y + 0.95 + i * 0.145, zb + 0.044), (b, y + 1.037 + i * 0.145, zb + 0.044), (-b, y + 1.037 + i * 0.145, zb + 0.044)], (0, 0, -1))
+            for i in range(7): K.box("pallet_b", -b, b, y + 0.95 + i * 0.145, y + 1.037 + i * 0.145, zb + 0.045, zb + 0.062, "xXz")
+            for i in range(7): K.poly("pallet_b", [(-b, y + 0.95 + i * 0.145, zb + 0.044), (b, y + 0.95 + i * 0.145, zb + 0.044), (b, y + 1.037 + i * 0.145, zb + 0.044), (-b, y + 1.037 + i * 0.145, zb + 0.044)], (0, 0, -1))
             if poster: K.poly("stall_rent", [(-0.41, y + 1.13, zb + 0.075), (0.41, y + 1.13, zb + 0.075), (0.41, y + 1.84, zb + 0.075), (-0.41, y + 1.84, zb + 0.075)], (0, 0, 1), UV)
             col(K, -b, b, y, y + 2, zb - 0.08, zb + 0.08)
 
@@ -611,8 +613,8 @@ def cloth(K, F, image, u0, u1, v0, v1, d, part=1.0):
     n = max(3, round((u1 - u0) / 0.2)); at = lambda i, low, o=0.0: F.p(u0 + (u1 - u0) * i / n, v0 + 0.008 * math.sin(i * 1.7) if low else v1, d + o + (0.018 if low else 0.004) * math.sin(i * 2.1 + low))
     for i in range(n):
         a, b = i / n * part, (i + 1) / n * part
-        K.poly(image, [at(i, 1), at(i + 1, 1), at(i + 1, 0), at(i, 0)], (F.n[0], 0, F.n[1]), [(a, 0), (b, 0), (b, 1), (a, 1)])
-        K.poly("unlad_white", [at(i, 1, -0.006), at(i + 1, 1, -0.006), at(i + 1, 0, -0.006), at(i, 0, -0.006)], (-F.n[0], 0, -F.n[1]))
+        for q, t in (((at(i, 1), at(i + 1, 1), at(i + 1, 0)), ((a, 0), (b, 0), (b, 1))), ((at(i, 1), at(i + 1, 0), at(i, 0)), ((a, 0), (b, 1), (a, 1)))):
+            K.poly(image, q, (F.n[0], 0, F.n[1]), t); K.poly("unlad_white", [(p[0] - F.n[0] * 0.006, p[1], p[2] - F.n[1] * 0.006) for p in q], (-F.n[0], 0, -F.n[1]))
 
 
 def yard(K, D, y):
@@ -680,22 +682,65 @@ def grill(K, x, z, y, L=1.5):
         for w in (-0.2, 0.2): K.box("grill_black", x + u - 0.02, x + u + 0.02, y, y + 0.80, z + w - 0.02, z + w + 0.02, "yY")
 
 
+def along(a, b):
+    """For K.transform(): x runs from a to b, z points out of the wall to the left of that direction, seen from above with north up."""
+    return turned(a[0], a[1], math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])))
+
+
+def neighbour(K, y):
+    """The cream house whose wall closes the yard on the east. Height, red band, windows and paintings from g1.jpg, outline from the satellite view; its street side is an estimate. The walls reach below the yard because the land falls away here."""
+    P1, P2, P3, P4 = (-113.9, 185.5), (-109.8, 179.0), (-109.2, 178.9), (-106.6, 171.2)
+    for q in ([P1, P2, (-104.2, 179.0), (-104.2, 185.5)], [P3, P4, (-101.5, 171.2), (-101.5, 178.9)]):
+        g = Polygon(q); K.group = "unlad"; K.prism("nb_wall", g, y - 0.5, y + 3.86); K.prism("nb_band", g.buffer(0.03, join_style=2).difference(g.buffer(-0.16, join_style=2)), y + 3.84, y + 4.30, bottom=True)
+        K.flat("nb_roof", g.buffer(-0.16, join_style=2), y + 4.08); block(K, q + q[:1], y, y + 4.0, 0.2)
+    def louvre(u0, u1, v0, v1):
+        K.box("nb_frame", u0 - 0.03, u1 + 0.03, y + v0 - 0.03, y + v1 + 0.03, 0.0, 0.03, "z"); K.box("nb_wall", u0 - 0.12, u1 + 0.12, y + v1 + 0.08, y + v1 + 0.14, 0.0, 0.15, "z"); n = round((v1 - v0) / 0.105)
+        for i in range(n): v = y + v0 + (v1 - v0) * i / n; K.poly("nb_slat", [(u0, v, 0.062), (u1, v, 0.062), (u1, v + 0.095, 0.034), (u0, v + 0.095, 0.034)], (0, 0.3, 1))
+    K.group = "unlad_d"
+    with K.transform(along(P4, P3)):
+        for u in (1.05, 2.12, 3.12, 4.19, 5.29, 6.38, 7.42): louvre(u, u + 0.55, 2.45, 3.27)
+        paint(K, "mural_pattern", 0.0, 1.69, y, 0.567, 1.0); paint(K, "mural_barber", 2.18, 4.06, y); paint(K, "mural_woman", 4.16, 5.16, y)
+        K.tube("nb_wall", (1.95, y + 1.9, 0.03), (1.95, y + 3.84, 0.03), 0.03, 6); K.box("grill_black", 3.12, 3.32, y + 1.90, y + 2.05, 0.10, 0.17); K.box("grill_black", 3.21, 3.23, y + 1.96, y + 1.98, 0.0, 0.12, "z")
+    with K.transform(along(P2, P1)):
+        louvre(1.95, 2.45, 2.45, 3.27); louvre(4.56, 5.32, 2.45, 3.27)
+        # long blue lean-to: its front end is in g1.jpg, its length is on the satellite view
+        a, b = 0.05, 7.05; K.box("sheet_blue", a, b, y - 0.4, y + 1.0, 0.0, 2.35, "yYz"); K.box("nb_wall", a, b, y + 1.0, y + 2.3, 0.0, 2.27, "yYzZ")
+        K.poly("unlad_glass", [(a, y + 1.0, 2.22), (b, y + 1.0, 2.22), (b, y + 2.2, 2.22), (a, y + 2.2, 2.22)], (0, 0, 1))
+        bars(K, "grille_blue", (a, 2.32), (b, 2.32), y + 1.0, y + 2.15, 0.13, 0.008, (y + 1.02, y + 1.58, y + 2.12))
+        for u in (a, a + (b - a) / 3, a + (b - a) * 2 / 3, b): K.box("sheet_blue", u - 0.05, u + 0.05, y + 1.0, y + 2.2, 2.25, 2.36)
+        slope(K, "sheet_blue", [(a - 0.2, y + 2.12, 2.95), (b + 0.2, y + 2.12, 2.95), (b + 0.2, y + 2.60, 0.0), (a - 0.2, y + 2.60, 0.0)])
+        K.poly("unlad_back", [(a - 0.2, y + 2.09, 2.95), (b + 0.2, y + 2.09, 2.95), (b + 0.2, y + 2.57, 0.0), (a - 0.2, y + 2.57, 0.0)], (0, -1, 0)); col(K, a, b, y, y + 2.3, 0.0, 2.4)
+    F = Face(K, (P1[0], y, P1[1]), "Z")                    # avenue side
+    for u in (0.9, 4.2): bx(F, "unlad_box", u, u + 2.7, 2.55, 2.85, 0, 0.16, "b"); F.quad("unlad_shutter", u, u + 2.7, 0, 2.55, 0.02); [bx(F, "nb_frame", v - 0.04, v + 0.04, 0, 2.55, 0, 0.05, "b") for v in (u, u + 2.7)]
+    bx(F, "nb_frame", 7.75, 8.70, 0, 2.15, 0, 0.04, "b"); bx(F, "nb_slat", 7.82, 8.63, 0.04, 2.08, 0.03, 0.055, "b")
+
+
+def paint(K, img, u0, u1, y, p0=0.0, p1=1.0, z=0.012):
+    """Wall painting from u0 to u1 up to eye height; p0..p1 is the part of the picture that is shown."""
+    K.poly(img, [(u0, y + 0.02, z), (u1, y + 0.02, z), (u1, y + 1.80, z), (u0, y + 1.80, z)], (0, 0, 1), [(p0, 0), (p1, 0), (p1, 1), (p0, 1)])
+
+
 def boundary(K, D, y):
-    """Wall along the plot line with its paintings, the blue store room and the red generator in front of it."""
-    line = [(-114.5, 184.9), (-111.9, 180.0), (-105.95, 170.0), (-100.0, 160.0), (-95.0, 150.4)]; K.group = "unlad"; wall(K, "unlad_wall", line, y, y + 2.45, 0.16)
+    """East side of the yard: the neighbour's house, the low wall along the lane to the court, kiosk, shed, tank and generator."""
+    neighbour(K, y); line = [(-106.55, 171.1), (-105.95, 170.0), (-100.0, 160.0), (-95.0, 150.4)]; K.group = "unlad"; wall(K, "nb_wall", line, y - 0.5, y + 2.45, 0.16)
     wall(K, "unlad_kerb", line, y + 2.45, y + 2.53, 0.24); block(K, line, y, y + 2.5, 0.3); K.group = "unlad_d"
-    def paint(a, b, img):
-        L = math.dist(a, b); dx, dz = (b[0] - a[0]) / L, (b[1] - a[1]) / L; nx, nz = -abs(dz), -abs(dx); o = 0.088
-        K.poly(img, [(b[0] + nx * o, y + 0.02, b[1] + nz * o), (a[0] + nx * o, y + 0.02, a[1] + nz * o), (a[0] + nx * o, y + 1.80, a[1] + nz * o), (b[0] + nx * o, y + 1.80, b[1] + nz * o)][::-1], (nx, 0, nz), [UV[i] for i in (0, 1, 2, 3)][::-1])
-    at = lambda i, t: (line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t)
-    paint(at(1, 0.345), at(1, 0.425), "mural_woman"); paint(at(1, 0.43), at(1, 0.595), "mural_barber"); paint(at(1, 0.655), at(1, 0.99), "mural_pattern"); paint(at(2, 0.01), at(2, 0.345), "mural_pattern2")       # order and height as in g1.jpg
-    with K.transform(turned(-113.3, 180.8, 120)):                  # long blue lean-to: its front end is in g1.jpg, its length is on the satellite view
-        w = 2.95; K.box("sheet_blue", -w, w, y, y + 1.0, -0.80, 0.80, "yYz"); K.box("unlad_wall", -w, w, y + 1.0, y + 2.1, -0.80, 0.72, "yYzZ")
-        K.poly("unlad_glass", [(-w, y + 1.0, 0.68), (w, y + 1.0, 0.68), (w, y + 2.1, 0.68), (-w, y + 2.1, 0.68)], (0, 0, 1)); bars(K, "grille_blue", (-w, 0.77), (w, 0.77), y + 1.0, y + 2.1, 0.13, 0.008, (y + 1.02, y + 1.55, y + 2.08))
-        for u in (-w, -w / 3, w / 3, w): K.box("sheet_blue", u - 0.05, u + 0.05, y + 1.0, y + 2.12, 0.70, 0.80)
-        slope(K, "sheet_blue", [(-w - 0.2, y + 2.10, 1.20), (w + 0.2, y + 2.10, 1.20), (w + 0.2, y + 2.42, -0.86), (-w - 0.2, y + 2.42, -0.86)])
-        K.poly("unlad_back", [(-w - 0.2, y + 2.07, 1.20), (w + 0.2, y + 2.07, 1.20), (w + 0.2, y + 2.39, -0.86), (-w - 0.2, y + 2.39, -0.86)], (0, -1, 0)); col(K, -w - 0.05, w + 0.05, y, y + 2.3, -0.85, 0.85)
-    with K.transform(turned(-110.15, 175.6, 120)):
+    with K.transform(along(line[1], line[0])): paint(K, "mural_pattern", 0.0, 1.25, y, 0.247, 0.567, 0.092)
+    with K.transform(along(line[2], line[1])): L = math.dist(line[1], line[2]); paint(K, "mural_pattern", L - 0.96, L, y, 0.0, 0.247, 0.092); paint(K, "mural_pattern2", L - 5.4, L - 1.5, y, z=0.092)
+    # open kiosk with a white roof and turquoise posts, seen between the stalls in g1.jpg
+    with K.transform(turned(-106.95, 168.5, 30)):
+        slope(K, "unlad_white", [(-1.6, y + 2.42, 2.05), (1.6, y + 2.42, 2.05), (1.6, y + 2.58, -2.05), (-1.6, y + 2.58, -2.05)])
+        K.poly("unlad_white", [(-1.6, y + 2.36, 2.05), (1.6, y + 2.36, 2.05), (1.6, y + 2.52, -2.05), (-1.6, y + 2.52, -2.05)], (0, -1, 0))
+        K.box("unlad_white", -1.6, 1.6, y + 2.30, y + 2.42, 2.03, 2.07); [K.box("unlad_white", x - 0.02, x + 0.02, y + 2.30, y + 2.55, -2.05, 2.05) for x in (-1.6, 1.6)]
+        for x in (-1.45, 0.0, 1.45):
+            for z in (-1.9, 1.9): K.box("teal_post", x - 0.03, x + 0.03, y, y + 2.40, z - 0.03, z + 0.03, "yY")
+        for a, b in ((-1.45, -0.03), (0.03, 1.45)): K.box("stall_top", a, b, y + 0.95, y + 1.0, 1.55, 2.0); K.box("unlad_white", a, b, y + 0.08, y + 0.95, 1.86, 1.90); K.box("unlad_white", a + 0.1, b - 0.1, y + 1.45, y + 2.15, -1.92, -1.88)
+        col(K, -1.5, 1.5, y, y + 1.0, 1.5, 2.0); col(K, -1.5, 1.5, y, y + 2.2, -1.95, -1.85)
+    with K.transform(turned(-104.4, 165.0, 28)):
+        K.box("shed_wall", -1.05, 1.05, y - 0.4, y + 2.2, -1.45, 1.45, "yY"); slope(K, "nb_roof", [(-1.25, y + 2.20, 1.6), (1.25, y + 2.20, 1.6), (1.25, y + 2.48, -1.6), (-1.25, y + 2.48, -1.6)])
+        K.poly("nb_roof", [(-1.25, y + 2.18, 1.6), (1.25, y + 2.18, 1.6), (1.25, y + 2.46, -1.6), (-1.25, y + 2.46, -1.6)], (0, -1, 0)); K.box("nb_slat", -0.45, 0.40, y, y + 1.95, 1.45, 1.48, "z"); col(K, -1.1, 1.1, y, y + 2.2, -1.5, 1.5)
+    K.cyl("unlad_white", (-103.5, 162.3), 0.60, y - 0.3, y + 1.35, 20, 0.60, False); K.cyl("unlad_white", (-103.5, 162.3), 0.60, y + 1.35, y + 1.50, 20, 0.28)
+    K.cyl("nb_frame", (-103.5, 162.3), 0.24, y + 1.50, y + 1.54, 14); col(K, -104.1, -102.9, y, y + 1.4, 161.7, 162.9)
+    with K.transform(turned(-110.15, 175.6, 108)):
         K.box("gen_red", -1.1, 1.1, y + 0.45, y + 1.28, -0.45, 0.45); K.box("grill_black", 0.35, 0.95, y + 0.62, y + 1.12, 0.45, 0.455, "z")
         K.box("grill_black", -0.7, -0.1, y + 0.85, y + 1.15, 0.45, 0.455, "z"); K.tube("iron_black", (-1.1, y + 0.42, 0), (-1.9, y + 0.35, 0), 0.03, 5); col(K, -1.2, 1.2, y, y + 1.4, -0.6, 0.6)
         for s in (-1, 1): ring_wheel(K, 0.0, y + 0.31, s * 0.56, 0.31)

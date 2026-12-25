@@ -27,6 +27,9 @@ ap.add_argument("--no-bake", action="store_true")
 ap.add_argument("--render", action="store_true")
 ap.add_argument("--blend", default="")
 ap.add_argument("--out", default=OUT)
+ap.add_argument("--still", help="only trace the tour picture of the hall into this folder, see stills.py")
+ap.add_argument("--quick", action="store_true")
+ap.add_argument("--front", action="store_true")
 A = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -1523,6 +1526,9 @@ def main():
     wd.use_nodes = True
     wd.node_tree.nodes["Background"].inputs[0].default_value = (0, 0, 0, 1)
 
+    if A.still:
+        tint_nodes(True)
+        return still()
     if not A.no_bake:
         tint_nodes(True)
         targets = [o for o in objs if not o.name.startswith(("LAMP", "GLASS", "hall_glow", "hall_fascia"))]
@@ -1588,6 +1594,16 @@ def render():
         cam.data.clip_start = .05
         sc.render.filepath = os.path.join(ROOT, f"renders/hall/cycles_{n}.jpg")
         bpy.ops.render.render(write_still=True)
+
+
+def still():
+    import places
+    import shot
+    import stills
+    _, stop, _ = places.hall()
+    os.makedirs(A.still, exist_ok=True)
+    shot.engine(64, 64, A.spp, int(os.environ.get("NEU_THREADS", 0)))
+    stills.take(stop, A.still, A.spp, A.quick, A.front, None, tuple(-v for v in places.HALL))
 
 
 def write_json():

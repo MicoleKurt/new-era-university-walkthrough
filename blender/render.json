@@ -6,27 +6,135 @@
  "views": [],
  "extra": [
   {
-   "name": "film-try",
+   "name": "look-gate",
+   "run": [
+    "film.py",
+    "--shot",
+    "gate",
+    "--frames",
+    "72:73",
+    "--no-people",
+    "--spp",
+    "14"
+   ]
+  },
+  {
+   "name": "look-covered-walk",
+   "run": [
+    "film.py",
+    "--shot",
+    "covered-walk",
+    "--frames",
+    "64:65",
+    "--no-people",
+    "--spp",
+    "14"
+   ]
+  },
+  {
+   "name": "look-rotunda",
+   "run": [
+    "film.py",
+    "--shot",
+    "rotunda",
+    "--frames",
+    "72:73",
+    "--no-people",
+    "--spp",
+    "14"
+   ]
+  },
+  {
+   "name": "look-main",
    "run": [
     "film.py",
     "--shot",
     "main",
     "--frames",
-    "0:3",
-    "--no-people"
+    "80:81",
+    "--no-people",
+    "--spp",
+    "14"
    ]
   },
   {
-   "name": "film-try2",
+   "name": "look-gym",
+   "run": [
+    "film.py",
+    "--shot",
+    "gym",
+    "--frames",
+    "64:65",
+    "--no-people",
+    "--spp",
+    "14"
+   ]
+  },
+  {
+   "name": "look-school",
+   "run": [
+    "film.py",
+    "--shot",
+    "school",
+    "--frames",
+    "72:73",
+    "--no-people",
+    "--spp",
+    "14"
+   ]
+  },
+  {
+   "name": "look-professional",
+   "run": [
+    "film.py",
+    "--shot",
+    "professional",
+    "--frames",
+    "64:65",
+    "--no-people",
+    "--spp",
+    "14"
+   ]
+  },
+  {
+   "name": "look-lokal",
+   "run": [
+    "film.py",
+    "--shot",
+    "lokal",
+    "--frames",
+    "80:81",
+    "--no-people",
+    "--spp",
+    "14"
+   ]
+  },
+  {
+   "name": "look-management",
+   "run": [
+    "film.py",
+    "--shot",
+    "management",
+    "--frames",
+    "64:65",
+    "--no-people",
+    "--spp",
+    "14"
+   ]
+  },
+  {
+   "name": "look-drone",
    "run": [
     "film.py",
     "--shot",
     "drone",
     "--frames",
-    "60:63",
-    "--no-people"
+    "88:89",
+    "--no-people",
+    "--spp",
+    "14"
    ]
   }
  ],
- "asked": 1798163745
+ "asked": 1798169705
 }
