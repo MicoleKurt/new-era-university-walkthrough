@@ -18,11 +18,11 @@ from shapely.geometry import Polygon
 
 R = random.Random(2019)
 for _n, _f, _c, _o in (
-    ("som_wall", "smooth", "#e4e1da", dict(dirt=0.35, streak=0.45)), ("som_green", "smooth", "#0a6a47", dict(dirt=0.25, streak=0.3)), ("som_eave", "smooth", "#0f9a6d", dict(dirt=0.3, streak=0.25)), ("som_soffit", "smooth", "#0c5c42", dict(dirt=0.2, streak=0.0)),
-    ("som_roof", "seam", "#5d9da3", dict(pitch=0.26, dirt=0.35)), ("som_ridge", "metal", "#78aeb4", dict(dirt=0.4)), ("som_groove", "smooth", "#aeaba4", dict(dirt=0.3)), ("som_mirror", "mirror", "#8fb6bd", {}), ("som_mull", "metal", "#23474a", dict(dirt=0.1)),
-    ("som_frame", "metal", "#eceae4", dict(dirt=0.25)), ("som_glass", "glass", "#0b1114", {}), ("som_glass2", "glass", "#141f24", {}), ("som_blind", "glass", "#8a9092", {}), ("som_slab", "concrete", "#a58f6f", dict(dirt=0.9)), ("som_cream", "smooth", "#d9cda9", dict(dirt=0.4, streak=0.35)),
+    ("som_wall", "smooth", "#eae7e0", dict(dirt=0.22, streak=0.14)), ("som_green", "smooth", "#065c3d", dict(dirt=0.2, streak=0.15)), ("som_eave", "smooth", "#079d6c", dict(dirt=0.25, streak=0.2)), ("som_soffit", "smooth", "#0c5c42", dict(dirt=0.2, streak=0.0)),
+    ("som_roof", "seam", "#509aa4", dict(pitch=0.26, dirt=0.35)), ("som_ridge", "metal", "#62a3ab", dict(dirt=0.4)), ("som_groove", "smooth", "#aeaba4", dict(dirt=0.3)), ("som_mirror", "mirror", "#93b0b8", {}), ("som_mull", "metal", "#23474a", dict(dirt=0.1)),
+    ("som_frame", "metal", "#eceae4", dict(dirt=0.25)), ("som_glass", "glass", "#0b1114", {}), ("som_glass2", "glass", "#141f24", {}), ("som_blind", "glass", "#8a9092", {}), ("som_slab", "concrete", "#8d7a57", dict(dirt=0.9)), ("som_cream", "smooth", "#d9cda9", dict(dirt=0.4, streak=0.35)),
     ("som_floor", "tile", "#b5ada0", dict(dirt=0.4)), ("som_step", "slab", "#c3b9a8", dict(dirt=0.5)), ("som_rail", "steel", "#b4b8ba", {}), ("som_dark", "metal", "#1f2322", {}), ("som_door", "metal", "#1c4a39", {}), ("som_unit", "metal", "#d3cec3", dict(dirt=0.5)), ("som_cage", "metal", "#cbb594", dict(dirt=0.5)),
-    ("som_post", "smooth", "#e2dbcb", dict(dirt=0.6, streak=0.6)), ("som_bars", "metal", "#b7a68a", dict(dirt=0.4)), ("som_lantern", "light", "#efe9da", dict(power=0.30)), ("som_letter", "plastic", "#ecebf0", {}), ("som_stone", "granite", "#d8d0c6", dict(dirt=0.4)),
+    ("som_post", "smooth", "#e4dccb", dict(dirt=0.4, streak=0.35)), ("som_bars", "metal", "#b7a68a", dict(dirt=0.4)), ("som_lantern", "light", "#efe9da", dict(power=0.30)), ("som_letter", "plastic", "#ecebf0", {}), ("som_stone", "smooth", "#d9d2c9", dict(dirt=0.3, streak=0.25)),
     ("som_curtain", "glass", "#4a5468", {}), ("som_taupe", "smooth", "#a0958d", dict(dirt=0.4, streak=0.5)), ("som_shade", "smooth", "#cfc1a2", dict(dirt=0.35, streak=0.3)), ("som_roof2", "concrete", "#cdc6bd", dict(dirt=0.8)), ("som_tent", "fabric", "#f1efe8", dict(dirt=0.2)), ("som_soil", "soil", "#6b5842", {}), ("som_gravel", "slab", "#d8d2c8", {}),
 ): look.define(_n, _f, _c, **_o)
 
@@ -325,8 +325,8 @@ def name_wall(K, D):
         K.group = g
     # planting as photographed: yellow-green bushes at both ends, a dark hedge on bare stems, a low bright carpet in the middle, a second hedge
     y = P.ground(*WALL_AT) + 0.36
-    for k, x, z, s in (("bush_gold", -0.45, 1.65, 1.15), ("bush_gold", -0.50, 2.35, 1.25), ("bush_gold", 0.05, 0.85, 1.05), ("bush_gold", -0.10, 2.15, 1.05), ("bush_green", 0.75, 0.62, 0.72), ("bush_green", 1.35, 0.58, 0.70), ("bush_green", 1.95, 0.55, 0.62), ("cover_green", 2.70, 0.62, 0.85), ("cover_green", 3.30, 0.64, 0.85), ("cover_green", 3.95, 0.60, 0.85),
-                       ("bush_green", 4.75, 0.45, 0.62), ("bush_green", 5.35, 0.45, 0.60), ("bush_gold", 5.75, 0.62, 0.95), ("bush_gold", 6.35, 0.72, 1.0), ("bush_gold", 6.95, 0.85, 0.95), ("bush_gold", 7.25, 1.2, 0.7)):
+    for k, x, z, s in (("bush_gold", -0.45, 1.65, 1.15), ("bush_gold", -0.50, 2.35, 1.25), ("bush_gold", 0.05, 0.85, 1.05), ("bush_gold", -0.10, 2.15, 1.05), ("bush_gold", -0.2, 1.2, 1.1), ("bush_gold", 0.15, 1.45, 0.9), ("bush_gold", -0.7, 2.0, 1.1), *(("bush_green", 0.55 + 0.32 * i, 0.60 - 0.08 * (i % 2), 0.78 - 0.02 * i) for i in range(6)), *(("cover_green" if i % 2 else "cover_gold", 2.30 + 0.27 * i, 0.38 + 0.34 * (i % 2) + 0.10 * (i % 3), 1.25) for i in range(9)),
+                       *(("bush_green", 4.60 + 0.30 * i, 0.42 + 0.08 * (i % 2), 0.72) for i in range(4)), *(("bush_gold", 5.55 + 0.36 * i, 0.55 + 0.10 * i, 0.98) for i in range(5)), ("bush_gold", 7.15, 1.2, 0.8), ("bush_gold", 6.6, 0.95, 0.8)):
         a, _, b = T(x, 0, z); D.put(k, a, b, R.uniform(0, 6.28), s, y)
 
 

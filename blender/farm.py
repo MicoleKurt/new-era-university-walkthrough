@@ -68,7 +68,7 @@ def collect(parts):
         for f in glob.glob(os.path.join(os.path.dirname(mark), "**", "*.*"), recursive=True):
             sub = os.path.relpath(f, os.path.dirname(mark))
             if os.path.isfile(f) and f != mark and sub.split(os.sep)[0] not in ("web", "light"): os.makedirs(os.path.dirname(os.path.join(OUT, sub)), exist_ok=True); shutil.copy(f, os.path.join(OUT, sub))
-    for d in glob.glob(os.path.join(parts, "**", "web"), recursive=True): shutil.copytree(d, os.path.join(OUT, "web"), dirs_exist_ok=True)
+    for d in (d for d in glob.glob(os.path.join(parts, "**", "web"), recursive=True) if os.path.isdir(os.path.join(d, "models"))): shutil.copytree(d, os.path.join(OUT, "web"), dirs_exist_ok=True)
     frames = sorted(glob.glob(os.path.join(OUT, "*_[0-9][0-9][0-9][0-9].jpg"))); order = list(json.load(open(os.path.join(HERE, "farm_index.json")))["film"])
     if frames:
         rows = [f for s in order for f in frames if os.path.basename(f).rsplit("_", 1)[0] == s]; lst = os.path.join(OUT, "frames.txt")

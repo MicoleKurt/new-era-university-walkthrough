@@ -229,8 +229,8 @@ def hunters_floor(k=142):
 def banner(name, w, h, kind):
     """Champions banner without people: soft light on the team colour and the one word that can be read on the real ones."""
     y, x = np.mgrid[0:h, 0:w].astype(np.float32); u, v = x / w - 0.5, y / h
-    lo, hi, floor = {"green": ((10, 58, 38), (214, 232, 220), (24, 30, 44)), "blue": ((22, 38, 140), (206, 224, 240), (52, 158, 138)), "dark": ((24, 32, 118), (150, 184, 226), (70, 96, 160))}[kind]
-    glow = np.clip(1.15 - 2.3 * np.abs(u) - 0.55 * np.abs(v - 0.42) + 0.012 * clouds(w, h, h / 2, h / 5), 0, 1)[..., None]; a = np.array(lo, np.float32) * (1 - glow) + np.array(hi, np.float32) * glow
+    lo, hi, floor = {"green": ((26, 96, 62), (226, 238, 230), (30, 36, 52)), "blue": ((22, 38, 140), (206, 224, 240), (52, 158, 138)), "dark": ((24, 32, 118), (150, 184, 226), (70, 96, 160))}[kind]
+    glow = np.clip((1.55 if kind == "green" else 1.15) - 2.3 * np.abs(u) - 0.55 * np.abs(v - 0.42) + 0.012 * clouds(w, h, h / 2, h / 5), 0, 1)[..., None]; a = np.array(lo, np.float32) * (1 - glow) + np.array(hi, np.float32) * glow
     k = np.clip((v - (0.74 if kind == "green" else 0.90) + 0.16 * (1 - 4 * u * u) - 0.10) * 14, 0, 1)[..., None] * (0.85 if kind != "green" else 1.0); a = a * (1 - k) + np.array(floor, np.float32) * k
     im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
     if kind != "green":                                                                    # the cloth it is mounted on shows at the top and the sides
@@ -569,7 +569,7 @@ def gym_hoop(K, s):
     F = Wall(K, (x, 0, 0), "x" if s > 0 else "X"); w = "gym_white"
     F.quad("board_glass", -0.88, 0.88, 2.92, 3.93, 0.0); F.quad("board_glass", 0.88, -0.88, 2.92, 3.93, -0.012)
     for a, b, c, d in ((-0.9, 0.9, 3.91, 3.96), (-0.9, -0.85, 2.9, 3.96), (0.85, 0.9, 2.9, 3.96), (-0.9, 0.9, 2.9, 2.95)): F.box(w, a, b, c, d, -0.03, 0.006)
-    for a, b, c, d in ((-0.295, 0.295, 3.46, 3.51), (-0.295, -0.245, 3.06, 3.46), (0.245, 0.295, 3.06, 3.46), (-0.295, 0.295, 3.06, 3.11)): F.box(w, a, b, c, d, 0.001, 0.005, "b")
+    for a, b, c, d in ((-0.295, 0.295, 3.46, 3.51), (-0.295, -0.245, 3.06, 3.46), (0.245, 0.295, 3.06, 3.46), (-0.295, 0.295, 3.06, 3.11)): F.box(w, a, b, c, d, 0.001, 0.005)
     F.box("gym_pad_green", -0.93, 0.93, 2.855, 2.93, -0.05, 0.03); F.box("gym_pad_green", -0.93, -0.88, 2.93, 3.28, -0.05, 0.03); F.box("gym_pad_green", 0.88, 0.93, 2.93, 3.28, -0.05, 0.03)
     F.box("rim", -0.10, 0.10, 2.96, 3.06, 0.006, 0.14); ring_net(K, (x - s * 0.375, 3.05, 0))
     m = x + s * 0.32; T = lambda a, b, r=0.045: K.tube(w, a, b, r, 6)
@@ -732,7 +732,7 @@ def court_hoop(K, s):
     x = s * 12.8; f = Wall(K, (x, 0.12, 0), "x" if s > 0 else "X"); p = s * 14.45; o = "cc_orange"; g = "cc_green_post"
     f.quad("board_glass", -0.85, 0.85, 2.85, 3.95, 0.0); f.quad("board_glass", 0.85, -0.85, 2.85, 3.95, -0.012)
     for a, b, c, d in ((-0.9, 0.9, 3.94, 4.01), (-0.9, -0.83, 2.81, 4.01), (0.83, 0.9, 2.81, 4.01), (-0.9, 0.9, 2.81, 2.88)): f.box(o, a, b, c, d, -0.03, 0.02)
-    for a, b, c, d in ((-0.295, 0.295, 3.46, 3.51), (-0.295, -0.245, 3.03, 3.46), (0.245, 0.295, 3.03, 3.46)): f.box(o, a, b, c, d, 0.001, 0.006, "b")
+    for a, b, c, d in ((-0.295, 0.295, 3.46, 3.51), (-0.295, -0.245, 3.03, 3.46), (0.245, 0.295, 3.03, 3.46)): f.box(o, a, b, c, d, 0.001, 0.006)
     f.box(o, -0.09, 0.09, 2.90, 3.05, 0.02, 0.14); ring_net(K, (x - s * 0.375, 3.15, 0), o)
     K.box(g, p - 0.09, p + 0.09, 0.12, 3.55, -0.09, 0.09, "y")
     for y in (3.05, 3.46): K.box(g, *sorted((x + s * 0.09, p - s * 0.09)), y, y + 0.09, -0.045, 0.045)
@@ -771,7 +771,7 @@ def stage(K):
         for s in (-1, 1):
             n = 5; t = 0.32
             for i in range(n):
-                a, y = s * (pw + t * i), H - H / n * i; b = s * (pw + t * (i + 1)); y1 = H - H / n * (i + 1); K.poly("stage_floor", [(a, y1, zf + 0.35), (b, y1, zf + 0.35), (b, y1, zb - 1.6), (a, y1, zb - 1.6)], (0, 1, 0)) if i < n - 1 else None; K.poly("stage_front", [(a, y1, zf + 0.35), (a, y, zf + 0.35), (a, y, zb - 1.6), (a, y1, zb - 1.6)], (s, 0, 0))
+                a, y = s * (pw + t * i), H - H / n * i; b = s * (pw + t * (i + 1)); y1 = H - H / n * (i + 1); K.poly("stage_floor", [(a, y1, zf + 0.35), (b, y1, zf + 0.35), (b, y1, zb - 1.6), (a, y1, zb - 1.6)], (0, 1, 0)) if i < n - 1 else None; v = y1 if i < n - 1 else -0.4; K.poly("stage_front", [(a, v, zf + 0.35), (a, y, zf + 0.35), (a, y, zb - 1.6), (a, v, zb - 1.6)], (s, 0, 0))
                 if i < n - 1:
                     for z, q in ((zf + 0.35, -1), (zb - 1.6, 1)): K.poly("stage_front", [(a, -0.4, z), (b, -0.4, z), (b, y1, z), (a, y1, z)], (0, 0, q))
             for z0, z1 in ((zf, zf + 0.35), (zb - 1.6, zb)): K.poly("stage_front", [(s * pw, -0.4, z0), (s * pw, -0.4, z1), (s * pw, H, z1), (s * pw, H, z0)], (s, 0, 0))
@@ -787,13 +787,13 @@ def stage(K):
         K.poly("stage_roof", [(-W, top - 0.02, N), (W, top - 0.02, N), (W, top - 0.10, S), (-W, top - 0.10, S)], (0, 1, 0)); K.poly("stage_under", [(-W + 0.05, lo + 0.16, N + 0.05), (W - 0.05, lo + 0.16, N + 0.05), (W - 0.05, lo + 0.10, S - 0.05), (-W + 0.05, lo + 0.10, S - 0.05)], (0, -1, 0))
         for a, b, c, d in ((-W, W, N, N + 0.05), (-W, W, S - 0.05, S), (-W, -W + 0.05, N + 0.05, S - 0.05), (W - 0.05, W, N + 0.05, S - 0.05)): K.box("stage_tan", a, b, lo, top + 0.02, c, d)
         K.group = "stage_d"; m = "stage_steel"
-        for i in range(9): z = N + 0.45 + (S - N - 0.9) * i / 8; K.box("stage_dark", -W + 0.06, W - 0.06, lo + 0.06, lo + 0.15, z - 0.03, z + 0.03, "xXY")
+        for i in range(9): z = N + 0.45 + (S - N - 0.9) * i / 8; K.box("stage_dark", -W + 0.05, W - 0.05, lo + 0.06, lo + 0.15, z - 0.03, z + 0.03, "xXY")
         for z, st in ((zf - 0.10, m), ((zf + zb) / 2, "stage_dark"), (zb - 0.25, "stage_dark")):                                                    # lattice girders from side to side
             y1, y0, n = lo + 0.02, lo - 0.42, 24; K.box(st, -p, p, y1 - 0.05, y1, z - 0.03, z + 0.03, "xX"); K.box(st, -p, p, y0, y0 + 0.05, z - 0.03, z + 0.03, "xX")
             for i in range(n):
                 a, b = -p + 2 * p * i / n, -p + 2 * p * (i + 1) / n; K.tube(st, *(((a, y1 - 0.02, z), (b, y0 + 0.02, z)) if i % 2 else ((a, y0 + 0.02, z), (b, y1 - 0.02, z))), 0.014, 4)
                 if i % 4 == 0: K.tube(st, (a, y0, z), (a, y1, z), 0.014, 4)
-        for a in (-W + 0.7, -3.7, 0.0, 3.7, W - 0.7): K.box("stage_dark", a - 0.04, a + 0.04, lo - 0.02, lo + 0.08, N + 0.1, S - 0.1, "zZY")
+        for a in (-W + 0.7, -3.7, 0.0, 3.7, W - 0.7): K.box("stage_dark", a - 0.04, a + 0.04, lo - 0.02, lo + 0.08, N + 0.05, S - 0.05, "Y")
         for s in (-1, 1):
             K.cyl(m, (s * p, zf - 0.10), 0.075, H - 0.1, lo + 0.02, 12, caps=False); K.cyl(m, (s * p, zf - 0.14), 0.13, -0.3, H + 0.06, 12); a = [(s * (p - 1.25 * math.sin(t * math.pi / 2 / 6)), lo - 0.42 - 0.62 * (1 - math.sin(t * math.pi / 2 / 6)), zf - 0.10) for t in range(7)]
             for u, v in zip(a, a[1:]): K.tube(m, u, v, 0.022, 5)
@@ -963,7 +963,7 @@ def recreation(K):
             for v in (4.7, 9.6):
                 for i in range(n): a, c = sorted((u(a0 + e * i + 0.28), u(a0 + e * (i + 1) - 0.28))); G.box("rec_side", a, c, v, v + 0.12, 0, 0.05, "blr")
         G = Wall(K, (XW, 0, C), "x"); G.poly("rec_side", [(-H + 0.45, 0), (H - 0.45, 0), (H - 0.45, rake(H - 0.45) - 0.1), (0, Hr - 0.1), (-H + 0.45, rake(H - 0.45) - 0.1)])
-        for a, c in ((-H, 0), (0, H)): Q = G.p; K.poly("rec_cap", [Q(a, rake(a) + 0.10, 0.06), Q(c, rake(c) + 0.10, 0.06), Q(c, rake(c) + 0.10, -0.55), Q(a, rake(a) + 0.10, -0.55)], (0, 1, 0)); K.poly("rec_cap", [Q(a, rake(a) - 0.55, 0.06), Q(c, rake(c) - 0.55, 0.06), Q(c, rake(c) + 0.10, 0.06), Q(a, rake(a) + 0.10, 0.06)], (-1, 0, 0)); K.poly("rec_cap", [Q(a, rake(a) - 0.35, -0.55), Q(c, rake(c) - 0.35, -0.55), Q(c, rake(c) + 0.10, -0.55), Q(a, rake(a) + 0.10, -0.55)], (1, 0, 0)); K.poly("rec_cap", [Q(a, rake(a) - 0.55, 0.06), Q(c, rake(c) - 0.55, 0.06), Q(c, rake(c) - 0.55, 0), Q(a, rake(a) - 0.55, 0)], (0, -1, 0))
+        for a, c in ((-H, 0), (0, H)): Q = G.p; K.poly("rec_cap", [Q(a, rake(a) + 0.10, 0.06), Q(c, rake(c) + 0.10, 0.06), Q(c, rake(c) + 0.10, -0.55), Q(a, rake(a) + 0.10, -0.55)], (0, 1, 0)); K.poly("rec_cap", [Q(a, rake(a) - 0.55, 0.06), Q(c, rake(c) - 0.55, 0.06), Q(c, rake(c) + 0.10, 0.06), Q(a, rake(a) + 0.10, 0.06)], (-1, 0, 0)); K.poly("rec_cap", [Q(a, rake(a) - 0.35, -0.55), Q(c, rake(c) - 0.35, -0.55), Q(c, rake(c) + 0.10, -0.55), Q(a, rake(a) + 0.10, -0.55)], (1, 0, 0)); K.poly("rec_cap", [Q(a, rake(a) - 0.55, 0.06), Q(c, rake(c) - 0.55, 0.06), Q(c, rake(c) - 0.55, 0), Q(a, rake(a) - 0.55, 0)], (0, -1, 0)); e = a if a else c; K.poly("rec_cap", [Q(e, rake(H) - 0.55, 0.06), Q(e, rake(H) - 0.55, -0.55), Q(e, rake(H) + 0.10, -0.55), Q(e, rake(H) + 0.10, 0.06)], (0, 0, 1 if Q(e, 0)[2] > C else -1))
         for i in range(-3, 4): c = i * 4.9; G.box("rec_side", c - 0.28, c + 0.28, 0, rake(c) - 0.6, 0, 0.16, "tub")
         for v in (4.7, 9.6): G.box("rec_side", -H + 0.45, H - 0.45, v, v + 0.12, 0, 0.05, "b")
         for z, q in ((C + H, 1), (C - H, -1)):                                               # returns of the front frame

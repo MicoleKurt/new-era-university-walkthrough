@@ -82,6 +82,10 @@ KINDS = {
     "bush_gold": (trees.bush, [dict(H=0.75, R=0.5, stems=16, leaf=(0.045, 0.07), col=("#93a02c", "#d6cf4a"), fresh=0.5), dict(H=1.0, R=0.6, stems=20, leaf=(0.045, 0.07), col=("#8a9c2c", "#d2cc48"), fresh=0.4)], None),
     "bush_pale": (trees.bush, [dict(H=0.95, R=0.65, stems=22, leaf=(0.06, 0.09), col=("#7e9a52", "#e2e4b0"), fresh=0.6, mat="leaf_matt", cell="broad")], None),
     "bush_wild": (trees.bush, [dict(WILD), dict(WILD, H=1.8, R=1.1, stems=34), dict(WILD, H=1.0, R=0.9, stems=20, cell="broad", leaf=(0.10, 0.17), lw=0.55)], None),
+    # shrubs between the school blocks, one variant each so that measured heights hold (1.3, 1.4 and 1.8 m)
+    "shrub_dark": (trees.bush, [dict(H=1.10, R=0.95, stems=22, leaf=(0.16, 0.26), lw=0.42, cell="broad", col=("#2c4a20", "#5b7a34"), fresh=0.08, per=(7, 11), nodes=5, shape="ovate", sag=0.9, curl=1.0, bare=0.1, wild=0.3)], None),
+    "shrub_bright": (trees.bush, [dict(H=1.25, R=0.6, stems=24, leaf=(0.06, 0.10), col=("#4f8a26", "#9cc63e"), fresh=0.45, nodes=6, bare=0.08)], None),
+    "shrub_lime": (trees.bush, [dict(H=1.62, R=0.7, stems=26, leaf=(0.06, 0.10), col=("#7c9a2c", "#c9d44c"), fresh=0.5, nodes=7, bare=0.1)], None),
     "ti_plant": (trees.bush, [dict(TI), dict(TI, H=1.75, R=0.45, stems=9)], None),
     "bush_willow": (trees.bush, [dict(WILLOW), dict(WILLOW, H=2.5, R=1.0, stems=24)], None),
     "bush_lance": (trees.bush, [dict(WILLOW, H=1.8, R=0.8, stems=20, col=("#33561f", "#6f9336"), sag=0.7)], None),
@@ -313,7 +317,8 @@ SHEETS = dict(
     shrubs=(256, 256, dict(skin_green=(_skin(7600), "skin"), skin_broad=(_skin(4200, leaf=(0.042, 0.062), col=("#41672a", "#8fb03c"), fresh=0.28, bumps=0.05, fuzz=0.035), "skin"), skin_gold=(_skin(6500, **GOLD), "skin"), skin_red=(_skin(5600, **{k: v for k, v in BALL_RED.items() if k != "n"}), "skin"), skin_purple=(_skin(7300, **PURPLE), "skin"), skin_pale=(_skin(4200, col=("#8fa047", "#e4e6a8"), fresh=0.55, cell="small", mat="leaf_matt", core="#262b14", leaf=(0.032, 0.048)), "skin"), leaves=(None, "leaves"),
         sprig_green=(_sprig(("#35561f", "#7f9d35"), (0.026, 0.040)), SIDE), sprig_broad=(_sprig(("#41672a", "#8fb03c"), (0.042, 0.062)), SIDE), sprig_gold=(_sprig(("#8f9f2a", "#dcd24c"), (0.032, 0.05), mat="leaf_matt"), SIDE), sprig_red=(_sprig(("#a5482a", "#c46a35"), (0.034, 0.05), 0.36), SIDE), sprig_purple=(_sprig(("#3a1726", "#7a3550"), (0.03, 0.048), cell="small", mat="leaf_matt"), SIDE), sprig_pale=(_sprig(("#8fa047", "#e4e6a8"), (0.032, 0.048), cell="small", mat="leaf_matt"), SIDE),
         bush_green_a=(_tuft(), SIDE), bush_green_b=(_tuft(per=(9, 14)), SIDE), bush_santan_a=(_tuft(**SANTAN), SIDE), bush_santan_b=(_tuft(**SANTAN), SIDE), ti_plant_a=(lambda r: trees.bush(r, **{**TI, "H": 0.75, "R": 0.16, "stems": 3}), SIDE), bush_willow_a=(_tuft(**{**WILLOW, "nodes": 4}), SIDE), bush_lance_a=(_tuft(**{**WILLOW, "nodes": 4, "col": ("#33561f", "#6f9336"), "sag": 0.7}), SIDE), grass_clump_a=(lambda r: trees.tallgrass(r, H=0.62, R=0.22, n=120, col=("#5f8a2c", "#a6bd4c"), dry=0.06), SIDE), bush_gold_a=(_tuft(leaf=(0.045, 0.07), col=("#93a02c", "#d6cf4a"), fresh=0.5), SIDE), bush_pale_a=(_tuft(leaf=(0.06, 0.09), col=("#7e9a52", "#e2e4b0"), fresh=0.6, mat="leaf_matt", cell="broad"), SIDE), bush_wild_a=(_tuft(**WILD), SIDE), bush_wild_b=(_tuft(**{**WILD, "cell": "broad", "leaf": (0.10, 0.17), "lw": 0.55}), SIDE),
-        cover_purple_a=(lambda r: trees.patch(r, W=0.42, D=0.3, n=34), SIDE), cover_gold_a=(lambda r: trees.patch(r, **{**COVER_GOLD, "W": 0.36, "D": 0.3, "n": 40}), SIDE), cover_green_a=(lambda r: trees.patch(r, **{**COVER_GREEN, "W": 0.42, "D": 0.3, "n": 34}), SIDE), rotunda_green_a=(lambda r: trees.patch(r, **{**COVER_GREEN, "H": 0.52, "W": 0.5, "D": 0.35, "n": 40, "leaf": (0.06, 0.10)}), SIDE), weeds_a=(lambda r: trees.weeds(r, 0.30, 0.5, 70), SIDE), weeds_b=(lambda r: trees.weeds(r, 0.30, 0.62, 70, broad=0.2), SIDE), bamboo_a=(trees.bamboo_tuft, SIDE), flowers_a=(_tuft(leaf=(0.035, 0.05), flowers=("#c2267e", 0.05, 0.9, 14)), SIDE))),
+        cover_purple_a=(lambda r: trees.patch(r, W=0.42, D=0.3, n=34), SIDE), cover_gold_a=(lambda r: trees.patch(r, **{**COVER_GOLD, "W": 0.36, "D": 0.3, "n": 40}), SIDE), cover_green_a=(lambda r: trees.patch(r, **{**COVER_GREEN, "W": 0.42, "D": 0.3, "n": 34}), SIDE), rotunda_green_a=(lambda r: trees.patch(r, **{**COVER_GREEN, "H": 0.52, "W": 0.5, "D": 0.35, "n": 40, "leaf": (0.06, 0.10)}), SIDE), weeds_a=(lambda r: trees.weeds(r, 0.30, 0.5, 70), SIDE), weeds_b=(lambda r: trees.weeds(r, 0.30, 0.62, 70, broad=0.2), SIDE), bamboo_a=(trees.bamboo_tuft, SIDE), flowers_a=(_tuft(leaf=(0.035, 0.05), flowers=("#c2267e", 0.05, 0.9, 14)), SIDE),
+        shrub_dark_a=(lambda r: trees.bush(r, **{**KINDS["shrub_dark"][1][0], "H": 0.55, "R": 0.42, "stems": 7}), SIDE), shrub_bright_a=(_tuft(leaf=(0.06, 0.10), col=("#4f8a26", "#9cc63e"), fresh=0.45), SIDE), shrub_lime_a=(_tuft(leaf=(0.06, 0.10), col=("#7c9a2c", "#c9d44c"), fresh=0.5), SIDE))),
 )
 
 
@@ -368,7 +373,13 @@ def _owner(card):
 
 
 # mean brightness of the detailed plants divided by that of the light ones, red, green and blue, measured under the render sky
-TONE = {}
+TONE = {"airy_tree": (0.44, 0.47, 1.06), "ball_gold": (0.80, 0.83, 1.71), "ball_green": (0.95, 0.88, 3.59), "ball_red": (0.53, 1.01, 3.07), "bamboo": (0.44, 0.45, 0.96), "banana": (0.65, 0.55, 1.10),
+        "bougainvillea": (0.53, 0.64, 1.05), "bush_gold": (0.47, 0.50, 1.64), "bush_green": (1.00, 0.84, 3.31), "bush_lance": (0.82, 0.70, 1.95), "bush_pale": (0.54, 0.57, 0.93), "bush_santan": (0.62, 0.92, 3.79),
+        "bush_wild": (0.66, 0.61, 1.28), "bush_willow": (0.69, 0.58, 1.41), "cover_gold": (0.59, 0.62, 1.26), "cover_green": (0.69, 0.63, 1.52), "cover_purple": (0.62, 0.84, 0.93),
+        "dome_green": (0.67, 0.72, 1.73), "dome_pale": (0.62, 0.66, 0.82), "grass_clump": (0.61, 0.75, 1.12), "hedge_purple": (0.87, 1.76, 1.59), "mahogany": (0.70, 0.65, 1.54), "mango": (0.95, 0.84, 2.13),
+        "mantaly": (0.51, 0.56, 0.79), "mast_tree": (0.73, 0.65, 1.64), "narra": (0.79, 0.70, 1.89), "palm_clump": (0.45, 0.43, 0.78), "palm_coconut": (0.67, 0.59, 1.13), "palm_fan": (0.29, 0.56, 0.26),
+        "palm_foxtail": (1.05, 1.01, 1.46), "palm_royal": (1.00, 0.86, 1.56), "palm_triangle": (0.74, 0.64, 1.03), "rain_tree": (0.71, 0.69, 1.76), "rotunda_green": (0.69, 0.62, 1.50),
+        "shrub_bright": (0.75, 0.70, 1.80), "shrub_dark": (0.66, 0.61, 1.28), "shrub_lime": (0.55, 0.58, 1.60), "small_tree": (0.71, 0.68, 1.40), "talisay": (0.41, 0.38, 0.79), "ti_plant": (0.51, 0.97, 1.29), "weeds": (0.73, 0.72, 1.37)}
 
 
 def cards():
@@ -376,13 +387,18 @@ def cards():
     from PIL import Image
     f = os.path.join(trees.CACHE, "cards.json")
     if not os.path.exists(f): import subprocess; subprocess.run([sys.executable, os.path.abspath(__file__), "photographs"], check=True)
-    B = json.load(open(f)); key = hashlib.md5(repr(sorted(TONE.items())).encode()).hexdigest()[:8]
+    B = json.load(open(f)); key = hashlib.md5((repr(sorted(TONE.items())) + inspect.getsource(cards)).encode()).hexdigest()[:8]
     for sheet, (_, _, cells) in SHEETS.items():
         src, out = os.path.join(trees.CACHE, f"cards_{sheet}.png"), os.path.join(trees.CACHE, f"toned_{sheet}.png"); mark = out + "." + key
         if os.path.exists(out) and os.path.exists(mark) and os.path.getmtime(mark) >= os.path.getmtime(src): continue
         a = np.asarray(Image.open(src).convert("RGBA"), np.float32) / 255; n = a.shape[0]; a = a.copy()
         for c in cells:
-            u0, v0, u1, v1 = B[c]["rect"]; x0, x1, y0, y1 = (int(round(v)) for v in (u0 * n, u1 * n, (1 - v1) * n, (1 - v0) * n)); k = np.clip(TONE.get(_owner(c), (1, 1, 1)), 0.45, 2.2)
+            u0, v0, u1, v1 = B[c]["rect"]; x0, x1, y0, y1 = (int(round(v)) for v in (u0 * n, u1 * n, (1 - v1) * n, (1 - v0) * n)); k = np.clip(TONE.get(_owner(c), (1, 1, 1)), 0.35, 2.2)
+            if c == "mast":          # a few loose strings of leaves become one dense curtain: mirrored and shifted copies behind, darker with depth
+                p = Image.fromarray((a[y0:y1, x0:x1] * 255).astype(np.uint8), "RGBA"); w, h = p.size; full = Image.new("RGBA", p.size)
+                for dx, dy, turn, dim in ((-0.24, 0.05, 1, 0.42), (0.25, 0.02, 0, 0.42), (-0.12, -0.08, 0, 0.6), (0.13, 0.08, 1, 0.6), (-0.19, 0.12, 1, 0.8), (0.19, -0.05, 1, 0.8), (0, 0, 0, 1)):
+                    q = p.transpose(Image.FLIP_LEFT_RIGHT) if turn else p; m = np.asarray(q, np.float32).copy(); m[..., :3] *= dim ** (1 / 2.2); layer = Image.new("RGBA", p.size); layer.paste(Image.fromarray(m.astype(np.uint8), "RGBA"), (int(dx * w), int(dy * h))); full.alpha_composite(layer)
+                f_ = np.asarray(full, np.float32) / 255; f_ = f_.copy(); f_[..., 3][:3] = f_[..., 3][-3:] = 0; f_[..., 3][:, :3] = f_[..., 3][:, -3:] = 0; hole = f_[..., 3] < 0.02; f_[..., :3][hole] = a[y0:y1, x0:x1, :3][hole]; a[y0:y1, x0:x1] = f_
             if c != "leaves": a[y0:y1, x0:x1, :3] = np.clip(trees._srgb(trees._lin(a[y0:y1, x0:x1, :3]) * k), 0, 1)
         for q in os.listdir(trees.CACHE):
             if q.startswith(f"toned_{sheet}.png."): os.remove(os.path.join(trees.CACHE, q))
@@ -414,15 +430,15 @@ def _light(kind, i, B):
         return trees.light_crown(again, G, at, r0, flat, H, (r(*side), r(*top), r(*side)), card, most)
     if base in ("talisay", "mantaly"): G, at = fn(rng, **o); return trees.light_tiers(again, G, at, o.get("r0", 3.2) if base == "talisay" else 1.4, B[base + "_p"]["rect"], r("talisay_a"), B["talisay_a"]["w"] * (0.95 if kind == "talisay" else 1.25), {"talisay": 11, "talisay_big": 18}.get(kind, 0), base != "talisay")
     if kind.startswith("mast"):
-        H, R = o.get("H", 7.0), o.get("R", 0.62); G = trees.Geo(); pos, _ = trees.stem(rng, H * 0.985, 0.02, 0.8, 0.03); G.tube("bark_grey", pos, np.linspace(o.get("trunk", 0.075) * 1.2, 0.008, len(pos)), 9, tile=0.5); return trees.light_column(again, G, H, R, r("mast"), int(np.clip(230 * R * H / 2.85, 90, 260)), 0.52 if H > 4 else 0.42)
+        H, R = o.get("H", 7.0), o.get("R", 0.62); G = trees.Geo(); pos, _ = trees.stem(rng, H * 0.985, 0.02, 0.8, 0.03); G.tube("bark_grey", pos, np.linspace(o.get("trunk", 0.075) * 1.2, 0.008, len(pos)), 9, tile=0.5); return trees.light_column(again, G, H, R, r("mast"), int(np.clip(400 * R * H / 2.85, 200, 440)), 0.50 if H > 4 else 0.40)
     if kind.startswith("palm") or kind == "banana":
         n = "banana" if kind == "banana" else kind.split("_")[1]; f = n if n != "fan" else "royal"; u0, v0, u1, v1 = B["fan"]["rect"]; trees.PIC = dict(frond=B[f]["rect"], base=np.array(B[n]["base"]), fan=(u0, (v0 + v1) / 2, u1, v1)) | (dict(dry=B["coconut_dry"]["rect"]) if n in ("coconut", "triangle", "banana") else {}); G = fn(rng, **o); return G
     if fn is trees.clipped:
         tag = {"ball_green": "green", "hedge_green": "green", "hedge_low": "green", "dome_green": "broad", "dome_pale": "pale", "dome_gold": "gold"}.get(kind, base if base not in ("ball", "hedge") else kind.split("_")[1]); size = o.get("size", (0.5, 0.5, 0.46)); hedge = o.get("kind") == "hedge"
-        return trees.light_skin(again, "hedge" if hedge else "ball", size, B["skin_" + tag]["rect"], r("sprig_" + tag), 1.0, o.get("lift", 0.0), o.get("stems", 0), 44 if hedge else 120 if size[0] < 0.7 else 180, B["sprig_" + tag]["w"] * (0.52 if size[0] < 0.7 else 0.8), 4 if not hedge else 2)
+        return trees.light_skin(again, "hedge" if hedge else "ball", size, B["skin_" + tag]["rect"], r("sprig_" + tag), 1.0, o.get("lift", 0.0), o.get("stems", 0), 36 if hedge else 120 if size[0] < 0.7 else 180, B["sprig_" + tag]["w"] * (0.52 if size[0] < 0.7 else 0.8), 4 if not hedge else 2)
     if fn is trees.bush:
         H, R = o.get("H", 1.1), o.get("R", 0.6); n = [k for k in B if k.startswith(kind + "_")]; w = B[n[0]]["w"]; return trees.light_bush(again, H, R, r(*n), int(np.clip(46 * H * R / 0.6, 30, 80)), w)
-    if fn is trees.patch: n = kind + "_a"; W, D = o.get("W", 1.0), o.get("D", 0.6); return trees.light_bush(again, o.get("H", 0.30) * 1.05, D / 2, r(n), 42 if kind != "rotunda_green" else 60, B[n]["w"], flat=True, aspect=W / D)
+    if fn is trees.patch: n = kind + "_a"; W, D = o.get("W", 1.0), o.get("D", 0.6); return trees.light_bush(again, o.get("H", 0.30) * 1.05, D / 2, r(n), 42 if kind != "rotunda_green" else 92, B[n]["w"] * (1 if kind != "rotunda_green" else 0.86), flat=True, aspect=W / D)
     if fn is trees.tallgrass: return trees.light_bush(again, 0.75, 0.75, r("grass_clump_a"), 34, B["grass_clump_a"]["w"])
     if fn is trees.weeds: return trees.light_bush(again, o.get("H", 0.65), o.get("R", 1.0), r("weeds_a", "weeds_b"), 60, B["weeds_a"]["w"] * 1.1, flat=True)
     if fn is trees.bougainvillea: return trees.light_bush(again, o.get("H", 2.2), o.get("R", 1.4) * 0.85, r("flowers_a"), 90, B["flowers_a"]["w"] * 1.1)
@@ -444,7 +460,7 @@ def web(kind):
             D = {}; u0, v0, u1, v1 = B["leaves"]["rect"]
             for m, (v, f, u, c) in G.merged().items():
                 n = np.concatenate(G.n[m]); name = {"bark_mango": "BARK_dark", "bark_grey": "BARK_grey", "bark_palm": "PALM_trunk", "stalk": "PLANT_stalk", "core": "PLANT_stalk"}.get(m, m)
-                if m.startswith("leaf_"): u = np.stack([u0 + u[:, 0] * (u1 - u0), v0 + u[:, 1] * (v1 - v0)], 1); c = np.clip(c * 1.6, 0, 1); name = "LEAF_shrubs"
+                if m.startswith("leaf_"): u = np.stack([u0 + u[:, 0] * (u1 - u0), v0 + u[:, 1] * (v1 - v0)], 1); c = np.clip(c * np.array([1.22, 1.30, 1.38, 1]), 0, 1); name = "LEAF_shrubs"
                 if name in ("LEAF_trees", "LEAF_palms"): c = c * np.array([0.82, 0.82, 0.82, 1])
                 if name.startswith("BARK") or name == "PALM_trunk": c = c * (np.array([0.62, 0.55, 0.48, 1]) if name == "BARK_dark" else 1)
                 k = [name + "|" + a for a in "vfucn"]; old = D.get(k[1]); add = [v, f if old is None else f + len(D[k[0]]), u, c, n]
@@ -460,7 +476,7 @@ def web(kind):
 
 def for_web(instances):
     """The same planting with less undergrowth: a share of the small wild plants, each a little larger."""
-    share = {"weeds": (0.35, 1.45), "bush_wild": (0.6, 1.15), "bush_green": (0.7, 1.1), "rotunda_green": (0.55, 1.3)}; out = {}
+    share = {"weeds": (0.21, 1.6), "bush_wild": (0.45, 1.2), "bush_green": (0.7, 1.1), "rotunda_green": (0.55, 1.3)}; out = {}
     for k, rows in instances.items():
         keep, grow = share.get(k, (1, 1)); out[k] = [[*r[:4], round(r[4] * grow, 3)] for i, r in enumerate(rows) if int((i + 1) * keep) > int(i * keep)]
     return out
@@ -572,7 +588,7 @@ def build(K, D):
         if sure < 2: x -= 0.17 * 0.62 * SIZE[k][1] * s          # crowns lean east on the picture
         at = S.stand(x, z, max(3.4, 0.45 * w)) if sure < 2 else (x, z)
         if at is None or (free(*at) and sure < 3): lost.append((kind, round(x, 1), round(z, 1))); continue
-        if SIZE[k][2]:
+        if SIZE[k][2] and sure < 4:
             near, r = S.under.distance(Point(*at)), SIZE[k][0] / 2 * s
             if k == "small_tree" and r - 0.5 < near < r + 0.1: s *= max(0.82, (near - 0.1) / r)       # small trees on a median keep to it
             elif near < r + 0.15:          # the crown reaches over paving: prune it up, more so where the road lies above the foot of the tree

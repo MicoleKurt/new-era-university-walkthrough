@@ -143,6 +143,65 @@ def _wall(w, h, k, kind, c):
 
 
 # ------------------------------------------------------------------ openings
+def _shutter(n, k, c, ajar=False):
+    """Steel roller shutter: horizontal slats, dents, dust and thin rust runs; `ajar` leaves the lowest part open."""
+    r = np.random.default_rng(1300 + k); px = n / 2.7; yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); big, mid, fine = _noise(n, 4, 1310 + k), _noise(n, 11, 1320 + k), _noise(n, 60, 1330 + k)
+    y = yy + (big - 0.5) * 0.05 * px + 0.9 * np.sin(xx / px * 2.2); t = (y / (0.085 * n / 2.3)) % 1.0; slat = 0.80 + 0.30 * np.sin(np.pi * np.clip(t * 1.15, 0, 1)) - 0.42 * _step(t, 0.90, 0.97); dent = 1 + 0.22 * np.clip(np.gradient(_noise(n, 7, 1340 + k), axis=0) * n / 9, -1, 1)
+    a = np.ones((n, n, 3), np.float32) * rgb(c) * (slat * dent)[..., None] * (0.94 + 0.12 * fine)[..., None]; a = _mix(a, rgb("#a79d8a") * 1.0, 0.35 * _step(yy / n + 0.4 * (mid - 0.5), 0.45, 1.0)); a = _mix(a, rgb("#6b3f28") * 1.0, 0.55 * _runs(n, n, px, r, 40, (0.02, 0.5, 1.1, 1.7), 0.35, (0.006, 0.02)) + 0.5 * _step(mid * 0.6 + fine * 0.4 + 0.25 * _step(yy / n, 0.75, 1.0), 0.72, 0.80)); a = _mix(a, rgb("#3c362d") * 1.0, 0.35 * _runs(n, n, px, r, 50, (0.0,), 0.5))
+    im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(im); u = n / 100; g = tuple(int(v * 200) for v in rgb(c))
+    d.rectangle([0, 0, n, 5 * u], fill=tuple(int(v * 0.8) for v in g)); d.line([(0, 5 * u), (n, 5 * u)], fill=(30, 28, 26), width=max(1, int(0.6 * u)))                                      # box over the drum
+    if ajar: d.rectangle([0, 63 * u, n, n], fill=(17, 16, 15)); d.rectangle([0, 60.5 * u, n, 63 * u], fill=tuple(int(v * 0.62) for v in g)); [d.rectangle([x * u, (78 + 4 * (x % 3)) * u, (x + 9) * u, n], fill=(int(38 + x % 7), 35, 31)) for x in range(8, 88, 13)]
+    else: d.rectangle([0, 95 * u, n, 98.5 * u], fill=tuple(int(v * 0.72) for v in g)); d.rectangle([47 * u, 90 * u, 53 * u, 92 * u], fill=(52, 50, 47)); d.rectangle([49 * u, 92 * u, 51 * u, 95 * u], fill=(120, 104, 62))
+    for x in (0, 97): d.rectangle([x * u, 0, (x + 3) * u, n], fill=tuple(int(v * 0.55) for v in g))
+    return np.asarray(im, np.float32) / 255
+
+
+GOODS = ["#7d4b45", "#8a7a4c", "#52657c", "#5f7358", "#9b9382", "#85604a", "#6d5a70", "#5e7f86", "#4a4642", "#a08c6a"]                     # packets behind a mesh, in shade
+
+
+def _stall(n, k, bakery=False):
+    """Open front: dark room, counter, wire mesh and hanging strips of sachets, or the glass case of a bakery. Drawn twice as large."""
+    r = np.random.default_rng(1360 + k); N = 2 * n; u = N / 100; c = lambda h, s=1.0: tuple(int(max(0, min(1, v * s)) * 255) for v in rgb(h)); im = Image.new("RGB", (N, N), (22, 20, 18)); d = ImageDraw.Draw(im); top = 48 if bakery else 58
+    for y in range(12, top - 4, 9):                                                                                       # shelves far back
+        x = 4; d.rectangle([0, (y + 7.4) * u, N, (y + 8) * u], fill=(44, 38, 32))
+        while x < 95: w = r.uniform(1.6, 5.5); h = r.uniform(3, 6.4); d.rectangle([x * u, (y + 7.4 - h) * u, (x + w) * u, (y + 7.4) * u], fill=c(r.choice(GOODS), r.uniform(0.28, 0.5))); x += w + r.uniform(0.1, 2.2)
+    d.line([(38 * u, 5 * u), (62 * u, 5 * u)], fill=(214, 214, 200), width=int(0.9 * u))                                                                 # lamp
+    im = im.filter(ImageFilter.GaussianBlur(0.35 * u)); d = ImageDraw.Draw(im)
+    if bakery:
+        d.rectangle([4 * u, 48 * u, 96 * u, 92 * u], fill=c("#6a5a44", 0.55))
+        for y in (49, 63, 77):
+            d.rectangle([4 * u, y * u, 96 * u, (y + 13.4) * u], fill=c("#8a7454", 0.62)); x = 6
+            while x < 90: w, h = r.uniform(4.5, 8), r.uniform(4.5, 8); q = r.choice(["#b98647", "#a06a35", "#caa365", "#8d5a30", "#d8bd88"]); d.ellipse([x * u, (y + 12.6 - h) * u, (x + w) * u, (y + 13.2) * u], fill=c(q, 0.9)); d.ellipse([(x + w * 0.2) * u, (y + 13 - h) * u, (x + w * 0.7) * u, (y + 13 - h * 0.6) * u], fill=c(q, 1.1)); x += w * 0.96
+            d.rectangle([4 * u, (y + 13.2) * u, 96 * u, (y + 14) * u], fill=c("#b9b6ac", 0.9))
+        g = Image.new("L", (N, N), 0); e = ImageDraw.Draw(g); [e.polygon([(x * u, 48 * u), ((x + w) * u, 48 * u), ((x + w - 12) * u, 92 * u), ((x - 12) * u, 92 * u)], fill=v) for x, w, v in ((22, 9, 34), (36, 4, 24), (78, 13, 30))]; im = Image.composite(Image.new("RGB", (N, N), (205, 214, 214)), im, g); d = ImageDraw.Draw(im)
+        for x in (4, 50, 95): d.rectangle([x * u, 47 * u, (x + 1.2) * u, 92 * u], fill=c("#b4b2aa"))
+        for y in (46.6, 91.6): d.rectangle([4 * u, y * u, 96.2 * u, (y + 1.4) * u], fill=c("#b4b2aa"))
+        d.rectangle([0, 93 * u, N, N], fill=c("#4a4138")); d.rectangle([68 * u, 14 * u, 92 * u, 32 * u], fill=c("#d5cdb6", 0.7)); [d.line([(70 * u, y * u), (r.uniform(80, 90) * u, y * u)], fill=c("#6a4a3a"), width=int(0.6 * u)) for y in range(17, 31, 3)]
+    else:
+        wall = c(r.choice(["#8d9a7e", "#8b8578", "#7a8f98"])); d.rectangle([0, 62 * u, N, N], fill=wall); d.rectangle([0, 58 * u, N, 62 * u], fill=c("#8a6d4c")); d.line([(0, 62.4 * u), (N, 62.4 * u)], fill=(28, 24, 20), width=int(0.8 * u))
+        for x in range(8, 40, 8): h = r.uniform(8, 11); d.rectangle([x * u, (58 - h) * u, (x + 6) * u, 58 * u], fill=c(r.choice(GOODS), 0.85)); d.rectangle([x * u, (58 - h - 1.6) * u, (x + 6) * u, (58 - h) * u], fill=c(r.choice(["#8f4a40", "#4f6a86", "#a89a72"])))            # jars
+        x = 3.0
+        while x < 96:                                                                                                       # strips of sachets
+            q, h, y = r.choice(GOODS + ["#a99f8c", "#94826a"]), r.uniform(2.6, 4.0), 1.5; low = r.uniform(16, 40)
+            while y < low: w = 2.5; d.rectangle([x * u, y * u, (x + w) * u, (y + h) * u], fill=c(q, r.uniform(0.75, 1.0))); d.line([(x * u, y * u), ((x + w) * u, y * u)], fill=c(q, 1.35), width=max(1, int(0.3 * u))); y += h + 0.25
+            x += r.uniform(2.7, 7.5)
+        for t in np.arange(0, 100, 3.1): d.line([(t * u, 0), (t * u, 57.6 * u)], fill=(126, 122, 113), width=max(1, int(0.28 * u)))
+        for t in np.arange(0, 57, 3.1): d.line([(0, t * u), (N, t * u)], fill=(116, 112, 104), width=max(1, int(0.28 * u)))
+        d.rectangle([60 * u, 40 * u, 79 * u, 57.6 * u], fill=(19, 17, 15)); d.rectangle([60 * u, 40 * u, 79 * u, 57.6 * u], outline=(134, 129, 118), width=int(0.7 * u))
+    d.rectangle([0, 0, N - 1, N - 1], outline=c("#6b6459"), width=int(2.6 * u)); a = np.asarray(im.resize((n, n), Image.LANCZOS), np.float32) / 255; yy = np.linspace(0, 1, n)[:, None]
+    a = a * (0.9 + 0.2 * _noise(n, 8, 1380 + k))[..., None]; return a if bakery else _mix(a, rgb("#4d463a") * 1.0, 0.5 * _step(yy + 0.12 * (_noise(n, 20, 1385 + k) - 0.5), 0.9, 1.0))
+
+
+def _sign(n, k, word, bg, fg):
+    """Printed tarpaulin, 4.5 : 1 when mapped: faded, a little wavy, with eyelets along its edge."""
+    im = Image.new("RGB", (n * 4, n), tuple(int(v * 255) for v in rgb(bg))); d = ImageDraw.Draw(im); s = 10; ink = tuple(int(v * 255) for v in rgb(fg)); u = n / 100
+    while ImageFont.truetype(SANS, s + 4).getlength(word) < n * 3.45 and s < n * 0.56: s += 4
+    d.text((n * 2, n * 0.51), word, fill=ink, font=ImageFont.truetype(SANS, s), anchor="mm"); d.rectangle([5 * u, 6 * u, 4 * n - 6 * u, n - 7 * u], outline=ink, width=max(1, int(2 * u)))
+    for x in np.linspace(9 * u, 4 * n - 9 * u, 7): [d.ellipse([x - 1.6 * u, y - 1.6 * u, x + 1.6 * u, y + 1.6 * u], fill=(60, 58, 54)) for y in (3 * u, n - 4 * u)]
+    a = np.asarray(im.resize((n, n), Image.LANCZOS), np.float32) / 255; big, fine = _noise(n, 3, 1420 + k), _noise(n, 24, 1430 + k); yy, xx = np.mgrid[0:n, 0:n].astype(np.float32) / n; fold = np.sin(2 * math.pi * (xx * 3.2 + 0.35 * yy + big * 1.4)) * 0.035 + np.sin(2 * math.pi * (yy * 1.5 + big * 2 + xx)) * 0.03
+    a = _mix(a, np.ones_like(a) * rgb("#cfc9bb"), 0.10 + 0.22 * _step(big, 0.45, 0.7)); a = a * (1 + fold)[..., None]; return _mix(a, rgb("#544d40") * 1.0, 0.35 * _runs(n, n, n / 3.6, np.random.default_rng(1440 + k), 26, (0.0,), 0.35, (0.006, 0.02)) + 0.18 * _step(fine, 0.6, 0.8))
+
+
 WORDS = ["SARI-SARI STORE", "BAKERY", "LUGAW", "PRINTING", "LOAD", "EATERY", "HARDWARE", "LAUNDRY"]
 PLAIN = ["#2f62a8", "#a9adae", "#26282a", "#a8322b", "#d9b13c", "#e6e3da", "#6b4a35", "#4f8a55"]                 # small things in one colour, last row of the sheet
 
@@ -171,18 +230,8 @@ def _opening(n, k):
         elif col == 6: d.rectangle([0, 0, n, n], fill=(17, 18, 19)); d.rectangle([0, 0, 44 * u, 92 * u], fill=q("#8f4f58")); [d.line([(x * u, 0), (x * u, 92 * u)], fill=q("#74404a"), width=max(1, int(2 * u))) for x in range(6, 44, 8)]
         else: [d.rectangle([12 * u, a * u, 88 * u, b * u], outline=e, width=max(1, int(2 * u))) for a, b in ((8, 44), (52, 92))]
         d.rectangle([0, 0, n - 1, n - 1], outline=f, width=max(2, int(4 * u))); d.ellipse([84 * u, 50 * u, 90 * u, 54 * u], fill=q("#c9b56a"))
-    elif row == 5:                                                        # shop fronts and roller shutters
-        if col in (0, 3, 6): c = q(["#9a9c9b", 0, 0, "#7f8f98", 0, 0, "#a08a70"][col]); d.rectangle([0, 0, n, n], fill=c); [d.line([(0, y * u), (n, y * u)], fill=tuple(int(v * (0.72 if y % 2 else 1.12)) for v in c), width=max(1, int(1.4 * u))) for y in range(0, 100, 3)]; d.rectangle([0, 0, n - 1, n - 1], outline=q("#55534e"), width=max(2, int(3 * u)))
-        else:                                                             # goods behind a wire grille
-            for y in range(6, 72, 11):
-                x = 0
-                while x < 100: w = r.uniform(2.5, 7); d.rectangle([x * u, (y + r.uniform(0, 2)) * u, (x + w * 0.9) * u, (y + 9) * u], fill=q(r.choice(["#c8352d", "#e0b02f", "#2f6db0", "#3d8b4d", "#e8e4d8", "#d56a24", "#8a3f7a", "#5fa8b8", "#3a3330"]))); x += w
-            d.rectangle([0, 72 * u, n, 76 * u], fill=q("#b9a57e")); d.rectangle([0, 76 * u, n, n], fill=q(["#4f7f9a", "#8fae72", "#b7a88c", "#a8564a", "#7f9f94"][col % 5])); [d.line([(x * u, 0), (x * u, 72 * u)], fill=q("#cfcabd"), width=max(1, int(0.8 * u))) for x in range(0, 100, 5)]; [d.line([(0, y * u), (n, y * u)], fill=q("#cfcabd"), width=max(1, int(0.8 * u))) for y in range(0, 72, 9)]
-            d.rectangle([38 * u, 40 * u, 62 * u, 70 * u], fill=(16, 17, 18)); d.rectangle([0, 0, n - 1, n - 1], outline=q("#6f5b45"), width=max(2, int(4 * u)))
-    elif row == 6:                                                        # signs, 4 : 1 when mapped
-        bg, fg = [("#c8352d", "#fff6d8"), ("#e9c33a", "#7a1f18"), ("#f1eee3", "#b3261e"), ("#2c5f9e", "#ffffff"), ("#1f7a4a", "#fdf3b0"), ("#f4f0e2", "#1d4f8c"), ("#d8892b", "#2b1c10"), ("#6db7cf", "#ffffff")][col]; big = Image.new("RGB", (n * 4, n), q(bg)); e = ImageDraw.Draw(big); s = 10
-        while s < n and ImageFont.truetype(SANS, s + 4).getlength(WORDS[col]) < n * 3.6 and s < n * 0.62: s += 4
-        e.text((n * 2, n * 0.5), WORDS[col], fill=q(fg), font=ImageFont.truetype(SANS, s), anchor="mm"); e.rectangle([0, 0, n * 4 - 1, n - 1], outline=q(fg), width=max(2, int(4 * u))); im = big.resize((n, n), Image.LANCZOS)
+    elif row == 5: return _shutter(n, k, {0: "#8f918e", 3: "#7f9384", 4: "#b9b09a", 6: "#8a7a69", 7: "#9a9a94"}[col], col == 7) if col in (0, 3, 4, 6, 7) else _stall(n, k, col == 2)
+    elif row == 6: return _sign(n, k, WORDS[col], *[("#a6473d", "#efe6cf"), ("#d6bd68", "#7a2a22"), ("#e3dece", "#a13a30"), ("#4d6f95", "#ecebe4"), ("#527f62", "#efe7bd"), ("#e2dcc8", "#2f5680"), ("#c08c52", "#3a2a1d"), ("#93b7bf", "#f3f1ea")][col])
     else: im = Image.new("RGB", (n, n), q(PLAIN[col])); return np.asarray(im, np.float32) / 255 * (0.88 + 0.24 * _noise(n, 5, 1500 + k))[..., None]
     a = np.asarray(im, np.float32) / 255; return a * (0.86 + 0.24 * _noise(n, 7, 1400 + k))[..., None] * (1 - 0.18 * np.linspace(0, 1, n)[::-1, None, None] ** 6)
 
@@ -193,7 +242,7 @@ def sheets():
     for name, cols, rows, fn in (("roofs", 4, 4, lambda w, h, k: _dust(_roof(w, k, ROOFS[k]), 0.74, 0.14)), ("walls", 4, 8, lambda w, h, k: _dust(_wall(w, h, k, *WALLS[k]), 0.80, 0.12)), ("openings", 8, 8, lambda w, h, k: _dust(_opening(w, k), 0.88, 0.05))):
         path = os.path.join(folder, f"{name}_{SIZE}_{stamp}.png")
         if not os.path.exists(path):
-            side = SIZE if name != "openings" else SIZE // 2; w, h = side // cols, side // rows; S = np.zeros((side, side, 3), np.uint8)
+            side = SIZE; w, h = side // cols, side // rows; S = np.zeros((side, side, 3), np.uint8)
             for k in range(cols * rows): i, j = k % cols, k // cols; S[j * h : (j + 1) * h, i * w : (i + 1) * w] = (np.clip(fn(w, h, k), 0, 1) * 255).astype(np.uint8)
             tmp = path + f".{os.getpid()}.png"; Image.fromarray(S).save(tmp); os.replace(tmp, path)
             for f in os.listdir(folder):

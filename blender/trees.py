@@ -9,7 +9,6 @@ colour is divided out, so a species only has to say what colour its leaves are.
 import math
 import os
 
-import bpy
 import numpy as np
 from PIL import Image
 from scipy import ndimage
@@ -786,14 +785,6 @@ def bougainvillea(rng, H=2.2, R=1.4, canes=17, col="#c2267e"):
     G.leaves("leaf_matt", p, a, nn, L, L * 0.72, np.where(fl, CELL["petal"][0], rng.choice(CELL["gloss"], m)), C, "rhomb", 0.4, 0.3, 0.2); return G
 
 
-def pot(rng, plant, col="#7a4630", R=0.24, H=0.30, mat="stalk"):
-    """Any small plant in a round pot."""
-    G = plant(rng) if callable(plant) else plant
-    for q in G.p.values(): q[0] = [v + np.array([0, 0, H * 0.88], np.float32) for v in q[0]]
-    z = np.array([0, 0.02, H * 0.9, H * 0.9, H, H, H * 0.93]); G.tube(mat, np.stack([0 * z, 0 * z, z], 1), np.array([R * 0.68, R * 0.70, R * 0.97, R * 1.06, R * 1.06, R * 0.95, R * 0.93]), 20, lin(col)); th = np.arange(21) / 20 * TAU; V = np.vstack([[0, 0, H * 0.88], np.stack([np.cos(th) * R * 0.94, np.sin(th) * R * 0.94, 0 * th + H * 0.86], 1)])
-    G.add("stalk", V, [(0, i + 1, i + 2) for i in range(20)], np.zeros((22, 2)), lin("#3a2c20")); return G
-
-
 # ------------------------------------------------------------------ grass and what lies in it
 def turf(rng, W=0.5, n=620, h=(0.030, 0.085), w=0.0065, col=("#687d35", "#a0aa56"), dry=0.08, lean=0.55, shape="rhomb", weeds_=5):
     """A mat of carabao grass: short blades in tufts, some straw, a few flat weeds. Edges are ragged so that mats run into each other."""
@@ -854,10 +845,14 @@ def light_skin(rng, kind, size, skin, bunch, tone=1.0, lift=0.0, stems=0, cards=
         if kind == "ball": V = D * X * 0.96 + UP * (X[2] * 0.86 + lift); N = unit(D / X); V[:, 2] = np.maximum(V[:, 2], lift + most_low)
         else:
             h = np.array([0.5, size[0] / 2, size[1] / 2]); R = 0.07; I = np.clip(Q * h, -(h - [0, R, R]), h - [0, R, R]); E = unit(Q * h - I + 1e-6 * Q); E[:, 0] = 0; V = I + unit(E + 1e-9) * R * (np.linalg.norm(E, axis=1, keepdims=True) > 0.5) + UP * size[1] / 2; N = unit(unit(E + 1e-9) + o * 0.6)
-        i = np.arange(div)[:, None] * (div + 1) + np.arange(div)[None]; i = i.ravel(); j = i + div + 1; F = np.concatenate([np.stack([i, i + 1, j + 1], 1), np.stack([i, j + 1, j], 1)]); c = tone * (0.62 + 0.38 * np.clip((V[:, 2] - lift) / (size[-1] * 0.9), 0, 1)); G.add(mat, V, F, np.stack([u0 + (A.ravel() + 1) / 2 * (u1 - u0), v0 + (B.ravel() + 1) / 2 * (v1 - v0)], 1), c[:, None] * np.ones(3), N)
-    X, Y, Z = np.eye(3); sides = [(X, Y, Z), (-X, -Y, Z), (Y, -X, Z), (-Y, X, Z), (Z, X, Y)] + ([(-Z, X, -Y)] if lift else []); [face(o, a, b) for o, a, b in (sides if kind == "ball" else sides[2:5])]
-    P, N = shell(rng, kind, size, cards * 3); k = P[:, 2] > 0.06; P, N = P[k][:cards], N[k][:cards]; n = len(P); t = unit(np.cross(N, rng.normal(0, 1, (n, 3)))); F = unit(N * rng.uniform(0.35, 0.9, (n, 1)) + t); up = unit(N + UP * 0.35 + rng.normal(0, 0.2, (n, 3))); z = w * rng.uniform(0.8, 1.25, n)
-    c = tone * 0.62 * (0.75 + 0.35 * np.clip(P[:, 2] / size[-1], 0, 1)); G.cards(mat, P + UP * lift + N * w * 0.16, F, up, z, z, np.array([bunch[int(rng.integers(len(bunch)))] for _ in range(n)]), np.clip(c, 0, 1)[:, None] * np.ones(3), 0.1, 1, np.array([0, 0, lift + size[-1] * 0.4]), 0.85)
+        i = np.arange(div)[:, None] * (div + 1) + np.arange(div)[None]; i = i.ravel(); j = i + div + 1; F = np.concatenate([np.stack([i, i + 1, j + 1], 1), np.stack([i, j + 1, j], 1)]); c = tone * ((0.62 if kind == "ball" else 0.74) + (0.38 if kind == "ball" else 0.26) * np.clip((V[:, 2] - lift) / (size[-1] * 0.9), 0, 1)); G.add(mat, V, F, np.stack([u0 + (A.ravel() + 1) / 2 * (u1 - u0), v0 + (B.ravel() + 1) / 2 * (v1 - v0)], 1), c[:, None] * np.ones(3), N)
+    X, Y, Z = np.eye(3); sides = [(X, Y, Z), (-X, -Y, Z), (Y, -X, Z), (-Y, X, Z), (Z, X, Y)] + ([(-Z, X, -Y)] if lift else []); [face(o, a, b) for o, a, b in (sides if kind == "ball" else sides[:5])]
+    P, N = shell(rng, kind, size, cards * 3); k = P[:, 2] > 0.06; P, N = P[k][:cards], N[k][:cards]
+    if kind == "hedge":          # hide the edges of the box: along the top, down the corners and over the ends
+        w2, h = size[0] / 2, size[1]; q = [((x, y * w2, h - 0.03), (0, y, 1)) for y in (-1, 1) for x in np.linspace(-0.46, 0.46, 8) + rng.normal(0, 0.03, 8)] + [((x * 0.49, y * w2 * 0.96, z), (x, y, 0.3)) for x in (-1, 1) for y in (-1, 1) for z in (0.22 * h, 0.62 * h)] + [((x * 0.49, y, h - 0.04), (x, 0, 1)) for x in (-1, 1) for y in (-0.5 * w2, 0.5 * w2)]
+        P = np.vstack([P, [a for a, _ in q]]); N = np.vstack([N, unit(np.array([b for _, b in q], float))])
+    n = len(P); t = unit(np.cross(N, rng.normal(0, 1, (n, 3)))); F = unit(N * rng.uniform(0.35, 0.9, (n, 1)) + t); up = unit(N + UP * 0.35 + rng.normal(0, 0.2, (n, 3))); z = w * rng.uniform(0.8, 1.25, n)
+    c = tone * 0.62 * (0.75 + 0.35 * np.clip(P[:, 2] / size[-1], 0, 1)); G.cards(mat, P + UP * lift + N * w * 0.16, F, up, z, z, np.array([bunch[int(rng.integers(len(bunch)))] for _ in range(n)]), np.clip(c, 0, 1)[:, None] * np.ones(3), 0.1, 1, np.array([0, 0, lift + size[-1] * 0.4]) if kind == "ball" else np.stack([P[:, 0], 0 * P[:, 0], 0 * P[:, 0] - 0.25 * size[-1]], 1)[:, None], 0.85 if kind == "ball" else 0.60)
     for q in range(stems): a = rng.random() * TAU; r = size[0] * 0.45 * math.sqrt(rng.random()); z = np.linspace(0, 1, 4); G.tube("BARK_grey", np.stack([np.cos(a) * r * (0.25 + 0.75 * z) + 0.05 * np.sin(z * 7 + a), np.sin(a) * r * (0.25 + 0.75 * z) + 0.05 * np.cos(z * 6 + a), z * (lift + 0.25)], 1), np.linspace(0.028, 0.016, 4), 4)
     return G
 
@@ -866,7 +861,7 @@ def light_bush(rng, H, R, rects, cards, w, tone=1.0, flat=False, aspect=1.0):
     """Loose shrub or ground cover: overlapping tufts filling a dome."""
     G = Geo(); D = unit(rng.normal(0, 1, (cards, 3))); D[:, 2] = np.abs(D[:, 2]) * 1.1 - 0.15; q = rng.uniform(0.45, 0.95, cards) ** 0.6; P = np.stack([D[:, 0] * R * q * aspect, D[:, 1] * R * q, np.clip((0.30 + 0.62 * np.clip(D[:, 2], -0.3, 1) * q) * H, w * 0.36, H)], 1)
     F = unit(D * [1, 1, 0.45] + rng.normal(0, 0.35, (cards, 3)) + UP * 0.15); up = unit(UP + D * 0.35 + rng.normal(0, 0.12, (cards, 3))); z = w * rng.uniform(0.85, 1.15, cards); c = tone * (0.58 + 0.42 * np.clip(P[:, 2] / H, 0, 1)) * np.clip(rng.normal(1, 0.06, cards), 0.85, 1.1)
-    G.cards("LEAF_shrubs", P, F, up, z, z, np.array([rects[int(rng.integers(len(rects)))] for _ in range(cards)]), np.clip(c, 0, 1)[:, None] * np.ones(3), 0.18, 1, np.array([0, 0, H * 0.15]), 0.85); return G
+    G.cards("LEAF_shrubs", P, F, up, z, z, np.array([rects[int(rng.integers(len(rects)))] for _ in range(cards)]), np.clip(c, 0, 1)[:, None] * np.ones(3), 0.18, 1, np.array([0, 0, H * 0.15 if not flat else -1.6 * H]), 0.85); return G
 
 
 def light_tiers(rng, wood_, at, L, plate, bunch, w, per, two=True, tone=1.0):
@@ -880,9 +875,10 @@ def light_tiers(rng, wood_, at, L, plate, bunch, w, per, two=True, tone=1.0):
 
 
 def light_column(rng, wood_, H, R, rects, cards, w):
-    """Mast tree: hanging tufts round a spire."""
-    G = wood_; t = (np.arange(cards) + rng.random(cards)) / cards; z = (0.10 + 0.88 * t**1.15) * H; a = np.arange(cards) * 2.39996 + rng.normal(0, 0.3, cards); q = R * np.interp(z / H, [0.0, 0.10, 0.25, 0.6, 0.85, 1.0], [0.45, 0.72, 0.85, 0.72, 0.38, 0.03]); o = np.stack([np.cos(a), np.sin(a), 0 * a], 1); k = w * np.interp(z / H, [0, 0.8, 1], [1.0, 0.9, 0.5]) * rng.uniform(0.85, 1.15, cards)
-    G.cards("LEAF_trees", o * q[:, None] * 0.86 + UP * (z - k * 0.35)[:, None], unit(o + UP * 0.25 + rng.normal(0, 0.25, (cards, 3))), np.repeat(UP[None], cards, 0), k * 0.8, k, np.array([rects[int(rng.integers(len(rects)))] for _ in range(cards)]), np.clip(rng.normal(0.9, 0.07, cards), 0, 1)[:, None] * np.ones(3), 0.2, 1, None); return G
+    """Mast tree: hanging tufts round a spire with a dark core, so that no stem shows through."""
+    G = wood_; prof = lambda t: np.interp(t, [0.0, 0.10, 0.25, 0.6, 0.85, 1.0], [0.45, 0.72, 0.85, 0.72, 0.38, 0.03]); h = np.array([0.13, 0.2, 0.35, 0.6, 0.85, 0.97]); G.tube("core", np.stack([0 * h, 0 * h, h * H], 1), np.maximum(R * 0.66 * prof(h) * [0.5, 1, 1, 1, 1, 0.6], 0.012), 9, lin("#17240e"), cap=True)
+    t = (np.arange(cards) + rng.random(cards)) / cards; z = (0.10 + 0.89 * t**1.1) * H; a = np.arange(cards) * 2.39996 + rng.normal(0, 0.3, cards); q = R * prof(z / H) * rng.uniform(0.72, 1.0, cards); o = np.stack([np.cos(a), np.sin(a), 0 * a], 1); k = w * np.interp(z / H, [0, 0.8, 1], [1.0, 0.85, 0.5]) * rng.uniform(0.85, 1.15, cards)
+    G.cards("LEAF_trees", o * q[:, None] * 0.86 + UP * (z - k * 0.35)[:, None], unit(o + UP * 0.25 + rng.normal(0, 0.28, (cards, 3))), np.repeat(UP[None], cards, 0) + rng.normal(0, 0.10, (cards, 3)), k * 0.85, k, np.array([rects[int(rng.integers(len(rects)))] for _ in range(cards)]), np.clip(rng.normal(0.92, 0.08, cards), 0, 1)[:, None] * np.ones(3), 0.2, 1, None); return G
 
 
 def hanging(rng, n=11, L=(0.13, 0.21)):
