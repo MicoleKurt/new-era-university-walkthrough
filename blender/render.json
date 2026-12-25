@@ -1,1 +1,9 @@
-{"views": ["--mods|integrated|--cam|lawn -127 1.75 -48.5 -190 6 -48.5 72|--size|1280x720|--spp|32", "--mods|gate,integrated,professional|--cam|psb -306 1.75 -100 -272 10 -160 72|--size|1280x720|--spp|32"], "stills": [], "film": [], "light": []}
+{
+ "views": [
+  "--mods|integrated|--cam|lawn -127 1.75 -48.5 -190 6 -48.5 72|--size|1280x720|--spp|32",
+  "--mods|ground,gate,plants,unlad|--cam|gate -13 1.75 187.5 5 3 163 72|--slopes|--size|1280x720|--spp|32"
+ ],
+ "stills": [],
+ "film": [],
+ "light": []
+}
