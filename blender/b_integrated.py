@@ -98,8 +98,8 @@ def mould(F, u, vL, rng):
     if rng.random() > 0.55: return
     w = rng.uniform(0.28, 0.52); u += rng.uniform(-0.12, 0.12); h = rng.uniform(0.09, 0.20)
     for m, k, d in (("is_mould_edge", 1.45, 0.006), ("is_mould", 0.8, 0.010)): F.poly(m, [(u - w * k, vL + 0.13), (u + w * k, vL + 0.13), (u + w * k * 0.72, vL + 0.13 + h * k * 0.55), (u + w * k * 0.2, vL + 0.13 + h * k), (u - w * k * 0.35, vL + 0.13 + h * k * 0.9), (u - w * k * 0.8, vL + 0.13 + h * k * 0.4)], d)
-    x = u - w * 1.5
-    while x < u + w * 1.4: e = x + rng.uniform(0.07, 0.26); F.quad("is_mould", x, e, vL + rng.uniform(0.0, 0.05), vL + 0.128, OUT_LEDGE + 0.005); x = e + rng.uniform(0.0, 0.12)
+    n = 9; e = [vL + 0.128 - rng.uniform(0.02, 0.12) * math.sin(math.pi * (i + 0.4) / (n + 0.8)) ** 0.6 for i in range(n + 1)]; x = [u + w * 1.5 * (2 * i / n - 1) + rng.uniform(-0.02, 0.02) for i in range(n + 1)]      # a ragged edge along the front of the ledge
+    for i in range(n): F.poly("is_mould" if 1 < i < n - 2 else "is_mould_edge", [(x[i], e[i]), (x[i + 1], e[i + 1]), (x[i + 1], vL + 0.129), (x[i], vL + 0.129)], OUT_LEDGE + 0.005)
 
 
 def drips(F, u, v0, v1, rng, mat="is_stain", w=0.5, d=0.009):
@@ -632,10 +632,10 @@ def tower(K):
         x, z = cx - r * math.cos(t), cz - r * math.sin(t); d = math.degrees(math.atan2(z - cz, x - cx))
         with K.transform(turned(x, z, d)): K.box("is_pier", -0.2, 0.17, BASE - 0.12, cap(z), -0.24, 0.24, "yY")
     for x, z in ((w + W + 0.3, n + W + 1.2), (w + W + 0.3, s - W - 0.3), (hall - 5, n + W + 0.3), (hall - 5, s - W - 0.3)): K.box("is_core", x - 0.2, x + 0.2, BASE, BASE + DECK - 1.2, z - 0.2, z + 0.2, "yY")
-    C = Wall(K, (hall - 0.1, BASE, n + W), "x"); long = s - n - 2 * W   # core wall with two openings on every floor, through which the hall windows shine
+    C = Wall(K, (hall - 0.1, BASE, n + W), "x"); long = s - n - 2 * W   # core wall with one opening on every floor, through which a wide window of the hall shines
     for k in range(1, 4):
         lo, hi = lv[k], lv[k + 1]
-        for a, b, v0, v1 in ((0, 1.1, lo, hi), (4.5, 6.9, lo, hi), (8.9, long, lo, hi), (1.1, 4.5, lo, lo + 0.9), (1.1, 4.5, lo + 2.6, hi), (6.9, 8.9, lo + 2.5, hi)): C.quad("is_core", a, b, v0, v1)
+        for a, b, v0, v1 in ((0, 1.1, lo, hi), (4.5, long, lo, hi), (1.1, 4.5, lo, lo + 0.9), (1.1, 4.5, lo + 2.6, hi)): C.quad("is_core", a, b, v0, v1)
         for a in (-W, long):
             for b, c, v0, v1 in ((0, 0.7, lo, hi), (W - 0.7, W, lo, hi), (0.7, W - 0.7, lo + 2.3, hi)): C.quad("is_core", a + b, a + c, v0, v1)
         C.quad("is_dark", -W + 0.7, -0.7, lo, lo + 2.3)                  # the northern doorways stay dark in the photograph

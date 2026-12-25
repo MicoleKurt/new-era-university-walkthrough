@@ -98,7 +98,7 @@ def room(name, w, h, seed, blind=0.0, tone=1.0, tint=(255, 250, 240)):
 
 # ------------------------------------------------------------------ surfaces
 for _n, _f, _c, _o in (
-    ("psb_blue", "smooth", "#27529f", dict(dirt=0.45, streak=0.4)), ("psb_white", "smooth", "#e2e4e4", dict(dirt=0.45, streak=0.6)), ("psb_wall", "smooth", "#dcdcd8", dict(dirt=0.7, streak=1.0)),
+    ("psb_blue", "smooth", "#2b4b84", dict(dirt=0.45, streak=0.4)), ("psb_white", "smooth", "#e2e4e4", dict(dirt=0.45, streak=0.6)), ("psb_wall", "smooth", "#dcdcd8", dict(dirt=0.7, streak=1.0)),
     ("psb_roof", "seam", "#5a6883", dict(pitch=0.30, dirt=0.35)), ("psb_shed", "seam", "#4d5363", dict(pitch=0.25, dirt=0.8)), ("psb_eave", "smooth", "#78726f", dict(dirt=0.7, streak=0.7)),
     ("psb_acp", "metal", "#b3b5b8", dict(dirt=0.5, streak=0.5)), ("psb_joint", "metal", "#55575b", dict(dirt=0.2)), ("psb_soffit", "smooth", "#c9cbcc", dict(dirt=0.3, streak=0.0)),
     ("psb_frame", "metal", "#d5d9dc", dict(dirt=0.25)), ("psb_glass", "glass", "#0c151c", {}), ("psb_glass2", "glass", "#0f1b28", {}), ("psb_glass3", "glass", "#142536", {}), 

@@ -626,7 +626,7 @@ def north_sheds(K, D):
             for (a, b), (c, d) in zip(q, q[1:] + q[:1]): nx, nz = (d - b), -(c - a); s = 1 if nx * ((a + c) / 2 + 84) + nz * ((b + d) / 2 + (90 if False else -(z0 + z1) / 2)) > 0 else -1; K.poly("ar_clad_old", [(a, -1, b), (c, -1, d), (c, y(c, d) - 0.03, d), (a, y(a, b) - 0.03, b)], (nx * s, 0, nz * s))
         W = Wall(K, -99.6, 0, -89.4, "x"); W.quad("ar_shutter", 4, 9, 0, 3.6, 0.05); W = Wall(K, -99.6, 0, -103.6, "x"); W.quad("ar_shutter", 3, 8, 0, 3.6, 0.05)
         K.box("ar_clad_base", 21.2, 34.6, -1.5, 0.5, -62.4, -56.3, "y", "ar_deck")                       # concrete slab behind the campus wall
-        K.box("ar_white_old", -113.5, -102.4, -1, 5.6, -130.5, -119.0, "y", "ar_deck"); rows(K, Wall(K, -113.5, 0, -130.5, "x"), 0.5, 11, 2, 0, 2.8, 3.4, 1.6, 1.2, 0.9, 2, 1); rows(K, Wall(K, -113.5, 0, -119.0, "Z"), 0.5, 10.6, 2, 0, 2.8, 3.4, 1.6, 1.2, 0.9, 2, 1)
+        import around_town; around_town.depot(K)
 
 
 # ------------------------------------------------------------------ farther landmarks
