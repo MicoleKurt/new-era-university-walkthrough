@@ -27,7 +27,8 @@ def plan():
     pick = lambda key, names: names if want.get(key) == "all" else [n for n in names if n in (want.get(key) or [])]
     index = json.load(open(os.path.join(HERE, "farm_index.json")))      # names are kept here, so that planning needs no Blender
     if want.get("web"): jobs += [dict(name=f"light-{g}", run=["campus.py", "--trace", g, "--raw", os.path.join(OUT, "light"), *fineness(want)]) for g in index["light"]]
-    for s in pick("stills", index["stills"]): jobs.append(dict(name=f"still-{s}", run=["stills.py", "--stops", s, "--spp", str(want.get("stills_spp", 64)), "--out", OUT, *(["--quick"] if want.get("stills_quick") else [])]))
+    names = pick("stills", index["stills"]); size = 4 if want.get("stills_quick") else 1
+    for s in (",".join(names[i : i + size]) for i in range(0, len(names), size)): jobs.append(dict(name="still-" + s.replace(",", "-"), run=["stills.py", "--stops", s, "--spp", str(want.get("stills_spp", 64)), "--out", OUT, *(["--quick", "--front"] if want.get("stills_quick") else [])]))
     step = want.get("chunk", 36)
     for s in pick("film", list(index["film"])):
         for a in range(0, index["film"][s], step): jobs.append(dict(name=f"film-{s}-{a:04d}", run=["film.py", "--shot", s, "--frames", f"{a}:{min(a + step, index['film'][s])}", "--spp", str(want.get("film_spp", 28)), "--out", OUT]))

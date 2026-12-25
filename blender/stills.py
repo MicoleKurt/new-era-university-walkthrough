@@ -48,7 +48,7 @@ def strew(eye, name):
 
 
 def main():
-    p = argparse.ArgumentParser(); A = p.add_argument; A("--stops"); A("--quick", action="store_true"); A("--spp", type=int, default=40); A("--mods", default="all"); A("--out", default=os.path.join(ROOT, "public/stills"))
+    p = argparse.ArgumentParser(); A = p.add_argument; A("--stops"); A("--quick", action="store_true"); A("--front", action="store_true", help="only the main view"); A("--spp", type=int, default=40); A("--mods", default="all"); A("--out", default=os.path.join(ROOT, "public/stills"))
     a = p.parse_args(); path = os.path.join(ROOT, "public/data/campus.json")
     bpy.ops.wm.read_factory_settings(use_empty=True); K_, D = shot.make([*shot.ORDER, "people"] if a.mods == "all" else a.mods.split(","), slopes=True)
     shot.emit(K_); shot.scatter(D); stops = [s for s in places.stops() if not a.stops or s["id"] in a.stops.split(",")]
@@ -57,6 +57,7 @@ def main():
     for s in stops:
         strew(s["camera"]["position"], s["id"])
         cam = shot.camera(s["id"], *s["camera"]["position"], *s["camera"]["target"], FOV); S.camera = cam; picture(os.path.join(a.out, s["id"] + "_front"), *big, spp)
+        if a.front: continue
         # an equirectangular camera looking north, level: its left edge is south, as the page expects
         cam.data.type = "PANO"; cam.data.panorama_type = "EQUIRECTANGULAR"; cam.rotation_euler = (math.pi / 2, 0, 0); picture(os.path.join(a.out, s["id"] + "_around"), *wide, spp)
         if os.path.exists(path) and a.out.endswith("public/stills"):

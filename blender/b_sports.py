@@ -142,7 +142,7 @@ def seal(size):
 def maple(w, h, k, seed=3):
     """Strip floor of short maple staves running along the picture's width; k pixels per metre."""
     r = np.random.default_rng(seed); rows = max(1, int(round(h / (0.0605 * k)))); a = np.empty((h, w, 3), np.float32)
-    base = np.array([221, 199, 160], np.float32); grain = r.normal(0, 1, (h, w)).astype(np.float32); grain = np.asarray(Image.fromarray(grain).filter(ImageFilter.BoxBlur(0)).resize((max(1, w // 14), h), Image.BOX).resize((w, h), Image.BICUBIC)) * 3.2
+    base = np.array([228, 209, 173], np.float32); grain = r.normal(0, 1, (h, w)).astype(np.float32); grain = np.asarray(Image.fromarray(grain).filter(ImageFilter.BoxBlur(0)).resize((max(1, w // 14), h), Image.BOX).resize((w, h), Image.BICUBIC)) * 3.2
     edge = np.zeros((h, w), np.float32); ys = np.linspace(0, h, rows + 1).astype(int)
     for y0, y1 in zip(ys, ys[1:]):
         x = -int(r.uniform(0, 1.0) * k)
@@ -620,9 +620,9 @@ def gym_things(K):
 
 # ------------------------------------------------------------------ the covered court
 for _n, _f, _c, _o in (
-    ("cc_roof", "seam", "#cfcdc6", dict(pitch=0.36, dirt=0.35)), ("cc_lining", "corrugated", "#8b9088", dict(dirt=0.7, streak=0.0, base=-99)), ("cc_edge", "metal", "#dedcd4", dict(dirt=0.4)), ("cc_steel", "metal", "#5b615c", dict(dirt=0.5, streak=0.2, rust=0.10)),
+    ("cc_roof", "seam", "#cfcdc6", dict(pitch=0.36, dirt=0.35)), ("cc_lining", "corrugated", "#9a9f94", dict(dirt=0.7, streak=0.0, base=-99)), ("cc_edge", "metal", "#dedcd4", dict(dirt=0.4)), ("cc_steel", "metal", "#5b615c", dict(dirt=0.5, streak=0.2, rust=0.10)),
     ("cc_tan", "seam", "#c4a87e", dict(pitch=0.283, dirt=0.3, base=-99)), ("cc_back", "corrugated", "#93978f", dict(dirt=0.8)), ("cc_board", "wood", "#7a4f30", dict(dirt=0.6)), ("cc_slab", "concrete", "#a9a59b", {}), ("cc_green_post", "metal", "#123a22", dict(dirt=0.4)),
-    ("cc_orange", "metal", "#cf4a20", dict(dirt=0.3)), ("haz_yellow", "metal", "#e0b41c", dict(dirt=0.3)), ("haz_black", "metal", "#1b1b1b", dict(dirt=0.3)), ("cc_trim", "metal", "#d9cba6", dict(dirt=0.3)), ("cc_line", "metal", "#6b5636", dict(dirt=0)), ("cc_hole", "metal", "#2b2a27", dict(dirt=0)), ("cc_chair", "wood", "#6e2c22", dict(dirt=0.1)), ("cc_lamp", "light", "#f6f8ff", dict(power=14.0)),
+    ("cc_orange", "metal", "#cf4a20", dict(dirt=0.3)), ("haz_yellow", "metal", "#e0b41c", dict(dirt=0.3)), ("haz_black", "metal", "#1b1b1b", dict(dirt=0.3)), ("cc_trim", "metal", "#d9cba6", dict(dirt=0.3)), ("cc_line", "metal", "#6b5636", dict(dirt=0)), ("cc_hole", "metal", "#2b2a27", dict(dirt=0)), ("cc_chair", "wood", "#6e2c22", dict(dirt=0.1)), ("cc_lamp", "light", "#f6f8ff", dict(power=5.0)),
 ):
     look.define(_n, _f, _c, **_o)
 
@@ -806,10 +806,10 @@ def stage(K):
 for _n, _f, _c, _o in (
     ("rec_cream", "metal", "#e4dcbc", dict(dirt=0.16, streak=0.14)), ("rec_grey", "metal", "#b9bab1", dict(dirt=0.16, streak=0.14)), ("rec_white", "metal", "#d4d6db", dict(dirt=0.16, streak=0.14)), ("rec_pale", "metal", "#dddcd9", dict(dirt=0.16, streak=0.14)),
     ("rec_frame", "metal", "#c6c8cb", dict(dirt=0.25, streak=0.3)), ("rec_joint", "metal", "#8f918f", dict(dirt=0.2, streak=0)), ("rec_groove", "metal", "#3c3d38", dict(dirt=0.2, streak=0)), ("rec_cap", "metal", "#e9e9e6", dict(dirt=0.3)), ("rec_fascia", "metal", "#868a8d", dict(dirt=0.3, streak=0.3)),
-    ("rec_base", "smooth", "#dfe0df", dict(dirt=0.45, streak=0.35)), ("rec_side", "smooth", "#cfd0cd", dict(dirt=0.5, streak=0.6)), ("rec_soffit", "metal", "#53544f", dict(dirt=0.2, streak=0)), ("rec_roof", "seam", "#7e958c", dict(pitch=0.45, dirt=0.35)), ("rec_win", "metal", "#3d474c", dict(dirt=0.1, streak=0)),
-    ("rec_glass", "mirror", "#8fb4c4", {}), ("rec_letters", "metal", "#1c1d20", dict(dirt=0.1, streak=0)), ("rec_sink", "steel", "#aeb1b2", dict(dirt=0.3)), ("rec_dark", "metal", "#15171a", dict(dirt=0.1, streak=0)), ("rec_kerb", "paint", "#cfae4a", dict(wear=0.6)), ("rec_spot", "light", "#fff4dc", dict(power=4.0)),
-    ("shed_green", "seam", "#1f7064", dict(pitch=0.30, dirt=0.35)), ("shed_gutter", "metal", "#1c4a40", dict(dirt=0.4)), ("shed_under", "smooth", "#cfccc2", dict(dirt=0.45, streak=0)), ("shed_post", "metal", "#d9d6cc", dict(dirt=0.5, streak=0.4, rust=0.15)), ("shed_cream", "seam", "#d8c9ab", dict(pitch=0.32, dirt=0.35)), ("shed_red", "metal", "#7c3527", dict(dirt=0.5, rust=0.2)),
-    ("shed_board", "wood", "#7d6a5b", dict(dirt=0.5)), ("shed_batten", "wood", "#4e4038", dict(dirt=0.4)), ("shed_pale", "smooth", "#a99c8c", dict(dirt=0.6)), ("rec_blue", "metal", "#2f6fa8", dict(dirt=0.1, streak=0)), ("shed_wall", "smooth", "#c9b99d", dict(dirt=0.7, streak=0.6)), ("shed_panel", "metal", "#dcdcd6", dict(dirt=0.6, streak=0.5)), ("event_tent", "fabric", "#eceae6", dict(dirt=0.45, streak=0.35)), ("event_skirt", "fabric", "#c3c6c9", dict(dirt=0.7, streak=0.6)),
+    ("rec_base", "smooth", "#eceeef", dict(dirt=0.16, streak=0.10)), ("rec_side", "smooth", "#cfd0cd", dict(dirt=0.5, streak=0.6)), ("rec_soffit", "metal", "#64655f", dict(dirt=0.2, streak=0)), ("rec_roof", "seam", "#7e958c", dict(pitch=0.45, dirt=0.35)), ("rec_win", "metal", "#3d474c", dict(dirt=0.1, streak=0)),
+    ("rec_glass", "mirror", "#bfd9e2", {}), ("rec_letters", "metal", "#1c1d20", dict(dirt=0.1, streak=0)), ("rec_sink", "steel", "#aeb1b2", dict(dirt=0.3)), ("rec_dark", "metal", "#15171a", dict(dirt=0.1, streak=0)), ("rec_kerb", "paint", "#dccb8a", dict(wear=0.45)), ("rec_spot", "light", "#e9ebe6", dict(power=0.7)),
+    ("shed_floor", "slab", "#b4afa4", dict(dirt=0.3)), ("shed_green", "seam", "#1f7064", dict(pitch=0.30, dirt=0.35)), ("shed_gutter", "metal", "#1c4a40", dict(dirt=0.4)), ("shed_under", "smooth", "#cfccc2", dict(dirt=0.45, streak=0)), ("shed_post", "metal", "#d9d6cc", dict(dirt=0.5, streak=0.4, rust=0.15)), ("shed_cream", "seam", "#d8c9ab", dict(pitch=0.32, dirt=0.35)), ("shed_red", "metal", "#73392c", dict(dirt=0.5, rust=0.2)),
+    ("shed_board", "wood", "#a59484", dict(dirt=0.3, keep=0.35)), ("shed_batten", "wood", "#6a5a4e", dict(dirt=0.3, keep=0.35)), ("shed_pale", "smooth", "#bdb1a1", dict(dirt=0.35)), ("rec_blue", "metal", "#2f6fa8", dict(dirt=0.1, streak=0)), ("shed_wall", "smooth", "#c9b99d", dict(dirt=0.7, streak=0.6)), ("shed_panel", "metal", "#dcdcd6", dict(dirt=0.6, streak=0.5)), ("event_tent", "fabric", "#eceae6", dict(dirt=0.45, streak=0.35)), ("event_skirt", "fabric", "#cfd1d3", dict(dirt=0.8, streak=0.7)),
 ):
     look.define(_n, _f, _c, **_o)
 
@@ -840,7 +840,7 @@ def letters(K, P, s, x0, x1, y0, y1, style="bold", d=0.09):
             elif c == "T": r(0, 1 - h, 1, 1); r(0.5 - v / 2, 0, 0.5 + v / 2, 1 - h)
             elif c == "A": bar([(0, 0), (v * 1.05, 0), (0.5 + v * 0.1, 0.86), (0.5 - v * 0.42, 1)]); bar([(1, 0), (1 - v * 1.05, 0), (0.5 - v * 0.1, 0.86), (0.5 + v * 0.42, 1)]); bar([(0.36, 0.20), (0.64, 0.20), (0.60, 0.34), (0.40, 0.34)])
             elif c == "I": r(0.5 - v / 2, 0, 0.5 + v / 2, 1)
-            elif c == "L": r(0, 0, v, 1); r(v, 0, 1, h)
+            elif c == "L": r(0, 0, v, 1); r(v * 1.4, 0, 1, h)
             elif c == "R":
                 r(0, 0, v, 1); r(v, 1 - h, 0.62, 1); r(v * 1.6, 0.36, 0.62, 0.36 + h); bar([(0.62, 1), (0.86, 0.94), (0.86 - v * 0.6, 0.80), (0.62, 1 - h)]); bar([(0.86, 0.94), (1, 0.78), (1, 0.58), (1 - v, 0.58), (1 - v, 0.76)]); bar([(1, 0.58), (0.86, 0.42), (0.62, 0.36), (0.62, 0.53), (1 - v, 0.60)])
                 bar([(0.46, 0.36), (0.72, 0.36), (1, 0), (1 - v * 1.25, 0)])
@@ -849,7 +849,7 @@ def letters(K, P, s, x0, x1, y0, y1, style="bold", d=0.09):
             if c == "I": q(0.5 - v / 2, 0, 0.5 + v / 2, 1)
             elif c == "T": q(0, 1 - h, 1, 1); q(0.5 - v / 2, 0, 0.5 + v / 2, 1 - h)
             elif c == "N": q(0, 0, v, 0.92); q(1 - v, 0, 1, 0.92); q(0, 1 - h, 1, 1)
-            elif c == "D": q(0, 0, v, 1); q(1 - v, 0, 1, 1); q(v, 1 - h, 1 - v, 1); q(v, 0, 1 - v, h)
+            elif c == "D": q(0, 0, v, 1); q(1 - v, 0, 1, 1); q(v, 1 - h, 1 - v, 1); q(v, 0, 1 - v, h); q(v, 0.46, 1 - v, 0.46 + h)
             else:
                 if c in "FECA": q(0, 0, v, 1)
                 if c in "FECSAR": q(0 if c in "S" else v, 1 - h, 1, 1)
@@ -937,7 +937,7 @@ def recreation(K):
         for i in range(-3, 4): u = 2.27 * i - 0.01; F.quad("rec_white", u - 0.008, u + 0.008, 3.59, 4.19, dc + 0.003)
         for i in range(7):
             for d, u in ((1.75, -6.4 + 2.12 * i), (0.45, -6.3 + 2.12 * i)): c = P(u, 3.36 + 0.0957 * d - 0.012, d); K.poly("rec_spot", [(c[0] + 0.075 * math.cos(t * math.pi / 4), c[1], c[2] + 0.075 * math.sin(t * math.pi / 4)) for t in range(8)], (0, -1, 0))
-        F.box("rec_base", -7.3, 9.4, -0.3, 0.12, 0, 2.05, "b", "cc_slab"); F.box("rec_kerb", -7.3, 9.4, -0.3, 0.125, 2.05, 2.13, "b")
+        F.box("rec_base", -7.3, 9.4, -0.3, 0.12, 0, 2.05, "b", "shed_floor"); F.box("rec_kerb", -7.3, 9.4, -0.3, 0.125, 2.05, 2.13, "b")
         # two stainless wash basins left of the entrance, conduit and notice box right of it
         F.box("rec_base", -5.40, -1.95, 0.12, 1.98, 0.0, 0.05, "b")
         for u in (-4.42, -2.85): F.box("rec_joint", u, u + 0.01, 0.12, 1.97, 0.05, 0.053, "b")
@@ -982,7 +982,7 @@ def sheds(K):
         for a, d in ((p, q), (c[0], p), (c[3], p), (c[1], q), (c[2], q)): K.tube("shed_green", (a[0], a[1] + 0.02, a[2]), (d[0], d[1] + 0.02, d[2]), 0.08, 5)
         for a0, a1, b0, b1, sk in ((x0 - 0.12, x1 + 0.12, z0 - 0.12, z0 + 0.02, ""), (x0 - 0.12, x1 + 0.12, z1 - 0.02, z1 + 0.12, ""), (x0 - 0.12, x0 + 0.02, z0 + 0.02, z1 - 0.02, "zZ"), (x1 - 0.02, x1 + 0.12, z0 + 0.02, z1 - 0.02, "zZ")): K.box("shed_gutter", a0, a1, y - 0.24, y + 0.02, b0, b1, sk)
         K.poly("shed_under", [(x0 + 0.02, y - 0.22, z0 + 0.02), (x1 - 0.02, y - 0.22, z0 + 0.02), (x1 - 0.02, y - 0.22, z1 - 0.02), (x0 + 0.02, y - 0.22, z1 - 0.02)], (0, -1, 0))
-        K.box("cc_slab", x0 + 0.6, x1 - 0.6, -0.4, 0.13, z0 + 0.7, z1 - 0.5, "y"); xs = [x0 + 1.0 + (x1 - x0 - 2.0) * i / 6 for i in range(7)]; zs = (z0 + 1.0, zc, z1 - 0.9)
+        K.box("shed_floor", x0 + 0.6, x1 - 0.6, -0.4, 0.13, z0 + 0.7, z1 - 0.5, "y"); xs = [x0 + 1.0 + (x1 - x0 - 2.0) * i / 6 for i in range(7)]; zs = (z0 + 1.0, zc, z1 - 0.9)
         for x in xs:
             for z in zs: K.box("shed_post", x - 0.09, x + 0.09, 0.13, y - 0.42, z - 0.09, z + 0.09, "yY"); K.box("cc_slab", x - 0.16, x + 0.16, 0.13, 0.22, z - 0.16, z + 0.16, "y"); col(K, x - 0.09, x + 0.09, 0, 3, z - 0.09, z + 0.09)
             K.box("shed_post", x - 0.05, x + 0.05, y - 0.42, y - 0.22, z0 + 0.3, z1 - 0.3, "Y")
@@ -1006,7 +1006,7 @@ def sheds(K):
         K.box("shed_red", x0, x1, yh - 0.22, yh + 0.01, zr + 0.20, zr + 0.27); K.box("shed_red", x0, x1, ys - 0.20, ys + 0.01, z1 - 0.03, z1 + 0.06); K.box("shed_red", x0, x1, yn - 0.20, yn + 0.01, z0 - 0.06, z0 + 0.03)
         for x, s in ((x0, -1), (x1, 1)):
             for (a, za), (d, zd) in (((ys, z1), (yr, zr - 0.1)), ((yn, z0), (yh, zr + 0.25))): K.poly("shed_red", [(x, a - 0.2, za), (x, d - 0.2, zd), (x, d + 0.01, zd), (x, a + 0.01, za)], (s, 0, 0)); K.poly("shed_red", [(x - s * 0.03, a - 0.2, za), (x - s * 0.03, d - 0.2, zd), (x - s * 0.03, d - 0.05, zd), (x - s * 0.03, a - 0.05, za)], (-s, 0, 0))
-        K.box("cc_slab", x0 + 0.4, x1 - 0.4, -0.4, 0.10, z0 + 0.6, z1 - 0.7, "y"); xs = [x0 + 0.8 + (x1 - x0 - 1.6) * i / 7 for i in range(8)]
+        K.box("shed_floor", x0 + 0.4, x1 - 0.4, -0.4, 0.10, z0 + 0.6, z1 - 0.7, "y"); xs = [x0 + 0.8 + (x1 - x0 - 1.6) * i / 7 for i in range(8)]
         for x in xs:
             for z, h in ((z1 - 1.0, ys + 0.02), (zr, yh - 0.25), (z0 + 0.8, yn + 0.02)): K.box("shed_red", x - 0.06, x + 0.06, 0.10, h, z - 0.06, z + 0.06, "yY"); col(K, x - 0.08, x + 0.08, 0, 3, z - 0.08, z + 0.08)
             K.group = "recreation_d"; K.tube("shed_red", (x, ys - 0.08, z1 - 0.2), (x, yr - 0.15, zr), 0.045, 4); K.tube("shed_red", (x, ys - 0.38, z1 - 1.0), (x, ys - 0.08, zr), 0.035, 4); K.tube("shed_red", (x, yn - 0.08, z0 + 0.2), (x, yh - 0.15, zr), 0.045, 4); K.tube("shed_red", (x, yn - 0.35, z0 + 0.8), (x, yn - 0.05, zr), 0.035, 4)

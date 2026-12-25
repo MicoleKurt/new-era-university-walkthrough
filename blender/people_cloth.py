@@ -285,9 +285,9 @@ def torso_place(M, back, lift=.02):
     f.quarter = l[-1]; f.k = 1.0; return f
 
 
-def shirt(M, ease=.13, long=.70, sleeve=.235, sleeve_w=.70, hem_w=.93, neck_d=.080, slit=.085, drop=.004, collar="polo", collar_h=.070, flare=0.0, waist_in=0.0, h=.0075):
+def shirt(M, ease=.15, long=.70, sleeve=.235, sleeve_w=.70, hem_w=.93, neck_d=.080, slit=.085, drop=.004, collar="polo", collar_h=.070, neck_w=None, flare=0.0, waist_in=0.0, h=.0075):
     """Short-sleeved top: two fronts that meet in the middle, a back, two sleeves, and a collar that is polo (folded over), or flat with round points."""
-    q = (M.chest + ease) / 4; sw = M.sh[0] + .026 + drop; nw = .076 if M.sex == "m" else .070; sdf, sdb = .046, .040; ad = .205 + (q - .23) * .55 + (M.hps - M.sh[2] - .06) * .5; N, S, Sb, U, H = A(nw, 0), A(sw, -sdf), A(sw, -sdb), A(q, -ad), A(q + flare, -long); side = seg(U, A(q - waist_in, -(ad + long) / 2), H) if waist_in else seg(U, H); nb = .021
+    q = (M.chest + ease) / 4; sw = M.sh[0] + .026 + drop; nw = neck_w or (.082 if M.sex == "m" else .078); sdf, sdb = .046, .040; ad = .205 + (q - .23) * .55 + (M.hps - M.sh[2] - .06) * .5; N, S, Sb, U, H = A(nw, 0), A(sw, -sdf), A(sw, -sdb), A(q, -ad), A(q + flare, -long); side = seg(U, A(q - waist_in, -(ad + long) / 2), H) if waist_in else seg(U, H); nb = .021
     armf = bez(S, S + A(-.022, -.075), A(q - .070, -ad - .002), U); armb = bez(Sb, Sb + A(-.014, -.085), A(q - .055, -ad - .002), U); neckf = bez(A(0, -neck_d), A(nw * .60, -neck_d), A(nw, -neck_d * .52), N); m = lambda c: (c * [-1, 1])[::-1]
     neckb = np.r_[bez(A(-nw, 0), A(-nw * .8, -nb * .9), A(-nw * .45, -nb), A(0, -nb), 12), bez(A(0, -nb), A(nw * .45, -nb), A(nw * .8, -nb * .9), N, 12)[1:]]; pf, pb = torso_place(M, False), torso_place(M, True); pf.k = pb.k = q / pf.quarter; B, O, V_ = A(0, -long), A(0, -neck_d), A(0, -neck_d - slit)
     fr = [("neck", neckf), ("shoulder", seg(N, S)), ("arm", armf), ("side", side), ("hem", seg(H, B)), ("cf", seg(B, V_)), ("open", seg(V_, O))]; P = [Panel("front_L", fr, pf), Panel("front_R", [(n, m(c)) for n, c in fr[::-1]], pf)]; Z = [(("front_L", "cf"), ("front_R", "cf"), True)]
@@ -304,16 +304,22 @@ def shirt(M, ease=.13, long=.70, sleeve=.235, sleeve_w=.70, hem_w=.93, neck_d=.0
         P.append(Panel(f"sleeve_{sd}", [("cap_b", cap(ch, -1, 0)[::-1]), ("cap_f", cap(ch, 1, 1)), ("under_f", seg(A(sW / 2, -ch), A(hW / 2, -sleeve))), ("hem", seg(A(hW / 2, -sleeve), A(0, -sleeve - .004), A(-hW / 2, -sleeve))), ("under_b", seg(A(-hW / 2, -sleeve), A(-sW / 2, -ch)))], place)); f = f"front_{sd}"
         Z += [((f"sleeve_{sd}", "under_f"), (f"sleeve_{sd}", "under_b"), True), ((f"sleeve_{sd}", "cap_f"), (f, "arm"), sd == "R"), ((f"sleeve_{sd}", "cap_b"), ("back", f"arm_{sd}"), sd == "L"), ((f, "shoulder"), ("back", f"shoulder_{sd}"), False), ((f, "side"), ("back", f"side_{sd}"), False)]
     lf, lb = length(neckf), length(neckb); Ln = 2 * lf + lb; cen = A(0, M.J["neck01"][0][1]); base = np.r_[pf(neckf * [-1, 1])[0], pb(neckb)[0][1:-1], pf(neckf[::-1])[0]]; run = lambda c: np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]; sb = np.r_[run(neckf), lf + run(neckb)[1:-1], lf + lb + run(neckf[::-1])] - Ln / 2
-    stand = .029 if collar == "polo" else .012; fold = lambda u: stand * np.clip(1 - np.abs(u / (Ln / 2)) ** 3.0, .12, 1); lean = .30 if collar == "polo" else .75
+    stand = .029 if collar == "polo" else .011; fold = lambda u: stand * np.clip(1 - np.abs(u / (Ln / 2)) ** 3.0, .12, 1); lean = .34 if collar == "polo" else .82; r0 = Ln / (.80 if collar == "polo" else 3.5)          # collars are cut on a curve, or their outer edge would be too short to lie down
+    bend = lambda p: np.stack([(r0 + p[:, 1]) * np.sin(p[:, 0] / r0), (r0 + p[:, 1]) * np.cos(p[:, 0] / r0) - r0], 1); flat = lambda q: np.stack([np.arctan2(q[..., 0], q[..., 1] + r0) * r0, np.hypot(q[..., 0], q[..., 1] + r0) - r0], -1)
     def cplace(p):                                          # up from the neckline, over the fold, down outside
-        u = np.clip(p[:, 0], -Ln / 2, Ln / 2); b = np.stack([np.interp(u, sb, base[:, k]) for k in range(3)], 1); r = b[:, :2] - cen; r /= np.linalg.norm(r, axis=1, keepdims=True) + 1e-9; f = fold(u); up = np.minimum(p[:, 1], f); dn = np.maximum(p[:, 1] - f, 0); X = np.c_[b[:, :2] + r * np.where(dn > 0, .006 + lean * dn, 0)[:, None], b[:, 2] + up - dn * np.sqrt(1 - lean * lean)]; X[:, 0] += (p[:, 0] - u) * .8; return X, np.c_[r, np.where(dn > 0, .3, 0)]
+        p = flat(p); u = np.clip(p[:, 0], -Ln / 2, Ln / 2); b = np.stack([np.interp(u, sb, base[:, k]) for k in range(3)], 1); r = b[:, :2] - cen; r /= np.linalg.norm(r, axis=1, keepdims=True) + 1e-9; f = fold(u); up = np.minimum(p[:, 1], f); dn = np.maximum(p[:, 1] - f, 0); X = np.c_[b[:, :2] + r * np.where(dn > 0, .006 + lean * dn, 0)[:, None], b[:, 2] + up - dn * np.sqrt(1 - lean * lean)]; X[:, 0] += (p[:, 0] - u) * .8; return X, np.c_[r, np.where(dn > 0, .3, 0)]
     hc = collar_h
-    if collar == "polo": tip = A(Ln / 2 + .012, hc); outer = bez(tip, A(Ln / 2 * .55, hc - .004), A(Ln / 2 * .2, hc - .006), A(0, hc - .006)); ends = seg(A(Ln / 2, 0), tip)
-    else: wd = Ln / 2 + .050; ends = bez(A(Ln / 2, 0), A(Ln / 2 + .030, .004), A(wd, hc * .35), A(wd - .004, hc * .72)); outer = np.r_[bez(ends[-1], A(wd - .010, hc * 1.02), A(Ln / 2 * .80, hc + .002), A(Ln / 2 * .5, hc)), [A(0, hc)]]
-    P.append(Panel("collar", [("neck_R", seg(A(-Ln / 2, 0), A(-lb / 2, 0))), ("neck_B", seg(A(-lb / 2, 0), A(lb / 2, 0))), ("neck_L", seg(A(lb / 2, 0), A(Ln / 2, 0))), ("end_L", ends), ("outer", np.r_[outer, m(outer)[1:]]), ("end_R", m(ends))], cplace)); Z += [(("collar", "neck_B"), ("back", "neck"), False), (("collar", "neck_L"), ("front_L", "neck"), True), (("collar", "neck_R"), ("front_R", "neck"), True)]
+    if collar == "polo": tip = A(Ln / 2 + .010, hc); outer = bez(tip, A(Ln / 2 * .55, hc - .004), A(Ln / 2 * .2, hc - .006), A(0, hc - .006)); ends = seg(A(Ln / 2, 0), tip)
+    else: wd = Ln / 2 + .012; ends = bez(A(Ln / 2, 0), A(Ln / 2 + .012, .006), A(wd + .006, hc * .40), A(wd - .004, hc * .70)); outer = np.r_[bez(ends[-1], A(wd - .012, hc * 1.02), A(Ln / 2 * .80, hc + .002), A(Ln / 2 * .5, hc)), [A(0, hc)]]
+    fine = lambda c: np.vstack([resample(c, max(2, int(length(c) / .004)))]); P.append(Panel("collar", [(n, bend(fine(c))) for n, c in (("neck_R", seg(A(-Ln / 2, 0), A(-lb / 2, 0))), ("neck_B", seg(A(-lb / 2, 0), A(lb / 2, 0))), ("neck_L", seg(A(lb / 2, 0), A(Ln / 2, 0))), ("end_L", ends), ("outer", np.r_[outer, m(outer)[1:]]), ("end_R", m(ends)))], cplace)); Z += [(("collar", "neck_B"), ("back", "neck"), False), (("collar", "neck_L"), ("front_L", "neck"), True), (("collar", "neck_R"), ("front_R", "neck"), True)]
     g = sew(P, Z, h); g.update(kind="shirt", links=[], info=dict(q=q, ad=ad, sw=sw, nw=nw, neck_d=neck_d, long=long, slit=slit, sleeve=sleeve, cap=ch, sW=sW, hW=hW, Ln=Ln, hc=hc, collar=collar)); n, nt = len(g["x"]), len(g["T"]); g["layer"] = np.zeros(n); g["tl"] = np.zeros(nt); g["flip"] = np.zeros(nt, bool)
-    c = g["names"].index("collar"); k = g["panel"] == c; u, v_ = g["uv"].T; f = fold(u); g["layer"][k & (v_ > f + .002)] = .5; tu, tv = g["rest"].mean(1).T; ct = g["tp"] == c; up = ct & (tv > fold(tu)); g["tl"][up] = .5; g["flip"][ct & ~up] = True; g["fall"] = up
-    i = np.where(k & (v_ > f + .003) & (v_ < f + .016) & (f > .010))[0]; j = np.where(k & (v_ <= f))[0]; dd, jj = cKDTree(g["uv"][j]).query(np.c_[u[i], 2 * f[i] - v_[i]]); g["links"] += [(a, j[b], .0045 + d, 1e-5) for a, b, d in zip(i, jj, dd) if d < h]           # the collar stays folded
+    c = g["names"].index("collar"); k = g["panel"] == c; ct = g["tp"] == c; cu = flat(g["uv"]); u, v_ = cu.T; f = fold(u); g["layer"][k & (v_ > f + .002)] = .5; cr = flat(g["rest"]).mean(1); tu = np.where(ct, cr[:, 0], g["rest"][:, :, 0].mean(1)); up = ct & (cr[:, 1] > fold(cr[:, 0])); g["tl"][up] = .5; g["flip"][ct & ~up] = True; g["fall"] = up
+    i = np.where(k & (v_ > f + .003) & (v_ < f + .016) & (f > .010))[0]; j = np.where(k & (v_ <= f))[0]; dd, jj = cKDTree(cu[j]).query(np.c_[u[i], 2 * f[i] - v_[i]]); g["links"] += [(a, j[b], .0045 + d, 1e-5) for a, b, d in zip(i, jj, dd) if d < h]           # the collar stays folded
+    i = np.where(k & (v_ > 2 * f + .008) & (np.abs(u) < Ln / 2 - .004))[0]; aim = np.empty((len(i), 2)); pan = np.empty(len(i), int); names = g["names"]          # and lies on the shirt under it, as pressed collars do: loose stitches to the place below
+    for a, (q_, w) in enumerate(zip(u[i], v_[i] - 2 * f[i])):
+        B_ = abs(q_) < lb / 2; cv = neckb if B_ else neckf; l = run(cv); s_ = q_ + lb / 2 if B_ else Ln / 2 - abs(q_); e = lambda t: np.array([np.interp(t, l, cv[:, 0]), np.interp(t, l, cv[:, 1])]); t = e(s_ + .004) - e(s_ - .004); t /= np.linalg.norm(t); aim[a] = e(s_) + np.array([t[1], -t[0]]) * w; pan[a] = names.index("back" if B_ else "front_L" if q_ > 0 else "front_R")
+        if not B_ and q_ < 0: aim[a, 0] *= -1
+    for c_ in np.unique(pan): j = np.where(g["panel"] == c_)[0]; dd, jj = cKDTree(g["uv"][j]).query(aim[pan == c_]); g["links"] += [(a, j[b], .0045 + d, 4e-4) for a, b, d in zip(i[pan == c_], jj, dd) if d < .012]
     nm = np.array(g["names"])[g["tp"]]; y = g["rest"][:, :, 1].mean(1); body = np.char.startswith(nm, "front") | (nm == "back"); sl = np.char.startswith(nm, "sleeve"); g["stiff"] = np.where(ct, 32., 1.) * np.where(body & (y < -long + .022) | sl & (y < -sleeve + .025), 4., 1.) * np.where(np.char.startswith(nm, "front") & (np.abs(tu) < .016), 5., 1.); return g
 
 
@@ -340,9 +346,9 @@ def trousers(M, rise=.205, ease_hip=.055, knee=.415, hem=.345, hem_z=.030, waist
     y = g["rest"][:, :, 1].mean(1); g.update(kind="trousers", info=info, links=links, stiff=np.where(y < -Li + .03, 3., 1.) * np.where(y > rise - .035, 6., 1.)); return g
 
 
-def skirt(M, pleats=8, depth=.040, long=.62, kind="box", flare=.14, stitched=.095, waist_ease=.004, hip_ease=.05, gap=.0021, h=.010):
+def skirt(M, pleats=8, depth=.040, below=.105, kind="box", flare=.14, stitched=.095, waist_ease=.004, hip_ease=.05, gap=.0021, h=.010):
     """Pleated skirt as one ring of cloth whose columns lie on the folds. depth is how far a fold goes under."""
-    zw = M.waist_z + .005; W = M.girth(zw) + waist_ease; n = pleats; hipd = max(.10, zw - M.hip_z); Hp = M.hip + hip_ease; k = max(2, int(round(depth / h))); vis = max(3, int(round(Hp / n / h))); under = [(-1, k, 1), (1, 2 * k, 2), (-1, k, 1)] if kind == "box" else [(-1, k, 1), (1, k, 2)]; col, segm = [], []
+    zw = M.waist_z + .005; long = zw - (M.J["lowerleg01.L"][0][2] - below); W = M.girth(zw) + waist_ease; n = pleats; hipd = max(.10, zw - M.hip_z); Hp = M.hip + hip_ease; k = max(2, int(round(depth / h))); vis = max(3, int(round(Hp / n / h))); under = [(-1, k, 1), (1, 2 * k, 2), (-1, k, 1)] if kind == "box" else [(-1, k, 1), (1, k, 2)]; col, segm = [], []
     for p in range(n):                                      # column: pleat, share of the visible part, distance under, layer; segm: the strip that follows it
         col += [(p, i / vis, 0, 0) for i in range(vis + 1)]; segm += [0] * vis; d = 0.0
         for q, (sg, m, l) in enumerate(under):
@@ -362,7 +368,7 @@ def skirt(M, pleats=8, depth=.040, long=.62, kind="box", flare=.14, stitched=.09
                 outline={"skirt": {"hem": seg(A(0, -long), A(U[-1], -long)), "waist": seg(A(0, 0), A(U[-1], 0))}}, seams=[], h=h, info=dict(rows=rows, cols=m, long=long, zw=zw, turn=turn), kind="skirt")
 
 
-FABRIC = dict(shirt=dict(rho=.13, bend=0.9e-5), trousers=dict(rho=.24, bend=2.0e-5), skirt=dict(rho=.21, bend=2.0e-5))
+FABRIC = dict(shirt=dict(rho=.13, bend=0.9e-5, thick=.0045), trousers=dict(rho=.24, bend=2.0e-5), skirt=dict(rho=.21, bend=2.0e-5))
 
 
 class Dressed:
@@ -374,7 +380,7 @@ class Dressed:
         if extra is not None: foot = (s.S @ p.part["foot"].astype(float))[T].max(1) > .4; T = np.r_[T[~foot], extra[1] + s.S.shape[0]]
         s.T = T; s.rest = s.body(p.v, None); s.M = Measures(p, s.rest[:s.S.shape[0]], p.dummy()[1]); s.C = Cloth(); s.g = {}
         for name, f, layer, kw in garments:
-            g = f(s.M); s.g[name] = g; fab = {**FABRIC[g["kind"]], **kw}; o = g["o"] = s.C.add(name, g["x"], g["T"], g["rest"], g["uv"], g["panel"], layer=layer + g.get("layer", 0), tl=layer + g["tl"] if "tl" in g else None, flip=g.get("flip"), bendT=g["stiff"] * fab["bend"], rho=fab["rho"])
+            g = f(s.M); s.g[name] = g; fab = {**FABRIC[g["kind"]], **kw}; o = g["o"] = s.C.add(name, g["x"], g["T"], g["rest"], g["uv"], g["panel"], layer=layer + g.get("layer", 0), tl=layer + g["tl"] if "tl" in g else None, flip=g.get("flip"), bendT=g["stiff"] * fab["bend"], rho=fab["rho"], thick=fab.get("thick", .0025))          # shirts lie over an undershirt
             for a, b, l, c in g["links"]: s.C.link(a + o, b + o, l, c)
         s.hair = hair(s) if hair else None; s.C.start()
         for name, g in s.g.items():
