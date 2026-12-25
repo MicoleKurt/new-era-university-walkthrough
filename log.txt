@@ -1,0 +1,21 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+high 1280x720 started after 14663 ms
+complete after 18532 ms
+morning_high_main.png {"calls":626,"triangles":2249795,"geometries":506,"textures":680,"programs":76}
+morning_high_covered-court.png {"calls":659,"triangles":2474272,"geometries":562,"textures":725,"programs":76}
+morning_high_field.png {"calls":663,"triangles":3398542,"geometries":692,"textures":957,"programs":77}
+morning_high_unlad.png {"calls":946,"triangles":3515460,"geometries":806,"textures":1167,"programs":77}
+morning_high_utc-shops.png {"calls":884,"triangles":3292230,"geometries":808,"textures":1169,"programs":77}
+morning_high_utc-cafe.png {"calls":788,"triangles":2133580,"geometries":841,"textures":1179,"programs":77}
+morning_high_hall.png {"calls":209,"triangles":536624,"geometries":867,"textures":1189,"programs":78}
+morning_high_gym.png {"calls":829,"triangles":3146676,"geometries":878,"textures":1189,"programs":78}
+morning_high_school.png {"calls":829,"triangles":3856742,"geometries":879,"textures":1191,"programs":78}
+morning_high_gate.png {"calls":896,"triangles":3019610,"geometries":882,"textures":1192,"programs":78}
+morning_high_rotunda.png {"calls":838,"triangles":2802202,"geometries":887,"textures":1192,"programs":78}
+morning_high_v11.png {"calls":988,"triangles":3759527,"geometries":889,"textures":1193,"programs":78}
+morning_high_v12.png {"calls":589,"triangles":1898545,"geometries":890,"textures":1193,"programs":78}
+morning_high_v13.png {"calls":698,"triangles":3382949,"geometries":907,"textures":1193,"programs":79}
+morning_high_v14.png {"calls":953,"triangles":3881083,"geometries":917,"textures":1193,"programs":79}
+morning_high_v15.png {"calls":791,"triangles":2567110,"geometries":920,"textures":1193,"programs":79}
+morning_high_v16.png {"calls":608,"triangles":2338964,"geometries":920,"textures":1193,"programs":79}
+memory MB 588
