@@ -251,7 +251,7 @@ def ministry_grounds(K, D):
             for v in (0.15, 1.1, 2.15): K.box("ar_dark", u0, u1, v, v + 0.06, 184.40, 184.47)
         K.group = g
         K.box("ar_porch", -321.0, -313.0, 3.0, 3.5, 175.0, 183.0, "", "ar_deck"); K.box("ar_blush", -319.8, -316.4, -0.4, 3.0, 176.2, 181.6, "yY"); K.box("ar_glass_grey", -316.42, -316.36, 1.0, 2.2, 177.0, 181.0, "x")
-        av = lambda x: P.avenue(x) - 3.2
+        av = lambda x: P.avenue(x) - 2.53          # south face on the edge of the planted strip in ground.json
         for a, c in ((-329.6, -321.2), (-312.6, -305.6), (-303.4, -260.6), (-243.4, -222.6)): fence(K, a, av(a), c, av(c))
         fence(K, -222.6, av(-222.6), -222.8, 158.0)
 
