@@ -309,7 +309,7 @@ def cover(outlines, camera, reach=60.0, seed=0, amount=1.0):
             P = P[slow(P, 4.5, 5) * 0.7 + slow(P, 1.1, 6) * 0.5 < rng.uniform(0.85, 1.35, len(P)) / worn]
         if not len(P): return
         Y = np.asarray(level(P[:, 0], P[:, 1])) + lift(P[:, 0], P[:, 1]); M = model(kind); T = rng.uniform(-math.pi, math.pi, len(P)); Z = s * rng.uniform(1 - spread, 1 + spread, len(P)); W = rng.integers(0, len(M), len(P))
-        if kind.startswith("turf"): dry = thirst + 0.30 * slow(P, 16.0, 1) + 0.24 * slow(P, 3.4, 2) + 0.12 * slow(P, 0.9, 3) + rng.normal(0, 0.10, len(P)); W = np.clip(dry * len(M), 0, len(M) - 1).astype(int); Z = Z * (1 + 0.22 * slow(P, 2.6, 4)).clip(0.6, 1.5)
+        if kind.startswith("turf"): dry = thirst + 0.30 * slow(P, 16.0, 1) + 0.24 * slow(P, 3.4, 2) + 0.12 * slow(P, 0.9, 3) + rng.normal(0, 0.10, len(P)); W = np.clip(dry * len(M), 0, (len(M) - 1) * worn).astype(int); Z = Z * (1 + 0.22 * slow(P, 2.6, 4)).clip(0.6, 1.5)
         for (x, z), y, t, q, w in zip(P, Y, T, Z, W): o = bpy.data.objects.new("c", M[w]); o.location = (x, -z, y); o.rotation_euler = (0, 0, t); o.scale = (q, q, q * (1 - flat)); C.objects.link(o)
         made += len(P)
     lawn, wild, field, bed = (outlines.get(k, Polygon()) for k in ("lawns", "wild", "field", "soil")); up = max(0.0, ey - 1.6); mid, end = min(14.0 + up, reach), reach

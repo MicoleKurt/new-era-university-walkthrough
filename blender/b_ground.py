@@ -443,7 +443,7 @@ def cracks(K, S, rnd):
         while l > 0:
             s = rnd.uniform(0.09, 0.22); a = 0.55 * a + rnd.gauss(0, 15); t += rnd.gauss(0, 3.5); q = math.radians(t + a); p.append((p[-1][0] + s * math.cos(q), p[-1][1] + s * math.sin(q))); l -= s
             if not fork and rnd.random() < 0.035: start.append((*p[-1], t + rnd.choice((-1, 1)) * rnd.uniform(35, 80), rnd.uniform(0.5, 0.4 * L + 0.6), 1))
-        n = len(p) - 1; items += [("g_crack", band(a, b, max(0.003, w * rnd.uniform(0.6, 1.5) * min(1, 4 * (n - i) / n)))) for i, (a, b) in enumerate(zip(p, p[1:])) if ok.contains(LineString([a, b]))]
+        n = len(p) - 1; items += [("g_crack", band(a, b, max(0.0015, w * rnd.uniform(0.4, 1.6) * (1 - i / n) ** 0.7))) for i, (a, b) in enumerate(zip(p, p[1:])) if ok.contains(LineString([a, b])) and (i < 0.5 * n or rnd.random() > 0.18)]
     S.drape(K, items, 0.005)
 
 
