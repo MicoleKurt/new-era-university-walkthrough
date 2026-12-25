@@ -4,7 +4,7 @@ name: Render
 
 on:
   push:
-    branches: [main]
+    branches: [main, farm-viewg]
     paths: [blender/render.json]
   workflow_dispatch:
 
