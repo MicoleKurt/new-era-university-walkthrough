@@ -1,0 +1,19 @@
+{
+ "views": [
+  [
+   "--mods",
+   "ground,lokal,plants,integrated,around",
+   "--cam",
+   "lokal_front -187.5 -0.4 84 -184.2 4.2 62 62",
+   "--size",
+   "1100x830",
+   "--spp",
+   "40"
+  ]
+ ],
+ "folders": {
+  "0": "94180205"
+ },
+ "assets": false,
+ "n": 1798160328.3010046
+}
