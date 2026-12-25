@@ -19,12 +19,12 @@ from kit import Face
 from parts import col, turned, wall_with_openings
 
 for n, f, c, o in (
-    ("libin_wall", "smooth", "#ece8df", dict(dirt=0.08, streak=0.0)), ("libin_white", "plastic", "#eeece6", dict(dirt=0.06)), ("libin_ceiling", "smooth", "#e6e6e3", dict(dirt=0.05, streak=0.0)), ("libin_cream", "smooth", "#e2d0ad", dict(dirt=0.08, streak=0.0)),
-    ("libin_floor", "plastic", "#dddcd8", dict(dirt=0.12, rough=(0.06, 0.14))), ("libin_joint", "plastic", "#b9b8b3", {}), ("libin_floor2", "plastic", "#cfcabf", dict(dirt=0.15)), ("libin_step", "plastic", "#e4e2dc", dict(dirt=0.12)), ("libin_skirt", "plastic", "#4a4640", dict(dirt=0.1)),
+    ("libin_wall", "smooth", "#f1efea", dict(dirt=0.08, streak=0.0)), ("libin_white", "plastic", "#eeece6", dict(dirt=0.06)), ("libin_ceiling", "smooth", "#f0f0ee", dict(dirt=0.05, streak=0.0)), ("libin_cream", "smooth", "#e9dfcb", dict(dirt=0.08, streak=0.0)),
+    ("libin_floor", "plastic", "#ecebe8", dict(dirt=0.12, rough=(0.06, 0.14))), ("libin_joint", "plastic", "#b9b8b3", {}), ("libin_floor2", "plastic", "#cfcabf", dict(dirt=0.15)), ("libin_step", "plastic", "#e4e2dc", dict(dirt=0.12)), ("libin_skirt", "plastic", "#4a4640", dict(dirt=0.1)),
     ("libin_frost", "plastic", "#bccbc9", dict(dirt=0.05, rough=(0.15, 0.25))), ("libin_edge", "plastic", "#5f8580", {}), ("libin_steel", "steel", "#c3c6c7", {}), ("libin_glass", "clear", "#dfeae8", {}), ("libin_frame", "metal", "#c9cccd", {}), ("libin_back", "plastic", "#cfc6b4", dict(dirt=0.1)),
     ("libin_olive", "smooth", "#8a7a34", dict(dirt=0.1, streak=0.0)), ("libin_dark", "metal", "#26272a", {}), ("libin_leather", "plastic", "#1b1c1f", dict(dirt=0.1)), ("libin_sofa", "fabric", "#8d8b86", dict(dirt=0.1, streak=0.0)),
     ("libin_blue", "plastic", "#1f3f7c", dict(rough=(0.1, 0.25))), ("libin_terra", "plastic", "#a5492c", dict(rough=(0.1, 0.25))), ("libin_soil", "soil", "#5a4636", {}), ("libin_leaf", "plastic", "#4b7a34", {}), ("libin_flower", "plastic", "#e3b92c", {}), ("libin_screen", "glass", "#0b0d10", {}),
-    ("library_glow", "light", "#ffdca4", dict(power=2.6)), ("library_spot", "light", "#fffaf0", dict(power=26.0)), ("library_panel", "light", "#fbfaf4", dict(power=9.0)),
+    ("library_glow", "light", "#fff0d8", dict(power=3.0)), ("library_spot", "light", "#ffffff", dict(power=40.0)), ("library_panel", "light", "#ffffff", dict(power=14.0)),
 ): look.define(n, f, c, **o)
 
 F0, SLAB, UP, TOP = 1.42, 5.05, 5.50, 8.95                      # ground floor, underside and top of the galleries, ceiling
@@ -192,7 +192,7 @@ def books(K):
     x0, x1, top = BOOKS[0], BOOKS[-1], LOW + 10 * PITCH; rnd = np.random.default_rng(5); t = 0.045; D = 0.34
     for s in (-1, 1):
         F = Face(K, (x0, 0, ZC - 4.82), "Z") if s < 0 else Face(K, (x1, 0, ZC + 4.82), "z"); U = [b - x0 for b in BOOKS] if s < 0 else [x1 - b for b in BOOKS[::-1]]; L = x1 - x0; K.group = "library_in"
-        F.quad("libin_back", 0, L, 3.22, top, -D); K.box("libin_wall", x0, x1, F0, top + t, *sorted((ZC + s * (4.82 + D + 0.02), ZC + s * 5.28)), "yY" + ("Z" if s < 0 else "z")); K.box("libin_white", x0, x1, top, top + t, *sorted((ZC + s * 4.82, ZC + s * 5.28)), "")
+        F.quad("libin_back", 0, L, 3.22, top, -D); K.box("libin_wall", x0, x1, F0, top, *sorted((ZC + s * (4.82 + D), ZC + s * 5.28)), "yY" + ("Z" if s < 0 else "z")); K.box("libin_white", x0, x1, top, top + t, *sorted((ZC + s * 4.82, ZC + s * 5.28)), "")
         for i, u in enumerate(U): a, b = (u, u + t) if i == 0 else (u - t, u) if i == len(U) - 1 else (u - t / 2, u + t / 2); bar(K, F, "libin_white", a, b, F0, top, -D, 0, "flr")
         for v in [3.22] + [LOW + PITCH * j for j in range(10)]: bar(K, F, "libin_white", 0, L, v - t, v, -D, -0.002, "fud")
         K.group = "library_in_d"

@@ -114,7 +114,7 @@ CROWD = [f"models/people_{s}_{i}.glb" for i in (1, 2, 3) for s in "fm"]         
 
 def walkers():
     """Students on their way: closed loops, out along the points, back beside them. Everybody who stands or sits belongs to events.py."""
-    person = {s: cycle([f"{s}{i}" for i in (2, 3, 4, 5)]) for s in "fm"}
+    person = {s: cycle([f"{s}{i}" for i in (2, 7, 3, 10, 4, 5, 6)] if s == "f" else [f"m{i}" for i in (2, 7, 3, 4, 11, 5, 6)]) for s in "fm"}
 
     def loop(model, speed, tint, pts, back=0.9):
         ret = list(LineString(pts).parallel_offset(back, "left").coords)
@@ -132,6 +132,19 @@ def walkers():
         loop(F, 1.25, 0.9, [(-300, -121), (-287, -108)], 1.0), loop(M, 1.3, 0.55, [(-43, 185.1), (-30, 185.0), (-15, 184.8)], 0.8),
         loop(F, 1.2, 0.65, [(79.6, 41), (79.6, 66)], 0.9), loop(M, 1.25, 0.15, [(-206, 87.4), (-150, 87.4)], 1.0),
     ]
+
+    def party(who, n, left, behind, tint):
+        """A friend who walks with student number n."""
+        out.append({k: v for k, v in {**out[n], "model": next(person[who]), "tint": tint, "with": [n, left, behind]}.items() if k != "start"})
+
+    party(F, 3, 0.62, 0.1, 0.45); party(M, 6, -0.62, 0.15, 0.3); party(F, 8, 0.6, 0.0, 0.7); party(F, 7, 0.65, -0.1, 0.5)
+    # After class: groups come out of the building, down the front steps and along the upper road, as in the photographs of 2026.
+    way = [(1.3, 5.2), (1.3, 13.2), (-3.0, 16.0), (-20.0, 16.3), (-62.0, 16.0), (-90.0, 16.2), (-60.0, 17.2), (-18.0, 17.6), (1.6, 16.6), (2.6, 13.2), (2.6, 5.2)]
+    steps = lambda x, z: 0.0 if z >= 11.8 or abs(x) > 6.2 else 1.05 * (11.8 - z) / 0.85 if z > 10.95 else 1.05 if z > 9.8 else 1.05 + 0.87 * (9.8 - z) / 0.9 if z > 8.9 else 1.92
+    path = [at(x, steps(x, z), z) for x, z in LineString(way).segmentize(0.8).coords]; L = LineString(way).length
+    for start, friends in ((0.02 * L, ((F, 0.62, 0.1), (M, -0.66, 0.25))), (0.14 * L, ((F, 0.6, 0.0),)), (0.31 * L, ((M, 0.64, 0.15), (F, 0.1, 0.95))), (0.55 * L, ((F, -0.62, 0.1),)), (0.9 * L, ((M, 0.6, 0.2),))):
+        first = len(out); out.append(dict(model=next(person[M if first % 2 else F]), speed=1.22, tint=0.1 + (start % 1) * 0.8, yaw=0, path=path, start=round(start, 1)))
+        for who, left, behind in friends: party(who, first, left, behind, 0.2 + 0.6 * abs(left))
     return out
 
 
