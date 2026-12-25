@@ -9,7 +9,6 @@ colour is divided out, so a species only has to say what colour its leaves are.
 import math
 import os
 
-import bpy
 import numpy as np
 from PIL import Image
 from scipy import ndimage
@@ -225,7 +224,9 @@ class Geo:
         """A long leaf as a bent strip with its sides hanging by `drop` radians."""
         k = np.linspace(0, len(pts) - 1, seg + 1); at = lambda A: np.stack([np.interp(k, np.arange(len(pts)), A[:, i]) for i in range(3)], 1); P, S, U = at(pts), unit(at(S)), unit(at(U)); t = k / k[-1]; V, N, UV = [], [], []
         for x in (-1, 0, 1): V.append(P + (S * x * math.cos(drop) - U * abs(x) * math.sin(drop)) * half); N.append(unit(U + S * x * 0.6)); UV.append(np.stack([np.full(seg + 1, rect[0] + (x + 1) / 2 * (rect[2] - rect[0])), rect[1] + t * (rect[3] - rect[1])], 1))
-        m = seg + 1; F = [t for c in (0, 1) for i in range(seg) for t in ((c * m + i, (c + 1) * m + i, (c + 1) * m + i + 1), (c * m + i, (c + 1) * m + i + 1, c * m + i + 1))]; self.add(mat, np.concatenate(V), F, np.concatenate(UV), col, np.concatenate(N))
+        m = seg + 1; F = [t for c in (0, 1) for i in range(seg) for t in ((c * m + i, (c + 1) * m + i, (c + 1) * m + i + 1), (c * m + i, (c + 1) * m + i + 1, c * m + i + 1))]
+        if (np.cross(S, np.gradient(P, axis=0)) * U).sum() < 0: F = [t[::-1] for t in F]          # faces look the way their normals do
+        self.add(mat, np.concatenate(V), F, np.concatenate(UV), col, np.concatenate(N))
 
 
 # where the edge of a leaf runs: distance from the stalk and share of the full width
@@ -400,10 +401,10 @@ def blend(a, b, t):
 def crown_tree(rng, bark, H, R, fork, trunk, full, size, r0, zc=0.48, up=0.52, down=0.27, low=-0.65, tilt=(0.35, 0.95), first=(1.2, 2.6), count=(2, 5), step=0.3, gaps=0.06, loose=0.12, flat=1.0, floor=1.4, lean=(0.05, 0.2),
                tile=0.8, tip=0.021, flare=0.35, wander=0.20, lift=0.05, start=2):
     """Trunk and limbs up to the foot of every bough, and the list of boughs: which one, where, turn, tilt, size, mirrored.
-    `full` says how many times the boughs cover the skin of the crown."""
+    `full` says how many times the boughs cover the skin of the crown; nothing hangs lower than `floor`, as on pruned campus trees."""
     u = H * (up + down * 0.5); skin = TAU * R * (R + u) * 0.5 * (1 - low) * 0.95; n = int(full * skin / (math.pi * (0.5 * (size[0] + size[1])) ** 2))
     G = Geo(); pos, par = stem(rng, fork, rng.uniform(*lean)); k0 = len(pos); pos, par = limbs(rng, pos, par, int(rng.integers(*count)), tilt, first, step, start=start)
-    C, s, _ = lumps(rng, R, R * rng.uniform(0.88, 1.06), H * zc, H * up, H * down, n, size, 1.0, low, loose, gaps); k = C[:, 2] - s * flat * 0.7 > floor * rng.uniform(0.75, 1.5, len(C)); C, s = C[k], s[k]
+    C, s, _ = lumps(rng, R, R * rng.uniform(0.88, 1.06), H * zc, H * up, H * down, n, size, 1.0, low, loose, gaps); k = C[:, 2] - s * flat * 1.12 - 0.22 > floor * rng.uniform(1.0, 1.28, len(C)); C, s = C[k], s[k]
     mid = np.array([0, 0, H * (zc - 0.10)]); out = unit((C - mid) * np.array([1, 1, 1.25])); foot = C - out * s[:, None] * 0.80 * np.array([1, 1, flat]) - UP * 0.10 * s[:, None]
     inner = np.vstack([foot, foot * 0.62 + pos[k0 - 1] * 0.38 + rng.normal(0, 0.25, foot.shape)]); pos, par = colonise(pos, par, inner, step, step * 0.9, rng, lift, wander); d, near = cKDTree(pos).query(foot)
     add = np.arange(len(foot)) + len(pos); pos = np.vstack([pos, foot]); par = np.append(par, near); pos = relax(pos, par, k0); r = pipe(par, tip, trunk); wood(G, bark, pos, par, r, rng=rng, tile=tile, flare=flare)
@@ -420,7 +421,7 @@ def bough(rng, i, bark, r, density, leaf, sub=5, share=(0.46, 0.62), flat=1.0, i
     d = twigs(G, bark, pos, q, P, N, rng, twig); leaf(G, rng, P, unit(d * 0.5 + N * 0.5 + UP * up + rng.normal(0, noise, P.shape)), N, K, sub); return G
 
 
-def mango(rng, H=9.2, R=5.5, fork=1.7, trunk=0.25, full=1.65, floor=1.4, low=-0.74):
+def mango(rng, H=9.4, R=5.5, fork=2.0, trunk=0.25, full=1.65, floor=2.3, low=-0.74):
     """Dense dome of drooping lance-shaped leaves, bunched in stars at the twig ends."""
     return crown_tree(rng, "bark_mango", H, R, fork, trunk, full, (0.95, 1.75), 1.35, low=low, floor=floor)
 
@@ -434,7 +435,7 @@ def mango_bough(rng, i=0):
 
 def rain_tree(rng, H=13.0, R=10.0, fork=2.8, trunk=0.44, full=1.5):
     """Samanea: huge umbrella on rising limbs, fine double-feathered leaves."""
-    return crown_tree(rng, "bark_mango", H, R, fork, trunk, full, (1.6, 3.0), 2.2, zc=0.72, up=0.25, down=0.14, low=-0.30, tilt=(0.55, 1.05), first=(3.0, 5.0), count=(3, 6), step=0.45, flat=0.55, floor=3.6, tile=1.1, tip=0.030, lean=(0.02, 0.12), gaps=0.08)
+    return crown_tree(rng, "bark_mango", H, R, fork, trunk, full, (1.6, 3.0), 2.2, zc=0.72, up=0.25, down=0.14, low=-0.30, tilt=(0.55, 1.05), first=(3.0, 5.0), count=(3, 6), step=0.45, flat=0.55, floor=3.0, tile=1.1, tip=0.030, lean=(0.02, 0.12), gaps=0.08)
 
 
 def rain_bough(rng, i=0):
@@ -443,9 +444,9 @@ def rain_bough(rng, i=0):
     return bough(rng, i, "bark_mango", 2.2, 3.4, leaf, sub=6, flat=0.55, gap=0.55, step=0.26, twig=0.007, base=0.030, inside=0.16)
 
 
-def narra(rng, H=11.0, R=6.2, fork=2.2, trunk=0.32, full=1.5):
+def narra(rng, H=11.0, R=6.2, fork=2.4, trunk=0.32, full=1.5, floor=2.4):
     """Pterocarpus: wide dome with hanging branch ends, feathered leaves of oval leaflets, light new growth."""
-    return crown_tree(rng, "bark_mango", H, R, fork, trunk, full, (1.1, 2.1), 1.6, zc=0.56, up=0.42, down=0.30, low=-0.70, tilt=(0.4, 1.0), first=(1.8, 3.2), count=(3, 6), step=0.34, tile=1.0, floor=1.7)
+    return crown_tree(rng, "bark_mango", H, R, fork, trunk, full, (1.1, 2.1), 1.6, zc=0.56, up=0.42, down=0.30, low=-0.70, tilt=(0.4, 1.0), first=(1.8, 3.2), count=(3, 6), step=0.34, tile=1.0, floor=floor)
 
 
 def narra_bough(rng, i=0):
@@ -454,9 +455,9 @@ def narra_bough(rng, i=0):
     return bough(rng, i, "bark_mango", 1.6, 7.0, leaf, gap=0.40, step=0.2)
 
 
-def mahogany(rng, H=11.0, R=4.6, fork=2.6, trunk=0.23, full=1.5):
+def mahogany(rng, H=11.0, R=4.6, fork=2.6, trunk=0.23, full=1.5, floor=2.4):
     """Swietenia: tall oval crown, dark shining leaves in bunches, a few bronze old ones."""
-    return crown_tree(rng, "bark_mango", H, R, fork, trunk, full, (0.9, 1.7), 1.3, zc=0.60, up=0.40, down=0.33, low=-0.85, tilt=(0.2, 0.75), first=(1.5, 3.2), count=(3, 5), step=0.3, lift=0.15, lean=(0.0, 0.08), floor=2.0)
+    return crown_tree(rng, "bark_mango", H, R, fork, trunk, full, (0.9, 1.7), 1.3, zc=0.60, up=0.40, down=0.33, low=-0.85, tilt=(0.2, 0.75), first=(1.5, 3.2), count=(3, 5), step=0.3, lift=0.15, lean=(0.0, 0.08), floor=floor)
 
 
 def mahogany_bough(rng, i=0):
@@ -466,9 +467,9 @@ def mahogany_bough(rng, i=0):
     return bough(rng, i, "bark_mango", 1.3, 9.5, leaf)
 
 
-def small_tree(rng, H=4.6, R=1.7, fork=1.1, trunk=0.065, full=1.35):
+def small_tree(rng, H=4.6, R=1.7, fork=1.3, trunk=0.065, full=1.35, floor=0.9):
     """Young or clipped tree with plain oval leaves."""
-    return crown_tree(rng, "bark_grey", H, R, fork, trunk, full, (0.50, 0.88), 0.68, zc=0.60, up=0.40, down=0.30, low=-0.85, tilt=(0.25, 0.7), first=(0.5, 1.0), count=(3, 5), step=0.15, floor=0.8, tip=0.008, flare=0.2)
+    return crown_tree(rng, "bark_grey", H, R, fork, trunk, full, (0.50, 0.88), 0.68, zc=0.60, up=0.40, down=0.30, low=-0.85, tilt=(0.25, 0.7), first=(0.5, 1.0), count=(3, 5), step=0.15, floor=floor, tip=0.008, flare=0.2)
 
 
 def small_bough(rng, i=0, col=("#456b2b", "#8aa83c"), leaf=(0.07, 0.11), kind="broad"):
@@ -477,9 +478,9 @@ def small_bough(rng, i=0, col=("#456b2b", "#8aa83c"), leaf=(0.07, 0.11), kind="b
     return bough(rng, i, "bark_grey", 0.68, 42, leaves, gap=0.18, step=0.09, twig=0.0028, tip=0.003, base=0.009)
 
 
-def airy_tree(rng, H=7.5, R=3.4, fork=1.6, trunk=0.10, full=1.15):
+def airy_tree(rng, H=7.5, R=3.4, fork=2.0, trunk=0.10, full=1.15, floor=1.9):
     """Ipil-ipil and young acacias: thin leaning stems and see-through feathery leaves."""
-    return crown_tree(rng, "bark_grey", H, R, fork, trunk, full, (0.8, 1.6), 1.15, zc=0.62, up=0.40, down=0.25, low=-0.45, tilt=(0.25, 0.8), first=(1.2, 2.4), count=(2, 5), step=0.26, floor=1.5, gaps=0.15, loose=0.2, lean=(0.1, 0.35), tip=0.012)
+    return crown_tree(rng, "bark_grey", H, R, fork, trunk, full, (0.8, 1.6), 1.15, zc=0.62, up=0.40, down=0.25, low=-0.45, tilt=(0.25, 0.8), first=(1.2, 2.4), count=(2, 5), step=0.26, floor=floor, gaps=0.15, loose=0.2, lean=(0.1, 0.35), tip=0.012)
 
 
 def airy_bough(rng, i=0):
@@ -506,9 +507,9 @@ def spray(rng, bark, L, per, width, thick, arch, leaf, gap, step, tip, base, twi
     d = twigs(G, bark, pos, r, T, unit(T * [1, 1, 0] + 1e-6), rng, twig, bow=0.05); leaf(G, rng, T, d); return G
 
 
-def talisay(rng, H=8.5, R=4.4, trunk=0.17, tiers=8):
+def talisay(rng, H=8.5, R=4.4, trunk=0.17, tiers=8, r0=3.2):
     """Terminalia catappa: storeys of level branches, big paddle leaves, some of them red."""
-    return tiered(rng, "bark_grey", H, trunk, tiers, R, ([0, 0.2, 0.6, 1], [0.92, 1.0, 0.75, 0.25]), (5, 8), 3.2, 4, rise=-0.06)
+    return tiered(rng, "bark_grey", H, trunk, tiers, R, ([0, 0.2, 0.6, 1], [0.92, 1.0, 0.75, 0.25]), (5, 8), r0, 4, rise=-0.06, low=0.36)
 
 
 def talisay_branch(rng, i=0, L=3.2):
@@ -558,7 +559,7 @@ def frond(G, rng, base, az, elev, L, bend, n=80, foot=0.14, ll=0.75, lw=0.036, r
         if len(ranks) > 3: G.strip("LEAF_palms", pts, unit(U + S * 0.25), unit(S - U * 0.25), L / 4.4, 0.10, PIC["frond"], np.full(3, g * 0.92))
         return pts
     s = foot + (0.995 - foot) * np.linspace(0, 1, n) ** 0.92; f = lambda A: np.stack([np.interp(s, t, A[:, i]) for i in range(3)], 1); P, D, SS, UU = f(pts), unit(f(d)), unit(f(S)), unit(f(U)); q = np.clip((s - foot) / (1 - foot), 0, 1)
-    size = np.where(q < prof[1], prof[0] + (1 - prof[0]) * (q / prof[1]) ** 0.8, 1 - (1 - prof[2]) * ((q - prof[1]) / (1 - prof[1])) ** 1.8); out = []
+    size = np.where(q < prof[1], prof[0] + (1 - prof[0]) * (q / prof[1]) ** 0.8, 1 - (1 - prof[2]) * (np.maximum(q - prof[1], 0) / (1 - prof[1])) ** 1.8); out = []
     for sg in (1, -1):
         k = np.arange(n) % len(ranks); rho = np.array([ranks[i][int(rng.integers(len(ranks[i])))] for i in k]) + rng.normal(0, 0.10, n); al = fan[0] + (fan[1] - fan[0]) * q + rng.normal(0, 0.05, n)
         W = SS * sg * np.cos(rho)[:, None] + UU * np.sin(rho)[:, None]; A = D * np.cos(al)[:, None] + W * np.sin(al)[:, None]; N = UU * np.cos(rho)[:, None] - SS * sg * np.sin(rho)[:, None]; out.append((P + W * 0.004, A, N))
@@ -786,16 +787,8 @@ def bougainvillea(rng, H=2.2, R=1.4, canes=17, col="#c2267e"):
     G.leaves("leaf_matt", p, a, nn, L, L * 0.72, np.where(fl, CELL["petal"][0], rng.choice(CELL["gloss"], m)), C, "rhomb", 0.4, 0.3, 0.2); return G
 
 
-def pot(rng, plant, col="#7a4630", R=0.24, H=0.30, mat="stalk"):
-    """Any small plant in a round pot."""
-    G = plant(rng) if callable(plant) else plant
-    for q in G.p.values(): q[0] = [v + np.array([0, 0, H * 0.88], np.float32) for v in q[0]]
-    z = np.array([0, 0.02, H * 0.9, H * 0.9, H, H, H * 0.93]); G.tube(mat, np.stack([0 * z, 0 * z, z], 1), np.array([R * 0.68, R * 0.70, R * 0.97, R * 1.06, R * 1.06, R * 0.95, R * 0.93]), 20, lin(col)); th = np.arange(21) / 20 * TAU; V = np.vstack([[0, 0, H * 0.88], np.stack([np.cos(th) * R * 0.94, np.sin(th) * R * 0.94, 0 * th + H * 0.86], 1)])
-    G.add("stalk", V, [(0, i + 1, i + 2) for i in range(20)], np.zeros((22, 2)), lin("#3a2c20")); return G
-
-
 # ------------------------------------------------------------------ grass and what lies in it
-def turf(rng, W=0.5, n=620, h=(0.030, 0.085), w=0.0065, col=("#586c2c", "#8c9546"), dry=0.08, lean=0.55, shape="rhomb", weeds_=5):
+def turf(rng, W=0.5, n=620, h=(0.030, 0.085), w=0.0065, col=("#687d35", "#a0aa56"), dry=0.08, lean=0.55, shape="rhomb", weeds_=5):
     """A mat of carabao grass: short blades in tufts, some straw, a few flat weeds. Edges are ragged so that mats run into each other."""
     G = Geo(); k = max(6, n // 14); c = rng.uniform(-0.5, 0.5, (k, 2)) * W * 1.04; P = c[rng.integers(0, k, n)] + rng.normal(0, W * 0.075, (n, 2)); s = rng.normal(0, 1, (3, 2)) * 6 / W; bare = np.sin(P @ s.T + rng.random(3) * 6).sum(1); go = rng.random(n) < 0.96 - 0.25 * np.clip(bare - 0.6, 0, 1); P = P[go]; bare = bare[go]; m = len(P)
     d = unit(np.column_stack([rng.normal(0, lean, (m, 2)), np.ones(m)])); L = rng.uniform(*h, m) * (1 + 0.18 * bare); C = jitter(rng, blend(*col, np.clip(rng.normal(0.25, 0.25, m) + 0.1 * bare, 0, 1)), m, 0.15, 0.07); q = rng.random(m) < dry; C[q] = jitter(rng, lin("#b39f68"), int(q.sum()), 0.2, 0.08); d[q] = unit(d[q] * [1.6, 1.6, 0.35])
@@ -813,10 +806,10 @@ def tallgrass(rng, H=0.75, R=0.20, n=120, col=("#6b8238", "#b5b266"), dry=0.18, 
     return G
 
 
-def fallen(rng, n=9, R=0.45, L=(0.08, 0.22), twigs_=2):
+def fallen(rng, n=9, R=0.45, L=(0.07, 0.17), twigs_=2):
     """Dry leaves and twigs lying about."""
-    G = Geo(); a, q = rng.random(n) * TAU, np.sqrt(rng.random(n)) * R; P = np.column_stack([np.cos(a) * q, np.sin(a) * q, rng.uniform(0.004, 0.03, n)]); b = rng.random(n) * TAU; d = np.column_stack([np.cos(b), np.sin(b), rng.normal(0.05, 0.12, n)]); l = rng.uniform(*L, n); pal = np.array([lin(c) for c in ("#7a5230", "#9a7038", "#5d4028", "#b08a45", "#8a4a26", "#a09040")])
-    G.leaves("leaf_matt", P, d, unit(np.column_stack([rng.normal(0, 0.35, (n, 2)), np.ones(n)])), l, l * rng.uniform(0.26, 0.5, n), rng.choice(CELL["long"] + CELL["broad"], n), jitter(rng, pal[rng.integers(0, 6, n)], n, 0.18, 0.06), "lance", rng.uniform(-1.4, 0.6, n), rng.uniform(0.2, 0.8, n), 0.0)
+    G = Geo(); a, q = rng.random(n) * TAU, np.sqrt(rng.random(n)) * R; P = np.column_stack([np.cos(a) * q, np.sin(a) * q, rng.uniform(0.006, 0.018, n)]); b = rng.random(n) * TAU; d = np.column_stack([np.cos(b), np.sin(b), rng.normal(0.0, 0.05, n)]); l = rng.uniform(*L, n); pal = np.array([lin(c) for c in ("#7a5230", "#9a7038", "#5d4028", "#b08a45", "#8a4a26", "#a09040")])
+    G.leaves("leaf_matt", P, d, unit(np.column_stack([rng.normal(0, 0.16, (n, 2)), np.ones(n)])), l, l * rng.uniform(0.26, 0.5, n), rng.choice(CELL["long"] + CELL["broad"], n), np.hstack([jitter(rng, pal[rng.integers(0, 6, n)], n, 0.18, 0.06), np.full((n, 1), 0.12)]), "lance", rng.uniform(-0.35, 0.45, n), rng.uniform(0.15, 0.6, n), 0.0)
     for k in range(twigs_): p = np.append(rng.normal(0, R * 0.6, 2), 0.008); t = unit(np.append(rng.normal(0, 1, 2), 0.02)); u = p + t * rng.uniform(0.10, 0.35); G.tube("bark_grey", np.array([p, (p + u) / 2 + [0.01, -0.01, 0.01], u]), [0.004, 0.003, 0.002], 4, tile=0.2)
     return G
 
@@ -839,7 +832,7 @@ def light_crown(rng, wood_, at, r0, flat, H, cells, card, most, mat="LEAF_trees"
             if not dead[i]: pick.append(i); dead[T.query_ball_point(P[i], g)] = True
         lo, hi = (g, hi) if len(pick) > most else (lo, g)
         if most * 0.93 < len(pick) <= most: break
-    k = np.array(pick)[:most]; P, N = P[k], N[k]; n = len(k); F = unit(N + rng.normal(0, 0.30, (n, 3)) + UP * 0.10); up = np.where((F[:, 2] > 0.75)[:, None], unit(rng.normal(0, 1, (n, 3)) * [1, 1, 0.01]), UP); which = np.where(F[:, 2] > 0.62, 1, np.where(F[:, 2] < -0.15, 2, 0))
+    k = np.array(pick)[:most]; P, N = P[k], N[k]; n = len(k); F = unit(N + rng.normal(0, 0.42, (n, 3)) + UP * 0.10); up = np.where((F[:, 2] > 0.75)[:, None], unit(rng.normal(0, 1, (n, 3)) * [1, 1, 0.01]), unit(UP + rng.normal(0, 0.24, (n, 3)))); which = np.where(F[:, 2] > 0.62, 1, np.where(F[:, 2] < -0.15, 2, 0))
     deep = np.zeros(n)
     for c, r in zip(C, s): deep = np.maximum(deep, 1 - np.linalg.norm((P - c) / fl, axis=1) / r)
     low = np.clip((P[:, 2] - C[:, 2].min() + 0.5) / max(np.ptp(C[:, 2]) + 0.5, 0.5), 0, 1); tone = (1 - shade * np.clip(deep * 1.5, 0, 1)) * (0.66 + 0.34 * low) * np.clip(rng.normal(1, 0.07, n), 0.8, 1.15)
@@ -854,10 +847,20 @@ def light_skin(rng, kind, size, skin, bunch, tone=1.0, lift=0.0, stems=0, cards=
         if kind == "ball": V = D * X * 0.96 + UP * (X[2] * 0.86 + lift); N = unit(D / X); V[:, 2] = np.maximum(V[:, 2], lift + most_low)
         else:
             h = np.array([0.5, size[0] / 2, size[1] / 2]); R = 0.07; I = np.clip(Q * h, -(h - [0, R, R]), h - [0, R, R]); E = unit(Q * h - I + 1e-6 * Q); E[:, 0] = 0; V = I + unit(E + 1e-9) * R * (np.linalg.norm(E, axis=1, keepdims=True) > 0.5) + UP * size[1] / 2; N = unit(unit(E + 1e-9) + o * 0.6)
-        i = np.arange(div)[:, None] * (div + 1) + np.arange(div)[None]; i = i.ravel(); j = i + div + 1; F = np.concatenate([np.stack([i, i + 1, j + 1], 1), np.stack([i, j + 1, j], 1)]); c = tone * (0.62 + 0.38 * np.clip((V[:, 2] - lift) / (size[-1] * 0.9), 0, 1)); G.add(mat, V, F, np.stack([u0 + (A.ravel() + 1) / 2 * (u1 - u0), v0 + (B.ravel() + 1) / 2 * (v1 - v0)], 1), c[:, None] * np.ones(3), N)
-    X, Y, Z = np.eye(3); sides = [(X, Y, Z), (-X, -Y, Z), (Y, -X, Z), (-Y, X, Z), (Z, X, Y)] + ([(-Z, X, -Y)] if lift else []); [face(o, a, b) for o, a, b in (sides if kind == "ball" else sides[2:5])]
-    P, N = shell(rng, kind, size, cards * 3); k = P[:, 2] > 0.06; P, N = P[k][:cards], N[k][:cards]; n = len(P); t = unit(np.cross(N, rng.normal(0, 1, (n, 3)))); F = unit(N * rng.uniform(0.35, 0.9, (n, 1)) + t); up = unit(N + UP * 0.35 + rng.normal(0, 0.2, (n, 3))); z = w * rng.uniform(0.8, 1.25, n)
-    c = tone * (0.70 + 0.35 * np.clip(P[:, 2] / size[-1], 0, 1)); G.cards(mat, P + UP * lift + N * w * 0.22, F, up, z, z, np.array([bunch[int(rng.integers(len(bunch)))] for _ in range(n)]), np.clip(c, 0, 1)[:, None] * np.ones(3), 0.1, 1, np.array([0, 0, lift + size[-1] * 0.4]), 0.85)
+        i = np.arange(div)[:, None] * (div + 1) + np.arange(div)[None]; i = i.ravel(); j = i + div + 1; F = np.concatenate([np.stack([i, i + 1, j + 1], 1), np.stack([i, j + 1, j], 1)]); c = tone * ((0.62 if kind == "ball" else 0.74) + (0.38 if kind == "ball" else 0.26) * np.clip((V[:, 2] - lift) / (size[-1] * 0.9), 0, 1)); G.add(mat, V, F, np.stack([u0 + (A.ravel() + 1) / 2 * (u1 - u0), v0 + (B.ravel() + 1) / 2 * (v1 - v0)], 1), c[:, None] * np.ones(3), N)
+    X, Y, Z = np.eye(3); sides = [(X, Y, Z), (-X, -Y, Z), (Y, -X, Z), (-Y, X, Z), (Z, X, Y)] + ([(-Z, X, -Y)] if lift else []); [face(o, a, b) for o, a, b in (sides if kind == "ball" else ())]
+    if kind == "hedge":          # rounded shoulders and a slightly uneven middle; the ends are closed and match the next piece
+        w2, h = size[0] / 2, size[1]; prof = np.array([(-1, 0, -1, 0), (-1.02, 0.45, -1, 0.1), (-0.97, 0.80, -0.9, 0.45), (-0.80, 0.95, -0.5, 0.85), (-0.42, 1.0, -0.1, 1), (0.42, 1.0, 0.1, 1), (0.80, 0.95, 0.5, 0.85), (0.97, 0.80, 0.9, 0.45), (1.02, 0.45, 1, 0.1), (1, 0, 1, 0)]); V, N, UV = [], [], []
+        run = np.concatenate([[0], np.cumsum(np.hypot(np.diff(prof[:, 0]) * w2, np.diff(prof[:, 1]) * h))])
+        for x, wob in ((-0.5, 0), (0.0, 0.022), (0.5, 0)): e = rng.normal(0, 1, (10, 2)) * wob; V.append(np.column_stack([np.full(10, x), prof[:, 0] * w2 + e[:, 0], prof[:, 1] * h + e[:, 1] * (prof[:, 1] > 0)])); N.append(unit(np.column_stack([0 * run, prof[:, 2], prof[:, 3] + 0.35]))); UV.append(np.column_stack([np.full(10, u0 + (x + 0.5) * (u1 - u0)), v0 + np.abs((run / 0.95 + 1) % 2 - 1) * (v1 - v0)]))
+        F = [t for r in (0, 10) for i in range(9) for t in ((r + i, r + i + 10, r + i + 11), (r + i, r + i + 11, r + i + 1))]; V, N, UV = np.concatenate(V), np.concatenate(N), np.concatenate(UV); shade = lambda z: tone * (0.72 + 0.28 * np.clip(z / h, 0, 1))[:, None] * np.ones(3); G.add(mat, V, F, UV, shade(V[:, 2]), N)
+        for x, sg in ((-0.5, -1), (0.5, 1)): E = np.column_stack([np.full(10, x), prof[:, 0] * w2, prof[:, 1] * h]); G.add(mat, E, [(0, i, i + 1) if sg < 0 else (0, i + 1, i) for i in range(1, 9)], np.column_stack([u0 + (E[:, 1] / 0.9 + 0.5) * (u1 - u0), v0 + E[:, 2] / 0.9 * (v1 - v0)]), shade(E[:, 2]), np.tile(unit([sg, 0, 0.35]), (10, 1)))
+    P, N = shell(rng, kind, size, cards * 3); k = P[:, 2] > 0.06; P, N = P[k][:cards], N[k][:cards]
+    if kind == "hedge":          # hide the edges of the box: along the top, down the corners and over the ends
+        w2, h = size[0] / 2, size[1]; q = [((x, y * w2, h - 0.03), (0, y, 1)) for y in (-1, 1) for x in np.linspace(-0.46, 0.46, 8) + rng.normal(0, 0.03, 8)] + [((x * 0.49, y * w2 * 0.96, z), (x, y, 0.3)) for x in (-1, 1) for y in (-1, 1) for z in (0.22 * h, 0.62 * h)] + [((x * 0.49, y, h - 0.04), (x, 0, 1)) for x in (-1, 1) for y in (-0.5 * w2, 0.5 * w2)]
+        P = np.vstack([P, [a for a, _ in q]]); N = np.vstack([N, unit(np.array([b for _, b in q], float))])
+    n = len(P); t = unit(np.cross(N, rng.normal(0, 1, (n, 3)))); F = unit(N * rng.uniform(0.35, 0.9, (n, 1)) + t); up = unit(N + UP * 0.35 + rng.normal(0, 0.2, (n, 3))); z = w * rng.uniform(0.8, 1.25, n)
+    c = tone * (0.62 if kind == "ball" else 0.40) * (0.75 + 0.35 * np.clip(P[:, 2] / size[-1], 0, 1)); G.cards(mat, P + UP * lift + N * w * 0.16, F, up, z, z, np.array([bunch[int(rng.integers(len(bunch)))] for _ in range(n)]), np.clip(c, 0, 1)[:, None] * np.ones(3), 0.1, 1, np.array([0, 0, lift + size[-1] * 0.4]) if kind == "ball" else np.stack([P[:, 0], 0 * P[:, 0], 0 * P[:, 0] - 0.25 * size[-1]], 1)[:, None], 0.85 if kind == "ball" else 0.60)
     for q in range(stems): a = rng.random() * TAU; r = size[0] * 0.45 * math.sqrt(rng.random()); z = np.linspace(0, 1, 4); G.tube("BARK_grey", np.stack([np.cos(a) * r * (0.25 + 0.75 * z) + 0.05 * np.sin(z * 7 + a), np.sin(a) * r * (0.25 + 0.75 * z) + 0.05 * np.cos(z * 6 + a), z * (lift + 0.25)], 1), np.linspace(0.028, 0.016, 4), 4)
     return G
 
@@ -866,7 +869,7 @@ def light_bush(rng, H, R, rects, cards, w, tone=1.0, flat=False, aspect=1.0):
     """Loose shrub or ground cover: overlapping tufts filling a dome."""
     G = Geo(); D = unit(rng.normal(0, 1, (cards, 3))); D[:, 2] = np.abs(D[:, 2]) * 1.1 - 0.15; q = rng.uniform(0.45, 0.95, cards) ** 0.6; P = np.stack([D[:, 0] * R * q * aspect, D[:, 1] * R * q, np.clip((0.30 + 0.62 * np.clip(D[:, 2], -0.3, 1) * q) * H, w * 0.36, H)], 1)
     F = unit(D * [1, 1, 0.45] + rng.normal(0, 0.35, (cards, 3)) + UP * 0.15); up = unit(UP + D * 0.35 + rng.normal(0, 0.12, (cards, 3))); z = w * rng.uniform(0.85, 1.15, cards); c = tone * (0.58 + 0.42 * np.clip(P[:, 2] / H, 0, 1)) * np.clip(rng.normal(1, 0.06, cards), 0.85, 1.1)
-    G.cards("LEAF_shrubs", P, F, up, z, z, np.array([rects[int(rng.integers(len(rects)))] for _ in range(cards)]), np.clip(c, 0, 1)[:, None] * np.ones(3), 0.18, 1, np.array([0, 0, H * 0.15]), 0.85); return G
+    G.cards("LEAF_shrubs", P, F, up, z, z, np.array([rects[int(rng.integers(len(rects)))] for _ in range(cards)]), np.clip(c, 0, 1)[:, None] * np.ones(3), 0.18, 1, np.array([0, 0, H * 0.15 if not flat else -1.6 * H]), 0.85); return G
 
 
 def light_tiers(rng, wood_, at, L, plate, bunch, w, per, two=True, tone=1.0):
@@ -880,9 +883,10 @@ def light_tiers(rng, wood_, at, L, plate, bunch, w, per, two=True, tone=1.0):
 
 
 def light_column(rng, wood_, H, R, rects, cards, w):
-    """Mast tree: hanging tufts round a spire."""
-    G = wood_; t = (np.arange(cards) + rng.random(cards)) / cards; z = (0.10 + 0.88 * t**1.15) * H; a = np.arange(cards) * 2.39996 + rng.normal(0, 0.3, cards); q = R * np.interp(z / H, [0.0, 0.10, 0.25, 0.6, 0.85, 1.0], [0.45, 0.72, 0.85, 0.72, 0.38, 0.03]); o = np.stack([np.cos(a), np.sin(a), 0 * a], 1); k = w * np.interp(z / H, [0, 0.8, 1], [1.0, 0.9, 0.5]) * rng.uniform(0.85, 1.15, cards)
-    G.cards("LEAF_trees", o * q[:, None] * 0.8 + UP * (z - k * 0.35)[:, None], unit(o + UP * 0.25 + rng.normal(0, 0.25, (cards, 3))), np.repeat(UP[None], cards, 0), k * 0.8, k, np.array([rects[int(rng.integers(len(rects)))] for _ in range(cards)]), np.clip(rng.normal(0.9, 0.07, cards), 0, 1)[:, None] * np.ones(3), 0.2, 1, None); return G
+    """Mast tree: hanging tufts round a spire with a dark core, so that no stem shows through."""
+    G = wood_; prof = lambda t: np.interp(t, [0.0, 0.10, 0.25, 0.6, 0.85, 1.0], [0.45, 0.72, 0.85, 0.72, 0.38, 0.03]); h = np.array([0.13, 0.2, 0.35, 0.6, 0.85, 0.97]); G.tube("core", np.stack([0 * h, 0 * h, h * H], 1), np.maximum(R * 0.66 * prof(h) * [0.5, 1, 1, 1, 1, 0.6], 0.012), 9, lin("#17240e"), cap=True)
+    t = (np.arange(cards) + rng.random(cards)) / cards; z = (0.10 + 0.89 * t**1.1) * H; a = np.arange(cards) * 2.39996 + rng.normal(0, 0.3, cards); q = R * prof(z / H) * rng.uniform(0.72, 1.0, cards); o = np.stack([np.cos(a), np.sin(a), 0 * a], 1); k = w * np.interp(z / H, [0, 0.8, 1], [1.0, 0.85, 0.5]) * rng.uniform(0.85, 1.15, cards)
+    G.cards("LEAF_trees", o * q[:, None] * 0.86 + UP * (z - k * 0.35)[:, None], unit(o + UP * 0.25 + rng.normal(0, 0.28, (cards, 3))), np.repeat(UP[None], cards, 0) + rng.normal(0, 0.10, (cards, 3)), k * 0.85, k, np.array([rects[int(rng.integers(len(rects)))] for _ in range(cards)]), np.clip(rng.normal(0.92, 0.08, cards), 0, 1)[:, None] * np.ones(3), 0.2, 1, None); return G
 
 
 def hanging(rng, n=11, L=(0.13, 0.21)):

@@ -244,8 +244,8 @@ class Baker:
         for o in self.objs:
             o.data.materials.clear()
             for m in self.real[o.name]: o.data.materials.append(m)
-        for o in self.occluders: o.hide_render = True
-        self.ready[0].hide_render = True
+        for o in self.occluders: bpy.data.objects.remove(o)            # thousands of copies would slow every export down
+        self.occluders = (); self.ready[0].hide_render = True
 
     def spp(self, n):
         return max(3, int(n * self.quality))
