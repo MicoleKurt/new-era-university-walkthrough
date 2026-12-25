@@ -14,6 +14,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 
 import look
 import site_plan as P
+from b_ground import level
 from kit import Face
 from parts import UV, col, picture, slope, turned
 
@@ -31,7 +32,7 @@ for n, f, c, o in (
     ("gate_awning", "plastic", "#ece6d2", dict(dirt=0.5)), ("cabin", "corrugated", "#dfe0dc", dict(dirt=0.6, streak=0.8)), ("isle_brick", "tilebrick", "#775650", dict(dirt=0.8)), ("isle_cap", "concrete", "#7d7a74", dict(dirt=1.0)), ("isle_turf", "lawn", "#567d36", dict(m=1.1)),
     ("seat_steel", "steel", "#aeb3b6", {}), ("tube_light", "light", "#f4f7ff", dict(power=3.0)), ("gate_glass", "glass", "#141a1c", {}), ("gate_wood", "wood", "#7a5638", {}),
     ("walk_roof", "seam", "#dad9d2", dict(pitch=0.46, dirt=1.0)), ("walk_rust", "seam", "#cfc6ba", dict(pitch=0.46, dirt=1.0, rust=0.5)), ("walk_under", "corrugated", "#9a9e9d", dict(dirt=0.7)), ("walk_steel", "metal", "#c9c5b4", dict(dirt=0.8, rust=0.10)),
-    ("walk_post", "metal", "#d9d6c9", dict(dirt=0.8, streak=0.6)), ("walk_base", "smooth", "#8d5347", dict(dirt=0.8)), ("walk_gutter", "concrete", "#5d5a53", dict(dirt=1.0)), ("fence_white", "metal", "#e6e6e1", dict(dirt=0.5, rust=0.08)),
+    ("walk_post", "metal", "#d9d6c9", dict(dirt=0.8, streak=0.6)), ("walk_base", "smooth", "#8d5347", dict(dirt=0.8)), ("walk_gutter", "concrete", "#5d5a53", dict(dirt=1.0)), ("fence_white", "metal", "#e6e6e1", dict(dirt=0.5, rust=0.08)), ("gen_red", "metal", "#b8242a", dict(dirt=0.5)),
 ): look.define(n, f, c, **o)
 
 
@@ -76,11 +77,11 @@ def block(K, pts, y0, y1, t=0.25):
     g, K.group = K.group, "COL"; K.prism("none", LineString(pts).buffer(t / 2, cap_style=2, join_style=2), y0, y1); K.group = g
 
 
-def bars(K, mat, a, b, y0, y1, pitch=0.115, r=0.010, rails=(), rail_mat=None, rr=0.018):
-    """Steel bars from a to b (x, z) with rails at the given heights."""
-    a, b = np.array(a, float), np.array(b, float); n = max(1, round(np.linalg.norm(b - a) / pitch))
-    for i in range(n + 1): p = a + (b - a) * i / n; K.tube(mat, (p[0], y0, p[1]), (p[0], y1, p[1]), r, 4)
-    for y in rails: beam(K, rail_mat or mat, (a[0], y, a[1]), (b[0], y, b[1]), rr * 2, rr * 2)
+def bars(K, mat, a, b, y0, y1, pitch=0.115, r=0.010, rails=(), rail_mat=None, rr=0.018, foot=(0.0, 0.0)):
+    """Steel bars from a to b (x, z) with rails at the given heights. `foot` = ground level at both ends where the ground slopes."""
+    a, b = np.array(a, float), np.array(b, float); n = max(1, round(np.linalg.norm(b - a) / pitch)); f = lambda t: foot[0] + (foot[1] - foot[0]) * t
+    for i in range(n + 1): p = a + (b - a) * i / n; K.tube(mat, (p[0], f(i / n) + y0, p[1]), (p[0], f(i / n) + y1, p[1]), r, 4)
+    for y in rails: beam(K, rail_mat or mat, (a[0], f(0) + y, a[1]), (b[0], f(1) + y, b[1]), rr * 2, rr * 2)
 
 
 def disc(K, mat, side, c, r, t, n=36, facing=(0, 0, 1)):
@@ -406,7 +407,7 @@ def signs(K, b):
 
 
 # ------------------------------------------------------------------ covered walk
-C = [(10.95, 149.0)] + [(10.95, 149.0 - 5.155 * i) for i in range(1, 18)] + [(10.95, 56.2), (15.45, 53.9), (18.15, 49.6), (19.4, 44.6), (19.7, 39.5), (19.9, 34.5)]      # posts, from the hall to the rotunda
+C = [(10.95, 149.0)] + [(10.95, 149.0 - 5.155 * i) for i in range(1, 18)] + [(11.0, 56.3), (15.7, 54.05), (18.4, 49.75), (19.6, 44.65), (19.8, 39.5), (19.95, 34.5)]      # posts, from the hall to the rotunda
 HALF, GUT, EDGE = 2.68, 2.98, 3.22      # half width, heights of gutter and edge above the road
 
 
@@ -438,7 +439,7 @@ def walk(K, D, b):
     rim = [*l, *n_[1:-1], *r[::-1]]; fascia_strip(K, rim, e)
     # steelwork
     for i, p in enumerate(C):
-        a = c[i]; t = c[min(i + 1, k)] - c[max(i - 1, 0)]; t /= np.linalg.norm(t); K.group = "walk"; K.cyl("walk_post", tuple(a), 0.11, b + 0.55, g - 0.08, 12, caps=False); foot(K, a, math.degrees(math.atan2(t[1], t[0])), b + 0.14); col(K, a[0] - 0.3, a[0] + 0.3, b, b + 2.5, a[1] - 0.3, a[1] + 0.3); K.group = "walk_d"
+        a = c[i]; t = c[min(i + 1, k)] - c[max(i - 1, 0)]; t /= np.linalg.norm(t); f = float(level(*a)); K.group = "walk"; K.cyl("walk_post", tuple(a), 0.11, f + 0.42, g - 0.08, 12, caps=False); foot(K, a, math.degrees(math.atan2(t[1], t[0])), f); col(K, a[0] - 0.3, a[0] + 0.3, f - 0.2, b + 2.5, a[1] - 0.3, a[1] + 0.3); K.group = "walk_d"
         for s in (l, r):
             q = s[i]; u = (q - a); L = np.linalg.norm(u); u /= L; at = lambda d, top: v(a + u * d, (g + (e - g) * d / L - 0.10) if top else (g - 0.36 + (e - 0.24 - g + 0.36) * d / L)); beam(K, "walk_steel", at(0, 1), at(L - 0.12, 1), 0.05, 0.05); beam(K, "walk_steel", at(0.05, 0), at(L - 0.12, 0), 0.05, 0.05)
             for j in range(6): x0, x1 = L * j / 6.4 + 0.08, L * (j + 1) / 6.4; beam(K, "walk_steel", at(x0, j % 2), at(x1, 1 - j % 2), 0.03, 0.03)
@@ -448,19 +449,19 @@ def walk(K, D, b):
             q = c + (s - c) * f; y = g + (e - g) * f - 0.095
             for i in range(k): beam(K, "walk_steel", v(q[i], y), v(q[i + 1], y), 0.045, 0.085)
     for s in (l, r):
-        q = c + (s - c) * 0.965
-        for i in range(k): beam(K, "walk_steel", v(q[i], e - 0.20), v(q[i + 1], e - 0.20), 0.09, 0.09)
+        q = c + (s - c) * 0.943
+        for i in range(k): beam(K, "walk_steel", v(q[i], e - 0.305), v(q[i + 1], e - 0.305), 0.10, 0.10)
     # link roof to the hall
     K.group = "walk"; x0, x1, z0, z1 = 7.95, 14.95, 148.95, 152.3; slope(K, "gate_roof_grey", [(x0, b + 3.30, z0), (x1, b + 3.30, z0), (x1, b + 3.42, z1), (x0, b + 3.42, z1)]); K.poly("walk_under", [(x0, b + 3.25, z0), (x1, b + 3.25, z0), (x1, b + 3.37, z1), (x0, b + 3.37, z1)], (0, -1, 0))
     K.box("walk_steel", x0, x1, b + 3.16, b + 3.32, z0 - 0.04, z0, "z"); K.box("walk_steel", x0, x1, b + 3.16, b + 3.32, z0 - 0.045, z0 - 0.04, "yYxXZ")
     for x in (8.35, 14.5): K.box("walk_post", x - 0.06, x + 0.06, b + 0.14, b + 3.2, 150.2, 150.32, "yY"); col(K, x - 0.1, x + 0.1, b, b + 3, 150.1, 150.4)
-    rail(K, b + 0.14)
+    rail(K); trestles(K)
 
 
 def foot(K, a, deg, y):
     """Red-brown pyramid at the foot of a post."""
     with K.transform(turned(a[0], a[1], deg)):
-        K.box("walk_base", -0.37, 0.37, y, y + 0.10, -0.37, 0.37, "yY"); lo = [(-0.37, -0.37), (0.37, -0.37), (0.37, 0.37), (-0.37, 0.37)]; hi = [(x * 0.42, z * 0.42) for x, z in lo]
+        K.box("walk_base", -0.37, 0.37, y - 0.08, y + 0.10, -0.37, 0.37, "yY"); lo = [(-0.37, -0.37), (0.37, -0.37), (0.37, 0.37), (-0.37, 0.37)]; hi = [(x * 0.42, z * 0.42) for x, z in lo]
         for i in range(4): p, q, r, s = lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]; K.poly("walk_base", [(p[0], y + 0.10, p[1]), (q[0], y + 0.10, q[1]), (r[0], y + 0.44, r[1]), (s[0], y + 0.44, s[1])], (p[0] + q[0], 0.4, p[1] + q[1]))
         K.poly("walk_base", [(x, y + 0.44, z) for x, z in hi], (0, 1, 0))
 
@@ -478,11 +479,27 @@ def fascia_strip(K, pts, e):
         run += L
 
 
-def rail(K, y):
-    """White steel fence on the kerb between the queue and the rotunda."""
+def trestles(K):
+    """Two steel barriers that are kept at the end of the walk."""
+    K.group = "walk_d"
+    for x, z, deg, L, cols in ((20.35, 32.9, -8, 1.45, ("gen_red",)), (21.9, 34.9, -6, 1.75, ("yellow", "black"))):
+        y = float(level(x, z))
+        with K.transform(turned(x, z, deg)):
+            n = 9; at = lambda i: -L / 2 + L * i / n
+            for i in range(n): beam(K, cols[i % len(cols)], (at(i), y + 0.78, 0), (at(i + 1), y + 0.78, 0), 0.045, 0.045, True)
+            for s in (-1, 1):
+                for w in (-0.26, 0.26):
+                    for i in range(5): a, b = np.array([s * L * 0.40, y + 0.78, 0]), np.array([s * L * 0.46, y, w]); beam(K, cols[i % len(cols)], a + (b - a) * i / 5, a + (b - a) * (i + 1) / 5, 0.035, 0.035)
+                beam(K, cols[0], (s * L * 0.44, y + 0.24, -0.18), (s * L * 0.44, y + 0.24, 0.18), 0.03, 0.03)
+            block(K, [(-L / 2, 0), (L / 2, 0)], y, y + 0.9, 0.3)
+
+
+def rail(K):
+    """White steel fence on the kerb between the queue and the rotunda; it follows the fall of the road."""
     pts = [(17.25, 40.6), (16.55, 44.4), (14.6, 48.75), (11.7, 51.95), (9.0, 53.95), (7.75, 55.8), (7.15, 58.4), (6.95, 61.8)]; K.group = "walk_d"
-    for a, b in zip(pts, pts[1:]): bars(K, "fence_white", a, b, y + 0.12, y + 1.08, 0.125, 0.009, (y + 0.12, y + 1.08)); K.tube("fence_white", (a[0], y, a[1]), (a[0], y + 1.1, a[1]), 0.025, 6)
-    K.tube("fence_white", (pts[-1][0], y, pts[-1][1]), (pts[-1][0], y + 1.1, pts[-1][1]), 0.025, 6); block(K, pts, y - 0.2, y + 1.1, 0.1)
+    h = [float(level(*p)) for p in pts]
+    for i in range(len(pts) - 1): bars(K, "fence_white", pts[i], pts[i + 1], 0.12, 1.08, 0.125, 0.009, (0.12, 1.08), foot=(h[i], h[i + 1])); block(K, pts[i : i + 2], min(h[i : i + 2]) - 0.2, max(h[i : i + 2]) + 1.1, 0.1)
+    for p, y in zip(pts, h): K.tube("fence_white", (p[0], y - 0.05, p[1]), (p[0], y + 1.1, p[1]), 0.025, 6)
 
 
 def build(K, D):

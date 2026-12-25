@@ -62,7 +62,7 @@ def assets():
 def collect(parts):
     os.makedirs(OUT, exist_ok=True)
     for f in glob.glob(os.path.join(parts, "**", "*.*"), recursive=True):
-        if os.path.isfile(f) and "/web/" not in f and "/light/" not in f:
+        if os.path.isfile(f) and "/web/" not in f and "/light/" not in f and not f.endswith("job.txt"):
             sub = os.path.dirname(os.path.relpath(f, parts)).split(os.sep)[1:]; to = os.path.join(OUT, *sub); os.makedirs(to, exist_ok=True); shutil.copy(f, to)
     for d in glob.glob(os.path.join(parts, "**", "web"), recursive=True): shutil.copytree(d, os.path.join(OUT, "web"), dirs_exist_ok=True)
     frames = sorted(glob.glob(os.path.join(OUT, "*_[0-9][0-9][0-9][0-9].jpg"))); order = list(json.load(open(os.path.join(HERE, "farm_index.json")))["film"])
@@ -82,6 +82,6 @@ if __name__ == "__main__":
     if what == "plan": print("jobs=" + json.dumps(plan(), separators=(",", ":"))); w = json.load(open(os.path.join(HERE, "render.json"))); print("web=" + str(bool(w.get("web"))).lower()); print("assets=" + str(bool(w.get("assets", True))).lower())
     elif what == "index": index()
     elif what == "assets": assets()
-    elif what == "run": job = json.loads(sys.argv[2]); os.makedirs(OUT, exist_ok=True); subprocess.run([sys.executable, os.path.join(HERE, job["run"][0]), *job["run"][1:]], check=True)
+    elif what == "run": job = json.loads(sys.argv[2]); os.makedirs(OUT, exist_ok=True); open(os.path.join(OUT, "job.txt"), "w").write(job["name"]); subprocess.run([sys.executable, os.path.join(HERE, job["run"][0]), *job["run"][1:]], check=True)
     elif what == "web": web(sys.argv[2])
     elif what == "collect": collect(sys.argv[2])

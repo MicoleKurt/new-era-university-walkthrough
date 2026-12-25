@@ -424,7 +424,7 @@ PLAIN = {      # colour, roughness, metal
     "exhaust": ("#8b8c8d", 0.3, 0.95), "black_steel": ("#17181a", 0.45, 0.2), "gold": ("#a9812c", 0.35, 0.8), "red_plastic": ("#8d1016", 0.35, 0), "orange_rim": ("#b9601b", 0.35, 0.3), "blue_plastic": ("#1a3c80", 0.35, 0), "white_plastic": ("#dcdcd8", 0.35, 0), "grey_plastic": ("#4b4d50", 0.45, 0),
     "tarp": ("#2b2c2e", 0.7, 0), "alu_box": ("#c9cccd", 0.38, 0.7), "steelplate": ("#c2c5c6", 0.22, 0.95), "paint2": ("#5b8fb0", 0.35, 0), "wood": ("#5b4530", 0.7, 0), "cable": ("#101011", 0.6, 0), "amber_plastic": ("#d9730f", 0.25, 0), "liner_black": ("#191a1b", 0.8, 0),
 }
-LAMPS = {"lens_red": ("#c00d12", 0.05), "lens_amber": ("#e07a10", 0.05), "lens_clear": ("#ffffff", 0.0), "glass_front": ("#aebfb8", 0.0), "glass_side": ("#4f5a57", 0.0), "glass_dark": ("#161a1a", 0.0)}
+LAMPS = {"lens_red": ("#c00d12", 0.05), "lens_amber": ("#e07a10", 0.05), "lens_clear": ("#ffffff", 0.0), "glass_front": ("#aebfb8", 0.0), "glass_side": ("#4f5a57", 0.0), "glass_dark": ("#161a1a", 0.0), "globe": ("#f4f5f2", 0.0)}
 _M = {}
 
 
@@ -454,12 +454,12 @@ def surface(name):
             base = n.mix(n.math("MULTIPLY", fl.outputs[0], 0.22), base, tuple(min(1, c * 1.7 + 0.02) for c in base[:3]) + (1,))
         n.put(b.inputs["Base Color"], n.mix(g, base, dust)); n.put(b.inputs["Metallic"], n.math("MULTIPLY", n.math("SUBTRACT", 1.0, g), metal)); n.put(b.inputs["Roughness"], n.ramp(g, 0.0, 0.5, 0.42 if metal > 0.3 else 0.5, 0.9, False))
         n.put(b.inputs["Coat Weight"], n.ramp(g, 0.0, 0.42, 1.0, 0.12, False)); n.put(b.inputs["Coat Roughness"], n.ramp(g, 0.0, 0.3, 0.02, 0.25, False)); b.inputs["Coat IOR"].default_value = 1.5
-    elif name in ("lens_red", "lens_amber", "lens_clear", "glass_front", "glass_side", "glass_dark"):
+    elif name in LAMPS:
         # one thin sheet: tinted see-through plus a mirror image that grows towards grazing angles
         tint, _ = LAMPS[name]; tr = nt.nodes.new("ShaderNodeBsdfTransparent"); tr.inputs[0].default_value = lin(tint); gl = nt.nodes.new("ShaderNodeBsdfAnisotropic"); fr = nt.nodes.new("ShaderNodeFresnel"); fr.inputs["IOR"].default_value = 1.62
         g = grime(0.10, 0.10) if name.startswith("glass") else 0.0; n.put(gl.inputs["Roughness"], 0.015); mx = nt.nodes.new("ShaderNodeMixShader"); n.put(mx.inputs[0], fr.outputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(gl.outputs[0], mx.inputs[2]); last = mx
-        if name in ("lens_red", "lens_amber"):
-            df = nt.nodes.new("ShaderNodeBsdfDiffuse"); df.inputs[0].default_value = tuple(c * 0.55 for c in lin(tint)[:3]) + (1,); m2 = nt.nodes.new("ShaderNodeMixShader"); m2.inputs[0].default_value = 0.30; nt.links.new(tr.outputs[0], m2.inputs[1]); nt.links.new(df.outputs[0], m2.inputs[2]); nt.links.new(m2.outputs[0], mx.inputs[1])
+        if name in ("lens_red", "lens_amber", "globe"):
+            df = nt.nodes.new("ShaderNodeBsdfDiffuse"); df.inputs[0].default_value = tuple(c * 0.55 for c in lin(tint)[:3]) + (1,); m2 = nt.nodes.new("ShaderNodeMixShader"); m2.inputs[0].default_value = 0.62 if name == "globe" else 0.30; nt.links.new(tr.outputs[0], m2.inputs[1]); nt.links.new(df.outputs[0], m2.inputs[2]); nt.links.new(m2.outputs[0], mx.inputs[1])
         if name.startswith("glass"):
             df = nt.nodes.new("ShaderNodeBsdfDiffuse"); df.inputs[0].default_value = dust; m2 = nt.nodes.new("ShaderNodeMixShader"); n.put(m2.inputs[0], g); nt.links.new(mx.outputs[0], m2.inputs[1]); nt.links.new(df.outputs[0], m2.inputs[2]); last = m2
         nt.links.new(last.outputs[0], out.inputs[0]); m.use_backface_culling = False
@@ -487,7 +487,7 @@ IMAGES = {}
 # ------------------------------------------------------------------ wheels
 def rim_face(M, mat, R, style, depth, lip=0.03):
     """Wheel face in the plane x = 0 looking towards +x: a dished disc with real openings between the spokes."""
-    n, m = (10, 110) if style != "steel" else (10, 80); r = np.r_[0.0, np.linspace(0.028, R, n - 1)]; t = np.arange(m) * TAU / m
+    n, m = (9, 96) if style != "steel" else (9, 70); r = np.r_[0.0, np.linspace(0.028, R, n - 1)]; t = np.arange(m) * TAU / m
     if style == "steel": prof = fn((0, depth - 0.045), (0.05, depth - 0.045), (0.075, depth - 0.028), (R * 0.62, depth - 0.022), (R * 0.8, depth - 0.05), (R * 0.93, depth - 0.045), (R, depth - 0.004))
     elif style == "cap": prof = fn((0, depth + 0.004), (0.05, depth + 0.004), (R * 0.5, depth + 0.006), (R * 0.8, depth + 0.0), (R * 0.97, depth - 0.012), (R, depth - 0.018))
     else: prof = fn((0, depth - 0.022), (0.045, depth - 0.022), (R * 0.45, depth - 0.012), (R * 0.8, depth - 0.003), (R * 0.94, depth - 0.006), (R, depth + 0.002))
@@ -503,7 +503,7 @@ def rim_face(M, mat, R, style, depth, lip=0.03):
     E = rims(T); E = E[np.hypot(V[E[:, 0], 1], V[E[:, 0], 2]) < R - 1e-3]; W = np.vstack([V[E[:, 0]], V[E[:, 1]], V[E[:, 1]] - (lip, 0, 0), V[E[:, 0]] - (lip, 0, 0)]); k = len(E); i = np.arange(k); M.add(mat, W, np.vstack([np.stack([i + k, i, i + 3 * k], 1), np.stack([i + k, i + 3 * k, i + 2 * k], 1)]))
 
 
-def wheel(D, w, rim, style="ten", mat="alloy", nuts=5, seg=44):
+def wheel(D, w, rim, style="ten", mat="alloy", nuts=5, seg=36):
     """Tyre of diameter D and width w on a rim, standing at the origin with its face towards +x."""
     M = Model(); R, h, s = D / 2, w / 2, rim * 0.0254 / 2; ax = (1, 0, 0)
     side = [(s - 0.004, h - 0.022), (s + 0.010, h - 0.006), (s + 0.016, h - 0.009), (s + 0.30 * (R - s), h + 0.004), (s + 0.34 * (R - s), h + 0.0065), (s + 0.55 * (R - s), h + 0.006), (s + 0.60 * (R - s), h + 0.004), (R - 0.028, h - 0.004), (R - 0.020, h - 0.012), (R - 0.006, h - 0.030)]
@@ -530,8 +530,8 @@ def caliper(M, D, w, rim):
 class Car(Shell):
     """Builds a car from a table of curves and outlines (see SEDAN for the meaning of every entry)."""
 
-    def __init__(self, c, h=0.05):
-        self.c = c; self.wall = w = Wall(c["plan"], c["walls"], c["H"] + 0.6); f = {k: fn(*c[k]) for k in ("top", "crown", "belt_k", "ws", "glass", "pinch", "roof", "floor", "arch_k") if k in c}
+    def __init__(self, c, h=0.056):
+        h = c.get("mesh", h); self.c = c; self.wall = w = Wall(c["plan"], c["walls"], c["H"] + 0.6); f = {k: fn(*c[k]) for k in ("top", "crown", "belt_k", "ws", "glass", "pinch", "roof", "floor", "arch_k") if k in c}
         f.setdefault("belt_k", fn((0, 0.09), (1, 0.09))); f.setdefault("arch_k", fn((0, 1), (1, 1))); self.f = f
         self.axles = (c["front"], c["front"] + c["base"]); self.zc = c["tyre"][0] / 2 - 0.004; self.ra = c["arch"]
         bk = fn(*c["back"]) if "back" in c else None; kw, kb, rc = c.get("ws_k", 0.26), c.get("back_k", 0.22), c.get("roof_c", 0.17); g_ws, g_gl, g_rf, g_bk = c.get("fillets", (0.07, 0.10, 0.16, 0.10))
@@ -628,7 +628,7 @@ class Car(Shell):
     def front(self):
         c = self.c
         for o in c.get("openings", ()):
-            part = self.cut(self.rwall(o["at"], o.get("r", 0.02)), 0.003, 0.028); self.bucket(part, o.get("depth", 0.05), o.get("wall", "trim"), o.get("back", "under"), d=(0, -1, 0) if o.get("rear") else (0, 1, 0))
+            part = self.cut(self.rwall(o["at"], o.get("r", 0.02)), 0.003, 0.036); self.bucket(part, o.get("depth", 0.05), o.get("wall", "trim"), o.get("back", "under"), d=(0, -1, 0) if o.get("rear") else (0, 1, 0))
             if "slats" in o: a, b, n, h = o["slats"]; self.slats(part, np.linspace(a, b, n), h, o.get("inset", 0.012), 0.018, o.get("mat", "trim"))
             if "mesh" in o: self.grid(part, o["mesh"], o.get("inset", 0.02), o.get("mat", "trim"))
             if "bar" in o: z, h, m = o["bar"]; self.slats(part, [z], h, -0.003, 0.012, m)
@@ -647,7 +647,7 @@ class Car(Shell):
 
     def lamp(self, o):
         """A lamp unit: outer lens, housing, and inside it whatever `in` lists."""
-        part = lens = self.cut(self.rwall(o["at"], o.get("r", 0.02)), 0.004, 0.028)
+        part = lens = self.cut(self.rwall(o["at"], o.get("r", 0.02)), 0.004, 0.036)
         for q in o.get("fields", ()): z = self.rwall(q["at"], q.get("r", 0.01)); f = clip(*lens, z(lens[0]) + 0.001); lens = clip(*lens, 0.001 - z(lens[0])); self.panel(q["mat"], f, 0.001, 0.004)
         self.panel(o.get("lens", "lens_clear"), lens, 0.001, 0.004); d = o.get("depth", 0.06); front = not o.get("rear"); dy = np.array((0, 1.0 if front else -1.0, 0)); self.bucket(part, d, o.get("wall", "gloss"), o.get("back", "alloy_dark"), d=dy)
         r = self.rwall(o["at"], o.get("r", 0.02))
@@ -665,7 +665,7 @@ class Car(Shell):
         c = self.c
         for lamp in c.get("taillamps", ()): self.lamp({**lamp, "rear": True})
         for o in c.get("openings_r", ()):
-            part = self.cut(self.rwall(o["at"], o.get("r", 0.02)), o.get("gap", 0.003), 0.02)
+            part = self.cut(self.rwall(o["at"], o.get("r", 0.02)), o.get("gap", 0.003), 0.026)
             if o.get("flush"): self.panel(o["mat"], part, o.get("inset", 0.002), 0.012)
             else: self.bucket(part, o.get("depth", 0.03), o.get("wall", "trim"), o.get("back", "trim"), d=(0, -1, 0))
 
@@ -692,7 +692,7 @@ class Car(Shell):
             cushion = smax(smax(side - w, np.abs(Y + 0.02) - 0.26, 0.08), np.abs(Z + 0.02 + 0.12 * Y - 0.05 * step(w * 0.6, w, side)) - 0.09, 0.07); b = Y - 0.20 - lean * np.maximum(Z, -0.1); back = smax(smax(side - w * (1 - 0.18 * step(0.25, 0.6, Z)), np.abs(b + 0.02 * step(w * 0.6, w, side)) - 0.075, 0.07), np.abs(Z - 0.27) - 0.32, 0.09)
             head = smax(smax(side - 0.125, np.abs(b) - 0.05, 0.05), np.abs(Z - 0.70) - 0.085, 0.07) if w < 0.4 else smax(smax(np.abs(side - w * 0.55) - 0.12, np.abs(b) - 0.045, 0.05), np.abs(Z - 0.67) - 0.07, 0.06)
             return np.minimum(smin(cushion, back, 0.03), head)
-        self.blob("seat", F, (x - w - 0.04, y - 0.34, hip - 0.16), (x + w + 0.04, y + 0.68, hip + 0.82), 0.065)
+        self.blob("seat", F, (x - w - 0.04, y - 0.34, hip - 0.16), (x + w + 0.04, y + 0.68, hip + 0.82), 0.078)
 
     def fittings(self, paint):
         c = self.c
@@ -1055,7 +1055,7 @@ HATCH = warp(MPV, fx=through((0, 0), (0.55, 0.50), (0.915, 0.832)), fy=through((
     headlamps=[dict(at=[("f", 0.405, 0.640, 0.02), ("f", 0.575, 0.585, 0.08), ("s", 0.22, 0.610, 0.08), ("s", 0.52, 0.770, 0.05), ("s", 0.68, 0.868, 0.02), ("s", 0.36, 0.835, 0.12), ("f", 0.60, 0.780, 0.1), ("f", 0.415, 0.722, 0.02)], depth=0.07, back="chrome", **{"in": [(0.585, 0.690, 0.056, "bowl")]}, zones=[dict(at=[("s", 0.33, 0.5), ("s", 0.33, 0.95), ("s", 0.8, 0.95), ("s", 0.8, 0.5)], mat="lens_amber", inset=0.028)])],
     taillamps=[dict(at=[("r", 0.565, 0.745, 0.03), ("r", 0.560, 0.965, 0.03), ("s", 3.44, 1.045, 0.05), ("s", 3.28, 1.035, 0.03), ("s", 3.33, 0.880, 0.08), ("s", 3.43, 0.740, 0.04)], lens="lens_red", back="facet", wall="reflector", depth=0.045, fields=[dict(at=[("r", 0.3, 0.80), ("r", 0.3, 0.875), ("s", 3.2, 0.875), ("s", 3.2, 0.80)], mat="lens_clear")], **{"in": [(0.655, 0.935, 0.034, "bowl"), (0.655, 0.838, 0.026, "amber")]})],
     lid=dict(edge=[(0.50, 0.620), (0.75, 0.630), (0.95, 0.635), (1.20, 0.600), (1.40, 0.560), (1.55, 0.52)], y=3.32, z=0.650, k=0.06), seats=[(1.83, [(0.34, 0.24), (-0.34, 0.24)]), (2.62, [(0.0, 0.58)])])
-SUV = warp(MPV, fx=through((0, 0), (0.55, 0.57), (0.915, 0.930)), fy=through((0, 0), (0.88, 0.94), (1.30, 1.40), (2.03, 2.08), (2.49, 2.50), (3.18, 3.12), (3.63, 3.685), (4.30, 4.38), (4.735, 4.80)), fz=through((0.14, 0.24), (0.225, 0.335), (0.72, 0.830), (1.10, 1.195), (1.65, 1.705), (1.775, 1.835)),
+SUV = warp(MPV, mesh=0.060, fx=through((0, 0), (0.55, 0.57), (0.915, 0.930)), fy=through((0, 0), (0.88, 0.94), (1.30, 1.40), (2.03, 2.08), (2.49, 2.50), (3.18, 3.12), (3.63, 3.685), (4.30, 4.38), (4.735, 4.80)), fz=through((0.14, 0.24), (0.225, 0.335), (0.72, 0.830), (1.10, 1.195), (1.65, 1.705), (1.775, 1.835)),
     L=4.80, H=1.835, track=0.785, tyre=(0.772, 0.255, 18), arch=0.432, rim="six", lip=(0.020, 0.07), clad=(0.052, 0.47), rails=(2.05, 4.20, 0.60), steps=(1.45, 3.16, 0.385), hip=0.76, antenna=(0, 4.15),
     top=[(-0.1, 0.92), (0.05, 1.000), (0.20, 1.050), (0.45, 1.095), (0.80, 1.135), (1.10, 1.165), (1.35, 1.185), (1.7, 1.195), (2.6, 1.205), (3.6, 1.230), (4.9, 1.255)],
     side_glass=[(1.485, 1.180, 0.03), (1.80, 1.415, 0.12), (2.08, 1.605, 0.18), (2.42, 1.676, 0.12), (2.95, 1.688, 0.2), (3.62, 1.680, 0.2), (4.12, 1.635, 0.08), (4.33, 1.390, 0.06), (3.70, 1.330, 0.12), (3.42, 1.235, 0.12), (2.4, 1.192, 0.2)],
@@ -1069,7 +1069,7 @@ SUV = warp(MPV, fx=through((0, 0), (0.55, 0.57), (0.915, 0.930)), fy=through((0,
     headlamps=[dict(at=[("f", 0.520, 0.850, 0.02), ("f", 0.69, 0.838, 0.08), ("s", 0.27, 0.858, 0.08), ("s", 0.62, 0.985, 0.04), ("s", 0.72, 1.045, 0.02), ("s", 0.42, 1.030, 0.12), ("f", 0.70, 0.995, 0.1), ("f", 0.505, 0.972, 0.02)], depth=0.08, back="alloy_dark", **{"in": [(0.605, 0.915, 0.042, "lens"), (0.715, 0.920, 0.040, "lens")]}, zones=[dict(at=[("f", 0.50, 0.848), ("s", 0.70, 0.865), ("s", 0.70, 0.880), ("f", 0.50, 0.862)], mat="white_plastic", inset=0.02), dict(at=[("s", 0.40, 0.75), ("s", 0.40, 1.1), ("s", 0.9, 1.1), ("s", 0.9, 0.75)], mat="lens_amber", inset=0.030)])],
     taillamps=[dict(at=[("r", 0.545, 1.030, 0.03), ("r", 0.535, 1.160, 0.03), ("s", 4.62, 1.205, 0.05), ("s", 4.30, 1.185, 0.03), ("s", 4.36, 1.060, 0.05), ("s", 4.60, 1.020, 0.04)], lens="lens_red", back="facet", wall="reflector", depth=0.045, fields=[dict(at=[("r", 0.3, 0.98), ("r", 0.3, 1.075), ("r", 0.72, 1.075), ("r", 0.72, 0.98)], mat="lens_clear")], **{"in": [(0.665, 1.130, 0.030, "bowl")]})],
     lid=dict(edge=[(0.75, 0.735), (0.95, 0.745), (1.20, 0.760), (1.45, 0.720), (1.66, 0.665), (1.85, 0.62)], y=4.38, z=0.835, k=0.06))
-PICKUP = warp(SUV, fy=through((0, 0), (0.94, 0.98), (1.40, 1.44), (2.50, 2.50), (3.12, 3.04), (3.20, 3.12), (3.685, 4.065), (4.38, 4.90), (4.80, 5.33)),
+PICKUP = warp(SUV, mesh=0.056, fy=through((0, 0), (0.94, 0.98), (1.40, 1.44), (2.50, 2.50), (3.12, 3.04), (3.20, 3.12), (3.685, 4.065), (4.38, 4.90), (4.80, 5.33)),
     L=5.33, H=1.815, rails=None, rim="six", rim_mat="alloy", steps=(1.50, 3.10, 0.385), antenna=(-0.45, 1.30), bed=(0.695, 3.395, 5.215, 0.44), rear_glass=[(-1, 1.300), (0.56, 1.300, 0.05), (0.500, 1.640, 0.06), (-1, 1.670)],
     plan=[(0, 0), (0.33, 0.0), (0.60, 0.030), (0.80, 0.13), (0.895, 0.36), (0.920, 0.75), (0.927, 1.4), (0.930, 2.4), (0.930, 3.5), (0.930, 4.6), (0.925, 5.05), (0.900, 5.24), (0.80, 5.32), (0.40, 5.33), (0, 5.33)],
     top=[(-0.1, 0.92), (0.05, 1.000), (0.20, 1.050), (0.45, 1.095), (0.80, 1.135), (1.10, 1.165), (1.35, 1.185), (1.7, 1.195), (2.6, 1.205), (3.2, 1.225), (3.8, 1.245), (5.5, 1.255)], crown=[(0, 0.025), (0.5, 0.045), (1.1, 0.045), (1.6, 0.02), (3.0, 0.01), (5.4, 0.0)], belt_k=[(0, 0.09), (2.5, 0.09), (3.3, 0.045), (5.4, 0.045)],
@@ -1086,7 +1086,7 @@ PICKUP = warp(SUV, fy=through((0, 0), (0.94, 0.98), (1.40, 1.44), (2.50, 2.50), 
     taillamps=[dict(at=[("r", 0.765, 0.790, 0.02), ("r", 0.765, 1.190, 0.02), ("s", 5.12, 1.195, 0.03), ("s", 5.10, 0.800, 0.03)], lens="lens_red", back="facet", wall="reflector", depth=0.045, fields=[dict(at=[("r", 0.3, 0.86), ("r", 0.3, 0.965), ("s", 4.9, 0.965), ("s", 4.9, 0.86)], mat="lens_clear")])],
     openings_r=[dict(at=[("r", -1, 0.990), ("r", 0.13, 0.990, 0.02), ("r", 0.13, 1.075, 0.02), ("r", -1, 1.075)], depth=0.025)], plates=[(0, 0.620, True, -4), (0, 0.560, False, 0)])
 PICKUP.pop("rails"); SUV.pop("rear_k", None)
-VANLOW = warp(MPV, fx=through((0, 0), (0.55, 0.56), (0.915, 0.960)), fy=through((0, 0), (0.88, 0.90), (1.30, 1.24), (2.03, 1.80), (2.49, 2.22), (3.18, 3.30), (3.63, 4.10), (4.30, 4.74), (4.735, 5.125)), fz=through((0.14, 0.12), (0.225, 0.205), (0.72, 0.72), (1.10, 1.13), (1.65, 1.785), (1.775, 1.925)),
+VANLOW = warp(MPV, mesh=0.060, fx=through((0, 0), (0.55, 0.56), (0.915, 0.960)), fy=through((0, 0), (0.88, 0.90), (1.30, 1.24), (2.03, 1.80), (2.49, 2.22), (3.18, 3.30), (3.63, 4.10), (4.30, 4.74), (4.735, 5.125)), fz=through((0.14, 0.12), (0.225, 0.205), (0.72, 0.72), (1.10, 1.13), (1.65, 1.785), (1.775, 1.925)),
     L=5.125, H=1.925, track=0.815, tyre=(0.690, 0.215, 16), arch=0.385, rim="seven", hip=0.72, lip=(0.012, 0.05), ws=[(0.95, 0.56), (1.13, 0.90), (1.30, 1.16), (1.50, 1.45), (1.68, 1.74), (1.83, 2.02), (2.00, 2.40)],
     side_glass=[(1.215, 1.105, 0.03), (1.50, 1.350, 0.12), (1.78, 1.585, 0.2), (2.18, 1.730, 0.14), (2.60, 1.752, 0.2), (3.90, 1.748, 0.3), (4.52, 1.700, 0.10), (4.66, 1.420, 0.12), (4.63, 1.185, 0.05), (3.4, 1.140, 0.3), (2.2, 1.115, 0.2)],
     panes=[[(1.335, 1.125, 0.03), (1.54, 1.332, 0.12), (1.80, 1.557, 0.2), (2.100, 1.690, 0.05), (2.145, 1.135, 0.03)], [(2.255, 1.137, 0.04), (2.220, 1.712, 0.04), (3.310, 1.732, 0.04), (3.330, 1.150, 0.04)], [(3.430, 1.153, 0.04), (3.410, 1.732, 0.04), (4.48, 1.684, 0.09), (4.610, 1.420, 0.12), (4.580, 1.200, 0.05)]],
@@ -1283,10 +1283,17 @@ def build(kind, variant=0):
 
 
 def model(kind, paint="white", plate=0, variant=0):
-    """Blender objects of one vehicle, standing on its origin."""
-    q = plate % len(PLATES); IMAGES[f"plate{q}"] = plate_image(PLATES[q]); body, *wheels = build(kind, variant); mats = lambda n: surface("paint_" + paint if n == "paint" else f"img_plate{q}" if n == "img_plate_a" else n)
-    if kind in BIKES: f, V, L, mid = BIKES[kind]; paint = V[variant % len(V)]["paint"]; return [bpy.data.objects.new(kind, body[1].mesh(kind, mats, (0, mid, 0)))]
-    L = body[1].length; out = [bpy.data.objects.new(kind, body[1].mesh(kind + "_body", mats, (0, L / 2, 0)))]; W = None
+    """Blender objects of one vehicle, standing on its origin. Copies in other colours share all meshes except the painted one."""
+    q = plate % len(PLATES); IMAGES[f"plate{q}"] = plate_image(PLATES[q]); body, *wheels = build(kind, variant); M = body[1]; mid = BIKES[kind][3] if kind in BIKES else M.length / 2
+    if kind in BIKES: paint = BIKES[kind][1][variant % len(BIKES[kind][1])]["paint"]
+    mats = lambda n: surface("paint_" + paint if n == "paint" else f"img_plate{q}" if n == "img_plate_a" else n); out = []
+    for part, test, key in (("paint", lambda n: n == "paint", paint), ("plate", lambda n: n == "img_plate_a", q), ("body", lambda n: n not in ("paint", "img_plate_a"), "")):
+        name = f"{kind}{variant if kind in BIKES else ''}_{part}_{key}"; me = bpy.data.meshes.get(name)
+        if me is None:
+            S = Model(); S.parts = [p for p in M.parts if test(p[0])]
+            if not S.parts: continue
+            me = S.mesh(name, mats, (0, mid, 0))
+        out.append(bpy.data.objects.new(name, me))
     for name, w, s, a, track, r in wheels:
-        W = W or w.mesh(kind + "_wheel", mats); o = bpy.data.objects.new(f"{kind}_{name}", W); o.location = (s * track, a - L / 2, r); o.rotation_euler = (0.7 * a + s, 0, 0 if s > 0 else math.pi); out.append(o)
+        me = bpy.data.meshes.get(kind + "_wheel") or w.mesh(kind + "_wheel", mats); o = bpy.data.objects.new(f"{kind}_{name}", me); o.location = (s * track, a - M.length / 2, r); o.rotation_euler = (0.7 * a + s, 0, 0 if s > 0 else math.pi); out.append(o)
     return out

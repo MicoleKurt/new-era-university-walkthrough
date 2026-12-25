@@ -82,18 +82,18 @@ def aircon(F, u, v, rng, w=0.66, h=0.42):
     """Window unit on a hung shelf; v is the underside of the shelf."""
     d0, d1 = GLASS, 0.47; a, b = u - w / 2, u + w / 2; v0 = v + 0.03; v1 = v0 + h
     F.box("is_ac", a, b, v0, v1, d0, d1, F.back + "y"); F.bar("is_shelf", a - 0.05, b + 0.05, v, v0, d0, d1 + 0.09)
-    F.quad("is_louvre", a + 0.05, b - 0.05, v0 + 0.05, v1 - 0.05, d1 + 0.004)
-    for i in range(10): x = a + 0.05 + (w - 0.1) * (i + 0.5) / 10; F.quad("is_slat", x - 0.012, x + 0.012, v0 + 0.05, v1 - 0.05, d1 + 0.011)
-    for x, s in ((a - 0.003, -1), (b + 0.003, 1)):
+    F.quad("is_louvre", a + 0.05, b - 0.05, v0 + 0.05, v1 - 0.05, d1 + 0.008)
+    for i in range(10): x = a + 0.05 + (w - 0.1) * (i + 0.5) / 10; F.quad("is_slat", x - 0.012, x + 0.012, v0 + 0.05, v1 - 0.05, d1 + 0.018)
+    for x, s in ((a - 0.008, -1), (b + 0.008, 1)):
         F.k.poly("is_mesh", [F.p(x, v0 + 0.06, 0.12), F.p(x, v0 + 0.06, 0.42), F.p(x, v1 - 0.06, 0.42), F.p(x, v1 - 0.06, 0.12)], (s * F.u[0], 0, s * F.u[1]))
         x += s * 0.03; F.k.tube("is_strut", F.p(x, v1 + 0.02, 0.0), F.p(x, v + 0.01, d1 + 0.02), 0.011, 3)
 
 
-def drips(F, u, v0, v1, rng, mat="is_stain", w=0.5, d=0.004):
+def drips(F, u, v0, v1, rng, mat="is_stain", w=0.5, d=0.009):
     """Tapering water marks down a wall from v1 towards v0."""
     for i in range(rng.randint(2, 4)):
         c = u + rng.uniform(-w / 2, w / 2); a = rng.uniform(0.015, 0.07); L = (v1 - v0) * rng.uniform(0.45, 1.0)
-        F.poly(mat, [(c - a * 0.25, v1 - L), (c + a * 0.25, v1 - L), (c + a * 0.8, v1 - L * 0.55), (c + a, v1), (c - a, v1), (c - a * 0.7, v1 - L * 0.5)], d + i * 0.0015)
+        F.poly(mat, [(c - a * 0.25, v1 - L), (c + a * 0.25, v1 - L), (c + a * 0.8, v1 - L * 0.55), (c + a, v1), (c - a, v1), (c - a * 0.7, v1 - L * 0.5)], d + i * 0.004)
 
 
 # ------------------------------------------------------------------ windows
@@ -118,7 +118,7 @@ def glazing(F, u0, u1, v0, vt, v1, n, rng, look_, frame, ac, lights=None):
     ay = vt - 0.035 - 0.47
     with fine(K):
         if look_ == "louvre":
-            F.quad("is_dark", u0, u1, v0, vt, GLASS + 0.006)
+            F.quad("is_dark", u0, u1, v0, vt, GLASS + 0.010)
             for i in range(9): y = v0 + 0.1 + (vt - v0 - 0.12) * i / 9; F.bar("is_frame_pale", u0, u1, y, y + 0.035, GLASS, GLASS + 0.05, "e")
         else:
             opened = {}
@@ -128,18 +128,18 @@ def glazing(F, u0, u1, v0, vt, v1, n, rng, look_, frame, ac, lights=None):
             for i in range(n):
                 a, b = u0 + i * w + 0.02, u0 + (i + 1) * w - 0.02; hi = ay if i in gone else vt
                 if i in opened:
-                    F.quad("is_dark", a, b, v0, vt, GLASS + 0.005); s = 1 if i % 2 == 0 else -1; leaf(F, a if s > 0 else b, v0 + 0.03, vt - 0.03, w - 0.05, opened[i], s, frame, rng.choice(("glass", "glass", "is_pane_sky")))
+                    F.quad("is_dark", a, b, v0, vt, GLASS + 0.010); s = 1 if i % 2 == 0 else -1; leaf(F, a if s > 0 else b, v0 + 0.03, vt - 0.03, w - 0.05, opened[i], s, frame, rng.choice(("glass", "glass", "is_pane_sky")))
                 elif look_ == "clear" and rng.random() < 0.62:
-                    k = rng.uniform(0.35, 1.0) * (b - a); s = rng.choice((0, 1)); F.quad(rng.choice(("is_curtain", "is_curtain", "is_curtain_b")), a if s else b - k, a + k if s else b, v0 + 0.02, hi, GLASS + 0.005)
+                    k = rng.uniform(0.35, 1.0) * (b - a); s = rng.choice((0, 1)); F.quad(rng.choice(("is_curtain", "is_curtain", "is_curtain_b")), a if s else b - k, a + k if s else b, v0 + 0.02, hi, GLASS + 0.010)
                 elif look_ == "frost" and rng.random() < 0.34:
                     j = rng.randrange(rows); y = v0 + (vt - v0) * j / rows; y1 = min(hi, y + (vt - v0) / rows)
-                    if y1 - y > 0.1: F.quad(rng.choice(("is_pane_b", "is_pane_b", "is_pane_c", "is_pane_c", "is_pane_sky", "glass")), a, b, y, y1, GLASS + 0.005)
+                    if y1 - y > 0.1: F.quad(rng.choice(("is_pane_b", "is_pane_b", "is_pane_c", "is_pane_c", "is_pane_sky", "glass")), a, b, y, y1, GLASS + 0.010)
             for j in range(1, rows):                                       # thin glazing bars, broken where a leaf is open or the unit sits
                 y = v0 + (vt - v0) * j / rows; run = None
                 for i in range(n + 1):
                     solid = i < n and i not in opened and not (i in gone and y > ay - 0.03)
                     if solid and run is None: run = i
-                    if not solid and run is not None: F.bar(frame, u0 + run * w, u0 + i * w, y - 0.011, y + 0.011, GLASS, GLASS + 0.018, "eY"); run = None
+                    if not solid and run is not None: F.bar(frame, u0 + run * w, u0 + i * w, y - 0.011, y + 0.011, GLASS, GLASS + 0.022, "eY"); run = None
         for i in range(n + 1):                                             # uprights
             u = u0 + i * w; e = 0.03 if 0 < i < n else 0.045; hi = ay if (ac is not None and i == ac + 1) else vt
             F.bar(frame, max(u0, u - e), min(u1, u + e), v0, hi, GLASS, GLASS + 0.05, "yY")
@@ -147,7 +147,7 @@ def glazing(F, u0, u1, v0, vt, v1, n, rng, look_, frame, ac, lights=None):
         F.bar(frame, u0, u1, vt - 0.035, vt + 0.035, GLASS, GLASS + 0.06, "e"); F.bar(frame, u0, u1, v0, v0 + 0.045, GLASS, GLASS + 0.055, "ey")
         if lights is None: F.bar(frame, u0, u1, v1 - 0.05, v1, GLASS, GLASS + 0.055, "eY")
         if ac is not None:
-            c = u0 + (ac + 1) * w; F.quad("is_mesh", c - w + 0.03, c + w - 0.03, ay, vt - 0.03, GLASS + 0.008); aircon(F, c, ay, rng)
+            c = u0 + (ac + 1) * w; F.quad("is_mesh", c - w + 0.03, c + w - 0.03, ay, vt - 0.03, GLASS + 0.012); aircon(F, c, ay, rng)
 
 
 def rect_storey(F, a, b, v0, vL, rng, look_, frame, ac, ledge=True):
@@ -403,7 +403,7 @@ def services(F, us, n, L, S, soffit, rng, pipes, conduit=()):
 
 def board(F, u, v, w, h, paper):
     """Notice board behind glass doors, with papers nobody can read from here."""
-    F.box("is_boardframe", u - w / 2, u + w / 2, v, v + h, 0.0, 0.07, F.back); F.quad(paper, u - w / 2 + 0.06, u + w / 2 - 0.06, v + 0.06, v + h - 0.06, 0.074, UV); F.bar("is_boardframe", u - 0.015, u + 0.015, v + 0.06, v + h - 0.06, 0.07, 0.085, "yY")
+    F.box("is_boardframe", u - w / 2, u + w / 2, v, v + h, 0.0, 0.07, F.back); F.quad(paper, u - w / 2 + 0.06, u + w / 2 - 0.06, v + 0.06, v + h - 0.06, 0.080, UV); F.bar("is_boardframe", u - 0.015, u + 0.015, v + 0.06, v + h - 0.06, 0.07, 0.085, "yY")
 
 
 def papers(seed):
@@ -436,10 +436,10 @@ def block(K, zc, n, seed):
     for side in (1, -1):
         F = Wall(K, (x0 if side > 0 else x1, BASE, zc + side * WZ), "Z" if side > 0 else "z"); away = side == s
         # the bay at the east end lights the stair hall and has louvres instead of rooms with units
-        facade(F, us, n, outer if away else inner, [pale] * n if away else [pink] * n, 0.96 if away else 0.95, seed=seed + side, special={((21 if side > 0 else 0), None): louvre} if away else None, slots=(2, 5) if away else (3,))
+        facade(F, us, n, outer if away else inner, [pale] * n if away else [pink] * n, 0.96 if away else 0.95, seed=seed + side, special={((21 if side > 0 else 0), None): louvre, **({(11, 0): entrance} if n == 5 else {})} if away else None, slots=(2, 5) if away else (3,))
         rng = random.Random(seed + 40 * side); services(F, us, n, L, S, soffit, rng, (3, 8, 13, 18) if away else (5, 11, 17), (4, 19) if not away and n == 5 else (12, 20) if away and n == 5 else ())
         if away and n == 5:                                              # the side towards the canteen
-            for i in (0, 1, 2, 5, 6, 9, 10, 11, 14, 17, 20, 21): grille(F, us[i], us[i + 1], L[0])
+            for i in (0, 1, 2, 5, 6, 9, 10, 12, 14, 17, 20, 21): grille(F, us[i], us[i + 1], L[0])
     # ends of the main block, solid beside the stairs
     for x, f, g in ((x1, "X", RX["ewall"]), (x0, "x", RX["wwall"])):
         for sg in (1, -1):
@@ -516,11 +516,12 @@ def tower(K):
         sheet(K, "is_wall", at(O, lambda c: up(c) - deep), at(O, up), out); sheet(K, "is_wall", at(O, lambda c: up(c) - deep), at(N1, lambda c: up(c) - deep), (0, -1, 0)); sheet(K, "is_wall", at(N1, lambda c: up(c) - deep), at(N1, up), inn)
         sheet(K, "is_core", at(I, y), at(I, lambda c: y(c) + 1.0), out); sheet(K, "is_core", at(J, y), at(J, lambda c: y(c) + 1.0), out)
     # columns stand in front of the parapets, five of them on the front
+    cap = lambda z: BASE + DECK - 0.85 * min(1.0, max(0.0, (-43.0 - z) / 12.0)) - 0.45                            # up into the beam under the deck
     for x, z, a, b in [(w, zz, 0.17, 0.24) for zz in (-52.93, -49.23, -45.53)] + [(x, zz, 0.24, 0.17) for x in (w + ra + 0.4, w + ra + 4.9, w + ra + 9.4) for zz in (n, s)]:
-        K.box("is_pier", x - a, x + a, BASE - 0.12, BASE + DECK - 1.2, z - b, z + b, "yY")
+        K.box("is_pier", x - a, x + a, BASE - 0.12, cap(z), z - b, z + b, "yY")
     for cx, cz, r, t in ((w + ra, n + ra, ra, math.radians(62)), (w + rb, s - rb, rb, math.radians(-60))):          # and on the two rounded corners
         x, z = cx - r * math.cos(t), cz - r * math.sin(t); d = math.degrees(math.atan2(z - cz, x - cx))
-        with K.transform(turned(x, z, d)): K.box("is_pier", -0.2, 0.17, BASE - 0.12, BASE + DECK - 1.2, -0.24, 0.24, "yY")
+        with K.transform(turned(x, z, d)): K.box("is_pier", -0.2, 0.17, BASE - 0.12, cap(z), -0.24, 0.24, "yY")
     for x, z in ((w + W + 0.3, n + W + 1.2), (w + W + 0.3, s - W - 0.3), (hall - 5, n + W + 0.3), (hall - 5, s - W - 0.3)): K.box("is_core", x - 0.2, x + 0.2, BASE, BASE + DECK - 1.2, z - 0.2, z + 0.2, "yY")
     C = Wall(K, (hall - 0.1, BASE, n + W), "x"); long = s - n - 2 * W   # core wall with two openings on every floor, through which the hall windows shine
     for k in range(1, 5):
@@ -533,17 +534,20 @@ def tower(K):
     # deck: sloping along the front, level behind; pale edge with a trough
     T0, T1, T2 = off(0.46), off(0.0), off(-0.62); top = lambda c: roof_y(c); tr = lambda c: roof_y(c) + 0.16
     sheet(K, "is_trim", at(T0, lambda c: top(c) - 0.24), at(T0, tr), out); sheet(K, "is_trim", at(T0, lambda c: top(c) - 0.24), at(T1, lambda c: top(c) - 0.24), (0, -1, 0)); sheet(K, "is_cement_pale", at(T0, tr), at(off(0.34), tr), (0, 1, 0))
-    sheet(K, "is_cement_pale", at(off(0.34), top), at(off(0.34), tr), inn); sheet(K, "is_cement", at(off(0.34), top), at(T2, top), (0, 1, 0))
+    sheet(K, "is_cement_pale", at(off(0.34), top), at(off(0.34), tr), inn); sheet(K, "is_cement", at(off(0.34), top), at(T2, top), (0, 1, 0)); sheet(K, "is_cement", at(N1, lambda c: top(c) - 0.24), at(T2, lambda c: top(c) - 0.24), (0, -1, 0))
     m = len(O) // 2; yn, ys = BASE + DECK - 0.85, BASE + DECK; inner = off(-0.62)
     a = [(x, BASE + top(c), z) for (x, z), c in zip(inner, climb)]; b = [(hall + 0.0 if x > hall - 0.01 else x + (hall - x) * 0.55, BASE + top(c), min(max(z, n + 4.2), s - 4.2)) for (x, z), c in zip(inner, climb)]
     sheet(K, "is_cement", a, b, (0, 1, 0)); sheet(K, "is_cement", [(p[0], p[1] - 0.24, p[2]) for p in a], [(p[0], p[1] - 0.24, p[2]) for p in b], (0, -1, 0))
-    for z0, z1, y0, y1 in ((n - 0.46, -49.2, yn, yn), (-49.2, s + 0.46, ys, ys)):
-        K.poly("is_cement", [(hall, y0, z0), (e + 0.3, y0, z0), (e + 0.3, y1, z1), (hall, y1, z1)], (0, 1, 0)); K.box("is_trim", e + 0.05, e + 0.3, y0 - 0.3, y0 + 0.12, z0, z1, "xzZ"); K.poly("is_cement", [(hall, y0 - 0.25, z0), (e + 0.05, y0 - 0.25, z0), (e + 0.05, y0 - 0.25, z1), (hall, y0 - 0.25, z1)], (0, -1, 0))
-    K.poly("is_cement", [(hall, yn, -49.2), (e + 0.3, yn, -49.2), (e + 0.3, ys, -49.2), (hall, ys, -49.2)], (0, 0, -1))
-    K.box("is_trim", hall, e + 0.3, yn - 0.24, yn + 0.16, n - 0.46, n - 0.34, "xX"); K.box("is_trim", hall, e + 0.3, ys - 0.24, ys + 0.16, s + 0.34, s + 0.46, "xX")
+    P = lambda x, z, d=0.0: (x, yn + (ys - yn) * (z - n + 0.46) / (s - n + 0.92) + d, z); q0, q1, x1 = n - 0.46, s + 0.46, e + 0.3          # over the hall it falls from A towards B
+    K.poly("is_cement", [P(hall, q0), P(x1, q0), P(x1, q1), P(hall, q1)], (0, 1, 0)); K.poly("is_cement", [P(hall, q0, -0.25), P(x1, q0, -0.25), P(x1, q1, -0.25), P(hall, q1, -0.25)], (0, -1, 0))
+    K.poly("is_trim", [P(x1, q0, -0.25), P(x1, q1, -0.25), P(x1, q1, 0.12), P(x1, q0, 0.12)], (1, 0, 0)); K.poly("is_trim", [P(x1, q0, 0.12), P(x1, q1, 0.12), P(e + 0.05, q1, 0.12), P(e + 0.05, q0, 0.12)], (0, 1, 0)); K.poly("is_trim", [P(e + 0.05, q0), P(e + 0.05, q1), P(e + 0.05, q1, 0.12), P(e + 0.05, q0, 0.12)], (-1, 0, 0))
+    K.box("is_trim", hall, x1, yn - 0.25, yn + 0.12, q0, q0 + 0.12, "xy"); K.box("is_trim", hall, x1, ys - 0.25, ys + 0.12, q1 - 0.12, q1, "xy")
     # hall
     for y in lv[1:4]: K.box("is_cement", hall, e, BASE + y - 0.3, BASE + y, n, s, "xXzZ")
-    F = Wall(K, (e, BASE, s), "X"); us = [0.225, 3.125, 7.125, 11.475, s - n - 0.225]; S = FIRST + STOREY * 2; lid = DECK - 1.1; no = lambda F, a, b, v0, vL, k: F.quad("is_wall", a + EDGE, b - EDGE, v0, vL)
+    F = Wall(K, (e, BASE, s), "X"); us = [0.225, 3.125, 7.125, 11.475, s - n - 0.225]; S = FIRST + STOREY * 2; lid = DECK - 1.1; 
+    def no(F, a, b, v0, vL, k):                                         # blind storey of the shaft
+        F.quad("is_wall", a + EDGE, b - EDGE, v0, vL)
+        if k < 3: F.bar("is_trim", a + EDGE - 0.02, b - EDGE + 0.02, vL, vL + 0.13, 0, OUT_LEDGE)
     low = lambda F, a, b, v0, vL, k: rect_storey(F, a, b, v0, vL, random.Random(k), "louvre" if k else "clear", "is_frame_pale", None)
     facade(F, us, 4, ["open"] * 4, ["is_frame_pale"] * 4, 0, seed=77, beams=False, special={(0, 0): low, (1, 0): entrance, (2, 0): entrance, (3, 0): low, (1, 1): no, (1, 2): no, (1, 3): no})
     B = Wall(K, (e - 0.3, BASE, n), "x")                                # the same wall from inside, seen through the ramp

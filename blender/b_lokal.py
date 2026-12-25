@@ -29,14 +29,17 @@ FLOOR = 0.35                                   # landing in front of the door
 TX, TZ = 7.255, -1.751                         # tower centres
 FENCE = 10.48                                  # centre line of the front lot wall
 PLANTER = (0.0, 5.95)
+SHEDS = ((12.35, 0.40), (12.35, -5.30), (12.30, -15.0), (-12.35, 0.40), (-12.35, -5.30), (-12.30, -14.8), (-11.70, -20.6))     # shelters
+SIDE_GATE = (-7.85, -12.75)                    # between these pillars of the west wall
 
 for _n, _f, _c, _o in (
     ("lokal_tan", "stucco", "#d0b08a", dict(dirt=0.35, streak=0.35)), ("lokal_eave", "stucco", "#ccab84", dict(dirt=0.4, streak=0.4)), ("lokal_cream", "stucco", "#dfcab2", dict(dirt=0.35, streak=0.4)),
+    ("lokal_band", "stucco", "#d9c2a3", dict(dirt=0.35, streak=0.4)),
     ("lokal_white", "stucco", "#ece5d6", dict(dirt=0.3, streak=0.35)), ("lokal_brown", "stucco", "#bf9660", dict(dirt=0.3, streak=0.2)), ("lokal_joint", "plain", "#7d6243", dict(dirt=0.0)),
-    ("lokal_roof", "seam", "#eee2c6", dict(pitch=0.25, dirt=0.35)), ("lokal_board", "smooth", "#eeeade", dict(dirt=0.15, streak=0.1)), ("lokal_bronze", "metal", "#a5672b", {}), ("lokal_door", "smooth", "#e9e8e1", dict(dirt=0.2, streak=0.1)),
+    ("lokal_roof", "seam", "#eee2c6", dict(pitch=0.25, dirt=0.35)), ("lokal_board", "smooth", "#eeeade", dict(dirt=0.15, streak=0.1)), ("lokal_bronze", "metal", "#8a5c2c", {}), ("lokal_door", "smooth", "#e9e8e1", dict(dirt=0.2, streak=0.1)),
     ("lokal_crazy", "crazy", "#87917b", dict(keep=0.25)), ("lokal_path", "slab", "#cdb5a4", {}), ("lokal_ramp", "slab", "#bcafa2", {}), ("lokal_terra", "stucco", "#c9976c", {}), ("lokal_mat", "plain", "#0e6a56", dict(rough=(0.9, 1.0))),
     ("lokal_hedge", "lawn", "#4c6b28", {}), ("lokal_lawn", "lawn", "#6c7c38", {}), ("lokal_iron", "metal", "#17181b", {}), ("lokal_steel", "metal", "#d9d8d3", {}), ("lokal_glass", "plastic", "#e8ebe6", {}),
-    ("lokal_pane", "glass", "#2a2229", {}), ("lokal_floor", "slab", "#b3aca0", {}), ("lokal_bench", "metal", "#6f6c64", {}), ("lokal_sheet", "corrugated", "#e8ddc6", dict(dirt=0.4)), ("lokal_gate", "metal", "#2c3440", {}),
+    ("lokal_pane", "glass", "#2a2229", {}), ("lokal_floor", "slab", "#b3aca0", {}), ("lokal_pot", "plastic", "#0f7a45", {}), ("lokal_bench", "smooth", "#c9a78a", {}), ("lokal_sheet", "corrugated", "#e8ddc6", dict(dirt=0.4)), ("lokal_gate", "metal", "#4b5666", {}),
 ):
     look.define(_n, _f, _c, **_o)
 
@@ -166,21 +169,18 @@ def emblem(n=1536):
     pol = lambda a, r: (r * math.cos(a), r * math.sin(a))
     line = lambda pts, w, c: d.line([P(*p) for p in pts], fill=c, width=max(1, int(w * R)), joint="curve")
     disc(0, 0, 1.0, "#1d6b96"); disc(0, 0, 0.985, "#2f8fbd")
-    for i in range(90):         # rope-like edge of the ring and the small white lettering along it, too small to read from the ground
-        a = 2 * math.pi * i / 90; disc(*pol(a, 0.965), 0.020, "#55b2da"); disc(*pol(a + 0.03, 0.80), 0.022, "#1f709c")
-    rng = np.random.default_rng(4)
-    for i in range(150):
-        a = 2 * math.pi * i / 150
-        if abs(math.sin(a)) < 0.80 and rng.random() < 0.86: line([pol(a, 0.852), pol(a + rng.normal(0, 0.006), 0.852 + rng.choice([0.055, 0.07, 0.07]))], 0.011, "#dceaf0")
+    for i in range(84):         # the ring is modelled like a twisted rope: a slanting strand with a lit and a shaded side
+        t = 2 * math.pi * i / 84; q = lambda o, r: pol(t + o, r); line([q(0.0, 0.975), q(0.028, 0.93), q(0.040, 0.88), q(0.036, 0.83), q(0.016, 0.795)], 0.030, "#4fa9d2"); line([q(0.014, 0.975), q(0.042, 0.93), q(0.054, 0.88), q(0.050, 0.83), q(0.030, 0.795)], 0.013, "#1b6791")
+        disc(*q(0.0, 0.982), 0.016, "#6cc0e4"); disc(*q(0.02, 0.792), 0.017, "#1d6a94")
     disc(0, 0, 0.79, "#f5f2e8")
     for i in range(60):
         a = 2 * math.pi * (i + 0.5) / 60; w = 0.026; poly([pol(a - w, 0.785), pol(a + w, 0.785), pol(a + w * 0.7, 0.42), pol(a - w * 0.7, 0.42)], "#c79a3e")
     poly([(-0.50, 0.42), (0.02, 0.13), (0.52, 0.42), (0.30, 0.66), (-0.30, 0.66)], "#f5f3ec")
-    side = [(0.52, 0.42), (0.52, -0.36), (0.47, -0.49), (0.37, -0.585), (0.22, -0.635), (0.02, -0.655)]
+    side = [(0.52, 0.42), (0.52, -0.25)] + [(0.02 + 0.50 * math.cos(q) ** 0.75, -0.25 - 0.405 * math.sin(q) ** 0.85) for q in np.linspace(0.05, math.pi / 2, 14)]
     poly([(0.02, 0.13)] + [(0.04 - x if x > 0.02 else x, y) for x, y in side] + [(0.02, 0.13)], "#0f8a44"); poly([(0.02, 0.13)] + side, "#cf1f2b")
     line([(0.02, 0.13)] + side[:1], 0.012, "#a8752a"); line([(0.02, 0.13), (-0.48, 0.42)], 0.012, "#a8752a")
     gold, dark = "#d59a2c", "#9a6a1c"
-    for x0, x1, yb in ((0.0, -0.36, -0.60), (0.04, 0.40, -0.60)): line([(x0, -0.02), (x1, yb)], 0.030, "#8c8f90"); line([(x0, -0.02), (x1, yb)], 0.014, "#d6d8d6")       # open compass behind the scales
+    for x0, x1, yb in ((0.0, -0.33, -0.56), (0.04, 0.37, -0.56)): line([(x0, -0.02), (x1, yb)], 0.022, "#8a6a2c"); line([(x0, -0.02), (x1, yb)], 0.011, "#e3c988")       # open compass behind the scales
     line([(0.02, -0.30), (0.02, 0.36)], 0.040, "#c9b8a4"); line([(0.02, -0.02), (0.02, 0.30)], 0.024, gold)
     poly([(0.02, 0.60), (0.075, 0.50), (0.055, 0.40), (0.02, 0.37), (-0.015, 0.40), (-0.035, 0.50)], "#e4572a"); poly([(0.02, 0.54), (0.045, 0.47), (0.02, 0.40), (-0.005, 0.47)], "#f6b545")
     line([(-0.32, 0.12), (-0.18, 0.19), (0.02, 0.215), (0.22, 0.19), (0.36, 0.12)], 0.030, gold); disc(0.02, 0.0, 0.085, gold); disc(0.0, 0.02, 0.045, "#efc05a")
@@ -189,9 +189,20 @@ def emblem(n=1536):
         d.pieslice([*P(x - 0.125, -0.12), *P(x + 0.125, -0.32)], 0, 180, fill=gold); line([(x - 0.125, -0.22), (x + 0.125, -0.22)], 0.016, dark)
     poly([(-0.21, -0.36), (0.02, -0.29), (0.26, -0.36), (0.26, -0.46), (0.02, -0.55), (-0.21, -0.46)], "#1b2140"); poly([(-0.18, -0.34), (0.02, -0.40), (0.02, -0.51), (-0.18, -0.45)], "#e9e3d4")
     poly([(0.02, -0.40), (0.23, -0.34), (0.23, -0.45), (0.02, -0.51)], "#d9d0bd"); poly([(-0.18, -0.335), (0.02, -0.39), (0.23, -0.335), (0.02, -0.275)], "#fbf9f2"); line([(0.02, -0.39), (0.02, -0.51)], 0.008, dark)
-    for x, y, r in ((-0.06, -0.27, 0.055), (0.0, -0.25, 0.065), (0.07, -0.26, 0.062), (0.12, -0.28, 0.045), (-0.085, -0.20, 0.036)): disc(x, y, r, "#f4f2ec")      # the lamb on the book
-    disc(0, 0.80, 0.185, "#f7f5ee"); disc(0, 0.80, 0.150, gold); disc(0, 0.80, 0.135, "#dba83f")
-    poly([(-0.20, 0.845), (-0.06, 0.835), (0.0, 0.865), (0.06, 0.835), (0.20, 0.845), (0.09, 0.79), (0.05, 0.72), (-0.05, 0.72), (-0.09, 0.79)], "#fbfaf5"); disc(0, 0.855, 0.030, "#fbfaf5")
+    lamb, wool = "#f4f2ec", "#bdb9ae"           # the lamb lies on the book, head to the left
+    curls = [(0.035 + 0.105 * math.cos(q), -0.262 + 0.058 * math.sin(q), 0.034) for q in np.linspace(0, 2 * math.pi, 13)[:-1]] + [(0.0, -0.26, 0.055), (0.07, -0.26, 0.055), (-0.060, -0.215, 0.038)]
+    for c, g in ((wool, 0.008), (lamb, 0.0)):
+        for x, y, r in curls: disc(x, y, r + g, c)
+        poly([(-0.045, -0.170 + g), (-0.105, -0.180 + g), (-0.150 - g, -0.212), (-0.148 - g, -0.236 - g), (-0.095, -0.245 - g), (-0.040, -0.235)], c)
+        poly([(0.10, -0.305 + g), (0.10, -0.330 - g), (-0.075 - g, -0.330 - g), (-0.075 - g, -0.305 + g)], c)
+    poly([(-0.058, -0.182), (-0.036, -0.190), (-0.044, -0.238), (-0.066, -0.225)], wool); disc(-0.112, -0.205, 0.0065, "#4a443a")
+    for x in (0.0, 0.05, 0.10): line([(x - 0.02, -0.25), (x, -0.262), (x + 0.02, -0.25)], 0.006, wool)
+    disc(0, 0.80, 0.192, "#f7f5ee"); disc(0, 0.80, 0.158, "#a9741f"); disc(0, 0.80, 0.150, "#dba83f")
+    for t in (1, -1):           # dove with both wings spread, feather by feather
+        for i in range(7):
+            q = math.radians(28 - 14 * i); r = 0.235 - 0.012 * i; x, y = t * (0.035 + r * math.cos(q)), 0.795 + r * math.sin(q) * 0.62; m = (t * 0.02, 0.80)
+            poly([m, (x * 0.62, m[1] + (y - m[1]) * 0.62 + 0.022), (x, y + 0.006), (x * 0.96, y - 0.016), (x * 0.60, m[1] + (y - m[1]) * 0.60 - 0.012)], "#fbfaf5"); line([m, (x, y - 0.010)], 0.0045, "#a7a9a4")
+    poly([(-0.032, 0.83), (0.032, 0.83), (0.040, 0.77), (0.020, 0.72), (0.045, 0.675), (-0.045, 0.675), (-0.020, 0.72), (-0.040, 0.77)], "#fbfaf5"); disc(0, 0.850, 0.030, "#fbfaf5"); poly([(-0.010, 0.832), (0.010, 0.832), (0, 0.812)], "#d08a2a")
     a0, a1 = math.radians(208), math.radians(332); ring = [pol(a0 + (a1 - a0) * i / 40, 0.99) for i in range(41)]; inner = [pol(a1 - (a1 - a0) * i / 40, 0.70) for i in range(41)]
     for a, t in ((a0, 1), (a1, -1)): poly([pol(a - t * 0.13, 0.97), pol(a + t * 0.02, 0.92), pol(a + t * 0.02, 0.74), pol(a - t * 0.13, 0.78), pol(a - t * 0.07, 0.87)], "#cfd2cf")
     poly(ring + inner, "#f6f4ec"); line(ring, 0.010, "#8a8f90"); line(inner, 0.010, "#8a8f90")
@@ -207,10 +218,11 @@ def lokal_sign():
     im = Image.new("RGB", (1300, 640), "#e9e9e4"); d = ImageDraw.Draw(im); mid = lambda s, y, size, c, sx=1.0, kind="FreeSansBold": _wide(im, s, 650, y, size, c, sx, kind)
     d.rectangle((26, 26, 1274, 178), fill="#0f7f58"); d.rectangle((26, 486, 1274, 614), fill="#b5243a"); d.rectangle((6, 6, 1293, 633), outline="#b9bab5", width=10)
     mid("IGLESIA NI CRISTO", 102, 118, "#eef0ea", 0.92, "FreeSerifBold"); mid("LOKAL NG", 236, 66, "#1c2a2a"); mid("NEW ERA UNIVERSITY", 372, 138, "#16241f", 0.80)
-    rng = np.random.default_rng(7); x = 120
-    while x < 1180:
-        if rng.random() > 0.12: d.rectangle((x, 524 + rng.integers(0, 8), x + rng.integers(8, 15), 574 - rng.integers(0, 8)), fill="#dda3a8")
-        x += int(rng.integers(20, 34))
+    rng = np.random.default_rng(7); g = Image.new("L", im.size, 0); q = ImageDraw.Draw(g); x = 190; f = _font(84, "FreeSansBold")
+    for c in rng.choice(list("DNORSTECALUG"), 19):
+        if rng.random() < 0.84: q.text((x, 550), c, fill=255, font=f, anchor="mm")
+        x += int(rng.integers(44, 56))
+    n = np.asarray(Image.fromarray((rng.random((40, 81)) * 255).astype(np.uint8)).resize(im.size, Image.BICUBIC), np.float32); g = Image.fromarray((np.asarray(g) * (n > 138)).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.2)); im.paste("#d9a3a6", (0, 0), g)
     return im.filter(ImageFilter.GaussianBlur(1.2))
 
 
@@ -221,7 +233,7 @@ def _wide(im, s, x, y, size, c, sx, kind):
 
 def zone_sign():
     im = Image.new("RGB", (640, 960), "#e8e9ee"); d = ImageDraw.Draw(im); d.rectangle((14, 14, 626, 390), fill="#e0a818")
-    _wide(im, "SLOW DOWN", 320, 205, 230, "#17181c", 0.46, "FreeSansBold"); _wide(im, "CHURCH", 320, 530, 230, "#23242e", 0.60, "FreeSansBold"); _wide(im, "ZONE", 320, 780, 230, "#23242e", 0.70, "FreeSansBold")
+    _wide(im, "SLOW DOWN", 320, 205, 230, "#17181c", 0.42, "FreeSansBold"); _wide(im, "CHURCH", 320, 530, 230, "#23242e", 0.60, "FreeSansBold"); _wide(im, "ZONE", 320, 780, 230, "#23242e", 0.70, "FreeSansBold")
     d.rectangle((4, 4, 635, 955), outline="#b7b8bd", width=8); return im
 
 
@@ -263,7 +275,7 @@ def facade(K):
             for i in range(len(A) - 1): K.poly("lokal_eave", [(s * A[i][0], A[i][1], z0), (s * A[i + 1][0], A[i + 1][1], z0), (s * B[i + 1][0], B[i + 1][1], z1), (s * B[i][0], B[i][1], z1)], (-s * 0.7, -0.5, 0.5), smooth=True)
         # wall: cream margin, two white beads, tan field with a joint and two niches
         p0, p1, p2 = panel(1.45, 4.765, 1.27, 1.863), panel(1.325, 4.87, 1.37, 1.77), panel(1.14, 4.98, 1.49, 1.70); m = (lambda g: g) if s > 0 else flip
-        f.plate("lokal_cream", m(panel(0.70, 5.30, 1.80, 1.60).difference(p2).difference(box(0, 0, 1.673, 20))), WALL)
+        f.plate("lokal_band", m(panel(0.70, 5.30, 1.80, 1.60).difference(p2).difference(box(0, 0, 1.673, 20))), WALL)
         f.plate("lokal_cream", m(p2.difference(p1)), WALL + 0.045, WALL - 0.03); f.plate("lokal_white", m(p1.difference(p0)), WALL + 0.028, WALL - 0.03)
         cut = unary_union([move(slot(0.13, 5.79), 2.548), move(slot(0.13, 4.58), 4.024), box(3.293, -1, 3.307, 9)]); f.plate("lokal_tan", m(p0.difference(cut)), WALL - 0.02, WALL - 0.055, keep=lambda u, v: abs(abs(u) - 3.3) < 0.02)
         f.quad("lokal_joint", s * 3.28, s * 3.32, 0, 6.12, WALL - 0.05)
@@ -293,8 +305,8 @@ def bay(K, f):
     y0, n = 7.107, 48; P = lambda r, i, z: (r * math.cos(2 * math.pi * i / n), y0 + r * math.sin(2 * math.pi * i / n), z); U = lambda r, i: (0.5 + 0.5 * r / 0.612 * math.cos(2 * math.pi * i / n), 0.5 + 0.5 * r / 0.612 * math.sin(2 * math.pi * i / n))
     for i in range(n):
         o = (math.cos(2 * math.pi * (i + 0.5) / n), math.sin(2 * math.pi * (i + 0.5) / n), 0)
-        for r0, z0, r1, z1, h in ((0.668, field, 0.660, -0.40, o), (0.660, -0.40, 0.618, -0.385, (0, 0, 1))): K.poly("lokal_cream", [P(r0, i, z0), P(r0, i + 1, z0), P(r1, i + 1, z1), P(r1, i, z1)], h, smooth=True)
-        for r0, z0, r1, z1, h in ((0.618, -0.385, 0.600, -0.358, (0, 0, 1)), (0.600, -0.358, 0.510, -0.358, (0, 0, 1)), (0.510, -0.358, 0.490, -0.390, (0, 0, 1)), (0.490, -0.390, 0.0, -0.390, (0, 0, 1))):
+        for r0, z0, r1, z1, h in ((0.640, field, 0.634, -0.445, o), (0.634, -0.445, 0.616, -0.435, (0, 0, 1))): K.poly("lokal_cream", [P(r0, i, z0), P(r0, i + 1, z0), P(r1, i + 1, z1), P(r1, i, z1)], h, smooth=True)
+        for r0, z0, r1, z1, h in ((0.616, -0.435, 0.600, -0.415, (0, 0, 1)), (0.600, -0.415, 0.505, -0.415, (0, 0, 1)), (0.505, -0.415, 0.488, -0.440, (0, 0, 1)), (0.488, -0.440, 0.0, -0.440, (0, 0, 1))):
             q = [(r0, i, z0), (r0, i + 1, z0), (r1, i + 1, z1), (r1, i, z1)][: 4 if r1 else 3]; K.poly("lokal_emblem", [P(*w) for w in q], h, [U(a, b) for a, b, _ in q])
     # sign band between its ledges
     for u, v0, v1, d, m in ((1.685, 6.13, 6.275, -0.27, "lokal_eave"), (1.645, 6.055, 6.13, -0.33, "lokal_eave"), (1.605, 5.715, 6.055, -0.41, "lokal_board"), (1.685, 5.59, 5.715, -0.30, "lokal_eave"), (1.655, 5.525, 5.59, -0.34, "lokal_eave")):
@@ -425,7 +437,7 @@ def hall(K):
         e = (s * 5.47, ROOF - SLOPE * 5.47); q = [(e[0], e[1], -1.0), (e[0], e[1], back), (0, ROOF, back), (0, ROOF, -1.0)]; parts.slope(K, "lokal_roof", q if s < 0 else [q[1], q[0], q[3], q[2]])
         K.poly("lokal_roof", [(0, ROOF + 0.035, -1.0), (0, ROOF + 0.035, back), (s * 0.24, ROOF + 0.035 - 0.24 * SLOPE, back), (s * 0.24, ROOF + 0.035 - 0.24 * SLOPE, -1.0)], (s * 0.5, 1, 0))
         # back of the front parapet and the rear parapet
-        for z, n in ((-1.0, -1), (back, 1)): K.poly("lokal_cream", [(s * 5.35, ROOF - SLOPE * 5.35, z), (0, ROOF, z), (0, rake_y(0) if n < 0 else 10.52, z), (s * (EX if n < 0 else 5.35), EY if n < 0 else 6.11, z)], (0, 0, n))
+        for z, n in ((-1.0, -1), (back, 1)): K.poly("lokal_eave", [(s * 5.35, ROOF - SLOPE * 5.35, z), (0, ROOF, z), (0, rake_y(0) if n < 0 else 10.52, z), (s * (EX if n < 0 else 5.35), EY if n < 0 else 6.11, z)], (0, 0, n))
         K.group = "lokal_d"
         for i, p in enumerate(PIERS):
             u = U(p); f.box("lokal_cream", u - 0.13, u + 0.13, 0.42, 3.80, 0, 0.045, "zyY"); prof = [(0, 4.5), (0.43, 4.5), (0.43, 4.43), (0.33, 4.34), (0.25, 4.20), (0.24, 4.08), (0, 4.08)]
@@ -448,6 +460,7 @@ def porch(K):
     """Side entrance on the west, under a flat canopy, with steps at both ends of a small landing."""
     x0, x1, z0, z1 = -6.75, -SIDE, -18.75, -15.75; f = frame(K, x1, 0, "x"); zc = (z0 + z1) / 2; K.group = "lokal"
     for a, b in ((-0.70, -0.004), (0.004, 0.70)): f.quad("lokal_door", zc + a, zc + b, FLOOR, 2.70, -0.08); K.group = "lokal_d"; [f.box("lokal_door", zc + a + 0.12, zc + b - 0.12, p, q, -0.08, -0.06, "z") for p, q in ((0.55, 1.30), (1.45, 2.55))]; K.group = "lokal"
+    f.quad("lokal_joint", zc - 0.01, zc + 0.01, FLOOR, 2.70, -0.085)
     f.plate("lokal_white", box(zc - 0.82, FLOOR, zc + 0.82, 2.82).difference(box(zc - 0.70, 0, zc + 0.70, 2.70)), 0.04, -0.09, keep=lambda u, v: v > FLOOR + 0.01)
     K.box("lokal_ramp", x0, x1, 0, FLOOR, z0 + 0.35, z1 - 0.35, "yX"); K.box("lokal_cream", x0 - 0.10, x0, 0, 1.15, z0 + 0.35, z1 - 0.35, "y"); K.box("lokal_white", x0 - 0.13, x0 + 0.03, 1.15, 1.21, z0 + 0.32, z1 - 0.32)
     for s, z in ((1, z1 - 0.35), (-1, z0 + 0.35)):
@@ -460,12 +473,13 @@ def porch(K):
 # ------------------------------------------------------------------ garden inside the wall
 def garden(K):
     K.group = "lokal"; cx, cz = PLANTER; ring = Point(cx, cz).buffer(2.2, 16); inner = box(-8.30, 1.0, 8.30, 5.60)
-    frame_ = unary_union([box(-9.20, 0.0, 9.20, 6.50).buffer(-0.45).buffer(0.45, 5), box(-9.20, -1.0, -8.30, 2.0), box(8.30, -1.0, 9.20, 2.0)]).difference(box(-8.30, -5, 8.30, 5.60)); axis = unary_union([ring, box(-0.85, 1.75, 0.85, 4.2), Polygon([(-1.95, 6.9), (1.95, 6.9), (1.15, 8.3), (0.80, FENCE + 0.1), (-0.80, FENCE + 0.1), (-1.15, 8.3)])])
-    path = frame_.union(axis); K.prism("lokal_path", path, 0.0, 0.06); K.flat("lokal_crazy", inner.difference(box(-9, 0, 9, 1.9)).difference(axis), 0.03)
-    lawn = unary_union([box(-14.85, 6.0, 13.7, FENCE - 0.10), box(-14.85, 3.3, -9.0, 6.6), box(9.0, 3.3, 13.7, 6.6)]).difference(path); K.flat("lokal_lawn", lawn, 0.035)
+    frame_ = unary_union([box(-9.20, 0.0, 9.20, 6.50).buffer(-0.45).buffer(0.45, 5), box(-9.20, -1.0, -8.30, 2.0), box(8.30, -1.0, 9.20, 2.0), box(-9.20, -21.9, -6.90, -1.0), box(6.70, -21.9, 9.20, -1.0), box(-14.9, -12.0, -9.0, -8.0), box(9.0, -12.0, 15.3, -8.0)]).difference(box(-8.30, -1.0, 8.30, 5.60)); axis = unary_union([ring, box(-0.85, 1.75, 0.85, 4.2), Polygon([(-1.95, 6.9), (1.95, 6.9), (1.15, 8.3), (0.80, FENCE + 0.1), (-0.80, FENCE + 0.1), (-1.15, 8.3)])])
+    path = frame_.union(axis); K.prism("lokal_path", path, 0.0, 0.06); K.flat("soil", box(-6.9, -21.9, -5.40, -2.6).union(box(5.40, -21.9, 6.7, -2.6)).difference(box(-6.9, -19.2, -5.3, -15.3)), 0.05); K.group = "lokal"; K.flat("lokal_crazy", inner.difference(box(-9, 0, 9, 1.9)).difference(axis), 0.03)
+    slabs = unary_union([box(x - 1.95, z - 1.95, x + 1.95, z + 1.95) for x, z in SHEDS])
+    lawn = unary_union([box(-14.85, 6.0, 13.35, FENCE - 0.10), box(-14.85, -8.0, -9.2, 6.6), box(9.2, -8.0, 13.3, 6.6), box(12, -8, 15.4, 4.3), box(-14.85, -24.0, -9.2, -12.0), box(9.2, -13.0, 15.6, -12.0)]).difference(path).difference(slabs); K.flat("lokal_lawn", lawn, 0.035)
     # round planter: tan drum with a cream rim, clipped ring hedge, second rim, soil in the middle
     P = lambda r0, r1: Point(cx, cz).buffer(r1, 10).difference(Point(cx, cz).buffer(r0, 10)) if r0 else Point(cx, cz).buffer(r1, 10)
-    K.prism("lokal_terra", P(0, 1.45), 0.06, 0.29, topmat="soil"); K.prism("lokal_white", P(1.37, 1.48), 0.29, 0.345); K.prism("lokal_white", P(1.09, 1.17), 0.29, 0.355)
+    K.prism("lokal_terra", P(0, 1.45), 0.06, 0.29, topmat="lokal_lawn"); K.prism("lokal_white", P(1.37, 1.48), 0.29, 0.345); K.prism("lokal_white", P(1.09, 1.17), 0.29, 0.355)
     n = 40
     for i in range(n):          # the hedge is clipped with slightly uneven, rounded shoulders
         a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n; w = lambda t, k: 0.012 * math.sin(7 * t + k) + 0.010 * math.sin(17 * t + 2 * k)
@@ -496,6 +510,7 @@ def approach(K):
         g = K.group; K.group = "COL"; K.poly("none", [(s * w, FLOOR, zb), (s * end, 0.06, zb), (s * end, 0.06, zf), (s * w, FLOOR, zf)], (0, 1, 0)); K.group = g
     g = K.group; K.group = "COL"; K.poly("none", [(-w, FLOOR, BAY), (w, FLOOR, BAY), (w, FLOOR, zf), (-w, FLOOR, zf)], (0, 1, 0)); K.poly("none", [(-0.85, FLOOR, zf), (0.85, FLOOR, zf), (0.85, 0.06, zf + 0.62), (-0.85, 0.06, zf + 0.62)], (0, 1, 0)); K.group = g
     K.box("lokal_mat", -0.84, 0.84, FLOOR, FLOOR + 0.014, 0.34, 1.68, "y"); [K.box("lokal_mat", s * 0.90, s * 1.42, FLOOR, FLOOR + 0.012, 0.38, 1.66, "y") for s in (1, -1)]
+    for s in (1, -1): K.group = "lokal_d"; K.cyl("lokal_pot", (s * 1.27, 2.22), 0.15, 0.03, 0.40, 14, 0.205, caps=False); K.cyl("lokal_pot", (s * 1.27, 2.22), 0.225, 0.36, 0.41, 14, caps=False); K.poly("soil", [(s * 1.27 + 0.20 * math.cos(2 * math.pi * i / 14), 0.375, 2.22 + 0.20 * math.sin(2 * math.pi * i / 14)) for i in range(14)], (0, 1, 0)); K.group = "lokal"
     # notice board right of the door: black panel under a rounded white pediment
     f = frame(K); z = WALL - 0.02; cap = Polygon([(2.79, 2.23)] + [(2.79 + 0.98 * i / 8, 2.32 + 0.105 * math.sin(math.pi * i / 8)) for i in range(9)] + [(3.77, 2.23)]); f.box("lokal_white", 2.815, 3.745, 0.80, 2.24, z, z + 0.075, "z"); f.plate("lokal_white", cap, z + 0.14, z); f.box("lokal_white", 2.76, 3.80, 0.70, 0.80, z, z + 0.15, "z")
     K.group = "lokal_d"; f.quad("lokal_pane", 2.87, 3.69, 0.87, 2.17, z + 0.078); f.box("lokal_iron", 2.86, 3.70, 1.50, 1.515, z + 0.076, z + 0.088, "z"); K.group = "lokal"
@@ -512,9 +527,9 @@ def pillar(K, x, z, top=1.80, w=0.18):
 
 
 def gate_lantern(K, x, z, y):
-    K.group = "lokal_d"; stack(K, "lokal_iron", x, z, [(0.07, y), (0.055, y + 0.03), (0.025, y + 0.07), (0.05, y + 0.13), (0.06, y + 0.15)]); stack(K, "lokal_glass", x, z, [(0.052, y + 0.15), (0.088, y + 0.37)]); stack(K, "lokal_iron", x, z, [(0.115, y + 0.37), (0.10, y + 0.39), (0.05, y + 0.46), (0.022, y + 0.48), (0.018, y + 0.52), (0.0, y + 0.55)])
+    K.group = "lokal_d"; stack(K, "lokal_iron", x, z, [(0.07, y), (0.055, y + 0.03), (0.025, y + 0.07), (0.05, y + 0.13), (0.06, y + 0.15)]); stack(K, "lokal_glass", x, z, [(0.045, y + 0.15), (0.072, y + 0.37)]); stack(K, "lokal_iron", x, z, [(0.095, y + 0.37), (0.085, y + 0.39), (0.045, y + 0.46), (0.022, y + 0.48), (0.018, y + 0.52), (0.0, y + 0.55)])
     for a in (1, -1):
-        for b in (1, -1): K.tube("lokal_iron", (x + a * 0.054, y + 0.15, z + b * 0.054), (x + a * 0.092, y + 0.37, z + b * 0.092), 0.007, 4)
+        for b in (1, -1): K.tube("lokal_iron", (x + a * 0.047, y + 0.15, z + b * 0.047), (x + a * 0.075, y + 0.37, z + b * 0.075), 0.007, 4)
     K.group = "lokal"
 
 
@@ -550,11 +565,17 @@ def fence(K):
     pillar(K, 13.90, z)
     K.box("lokal_tan", -15.20, -13.73, 0, 1.86, z - 0.10, z + 0.10, "y"); K.box("lokal_cream", -15.24, -13.69, 1.86, 1.93, z - 0.14, z + 0.14)
     # west side along the road: plain low wall, then the double sheet gate of the side entrance, standing open
-    w = [z, 7.45, 4.45, 1.45, -1.55, -4.55, -7.55]; X = -15.0
-    for a, b in zip(w, w[1:]): lot_wall(K, (X, b + 0.18), (X, a - 0.18), arches=False, hoops=False)
+    w = [z, 7.85, 4.70, 1.55, -1.60, -5.05]; X = -15.0; g0, g1 = SIDE_GATE
+    for i, (a, b) in enumerate(zip(w, w[1:])): lot_wall(K, (X, b + 0.18), (X, a - 0.18), arches=False, hoops=i > 2)
     for a in w[1:]: pillar(K, X, a)
-    pillar(K, X, -14.6); lot_wall(K, (X, -26.5), (X, -14.78), arches=False, hoops=False); K.group = "lokal"
-    for zh, d in ((-7.75, -1), (-14.4, 1)): K.box("lokal_gate", X + 0.10, X + 3.0, 0.08, 1.75, zh - 0.02, zh + 0.02); K.group = "lokal_d"; [K.box("lokal_gate", X + 0.10, X + 3.0, y, y + 0.05, zh - 0.035, zh + 0.035) for y in (0.08, 0.9, 1.70)]; [K.box("lokal_gate", X + a, X + a + 0.05, 0.08, 1.75, zh - 0.035, zh + 0.035) for a in (0.10, 1.5, 2.95)]; K.group = "lokal"
+    for a in (g0, g1): pillar(K, X, a, 1.95)
+    pillar(K, X, -17.40); lot_wall(K, (X, -26.5), (X, -17.58), arches=False, hoops=False); K.group = "lokal"
+    for a, b in ((-5.23, g0 + 0.18), (g1 - 0.18, -17.22)): K.box("lokal_gate", X - 0.012, X + 0.012, 0.06, 1.74, a, b); K.box("lokal_steel", X - 0.03, X + 0.03, 1.74, 1.78, a, b); K.box("lokal_cream", X - 0.09, X + 0.09, 0, 0.06, a, b, "yzZ")
+    for zh, d in ((g0 - 0.18, -1), (g1 + 0.18, 1)):          # leaves of the side gate, folded back into the lot
+        K.group = "lokal"; K.box("lokal_iron", X + 0.06, X + 2.20, 0.10, 1.30, zh - 0.012, zh + 0.012); K.group = "lokal_d"
+        for y in (0.10, 1.28, 1.80): K.box("lokal_iron", X + 0.06, X + 2.20, y, y + 0.03, zh - 0.02, zh + 0.02)
+        for i in range(13): x = X + 0.08 + 2.09 * i / 12; K.box("lokal_iron", x - 0.008, x + 0.008, 1.30, 1.88, zh - 0.008, zh + 0.008, "y")
+    K.group = "lokal"
     # east side: plain wall with the bends seen from above, no pillars known there
     pts = [(13.90, z), (13.6, 7.9), (13.35, 6.2), (15.4, 4.6), (15.6, 1.7), (16.0, -14.0), (16.3, -27.5)]
     for a, b in zip(pts, pts[1:]): lot_wall(K, b, a, arches=False, hoops=False)
@@ -590,18 +611,19 @@ def lamp_post(K, x, z, yaw=0.0):
 
 # ------------------------------------------------------------------ shelters and the other buildings on the lot
 def shelter(K, x, z):
-    """Open waiting shed: pyramid roof of cream sheet over a deep tan fascia, four posts on a raised concrete floor, benches."""
-    h, y0, y1 = 2.08, 2.87, 3.40; K.group = "lokal"
-    for a, b in ((1, 0), (0, 1), (-1, 0), (0, -1)): e = h + 0.09; p = [(x + e * a - t * e * b, y1, z + e * b + t * e * a) for t in (-1, 1)]; parts.slope(K, "lokal_roof", [*p, (x, 4.25, z)]); K.poly("lokal_eave", [(x + h * a - h * b, y0, z + h * b + h * a), (x + h * a + h * b, y0, z + h * b - h * a), (x + h * a + h * b, y1, z + h * b - h * a), (x + h * a - h * b, y1, z + h * b + h * a)], (a, 0, b))
-    e = h + 0.09; K.flat("lokal_cream", box(x - e, z - e, x + e, z + e).difference(box(x - h, z - h, x + h, z + h)), y1, -1); K.poly("lokal_cream", [(x - h, y0, z - h), (x + h, y0, z - h), (x + h, y0, z + h), (x - h, y0, z + h)], (0, -1, 0)); K.box("lokal_floor", x - 2.05, x + 2.05, 0, 0.14, z - 2.05, z + 2.05, "y")
+    """Open waiting shed: low pyramid roof of cream sheet over a tan fascia, four slim posts on a raised concrete slab, benches on two sides."""
+    h, y0, y1 = 1.97, 2.32, 2.62; K.group = "lokal"
+    for a, b in ((1, 0), (0, 1), (-1, 0), (0, -1)): e = h + 0.09; p = [(x + e * a - t * e * b, y1, z + e * b + t * e * a) for t in (-1, 1)]; parts.slope(K, "lokal_roof", [*p, (x, 3.25, z)]); K.poly("lokal_eave", [(x + h * a - h * b, y0, z + h * b + h * a), (x + h * a + h * b, y0, z + h * b - h * a), (x + h * a + h * b, y1, z + h * b - h * a), (x + h * a - h * b, y1, z + h * b + h * a)], (a, 0, b))
+    e = h + 0.09; K.flat("lokal_cream", box(x - e, z - e, x + e, z + e).difference(box(x - h, z - h, x + h, z + h)), y1, -1); K.poly("lokal_cream", [(x - h, y0, z - h), (x + h, y0, z - h), (x + h, y0, z + h), (x - h, y0, z + h)], (0, -1, 0)); K.box("lokal_floor", x - 1.95, x + 1.95, 0, 0.14, z - 1.95, z + 1.95, "y"); out = 1 if x > 0 else -1
     for a in (1, -1):
         for b in (1, -1):
-            px, pz = x + a * 1.82, z + b * 1.82; K.group = "lokal"; K.box("lokal_cream", px - 0.09, px + 0.09, 0.14, y0, pz - 0.09, pz + 0.09, "yY"); K.group = "lokal_d"; K.box("lokal_iron", px - 0.10, px + 0.10, 0.14, 0.34, pz - 0.10, pz + 0.10, "y")
-            for u, w in ((-a, 0), (0, -b)): pipe(K, "lokal_iron", [(px + u * r, y, pz + w * r) for r, y in ((0.09, 2.48), (0.17, 2.52), (0.26, 2.62), (0.31, 2.76), (0.32, 2.88))], 0.011, 4)
-        bx = x + a * 1.25; K.group = "lokal_d"            # slatted benches along two sides, backs outwards
-        for i in range(4): K.box("lokal_bench", bx - 0.18 + 0.10 * i, bx - 0.10 + 0.10 * i, 0.56, 0.585, z - 1.35, z + 1.35)
-        for i in range(3): K.box("lokal_bench", bx + a * 0.24, bx + a * 0.265, 0.70 + 0.12 * i, 0.79 + 0.12 * i, z - 1.35, z + 1.35)
-        for t in (-1.2, 0, 1.2): K.box("lokal_iron", bx - 0.20, bx + 0.22, 0.52, 0.56, z + t - 0.02, z + t + 0.02); [K.box("lokal_iron", bx + q - 0.02, bx + q + 0.02, 0.14, 0.52, z + t - 0.02, z + t + 0.02, "yY") for q in (-0.17, 0.17)]; K.box("lokal_iron", bx + a * 0.215, bx + a * 0.24, 0.52, 1.03, z + t - 0.02, z + t + 0.02, "y")
+            px, pz = x + a * 1.62, z + b * 1.62; K.group = "lokal"; K.box("lokal_eave", px - 0.055, px + 0.055, 0.14, y0, pz - 0.055, pz + 0.055, "yY"); K.group = "lokal_d"
+            for u, w in ((-a, 0), (0, -b)): pipe(K, "lokal_iron", [(px + u * r, y, pz + w * r) for r, y in ((0.055, 1.98), (0.13, 2.01), (0.21, 2.10), (0.25, 2.21), (0.26, 2.32))], 0.010, 4)
+    for T, L in ((lambda a, y, b: (x + out * (1.18 + b), y, z - out * a), 1.35), (lambda a, y, b: (x - a, y, z - 1.18 - b), 1.05)):       # slatted benches, backs to the outside and to the rear
+        with K.transform(T):
+            for i in range(4): K.box("lokal_bench", -L, L, 0.56, 0.585, -0.22 + 0.10 * i, -0.14 + 0.10 * i)
+            for i in range(3): K.box("lokal_bench", -L, L, 0.70 + 0.12 * i, 0.79 + 0.12 * i, 0.21, 0.235)
+            for t in (-L + 0.15, L - 0.15): K.box("lokal_iron", t - 0.02, t + 0.02, 0.52, 0.56, -0.22, 0.24); K.box("lokal_iron", t - 0.02, t + 0.02, 0.14, 0.52, -0.21, -0.17, "yY"); K.box("lokal_iron", t - 0.02, t + 0.02, 0.14, 1.03, 0.235, 0.265, "y")
     K.group = "lokal"
 
 
@@ -617,23 +639,23 @@ def jalousie(K, f, u, v0, v1, w=0.62, leaves=2):
 
 def annexes(K):
     """Office east of the chapel and the long building behind it, both known from the aerial photos and the satellite picture."""
-    x0, x1, z0, z1, e, r = 7.8, 15.2, -29.4, -16.2, 3.5, 5.2; K.group = "lokal"; xc = (x0 + x1) / 2; i = 0.45; parts.gable(K, "lokal_roof", x0, x1, z0, z1, e, r - e, "z", soffit="lokal_cream", thick=0.08)
+    x0, x1, z0, z1, e, r = 7.8, 14.7, -29.4, -16.2, 3.2, 4.8; K.group = "lokal"; xc = (x0 + x1) / 2; i = 0.45; parts.gable(K, "lokal_roof", x0, x1, z0, z1, e, r - e, "z", soffit="lokal_cream", thick=0.08)
     for x, s in ((x0, -1), (x1, 1)): K.box("lokal_cream", x - 0.02 * (s < 0), x + 0.02 * (s > 0), e - 0.22, e, z0, z1, "z")
     y = lambda x: e + (r - e) * (1 - abs(x - xc) / ((x1 - x0) / 2))
     for z, s, d in ((z1 - i, 1, "Z"), (z0 + i, -1, "z")):
         K.poly("lokal_tan", [(x0 + i, 0, z), (x1 - i, 0, z), (x1 - i, y(x1 - i) - 0.08, z), (xc, r - 0.08, z), (x0 + i, y(x0 + i) - 0.08, z)], (0, 0, s))
         for a, b in ((x0, xc), (xc, x1)): ze = z1 if s > 0 else z0; [K.poly("lokal_eave", [(a, y(a) - 0.24, ze - t), (b, y(b) - 0.24, ze - t), (b, y(b) - q, ze - t), (a, y(a) - q, ze - t)], (0, 0, v)) for t, v, q in ((0, s, 0), (s * 0.03, -s, 0.08))]
     fw, fe, fs = frame(K, x0 + i, 0, "x"), frame(K, x1 - i, 0, "X"), frame(K, 0, z1 - i, "Z"); fw.quad("lokal_tan", z0 + i, z1 - i, 0, e - 0.02); fe.quad("lokal_tan", -(z1 - i), -(z0 + i), 0, e - 0.02)
-    for u in (z0 + 2.2, z0 + 5.2, z0 + 11.0): jalousie(K, fw, u, 1.05, 2.45)
-    for u in (17.8, 20.8, 23.8, 26.8): jalousie(K, fe, u, 1.05, 2.45)
-    jalousie(K, fs, 9.6, 1.05, 2.45); fw.quad("lokal_door", z0 + 7.6, z0 + 8.6, 0.05, 2.15, 0.02); fw.box("lokal_cream", z0 + 7.5, z0 + 7.6, 0, 2.25, 0, 0.06, "z"); fw.box("lokal_cream", z0 + 8.6, z0 + 8.7, 0, 2.25, 0, 0.06, "z"); fw.box("lokal_cream", z0 + 7.5, z0 + 8.7, 2.15, 2.25, 0, 0.06, "z")
+    for u in (z0 + 2.2, z0 + 5.2, z0 + 11.0): jalousie(K, fw, u, 1.05, 2.35)
+    for u in (17.8, 20.8, 23.8, 26.8): jalousie(K, fe, u, 1.05, 2.35)
+    jalousie(K, fs, 9.6, 1.05, 2.35); fw.quad("lokal_door", z0 + 7.6, z0 + 8.6, 0.05, 2.15, 0.02); fw.box("lokal_cream", z0 + 7.5, z0 + 7.6, 0, 2.25, 0, 0.06, "z"); fw.box("lokal_cream", z0 + 8.6, z0 + 8.7, 0, 2.25, 0, 0.06, "z"); fw.box("lokal_cream", z0 + 7.5, z0 + 8.7, 2.15, 2.25, 0, 0.06, "z")
     # long building across the rear: one slope that falls towards the chapel
-    x0, x1, z0, z1, h0, h1 = -14.5, 7.6, -30.4, -26.0, 4.85, 3.20; parts.slope(K, "lokal_roof", [(x0, h1, z1), (x1, h1, z1), (x1, h0, z0), (x0, h0, z0)]); K.poly("lokal_cream", [(x0, h1 - 0.10, z1), (x1, h1 - 0.10, z1), (x1, h0 - 0.10, z0), (x0, h0 - 0.10, z0)], (0, -1, 0))
+    x0, x1, z0, z1, h0, h1 = -14.5, 7.7, -30.5, -27.5, 4.60, 2.72; parts.slope(K, "lokal_roof", [(x0, h1, z1), (x1, h1, z1), (x1, h0, z0), (x0, h0, z0)]); K.poly("lokal_cream", [(x0, h1 - 0.10, z1), (x1, h1 - 0.10, z1), (x1, h0 - 0.10, z0), (x0, h0 - 0.10, z0)], (0, -1, 0))
     K.box("lokal_cream", x0, x1, h1 - 0.20, h1 + 0.01, z1 - 0.02, z1 + 0.01); K.box("lokal_cream", x0, x1, h0 - 0.16, h0 + 0.01, z0 - 0.01, z0 + 0.02); a, b = x0 + 0.3, x1 - 0.3; yb = lambda z: h1 + (h0 - h1) * (z1 - z) / (z1 - z0) - 0.10
     K.poly("lokal_tan", [(a, 0, z1 - 0.7), (b, 0, z1 - 0.7), (b, yb(z1 - 0.7), z1 - 0.7), (a, yb(z1 - 0.7), z1 - 0.7)], (0, 0, 1)); K.poly("lokal_tan", [(a, 0, z0 + 0.3), (b, 0, z0 + 0.3), (b, yb(z0 + 0.3), z0 + 0.3), (a, yb(z0 + 0.3), z0 + 0.3)], (0, 0, -1))
     for x, s in ((a, -1), (b, 1)): K.poly("lokal_tan", [(x, 0, z1 - 0.7), (x, 0, z0 + 0.3), (x, yb(z0 + 0.3), z0 + 0.3), (x, yb(z1 - 0.7), z1 - 0.7)], (s, 0, 0))
     f = frame(K, 0, z1 - 0.7, "Z")
-    for u in (-12.5, -9.3, -3.2, 0.2, 3.6): jalousie(K, f, u, 1.05, 2.35)
+    for u in (-12.5, -9.3, -3.2, 0.2, 3.6): jalousie(K, f, u, 1.05, 2.15)
     for u in (-6.4,): f.quad("lokal_door", u - 0.48, u + 0.48, 0.05, 2.10, 0.02); f.box("lokal_cream", u - 0.58, u + 0.58, 2.10, 2.20, 0, 0.06, "z"); [f.box("lokal_cream", u + q, u + q + 0.10, 0, 2.10, 0, 0.06, "z") for q in (-0.58, 0.48)]
 
 
@@ -664,9 +686,9 @@ def colliders(K):
     for s in (1, -1):
         x0, x1 = sorted((s * 5.4, s * 6.5)); C(x0, x1, 0, 6, -2.5, 0.0); C(s * TX - 0.82, s * TX + 0.82, 0, 8, TZ - 0.82, TZ + 0.82)
         C(*sorted((s * 1.40, s * 1.80)), 0, 0.9, 0.0, 0.46)
-    parts.col_poly(K, list(Point(*PLANTER).buffer(1.48, 5).exterior.coords)[:-1], 0, 0.8); C(-6.9, -6.72, 0, 1.3, -18.4, -16.1); C(8.25, 14.75, 0, 4, -28.95, -16.65); C(-14.2, 7.3, 0, 4, -30.1, -26.7)
+    parts.col_poly(K, list(Point(*PLANTER).buffer(1.48, 5).exterior.coords)[:-1], 0, 0.8); C(-6.9, -6.72, 0, 1.3, -18.4, -16.1); C(8.25, 14.25, 0, 4, -28.95, -16.65); C(-14.2, 7.4, 0, 4, -30.2, -28.2)
     # lot wall: open at the gate on the axis and at the side entrance in the west
-    C(-15.2, -0.70, 0, 2.2, FENCE - 0.15, FENCE + 0.15); C(0.70, 13.95, 0, 2.2, FENCE - 0.15, FENCE + 0.15); C(-15.15, -14.85, 0, 2.2, -7.75, FENCE); C(-15.15, -14.85, 0, 2.2, -26.5, -14.4)
+    C(-15.2, -0.70, 0, 2.2, FENCE - 0.15, FENCE + 0.15); C(0.70, 13.95, 0, 2.2, FENCE - 0.15, FENCE + 0.15); C(-15.15, -14.85, 0, 2.2, SIDE_GATE[0] - 0.18, FENCE); C(-15.15, -14.85, 0, 2.2, -26.5, SIDE_GATE[1] + 0.18)
     C(13.4, 14.0, 0, 2.2, 6.0, FENCE); C(13.4, 15.7, 0, 2.2, 4.5, 6.3); C(15.35, 16.4, 0, 2.2, -27.5, 4.6)
 
 
@@ -676,6 +698,5 @@ def build(K, D):
         facade(K); peak(K)
         for s in (1, -1): tower(K, s); joint_pier(K, s)
         hall(K); garden(K); fence(K); lamp_post(K, -12.2, 9.75); annexes(K); colliders(K)
-        c, s = math.cos(math.radians(TURN)), math.sin(math.radians(TURN))
-        for x, z in PLAN["shelters"]: dx, dz = x - ORIGIN[0], z - ORIGIN[1]; shelter(K, dx * c + dz * s, -dx * s + dz * c)
+        for x, z in SHEDS: shelter(K, x, z)
     rear_house(K); signs(K); K.group = "lokal"

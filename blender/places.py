@@ -2,7 +2,9 @@
 
 Positions are x, z in the campus frame with heights above the finished ground, so they follow kerbs and slopes.
 """
+import json
 import math
+import os
 
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
@@ -43,8 +45,8 @@ def stops():
              at(-10.5, 0, 48), 9, at(-15.5, 1.75, 62), at(3, 5.0, 15), NEU),
         stop("main", "Main Building", "Inaugurated May 10, 1986", "The permanent campus opened here in 1986, when the school was still New Era College. The front between the red towers holds the entrance, and two long wings run left and right of it to the end pavilions.",
              at(0, 0, 13.4), 9, at(-17, 1.75, 19.6), at(1, 8.0, 0), NEU),
-        stop("courtyard", "Inner courtyard", "Main Building", "Behind the front wing the classrooms look onto open courts. No public photograph shows this side in full, so its details are an estimate.",
-             at(-32, 0, -21.6), 9, at(-14.5, 1.75, -21.6), at(-50, 5.0, -22), None),
+        stop("courtyard", "Inner courtyard", "Main Building", "Behind the front wing, open galleries on four floors look onto three courts. No public photograph shows this side in full, so its details are an estimate.",
+             on(-38, -1.25, -26), 11, on(-15, 0.5, -29.0), on(-45, 5.0, -18), None),
         stop("gym", "NEU Gymnasium", "Home of the NEU Hunters", "The university reopened its renovated gymnasium in 2023. The full-size basketball court lies on the top floor of the Main Building's west pavilion, under the black steel trusses of the hipped roof.",
              on(-72.8, 9.45, -14.5), 9, on(-61.5, 12.6, -10.5), on(-79, 11.0, -27), FB + "one-day-after-the-neu-hunters-won-the-psl-21u-championship-two-milestone-events/368711622168033/"),
         stop("covered-court", "NEU Covered Court", "Behind the Main Building", "An arched roof on steel trusses keeps this open court usable in every season. Classes, assemblies and sports events share it.",
@@ -68,6 +70,20 @@ def stops():
         stop("barn", "The Barn Studio", "East of the library", "The curved roof belongs to a studio on the edge of the campus, next to the radio station DZEM.",
              at(129.5, 0, 44), 9, at(127, 1.75, 62), at(146, 4.0, 38), "https://www.openstreetmap.org/way/170831320"),
     ]
+
+
+# University Hall is larger than the block that holds it would suggest from outside, so its model stands on its own, out of
+# sight below the campus. Visitors enter through the door at the back of the lobby.
+HALL = (0.0, -90.0, 0.0)
+HALL_DOOR = (0.0, 2.5, -10.3)       # x, height, z of the double door at the back of the lobby
+
+
+def hall():
+    h = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "hall.json"))); put = lambda q: [round(a + b, 3) for a, b in zip(q, HALL)]
+    room = dict(name="University Hall", min=put(h["min"]), max=put(h["max"]), exposure=h["exposure"], envIntensity=h["envIntensity"], lights=[{**l, "position": put(l["position"])} for l in h["lights"]])
+    view = stop("hall", "University Hall", "Auditorium", "Raked seats in crimson face a wide timber stage, with a balcony above. The interior follows the university's own photographs.",
+                put([0, 0, -3.0]), 7, put([0, 4.9, -15.2]), put([0, 1.2, -36]), NEU)
+    return room, view, put
 
 
 def walkers():
@@ -132,12 +148,14 @@ def campus_map():
 
 
 def data(D):
-    S = stops(); gym = next(s for s in S if s["id"] == "gym")
+    S = stops(); gym = next(s for s in S if s["id"] == "gym"); room, view, put = hall(); S.insert(next(i for i, s in enumerate(S) if s["id"] == "main") + 1, view); x, y, z = HALL_DOOR
     return dict(
-        spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[],
-        interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[])],
-        portals=[dict(position=at(-70, 0, 0.5), radius=2.4, label="Go up to the gym", to=dict(position=gym["position"], yaw=math.pi)),
-                 dict(position=gym["position"], radius=1.6, label="Go back down", to=dict(position=at(-70, 0, 4.5), yaw=0.0))])
+        spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[dict(url="models/hall.glb", position=list(HALL), yaw=0)],
+        interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[]), room],
+        portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym", to=dict(position=gym["position"], yaw=math.pi)),
+                 dict(position=gym["position"], radius=1.6, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),
+                 dict(position=on(x, y, z + 1.3), radius=1.7, label="Enter University Hall", to=dict(position=put([0, 0, -2.6]), yaw=math.pi)),
+                 dict(position=put([0, 0, -0.8]), radius=1.3, label="Back to the lobby", to=dict(position=on(x, y, z + 4.0), yaw=0.0))])
 
 
 def check():
