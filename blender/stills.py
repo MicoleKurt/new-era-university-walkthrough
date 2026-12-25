@@ -1,0 +1,69 @@
+"""Traced pictures for the tour: what a visitor sees at each stop, with full light, leaves and reflections.
+
+    python blender/stills.py                       # all stops, about eight minutes each on four cores
+    python blender/stills.py --stops main,lokal    # some of them
+    python blender/stills.py --quick               # small and noisy, to check the views
+
+For every stop this writes public/stills/<id>_front.webp (the main view) and <id>_around.webp (all directions, seen from the
+same point), and adds them to public/data/campus.json. Light is stored so that the page can grade it like the live scene.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy
+import numpy as np
+from PIL import Image
+
+import places
+import shot
+
+ROOT = shot.ROOT
+K = 0.9                # code = (1 - exp(-K * light)) ^ (1 / 2.2)
+FOV = 94.0             # width of the main view in degrees
+
+
+def picture(path, w, h, spp):
+    S = bpy.context.scene; S.render.resolution_x, S.render.resolution_y, S.cycles.samples = w, h, spp
+    raw = path + ".exr"; S.render.image_settings.file_format = "OPEN_EXR"; S.render.image_settings.color_depth = "32"; S.render.filepath = raw
+    t = time.time(); bpy.ops.render.render(write_still=True)
+    i = bpy.data.images.load(raw); a = np.empty(w * h * 4, np.float32); i.pixels.foreach_get(a); bpy.data.images.remove(i); os.remove(raw)
+    a = np.maximum(a.reshape(h, w, 4)[::-1, :, :3], 0); code = (1 - np.exp(-K * a)) ** (1 / 2.2)
+    noise = np.random.default_rng(1).uniform(-0.5, 0.5, code.shape).astype(np.float32)          # hides banding in the sky
+    Image.fromarray(np.clip(code * 255 + 0.5 + noise * 0.8, 0, 255).astype(np.uint8)).save(path + ".webp", quality=84, method=6)
+    print(os.path.basename(path), f"{w}x{h} at {spp} samples in {time.time() - t:.0f} s,", round(os.path.getsize(path + ".webp") / 1e6, 2), "MB", flush=True)
+
+
+def strew(eye, name):
+    """Real grass, weeds and leaves all around the point of view."""
+    try: import b_ground, b_plants
+    except ImportError: return
+    b_plants.cover(b_ground.outlines(), (*eye, eye[0], eye[1] - 1, eye[2], 90)); c = bpy.data.collections.get("cover")
+    if c: c["camera"] = name
+
+
+def main():
+    p = argparse.ArgumentParser(); A = p.add_argument; A("--stops"); A("--quick", action="store_true"); A("--spp", type=int, default=40); A("--mods", default="all"); A("--out", default=os.path.join(ROOT, "public/stills"))
+    a = p.parse_args(); path = os.path.join(ROOT, "public/data/campus.json")
+    bpy.ops.wm.read_factory_settings(use_empty=True); K_, D = shot.make([*shot.ORDER, "people"] if a.mods == "all" else a.mods.split(","), slopes=True)
+    shot.emit(K_); shot.scatter(D); stops = [s for s in places.stops() if not a.stops or s["id"] in a.stops.split(",")]
+    shot.engine(64, 64, a.spp, int(os.environ.get("NEU_THREADS", 0))); shot.sky(152.0); os.makedirs(a.out, exist_ok=True); S = bpy.context.scene
+    big, wide, spp = ((960, 540), (1024, 512), 12) if a.quick else ((2560, 1440), (3072, 1536), a.spp)
+    for s in stops:
+        strew(s["camera"]["position"], s["id"])
+        cam = shot.camera(s["id"], *s["camera"]["position"], *s["camera"]["target"], FOV); S.camera = cam; picture(os.path.join(a.out, s["id"] + "_front"), *big, spp)
+        # an equirectangular camera looking north, level: its left edge is south, as the page expects
+        cam.data.type = "PANO"; cam.data.panorama_type = "EQUIRECTANGULAR"; cam.rotation_euler = (math.pi / 2, 0, 0); picture(os.path.join(a.out, s["id"] + "_around"), *wide, spp)
+        if os.path.exists(path) and a.out.endswith("public/stills"):
+            d = json.load(open(path)); half = math.tan(math.radians(FOV / 2))
+            for t in d["stops"]:
+                if t["id"] == s["id"]: t["camera"] = s["camera"]; t["render"] = dict(front=f"stills/{s['id']}_front.webp", around=f"stills/{s['id']}_around.webp", tan=[round(half, 5), round(half * big[1] / big[0], 5)], k=K)
+            json.dump(d, open(path, "w"), separators=(",", ":"))
+
+
+if __name__ == "__main__":
+    main()

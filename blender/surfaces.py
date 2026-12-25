@@ -158,7 +158,8 @@ def bond(cols, rows, shift=0.5, u=None, v=None):
 
 
 # ---------- surfaces ----------
-def textures():
+def textures(only=None):
+    """All procedural maps, or just the named ones."""
     T = {}
 
     def put(name, albedo, h=None, rough=None, ao=None, metal=0.0, q=(84, 80, 76)):
@@ -170,7 +171,8 @@ def textures():
             T[name + "_orm"] = save(np.dstack([one if ao is None else ao, rough, one * metal]), name + "_orm", q[2])
 
     for make in (_stucco, _concrete, _slab, _asphalt, _grass, _tile_red, _paver, _floor, _seam, _grille, _capiz, _alu, _city):
-        make(put)
+        if only is None or make.__name__[1:] in only:
+            make(put)
     return T
 
 
