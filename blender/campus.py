@@ -126,9 +126,20 @@ def export(objs, name, textures=1024, exact=False):
     bpy.ops.export_scene.gltf(filepath=raw, export_format="GLB", use_selection=True, export_yup=True, export_image_format="AUTO", export_animations=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_extras=False)
     pack = os.environ.get("GLTFPACK")
     where = ["-vpf"] if exact else ["-vp", "16"]
-    if pack: subprocess.run([pack, "-i", raw, "-o", out, "-cc", "-kn", "-km", "-kv", "-tc", "-tq", "8", "-tl", str(textures), *where, "-vtf", "-vc", "16", "-tj", os.environ.get("NEU_THREADS", "4")], check=True)
+    if pack: subprocess.run([pack, "-i", raw, "-o", out, "-cc", "-kn", "-km", "-kv", "-tc", "-tq", "8", "-tl", str(textures), "-tl", "attrib", str(textures // 2), *where, "-vtf", "-vc", "16", "-tj", os.environ.get("NEU_THREADS", "4")], check=True)
     else: shutil.copy(raw, out)
     print(name, round(os.path.getsize(raw) / 1e6, 1), "->", round(os.path.getsize(out) / 1e6, 1), "MB", flush=True)
+
+
+def simpler(objs, share=0.28, least=900):
+    """Far versions of a vehicle, named far_<part>, with fewer triangles. None for things that are simple already."""
+    count = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
+    if sum(map(count, objs)) < least: return []
+    out = []
+    for o in objs:
+        c = o.copy(); c.data = o.data.copy(); c.name = "far_" + o.name; bpy.context.scene.collection.objects.link(c); m = c.modifiers.new("far", "DECIMATE"); m.ratio = share; m.use_collapse_triangulate = True
+        d = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(c.evaluated_get(d), preserve_all_data_layers=True, depsgraph=d); c.modifiers.clear(); c.data = me; out.append(c)
+    return out
 
 
 def props(D):
@@ -152,6 +163,8 @@ def props(D):
             for o in objs:
                 if o.name not in bpy.context.scene.collection.all_objects: bpy.context.scene.collection.objects.link(o)
                 if o.parent is None: o.parent = e
+            if len(part) > 1 and not any(m.name.startswith("LEAF_") for o in objs for m in o.data.materials):
+                for o in simpler([o for o in objs if o.type == "MESH" and o.parent is e]): o.parent = e
             made.append(e); made.extend(e.children_recursive)
     return made, placed
 

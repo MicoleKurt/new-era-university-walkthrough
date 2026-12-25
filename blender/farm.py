@@ -53,7 +53,7 @@ def index():
     """Writes the names of everything that can be rendered."""
     import bpy  # must come first, it provides the modules that bake.py needs
     import bake, campus, film, places
-    data = dict(stills=[s["id"] for s in places.stops()], film={n: int(s["seconds"] * film.FPS) for n, s in film.shots().items()}, light=[*campus.MAPS, "ground", *bake.CHUNKS])
+    data = dict(stills=[*(s["id"] for s in places.stops()), "hall"], film={n: int(s["seconds"] * film.FPS) for n, s in film.shots().items()}, light=[*campus.MAPS, "ground", *bake.CHUNKS])
     json.dump(data, open(os.path.join(HERE, "farm_index.json"), "w"), indent=1)
 
 
@@ -91,7 +91,8 @@ def install(parts):
         new = json.load(open(data)); was = {s["id"]: s for s in old.get("stops", [])}
         for s in new["stops"]:
             if was.get(s["id"], {}).get("render") and was[s["id"]]["camera"] == s["camera"]: s["render"] = was[s["id"]]["render"]
-        if old.get("film"): new["film"] = old["film"]
+        for k in ("film", "crowd"):
+            if old.get(k): new[k] = old[k]
         json.dump(new, open(data, "w"), separators=(",", ":"))
     notes = [f for f in glob.glob(os.path.join(parts, "*.json")) if os.path.exists(f[:-5] + "_front.webp")]
     if notes:
