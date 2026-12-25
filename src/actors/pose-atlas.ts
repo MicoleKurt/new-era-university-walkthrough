@@ -94,7 +94,8 @@ mat4 poseOfRow( const in int row ) {
 export type Surface = 'body' | 'hair' | 'shadow';
 const COLOURS: Record<Surface, string> = {
   // Where the picture is opaque in its alpha channel the cloth takes the person's colour. All else is a little lighter or darker.
-  body: 'diffuseColor.rgb *= mix( vec3( vTint.w, vTint.w * vTint.w, vTint.w * vTint.w ), vTint.rgb, diffuseColor.a );\ndiffuseColor.a = 1.0;',
+  // Darker skin is only a little warmer: more than that reads as red on faces of a few pixels.
+  body: 'diffuseColor.rgb *= mix( pow( vec3( vTint.w ), vec3( 1.0, 1.2, 1.4 ) ), vTint.rgb, diffuseColor.a );\ndiffuseColor.a = 1.0;',
   hair: 'diffuseColor.rgb *= mix( vec3( 1.9, 1.35, 1.0 ), vec3( 0.75 ), smoothstep( 0.88, 0.98, vTint.w ) );',
   shadow: '',
 };

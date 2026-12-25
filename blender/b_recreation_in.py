@@ -22,7 +22,7 @@ from parts import col, picture
 INTER = "/usr/share/fonts/opentype/inter/Inter-%s.otf"
 for n, f, c, o in (
     ("ri_concrete", "castcrete", "#9d978b", dict(dirt=0.35, streak=0.25)), ("ri_panel", "concrete", "#8f8a80", dict(dirt=0.3)), ("ri_groove", "smooth", "#57534c", dict(dirt=0)), ("ri_yellow", "smooth", "#d8b04e", dict(dirt=0.12, streak=0)), ("ri_grey", "smooth", "#77787a", dict(dirt=0.12, streak=0)), ("ri_dark", "smooth", "#46484c", dict(dirt=0.15, streak=0)),
-    ("ri_deck", "seam", "#34363a", dict(pitch=0.25, dirt=0.1)), ("ri_beam", "metal", "#24262b", dict(dirt=0.15)), ("ri_duct", "metal", "#b3b6b6", dict(dirt=0.25)), ("ri_wood", "wood", "#d3a76c", dict(keep=0.4, dirt=0.1)), ("ri_line", "plastic", "#efeee8", {}), ("ri_mat", "plastic", "#2b3140", dict(dirt=0.3)), ("ri_pad", "plastic", "#2c3364", dict(dirt=0.15)),
+    ("ri_deck", "seam", "#34363a", dict(pitch=0.25, dirt=0.1)), ("ri_beam", "metal", "#24262b", dict(dirt=0.15)), ("ri_duct", "metal", "#b3b6b6", dict(dirt=0.25)), ("ri_wood", "wood", "#d3a76c", dict(keep=0.4, dirt=0.1)), ("ri_line", "plastic", "#efeee8", {}), ("ri_mat", "plastic", "#2b3140", dict(dirt=0.3)), ("ri_pad", "plastic", "#2c3364", dict(dirt=0.15)), ("ri_hoop_pad", "plastic", "#1f7a62", dict(dirt=0.15)),
     ("ri_blind", "smooth", "#b4aea1", dict(dirt=0.1, streak=0.05)), ("ri_black", "metal", "#1b1c1e", dict(dirt=0.15)), ("ri_bench", "plastic", "#23302e", dict(dirt=0.2)), ("ri_white", "plastic", "#ecebe6", dict(dirt=0.1)), ("ri_glass", "clear", "#8fa39a", {}), ("ri_frost", "plastic", "#93aeb4", dict(dirt=0.05)), ("ri_olive", "glass", "#4d5230", {}),
     ("ri_tile", "granite", "#4a4b50", dict(dirt=0.15, rough=(0.12, 0.35))), ("ri_joint", "plain", "#2c2d30", {}), ("ri_coffer", "smooth", "#e9e6dd", dict(dirt=0.12, streak=0)), ("ri_rib", "smooth", "#cfcbc1", dict(dirt=0.15, streak=0)), ("ri_steel", "steel", "#c3c5c6", dict(dirt=0.1)), ("ri_ply", "wood", "#d9b07a", dict(keep=0.35)), ("ri_top", "smooth", "#8d9198", dict(dirt=0.05, rough=(0.2, 0.4))),
     ("ri_rubber", "plastic", "#22302b", dict(dirt=0.3)), ("ri_carpet", "fabric", "#3b4149", {}), ("ri_leather", "plastic", "#3a1f1c", dict(dirt=0.1, rough=(0.3, 0.5))), ("ri_red", "plastic", "#b3202a", dict(dirt=0.05)), ("ri_blue", "plastic", "#2f62b4", {}), ("ri_banner", "fabric", "#9c2230", {}), ("ri_mint", "plastic", "#45b7a6", {}), ("ri_lane", "wood", "#e6cfa9", dict(keep=0.3, rough=(0.08, 0.2))), ("ri_gutter", "plastic", "#33373c", {}), ("ri_cap", "plastic", "#b9bdc2", {}),
@@ -216,7 +216,7 @@ def hall_walls(B):
     G = B.back; G.quad(m, -SIDE, SIDE, f, EAVE); G.poly(m, [(-SIDE, EAVE), (SIDE, EAVE), (0, RIDGE)]); G.box("ri_pad", -14.6, 14.6, f + 0.06, f + 2.05, 0, 0.09); [G.quad("ri_groove", u - 0.008, u + 0.008, f + 0.06, f + 2.05, 0.092) for u in np.arange(-13.4, 14, 1.2)]
     for c in (-14.9, -5.0, 5.0, 14.9): G.box(m, c - 0.35, c + 0.35, f + (2.05 if abs(c) < 14 else 0), EAVE + (SIDE - abs(c)) * 0.2 - 0.05, 0, 0.3, "Y")
     for a, b in ((-13.6, -6.0), (-4.2, 4.2), (6.0, 13.6)):
-        e = (b - a) / 5; [G.quad("ri_blind", a + e * i + 0.02, a + e * (i + 1) - 0.02, f + 2.35, f + 3.95, 0.06) for i in range(5)]; G.box("ri_beam", a, b, f + 3.95, f + 4.03, 0, 0.12)
+        e = (b - a) / 5; [G.quad("ri_blind", a + e * i + 0.02, a + e * (i + 1) - 0.02, f + 2.06, f + 3.95, 0.095) for i in range(5)]; G.box("ri_beam", a, b, f + 3.95, f + 4.03, 0, 0.12)
     K.group = "rec_in_d"; G.box("ri_beam", -15.5, 15.5, f + 6.02, f + 6.08, 0.32, 0.38); [B.pic(G, "tall", c - 0.45, c + 0.45, f + 3.02, f + 6.02, 0.345) for c in (-12.4, -9.0, -6.9, -2.7, 2.7, 6.9, 9.0, 12.4)]; K.group = "rec_in"
     # long sides: piers and windows above the stands. The north side is only seen at its edge and gets the same windows
     for S, sg in ((B.south, 1), (B.north, -1)):
@@ -301,12 +301,20 @@ def stands(B):
 
 
 def hoop(B, s):
-    """Portable basket behind the end line: weighted blue base, white arm, glass board with a black edge."""
+    """Portable basket behind the end line: weighted green base and padding, white truss arm, glass board with a black edge and a shot clock on top, as in pictures of 2023, 2025 and January 2026."""
     K = B.K; f = F1; K.group = "rec_in_d"; c = 1.2; A = lambda v: COURT + s * v; bx = lambda m, p, q, y0, y1, c0, c1, k="": B.box(m, A(p), A(q), f + y0, f + y1, c + c0, c + c1, k); x = 12.80
-    bx("ri_pad", 15.6, 17.1, 0.10, 0.62, -0.75, 0.75); bx("ri_black", 15.7, 17.0, 0.0, 0.10, -0.6, 0.6); bx("ri_pad", 15.45, 15.6, 0.10, 1.9, -0.45, 0.45)
+    bx("ri_hoop_pad", 15.6, 17.1, 0.10, 0.62, -0.75, 0.75); bx("ri_black", 15.7, 17.0, 0.0, 0.10, -0.6, 0.6); bx("ri_hoop_pad", 15.45, 15.6, 0.10, 1.9, -0.45, 0.45)
     for q in (-0.28, 0.28):
         for u, v in (((15.9, 0.6), (14.0, 2.95)), ((16.8, 0.6), (14.6, 3.6)), ((14.6, 3.6), (12.86, 3.5)), ((14.0, 2.95), (12.86, 3.05))): B.tube("ri_white", (A(u[0]), f + u[1], c + q), (A(v[0]), f + v[1], c + q), 0.06, 6)
+        L = lambda a, b, t: (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+        for p0, p1, q0, q1, k in (((15.9, 0.6), (14.0, 2.95), (16.8, 0.6), (14.6, 3.6), 9), ((14.0, 2.95), (12.86, 3.05), (14.6, 3.6), (12.86, 3.5), 4)):          # rungs and slanting rods of the truss
+            for i in range(1, k): a, b, d = L(p0, p1, i / k), L(q0, q1, i / k), L(q0, q1, (i + 1) / k); [B.tube("ri_white", (A(o[0]), f + o[1], c + q), (A(w[0]), f + w[1], c + q), 0.022, 5) for o, w in ((a, b), (a, d))]
+    for u, v in ((15.4, 1.22), (14.6, 2.21), (14.0, 2.95), (15.9, 1.71), (14.6, 3.6)): B.tube("ri_white", (A(u), f + v, c - 0.28), (A(u), f + v, c + 0.28), 0.035, 6)
     bx("ri_white", 13.2, 14.4, 3.12, 3.40, -0.25, 0.25)
+    bx("ri_black", x - 0.02, x + 0.12, 4.02, 4.44, -0.30, 0.30); bx("ri_black", x + 0.02, x + 0.08, 3.94, 4.03, -0.05, 0.05)          # shot clock: two digits of seven bars, 24
+    for j, on in enumerate(("abged", "fgbc")):
+        o = (-0.13 if j == 0 else 0.13) * -s; y0, y1, ym, r = 4.09, 4.37, 4.23, 0.075
+        for k in on: v0, v1, h0, h1 = dict(a=(y1 - 0.025, y1, -r, r), d=(y0, y0 + 0.025, -r, r), g=(ym - 0.0125, ym + 0.0125, -r, r), b=(ym, y1, r - 0.025, r), c=(y0, ym, r - 0.025, r), f=(ym, y1, -r, -r + 0.025), e=(y0, ym, -r, -r + 0.025))[k]; h = sorted((-s * h0, -s * h1)); B.poly("utc_rec_red", [(A(x - 0.024), f + a, c + o + b) for a, b in ((v0, h[0]), (v0, h[1]), (v1, h[1]), (v1, h[0]))], (-s, 0, 0))
     for v in (2.90, 3.90): bx("ri_black", x, x + 0.04, v, v + 0.05, -0.9, 0.9)
     for q in (-0.9, 0.85): bx("ri_black", x, x + 0.04, 2.95, 3.90, q, q + 0.05)
     for g, o in ((1, 0.02), (-1, 0.015)): B.poly("ri_glass", [(A(x + o), f + v, c + q) for v, q in ((2.95, -0.86), (2.95, 0.86), (3.9, 0.86), (3.9, -0.86))], (s * g, 0, 0))
@@ -344,6 +352,7 @@ def stairs(B):
     e = c0 + 0.05; h = lambda a: f0 + (a - s0) / 3.85 * (ym - f0); guard((s0, f0 + r, e), (x, ym, e)); guard((x, ym, e), (a1 - 0.05, ym, e)); guard((x, ym + r, cm), (s0, f, cm)); guard((s0, f, e), (a1 - 0.05, f, e)); guard((s0, f, e), (s0, f, cm)); B.col(s0, s0 + 0.06, f, f + 1.0, c0, cm)       # the last one closes the edge above the lower flight
     for i in range(4): p, q = s0 + 3.85 * i / 4, s0 + 3.85 * (i + 1) / 4; B.col(p, q, h(p) - 0.2, h(q) + 1.0, c0, c0 + 0.08); B.col(p, q, 2 * ym - h(q) - 0.2, 2 * ym - h(p) + 1.0, cm - 0.04, cm + 0.04)
     B.col(x, a1, ym - 0.2, ym + 1.0, c0, c0 + 0.08); B.col(s0, a1, f, f + 1.0, c0, c0 + 0.08); B.col(a1, a1 + 0.1, f0, f + 1.0, c0, SIDE); B.col(s0 + 0.9, x, f0, f0 + 1.2, cm + 0.05, SIDE); B.col(PART[0], a0, f, f + 3, SIDE - 0.33, SIDE)
+    B.col(x, a1, f0, ym - 0.2, c0, SIDE); B.col(s0 + 1.8, x, f0, f0 + 1.0, c0, cm); B.col(s0, x, f0, ym, cm + 0.05, cm + 0.10); B.col(9.6, a1, f0, f0 + 0.8, 13.6, c0)       # nobody gets under the flights, or behind the sofa in front of them
 
 
 # ------------------------------------------------------------------ below: coffers and rooms

@@ -226,7 +226,7 @@ CHUNKS = [f"small-{i}" for i in range(6)]          # small parts, split so that 
 def fingerprint(objs, sky=[]):
     """Changes when the sky, or the shape or the surfaces of a group change, so that old light is never put on new walls."""
     if not sky: sky.append(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public/sky/sky.json"), "rb").read())
-    h = hashlib.md5(str(SCALE).encode() + sky[0])
+    h = hashlib.md5(b"2" + str(SCALE).encode() + sky[0])          # the first figure counts changes of the way light is traced
     for o in objs: v, li, *_ = corners(o.data); h.update(o.name.encode()); h.update(np.round(v * 200).astype(np.int32).tobytes()); h.update(li.tobytes())
     return h.hexdigest()
 
@@ -274,7 +274,11 @@ class Baker:
         sun, bg, *_ = self.prepare(); t = time.time()
         sun.hide_render = True; bg.inputs[1].default_value = 1; trace(target, self.spp(n), direct=True); sky = read()
         sun.hide_render = False; trace(target, self.spp(n), indirect=True); far = read()
+        # Lamps are off while the sun is measured. Otherwise every wall below a ceiling lamp would count as sunlit, and the page lets the sun leak in there.
+        lamps = [(x.inputs[1], x.inputs[1].default_value) for m in bpy.data.materials if m.node_tree for x in m.node_tree.nodes if x.type == "EMISSION"]
+        for q, _ in lamps: q.default_value = 0
         bg.inputs[1].default_value = 0; trace(target, self.spp(n // 6), direct=True); direct = read(); bg.inputs[1].default_value = 1
+        for q, v in lamps: q.default_value = v
         print(f"  traced in {time.time() - t:.0f} s", flush=True); return sky + far, direct.max(-1)
 
     def known(self, name, objs):

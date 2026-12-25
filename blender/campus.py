@@ -113,6 +113,26 @@ def merge(objs):
     return out
 
 
+def close_gaps(o, by=0.002):
+    """Moves the free edges of a surface outwards in its own plane by two millimetres, so that neighbours overlap. Every mesh is stored on a
+    16-bit grid of its own and surfaces often meet without a common corner, so single samples would see the bright sky between them as white
+    dots. Runs after the light is traced; light and pictures keep their coordinates."""
+    me = o.data; nv, nl, np_ = len(me.vertices), len(me.loops), len(me.polygons)
+    if not np_: return
+    v = np.empty(nv * 3, np.float32); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3).astype(np.float64); li = np.empty(nl, np.int32); me.loops.foreach_get("vertex_index", li)
+    start, total, n = np.empty(np_, np.int32), np.empty(np_, np.int32), np.empty(np_ * 3, np.float32); me.polygons.foreach_get("loop_start", start); me.polygons.foreach_get("loop_total", total); me.polygons.foreach_get("normal", n); n = n.reshape(-1, 3).astype(np.float64)
+    face = np.repeat(np.arange(np_), total); first = np.repeat(start, total); at = np.arange(nl); after = np.where(at + 1 < first + np.repeat(total, total), at + 1, first); a, b = li[at], li[after]
+    _, same = np.unique(np.round(v * 2000).astype(np.int64), axis=0, return_inverse=True); same = same.ravel().astype(np.int64); there, back = same[a] * nv + same[b], same[b] * nv + same[a]
+    # an edge is free unless the same surface, or a rounded one, goes on behind it
+    order = np.argsort(there, kind="stable"); lo, hi = np.searchsorted(there[order], back, "left"), np.searchsorted(there[order], back, "right"); free = np.ones(nl, bool)
+    for k in range(int((hi - lo).max(initial=0))): i = np.nonzero(lo + k < hi)[0]; q = order[lo[i] + k]; free[i[(n[face[i]] * n[face[q]]).sum(1) > 0.7]] = False
+    e = v[b] - v[a]; L = np.linalg.norm(e, axis=1); free &= (L > 1e-6) & (same[a] != same[b]); out = np.cross(e, n[face]) / np.maximum(L, 1e-9)[:, None]
+    i = np.nonzero(free)[0]; vert = np.concatenate([a[i], b[i]]); d = np.concatenate([out[i], out[i]]); u = np.unique(np.column_stack([vert, np.round(d * 50)]).astype(np.int64), axis=0, return_index=True)[1]; vert, d = vert[u], d[u]
+    # where two edges meet, the corner moves so far that both of them move by the same distance
+    push = np.zeros_like(v); np.add.at(push, vert, d); size = (push ** 2).sum(1); reach = np.zeros(nv); count = np.bincount(vert, minlength=nv); np.add.at(reach, vert, (push[vert] * d).sum(1)); k = np.clip(count / np.maximum(reach, 1e-9), 0, 2.0)
+    move = push * k[:, None]; far = np.linalg.norm(move, axis=1); move *= np.minimum(1, 2.0 / np.maximum(far, 1e-9))[:, None]; me.vertices.foreach_set("co", (v + move * by).astype(np.float32).ravel()); me.update()
+
+
 def recentre(o):
     """Gives a mesh its own origin, because positions are stored with 16 bits over its size."""
     me = o.data; v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3); c = np.round((v.min(0) + v.max(0)) / 2, 2)
@@ -201,6 +221,9 @@ def main():
         if g.endswith("_d") and look.SPEC.get(o["surface"], {}).get("family") in ("glass", "mirror"): o["group"] = "@".join([g[:-2] + "_pane", *tile]); K.owner.setdefault(g[:-2] + "_pane", K.owner[g])
     data["detail"] = {g: 45.0 if g in ("unlad_in_d", "library_in_d", "management_in_d", "rec_in_d", "entrance_in_d") else DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
     solid = [o for o in objs if o["group"] == "COL"]; t = time.time(); seen = merge(seen); print("merged in", round(time.time() - t), "s into", len(seen), "meshes", flush=True); data["later"] = []
+    for o in seen:          # walls and roofs that could show the sky behind them
+        g = o["group"].split("@")[0]
+        if (o["group"] in K.maps or g.endswith("_in")) and not o.data.materials[0].name.startswith(("paint", "LEAF_", "GLASS_clear")): close_gaps(o)
     for o in seen + solid: recentre(o)
     export(solid, "collision", exact=True); data["models"].append(dict(url="models/collision.glb", position=[0, 0, 0], yaw=0))
     home = lambda o: "skyline" if o["group"].startswith("around_far") else K.owner["ground" if o["group"].startswith("ground@") else o["group"].split("@")[0].replace("ground_d", "ground")]; known = data.get("light", {}).get("maps", {})

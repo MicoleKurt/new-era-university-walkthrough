@@ -272,11 +272,15 @@ def _cracks(n, p, size, width, seed=0.0):
     return n.ramp(n.math("MULTIPLY", v.outputs["Distance"], size), width, width * 0.35)
 
 
+# Finishes of rooms. Rain never runs down these walls, so they have streaks only where a material asks for them.
+INDOOR = ("somin_", "cafe_", "ri_", "entr_", "libin_", "food_", "drink_", "utc_", "hall_", "toy_", "cl_")
+
+
 def cycles(name):
     s = SPEC[name]; fam = s["family"]; F = {**FAMILY[fam], **{k: v for k, v in s.items() if k in ("tex", "m", "keep", "var", "rough", "relief", "metallic")}}
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; n = N(nt)
     b = nt.nodes["Principled BSDF"]; out = nt.nodes["Material Output"]
-    base = lin(s["color"]); dirt, streak = (min(1.0, 1.25 * v ** 1.5) for v in (s.get("dirt", 0.5), s.get("streak", 0.45))); lo, hi = F["rough"]
+    base = lin(s["color"]); dirt, streak = (min(1.0, 1.25 * v ** 1.5) for v in (s.get("dirt", 0.5), s.get("streak", 0.0 if name.startswith(INDOOR) else 0.45))); lo, hi = F["rough"]
     if fam == "image":
         t = n.image(s["image"], nt.nodes.new("ShaderNodeUVMap").outputs[0], box=False)
         n.put(b.inputs["Base Color"], n.mix(1.0, t, base, "MULTIPLY")); g = s.get("roughness", 0.5)

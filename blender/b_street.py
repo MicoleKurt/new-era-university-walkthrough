@@ -525,9 +525,9 @@ def build(K, D):
     for x, z in ((1.2, 170.6), (6.3, 170.9), (-2.4, 170.4), (24.9, 28.0), (47.9, 28.2), (62.6, 28.0)): D.put("cone", x, z, x)
     for i, (x, z, h) in enumerate(((74.1, 88.6, 90), (74.1, 89.4, 86), (74.2, 90.3, 94), (-202.4, 95.2, 0), (-201.6, 95.2, 5))): D.put("bin_green", x, z, math.radians(h)); posts.append((x, z, 0.36))
     wires(K, level)
-    # neighbours that nearly touch become one block, so nobody gets caught between two motorcycles
-    for (y, h) in {(round(y, 2), h) for _, y, h in block}:
-        g = unary_union([q.buffer(0.16, join_style=2) for q, yy, hh in block if (round(yy, 2), hh) == (y, h)]).buffer(-0.12, join_style=2)
-        for p in getattr(g, "geoms", [g]): parts.col_poly(K, list(Polygon(p.exterior).simplify(0.08).exterior.coords)[:-1], y - 0.05, y + h)
+    # neighbours that leave less than 0.6 m become one block, so nobody gets caught between two motorcycles or cars
+    for h in sorted({h for _, _, h in block}):
+        mine = [(q, y) for q, y, hh in block if hh == h]; g = unary_union([q.buffer(0.31, join_style=2) for q, _ in mine]).buffer(-0.27, join_style=2)
+        for p in getattr(g, "geoms", [g]): ys = [y for q, y in mine if q.intersects(p)]; parts.col_poly(K, list(Polygon(p.exterior).simplify(0.08).exterior.coords)[:-1], min(ys) - 0.05, max(ys) + h)
     for x, z, r in posts:
         if walk.contains(Point(x, z)): y = level(x, z); parts.col(K, x - r, x + r, y - 0.05, y + 2.2, z - r, z + r)

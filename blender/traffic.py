@@ -76,8 +76,8 @@ ACROSS = [*stretch(WEST, -26, INNER), (-14, 195.9), (-7, 195.0), (-1.2, 191.8), 
 OUT = [(-7.0, 54.6), (-5.4, 60.0), (-5.1, 66), (-5.1, 100), (-5.1, 140), (-5.1, 168), (-5.15, 178), (-5.9, 183.2), (-8.6, 186.8), (-13.5, 188.3), (-22, 188.6), *stretch(-34, WEST, -OUTER)]
 # past the Main Building: the lower road eastwards, up at its end and back on the road at the steps
 FRONT = [(11.6, 28.9), (17, 26.6), (24, 25.6), (34, 25.4), (60, 25.4), (100, 25.3), (140, 25.2), (150, 24.9), (155.6, 22.3), (156.3, 18.6), (152, 16.4), (140, 17.6), (100, 18.3), (60, 18.4), (30, 18.4), (0, 18.4), (-22, 18.4), (-31, 18.6), (-35.0, 21.2), (-33.4, 25.8), (-26.0, 29.4), (-17.8, 34.2), (-13.6, 40.2), (-11.8, 46.6), (-9.3, 51.2)]
-SCHOOL = [(-6, 28.8), (-14, 28.2), (-23, 28.2), (-30.0, 26.6), (-32.6, 22.6), (-35.8, 19.4), (-42, 18.4), (-60, 18.3), (-92, 18.1), (-110, 17.6), (-150, 17.2), (-196, 14.8), (-206.6, 14.8), (-211.4, 19.6), (-208.0, 28.5), (-207.2, 36), (-208.4, 46), (-212.0, 60), (-214.6, 74), (-216.0, 88), (-217.0, 104), (-217.0, 150), (-216.4, 166), (-216.1, 172), (-215.6, 178), (-215.5, 184), (-215.7, 187.2), (-218.2, 190.2), (-224, 190.8), (-234, 190.4), *stretch(-250, WEST, -OUTER)]
-MANAGEMENT = [*stretch(EAST, -140, -OUTER), (-157, 189.9), (-165.2, 189.9), (-167.0, 187.4), (-165.8, 183.0), (-165.3, 179.0), (-161.6, 174.0), (-159.1, 168), (-159.2, 163), (-161.4, 158.4), (-166.5, 156.5), (-176, 156.1), (-196, 156.1), (-205.5, 155.6), (-210.0, 151), (-210.9, 144), (-210.9, 126), (-209.2, 121.8), (-203.5, 119.0), (-190, 118.9), (-150, 119.0), (-131, 119.0), (-124.8, 121.4), (-122.6, 127), (-122.6, 148), (-123.6, 154.2), (-129, 157.0), (-140, 157.0), (-155, 157.0), (-160.4, 159.0), (-162.7, 164), (-162.9, 170.5), (-164.6, 175.0), (-167.2, 180), (-167.4, 183.0), (-168.8, 187.2), (-171.6, 190.2), (-179, 190.3), *stretch(-196, WEST, -OUTER)]
+SCHOOL = [(-6, 28.8), (-14, 28.2), (-23, 28.2), (-30.0, 26.6), (-32.4, 22.2), (-35.4, 18.9), (-42, 18.4), (-60, 18.3), (-92, 18.1), (-110, 17.6), (-150, 17.2), (-196, 14.8), (-206.6, 14.8), (-211.4, 19.6), (-208.0, 28.5), (-207.2, 36), (-208.4, 46), (-212.0, 60), (-214.6, 74), (-216.0, 88), (-217.0, 104), (-217.0, 150), (-216.4, 166), (-216.1, 172), (-215.6, 178), (-215.5, 184), (-215.7, 187.2), (-218.2, 190.2), (-224, 190.8), (-234, 190.4), *stretch(-250, WEST, -OUTER)]
+MANAGEMENT = [*stretch(EAST, -140, -OUTER), (-157, 189.9), (-165.2, 189.9), (-167.6, 187.5), (-166.0, 183.0), (-165.3, 179.0), (-161.6, 174.0), (-159.1, 168), (-159.2, 163), (-161.4, 158.4), (-166.5, 156.5), (-176, 156.1), (-196, 156.1), (-205.5, 155.6), (-210.0, 151), (-210.9, 144), (-210.9, 126), (-209.2, 121.8), (-203.5, 119.0), (-190, 118.9), (-150, 119.0), (-131, 119.0), (-124.8, 121.4), (-122.6, 127), (-122.6, 148), (-123.6, 154.2), (-129, 157.0), (-140, 157.0), (-155, 157.0), (-160.4, 159.0), (-162.7, 164), (-162.9, 170.5), (-164.6, 175.0), (-167.2, 180), (-167.4, 183.0), (-168.8, 187.2), (-171.6, 190.2), (-179, 190.3), *stretch(-196, WEST, -OUTER)]
 JEEPNEYS = ("jeepney",)
 RESTING = ()
 
@@ -107,17 +107,19 @@ def along(points, soft=2.2):
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; t = np.arange(0, s[-1], STEP); return np.stack([np.interp(t, s, q[:, i]) for i in (0, 1)], 1)
 
 
-def heights(p):
-    """Road under the path. Kerbs beside it do not count, and dropped kerbs are smoothed as a wheel and its spring would."""
-    import terrain
-    y = np.array([P.ground(x, z) if x > -420 else P.LOW for x, z in p]) + np.asarray(terrain.ground(p[:, 0], p[:, 1]), float); return gaussian_filter1d(y, 1.2, mode="nearest")
+TRACK = 0.75                      # metres from the middle of a vehicle to its wheels
 
 
-def tilt(p):
-    """How much the road rises towards the driver's left, metres per metre. Near walls and gates the land eases to their level, up to 0.19 across a lane, and wheels would sink in on one side."""
+def bed(p):
+    """Height of the road under the path, and how much it rises towards the driver's left in metres per metre. Both come from the two tracks
+    in which wheels roll: in a hollow or on a crown the middle of the lane says little about them, and wheels would sink in on one side.
+    Kerbs beside the road do not count, and dropped kerbs are smoothed as a wheel and its spring would."""
     import terrain
-    d = np.gradient(gaussian_filter1d(p, 1.5, axis=0, mode="nearest"), axis=0); d /= np.hypot(*d.T)[:, None] + 1e-9; w = 0.75; l = np.stack([d[:, 1], -d[:, 0]], 1) * w          # to the left of (x, z) lies (z, -x)
-    h = lambda q: np.asarray(terrain.ground(q[:, 0], q[:, 1]), float); return gaussian_filter1d(np.clip((h(p + l) - h(p - l)) / (2 * w), -0.25, 0.25), 0.8, mode="nearest")
+    d = np.gradient(gaussian_filter1d(p, 1.5, axis=0, mode="nearest"), axis=0); d /= np.hypot(*d.T)[:, None] + 1e-9; l = np.stack([d[:, 1], -d[:, 0]], 1) * TRACK          # to the left of (x, z) lies (z, -x)
+    plan = lambda x, z: P.ground(x, z) if x > -420 else P.LOW
+    def road(q):
+        y = np.array([plan(x, z) for x, z in q]); m = np.array([plan(x, z) for x, z in p]); return np.where(np.abs(y - m) < 0.13, y, m) + np.asarray(terrain.ground(q[:, 0], q[:, 1]), float)
+    a, b = road(p + l), road(p - l); soft = lambda v: gaussian_filter1d(v, 0.8, mode="nearest"); return soft((a + b) / 2), soft(np.clip((a - b) / (2 * TRACK), -0.25, 0.25))
 
 
 def speeds(p, name):
@@ -137,7 +139,7 @@ def routes():
     out = {}
     for name, j in journeys().items():
         if name in RESTING: continue
-        p = along(j["p"]); r = dict(id=name, p=p, y=heights(p), v=speeds(p, name), every=j["every"], beside=j.get("beside"), line=j.get("line", 0), who=j.get("who"), stops=[])
+        p = along(j["p"]); y, lean = bed(p); r = dict(id=name, p=p, y=y, lean=lean, v=speeds(p, name), every=j["every"], beside=j.get("beside"), line=j.get("line", 0), who=j.get("who"), stops=[])
         for s in j.get("stops", ()): r["stops"].append(dict(at=int(np.hypot(*(p - s["at"]).T).argmin()), share=s["share"], wait=s["wait"], who=s["who"], aside=s["aside"]))
         out[name] = r
     rank = lambda r, i: 3 if abs(r["p"][i, 1] - np.interp(r["p"][i, 0], *zip(*_C))) < 7.0 and abs(math.cos(heading(r, i))) < 0.12 else 2 if 9 < math.hypot(r["p"][i, 0] - RX, r["p"][i, 1] - RZ) < 13.2 else 1
@@ -363,12 +365,12 @@ def data():
     from shapely.geometry import LineString
     S = shapes(); out = []
     for r in routes().values():
-        lean = tilt(r["p"]); q = np.column_stack([r["p"][:, 0], r["y"], r["p"][:, 1], r["v"] * 1.6, lean]); keep = [0]; i = 0      # as few points as describe the path to 2 cm and the speed to 0.05 m/s
+        lean = r["lean"]; q = np.column_stack([r["p"][:, 0], r["y"], r["p"][:, 1], r["v"] * 1.6, lean]); keep = [0]; i = 0      # as few points as describe the path to 2 cm and the speed to 0.05 m/s
         while i < len(q) - 1:
             j = min(i + 40, len(q) - 1)
             while j > i + 1:
                 t = np.linspace(0, 1, j - i + 1)[:, None]
-                if np.abs(q[i] + (q[j] - q[i]) * t - q[i : j + 1]).max() < 0.025 and np.abs(q[i, 1] + (q[j, 1] - q[i, 1]) * t[:, 0] - q[i : j + 1, 1]).max() < 0.012: break
+                if np.abs(q[i] + (q[j] - q[i]) * t - q[i : j + 1]).max() < 0.025 and np.abs(q[i, 1] + (q[j, 1] - q[i, 1]) * t[:, 0] - q[i : j + 1, 1]).max() < 0.008 and np.abs(q[i, 4] + (q[j, 4] - q[i, 4]) * t[:, 0] - q[i : j + 1, 4]).max() < 0.008: break
                 j = i + max(1, (j - i) * 2 // 3)
             keep.append(j); i = j
         p = [[round(float(a), 2) for a in (x, y, z)] + [round(float(v), 2)] + ([round(float(c), 3)] if abs(c) >= 0.004 else []) for (x, z), y, v, c in ((r["p"][i], r["y"][i], r["v"][i], lean[i]) for i in keep)]

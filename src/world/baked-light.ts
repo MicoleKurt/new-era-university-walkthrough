@@ -109,6 +109,9 @@ const LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin
         #ifdef BAKE_SUN_MAP
           // Real-time shadows leak at the foot of a wall. Where the traced map knows no sun at all, there is none.
           directLight.color *= mix( 1.0, smoothstep( 0.004, 0.05, bakeLight.a ), uBakeSun );
+        #elif defined( BAKE_FIXED )
+          // Small parts know it only at their corners, which is enough in rooms: without this the sun draws a saw-tooth line under the ceiling.
+          directLight.color *= mix( 1.0, smoothstep( 0.004, 0.05, bakeLight.a ), uBakeSun * ( 1.0 - uBakeSky ) );
         #endif
       }`,
   )
@@ -135,7 +138,7 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
     float bakeSide = 1.0 - max( inverseTransformDirection( geometryNormal, viewMatrix ).y, 0.0 );
     bakeShare *= mix( 1.0, bakeUpright / bakeFloor, uBakePerson * bakeSide );
     irradiance += getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) );`,
-  ),
+).replace('radiance += iblRadiance;', '// Under a roof there is no sky to mirror, or dark cars turn pale there.\n    radiance += iblRadiance * clamp( bakeFloor * 1.2 + 0.1, 0.0, 1.0 );'),
 };
 
 function patch(material: Material, mode: Mode, extra: Record<string, { value: unknown }>): void {

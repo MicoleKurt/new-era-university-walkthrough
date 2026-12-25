@@ -23,6 +23,19 @@ import { PoseAtlas } from './pose-atlas';
 const HAIR = /^hair/i;
 export const isHair = (m: Material): boolean => HAIR.test(m.name);
 
+// Three.js cuts a card along one value of its alpha, which leaves the ends of long hair as hard strips. The strands get thinner towards
+// their ends in the picture, and here they also cover fewer samples of a pixel, so locks run out softly. It costs no extra pass.
+const HAIR_EDGE = /* glsl */ `
+#ifdef ALPHA_TO_COVERAGE
+  float hairSoft = max( 0.62, 1.4 * fwidth( diffuseColor.a ) );
+  diffuseColor.a = clamp( ( diffuseColor.a - 0.16 ) / hairSoft, 0.0, 1.0 );
+  // A half covered pixel in front of a white shirt looks far too light, so the curve bends.
+  diffuseColor.a *= 2.0 - diffuseColor.a;
+  if ( diffuseColor.a < 0.1 ) discard;
+#else
+  #include <alphatest_fragment>
+#endif`;
+
 /** Hair is made of cards with strands on them. Soft edges and a duller shine keep them from looking like paper. */
 export function dressHair(material: Material): void {
   material.alphaToCoverage = true;
@@ -32,10 +45,12 @@ export function dressHair(material: Material): void {
   material.blendSrcAlpha = ZeroFactor;
   material.blendDstAlpha = OneFactor;
   material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <aomap_fragment>',
-      '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.22;\nreflectedLight.indirectSpecular *= 0.35;',
-    );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <alphatest_fragment>', HAIR_EDGE)
+      .replace(
+        '#include <aomap_fragment>',
+        '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.22;\nreflectedLight.indirectSpecular *= 0.35;',
+      );
   };
   material.customProgramCacheKey = () => 'hair';
 }

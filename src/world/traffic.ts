@@ -112,6 +112,9 @@ export class Vehicle {
   yaw = 0;
   climb = 0;
   roll = 0;
+  /** How much more than the body the road leans under the front and the rear axle. The wheels follow it, as on springs. */
+  frontLean = 0;
+  rearLean = 0;
   steer = 0;
   /** Seconds it has been standing, and seconds until its driver thinks of changing lanes. */
   idle = 0;
@@ -160,7 +163,10 @@ export class Vehicle {
     this.y = B.y + (A.y - B.y) * t;
     this.z = B.z + (A.z - B.z) * t;
     this.climb = Math.atan2(A.y - B.y, base);
-    this.roll = Math.atan(B.tilt + (A.tilt - B.tilt) * t);
+    const tilt = B.tilt + (A.tilt - B.tilt) * t;
+    this.roll = Math.atan(tilt);
+    this.frontLean = A.tilt - tilt;
+    this.rearLean = B.tilt - tilt;
     this.steer = Math.atan2(Math.sin(A.yaw - this.yaw), Math.cos(A.yaw - this.yaw));
     const s = Math.sin(this.yaw);
     const c = Math.cos(this.yaw);
@@ -671,7 +677,8 @@ export class Traffic {
       Q.setFromEuler(E.set(0, ahead ? c.steer * 1.25 : 0, 0));
       Q.multiply(R.setFromAxisAngle(RIGHT, angle));
       if (!two && !left) Q.multiply(R.setFromAxisAngle(UP, Math.PI));
-      M.compose(P.set(two ? 0 : left ? track : -track, radius, ahead ? front : rear), Q, ONE).premultiply(base);
+      const x = two ? 0 : left ? track : -track;
+      M.compose(P.set(x, radius + x * (ahead ? c.frontLean : c.rearLean), ahead ? front : rear), Q, ONE).premultiply(base);
       this.write(wheel.batch, wheel.geometry, M, WHITE);
     }
   }

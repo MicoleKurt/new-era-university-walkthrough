@@ -46,7 +46,7 @@ def stops():
              at(-10.5, 0, 48), 9, at(6.3, 1.65, 57.4), at(-1.6, 6.2, 28.0), NEU),
         stop("main", "Main Building", "Inaugurated May 10, 1986", "The permanent campus opened here in 1986, when the school was still New Era College. The front between the red towers holds the entrance, and two long wings run left and right of it to the end pavilions.",
              at(0, 0, 13.4), 9, at(-17, 1.75, 19.6), at(1, 8.0, 0), NEU),
-        stop("courtyard", "Inner courtyard", "Main Building", "Behind the front wing, open galleries on four floors look onto three courts. No public photograph shows this side in full, so its details are an estimate.",
+        stop("courtyard", "Inner courtyard", "Main Building", "Behind the front wing, open galleries on four floors look onto three courts. The largest court follows pictures of the NEU Fair of 2026; the two smaller ones are an estimate.",
              on(-38, -1.25, -26), 11, on(-15, 0.5, -29.0), on(-45, 5.0, -18), None),
         stop("gym", "NEU Gymnasium", "Main Building, 4th floor", "The university reopened its renovated gymnasium in 2023. The full-size basketball court lies on the 4th floor of the Main Building's west end, under the black steel trusses of the hipped roof.",
              on(-72.8, 9.45, -21.6), 9, on(-83.1, 13.9, -27.8), on(-70.0, 10.4, -18.2), FB + "one-day-after-the-neu-hunters-won-the-psl-21u-championship-two-milestone-events/368711622168033/"),
