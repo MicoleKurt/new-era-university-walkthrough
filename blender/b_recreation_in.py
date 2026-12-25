@@ -273,7 +273,7 @@ def hall_floor(B):
         for v in (-3.05, -2.59, 2.59 - t, 3.05 - t): line(A(v), A(v + t), c0 - 6.7, c0 + 6.7)
         for v in (-6.7, -5.94, -1.98, 1.98 - t, 5.94 - t, 6.7 - t): line(A(-3.05), A(3.05), c0 + v, c0 + v + t)
         for s in (-1, 1):
-            line(A(-t / 2), A(t / 2), *sorted((c0 + s * 1.98, c0 + s * 6.7))); B.box("ri_blue", A(s * 3.12) - 0.16, A(s * 3.12) + 0.16, f, f + 0.12, c0 - 0.45, c0 + 0.45); B.tube("ri_blue", (A(s * 3.12), f, c0), (A(s * 3.12), f + 1.55, c0), 0.025, 6); B.col(A(s * 3.12) - 0.16, A(s * 3.12) + 0.16, f, f + 1.5, c0 - 0.45, c0 + 0.45); n = (0, 0, s); K.poly("ri_line", [(x0, f + 1.475, z), (x1, f + 1.475, z), (x1, f + 1.55, z), (x0, f + 1.55, z)], n)
+            line(A(-t / 2), A(t / 2), *sorted((c0 + s * 1.98, c0 + s * 6.7))); B.box("ri_blue", A(s * 3.12) - 0.16, A(s * 3.12) + 0.16, f, f + 0.12, c0 - 0.45, c0 + 0.45); B.tube("ri_blue", (A(s * 3.12), f, c0), (A(s * 3.12), f + 1.55, c0), 0.025, 6); B.col(A(s * 3.12) - 0.16, A(s * 3.12) + 0.16, f, f + 1.5, c0 - 0.45, c0 + 0.45); n = (0, 0, s); z = B.C + c0 + 0.003 * s; K.poly("ri_line", [(x0, f + 1.475, z), (x1, f + 1.475, z), (x1, f + 1.55, z), (x0, f + 1.55, z)], n)
             for i in range(9): v = f + 0.78 + 0.0868 * i; K.poly("ri_black", [(x0, v, z), (x1, v, z), (x1, v + 0.005, z), (x0, v + 0.005, z)], n)
             for i in range(63): x = x0 + (x1 - x0) * i / 62; K.poly("ri_black", [(x, f + 0.78, z), (x + 0.005, f + 0.78, z), (x + 0.005, f + 1.48, z), (x, f + 1.48, z)], n)
         B.col(A(-3.1), A(3.1), f, f + 1.5, c0 - 0.05, c0 + 0.05)
@@ -429,7 +429,7 @@ def reception(B):
         flat = z0 == z1; o = 0.035
         for i in range(n + 1): x, z = a0 + (a1 - a0) * i / n, z0 + (z1 - z0) * i / n; B.box("ri_black", x - 0.04, x + 0.04, f, top, z - 0.04, z + 0.04, "y")
         for v0, v1 in ((f, f + 0.08), (top - 0.08, top)): B.box("ri_black", a0 - (0 if flat else o), a1 + (0 if flat else o), v0, v1, z0 - (o if flat else 0), z1 + (o if flat else 0))
-        for v0, v1, m, z in ((f + 0.08, f + 0.88, "ri_frost", 0.004), (f + 0.88, top - 0.08, "ri_glass", 0.0)):
+        for v0, v1, m, z in ((f + 0.08, f + 0.88, "ri_frost", 0.004), (f + 0.88, top - 0.08, "ri_glass", 0.003)):
             for g in (-1, 1): N = (0, g) if flat else (g, 0); B.wall(m, a0 + N[0] * z, z0 + N[1] * z, a1 + N[0] * z, z1 + N[1] * z, v0, v1, N)
         B.col(a0 - 0.05, a1 + 0.05, f, top, z0 - 0.05, z1 + 0.05)
     pane(p, r0, q, r0, 5); pane(q, r0, q, s0, 5)
