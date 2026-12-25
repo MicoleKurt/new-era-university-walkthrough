@@ -1,0 +1,16 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+medium 1280x720 started after 4999 ms
+complete after 8347 ms
+morning_medium_management.png {"calls":892,"triangles":2691128,"geometries":750,"textures":1143,"programs":81}
+morning_medium_unlad.png {"calls":857,"triangles":3031552,"geometries":844,"textures":1279,"programs":81}
+morning_medium_utc-hall.png {"calls":892,"triangles":3026526,"geometries":873,"textures":1281,"programs":81}
+morning_medium_utc-shops.png {"calls":821,"triangles":2900291,"geometries":874,"textures":1281,"programs":81}
+morning_medium_utc-cafe.png {"calls":853,"triangles":2288246,"geometries":884,"textures":1304,"programs":81}
+morning_medium_library-hall.png {"calls":449,"triangles":1304998,"geometries":894,"textures":1311,"programs":81}
+morning_medium_library-gallery.png {"calls":914,"triangles":2815254,"geometries":895,"textures":1313,"programs":81}
+morning_medium_recreation-hall.png {"calls":589,"triangles":1476020,"geometries":895,"textures":1313,"programs":82}
+morning_medium_recreation-lanes.png {"calls":337,"triangles":715233,"geometries":895,"textures":1313,"programs":82}
+morning_medium_library.png {"calls":548,"triangles":1564239,"geometries":908,"textures":1317,"programs":82}
+morning_medium_barn.png {"calls":388,"triangles":1372909,"geometries":908,"textures":1317,"programs":82}
+textures [["storage 4x4 f8814",[420,6720]],["storage 1x1 f8236",[342,342]],["storage 2x2 f8236",[78,312]],["storage 1024x1024 f8e8d",[44,46137344]],["storage 8x8 f8814",[38,2432]],["storage 512x512 f8e8c",[33,8650752]],["storage 3x3 f8236",[28,252]],["storage 20x20 f8814",[28,11200]],["storage 1024x1024 f8e8c",[25,26214400]],["image 256x256 f881a",[24,1572864]],["storage 1024x1024 f8c43",[24,25165824]],["storage 512x512 f8058",[18,4718592]],["storage 12x12 f8814",[16,2304]],["storage 16x16 f8814",[12,3072]],["storage 2048x2048 f8e8d",[11,46137344]],["storage 5x5 f8236",[10,250]],["storage 4x4 f8236",[10,160]],["storage 512x512 f8c43",[8,2097152]],["image 1x1 f1908",[7,7]],["storage 7x7 f8236",[6,294]],["storage 6x6 f8236",[6,216]],["storage 512x512 f8e8d",[6,1572864]],["storage 1536x1536 f8058",[5,11796480]],["storage 768x768 f8229",[5,2949120]],["storage 10x10 f8236",[5,500]]]
+memory MB 662
