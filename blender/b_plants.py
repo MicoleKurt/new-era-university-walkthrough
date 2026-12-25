@@ -19,7 +19,7 @@ import assets
 import trees
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CORE = 12        # raise by one after a change in the shared part of trees.py that should regrow every plant
+CORE = 14        # raise by one after a change in the shared part of trees.py that should regrow every plant
 
 CARDS = ""       # version of the photographed cards; a new name has them taken again
 
@@ -40,8 +40,8 @@ COVER_GREEN = dict(H=0.30, n=240, leaf=(0.05, 0.08), lw=0.42, cell="gloss", col=
 
 # kind -> recipe, options of each variant, and the kind that supplies its boughs
 KINDS = {
-    "mango": (trees.mango, [dict(), dict(H=8.8, R=5.0, trunk=0.22), dict(H=10.0, R=5.9, fork=2.2, trunk=0.28), dict(H=9.0, R=5.6, fork=1.4, trunk=0.27), dict(H=9.9, R=5.1, fork=2.5, trunk=0.23)], "mango_bough"),
-    "mango_big": (trees.mango, [dict(H=12.6, R=8.3, fork=2.2, trunk=0.42, floor=2.9, low=-0.6), dict(H=11.8, R=7.8, fork=1.6, trunk=0.38, floor=2.8, low=-0.6)], "mango_bough"),
+    "mango": (trees.mango, [dict(), dict(H=8.8, R=5.0, trunk=0.22), dict(H=10.0, R=5.9, fork=2.2, trunk=0.28, pale=True), dict(H=9.0, R=5.6, fork=1.4, trunk=0.27), dict(H=9.9, R=5.1, fork=2.5, trunk=0.23)], "mango_bough"),
+    "mango_big": (trees.mango, [dict(H=12.6, R=8.3, fork=2.2, trunk=0.42, floor=2.9, low=-0.6), dict(H=11.8, R=7.8, fork=1.6, trunk=0.38, floor=2.8, low=-0.6, pale=True)], "mango_bough"),
     "mango_young": (trees.mango, [dict(H=6.2, R=3.1, fork=1.9, trunk=0.12, floor=1.7), dict(H=6.8, R=3.5, fork=2.0, trunk=0.14, floor=1.8)], "mango_bough"),
     # pruned higher, for trees that stand below the road they shade
     "mango_high": (trees.mango, [dict(H=11.2, R=5.2, fork=3.2, trunk=0.25, floor=3.7), dict(H=10.4, R=4.7, fork=3.0, trunk=0.22, floor=3.6), dict(H=11.6, R=4.9, fork=2.7, trunk=0.24, floor=3.7), dict(H=10.8, R=5.0, fork=3.4, trunk=0.23, floor=3.7)], "mango_bough"),
@@ -137,7 +137,10 @@ def leaf_material(name, rough=0.42, spec=0.5, through=0.42):
     t = n.image(trees.atlas(), uv.outputs[0], box=False); d = n.scale(t, 2.0); mul = nt.nodes.new("ShaderNodeVectorMath"); mul.operation = "MULTIPLY"; n.put(mul.inputs[0], d); n.put(mul.inputs[1], tint.outputs[0]); info = nt.nodes.new("ShaderNodeObjectInfo"); geo = nt.nodes.new("ShaderNodeNewGeometry"); back, one = geo.outputs["Backfacing"], geo.outputs["Random Per Island"]
     # boughs differ in hue and brightness, and so do whole trees: slow noise over the place of the bough
     slow = n.noise(n.scale(info.outputs["Location"], 0.11), 1.0, 2.0, 0.5); own = info.outputs["Random"]; warm = n.math("ADD", n.math("MULTIPLY", n.math("SUBTRACT", slow, 0.5), 3.2), n.math("MULTIPLY", n.math("SUBTRACT", own, 0.5), 0.9)); warm = n.ramp(warm, -1.0, 1.0)
+    tree = nt.nodes.new("ShaderNodeAttribute"); tree.attribute_type = "INSTANCER"; tree.attribute_name = "crown"          # hue, tone and share of brown of the whole tree, from _own_crown()
+    each = nt.nodes.new("ShaderNodeSeparateXYZ"); n.put(each.inputs[0], tree.outputs["Vector"])
     col = n.mix(1.0, mul.outputs[0], n.mix(warm, (0.86, 0.98, 1.06, 1), (1.36, 1.10, 0.90, 1)), "MULTIPLY"); light = n.noise(n.scale(info.outputs["Location"], 1.7), 1.0, 0.0, 0.5); col = n.mix(1.0, col, n.mix(n.ramp(light, 0.3, 0.7), (0.80, 0.80, 0.82, 1), (1.20, 1.20, 1.16, 1)), "MULTIPLY")
+    whole = n.mix(each.outputs[0], n.mix(each.outputs[2], (1, 1, 1, 1), (1.24, 1.02, 0.92, 1)), (0.84, 1.03, 0.98, 1)); col = n.mix(1.0, n.mix(1.0, col, whole, "MULTIPLY"), n.mix(n.math("ADD", 0.5, each.outputs[1]), (0.5, 0.5, 0.5, 1), (1.5, 1.5, 1.5, 1)), "MULTIPLY")
     col = n.mix(n.math("ADD", 0.02, n.math("MULTIPLY", one, 0.07)), col, (0.150, 0.152, 0.118, 1))          # dust and wax take the edge off the green
     face = n.mix(back, col, n.mix(0.55, col, n.mix(1.0, col, (1.9, 1.75, 2.3, 1), "MULTIPLY")))
     shine = n.math("ADD", rough - 0.10, n.math("MULTIPLY", one, 0.26)); n.put(b.inputs["Base Color"], face); n.put(b.inputs["Roughness"], n.math("ADD", shine, n.math("MULTIPLY", back, 0.30))); b.inputs["Specular IOR Level"].default_value = spec
@@ -248,6 +251,7 @@ def hires(kind):
     if kind not in KINDS: return None
     out = []; put = bpy.context.scene.collection.objects.link
     if os.environ.get("NEU_COVER", "1") == "1" and _cover_now not in bpy.app.handlers.render_pre and "b_ground" in sys.modules: bpy.app.handlers.render_pre.append(_cover_now)
+    if _own_crown not in bpy.app.handlers.render_pre: bpy.app.handlers.render_pre.append(_own_crown)
     for i in range(len(KINDS[kind][1])):
         me, at = _model(kind, i); o = bpy.data.objects.new(f"{kind}.{i}", me); put(o); g = [o]
         for k, x, y, z, yaw, tilt, s, flip in at:
@@ -332,13 +336,13 @@ def cover(outlines, camera, reach=60.0, seed=0, amount=1.0):
         if m == "g_field_dry": dry = dry.union(g)
         elif m.startswith("g_dirt") or m in ("g_dust", "g_soil"): bare = bare.union(g)
     lawn, field, dry = lawn.difference(bare.buffer(-0.15)), field.difference(dry).difference(bare.buffer(-0.15)), field.intersection(dry)
-    strew("turf", lawn, 5.4, 0, mid, 1.0); strew("turf_far", lawn, 1.7, mid, mid * 2.4, 1.1); strew("turf_far", lawn, 0.8, mid * 2.4, end, 1.35); strew("tuft", lawn, 0.35, 0, mid * 1.6, 0.62, 0.5); strew("tuft", shapely.union_all([lawn, field]).boundary.buffer(0.5).intersection(shapely.union_all([lawn, field])), 1.6, 0, mid * 1.5, 0.8, 0.45); strew("weed", lawn, 0.12, 0, mid, 1.0, 0.4); strew("fallen", lawn, 0.16, 0, mid * 1.6, 1.0, 0.3); strew("rubbish", lawn, 0.012, 0, mid, 1.0)
-    strew("turf", field, 5.0, 0, mid, 1.0, thirst=0.22, worn=0.4); strew("turf_far", field, 1.7, mid, mid * 2.4, 1.1, thirst=0.22, worn=0.4); strew("turf_far", field, 0.8, mid * 2.4, end, 1.35, thirst=0.22, worn=0.4); strew("tuft", field, 0.12, 0, mid * 2, 0.7, 0.35); strew("fallen", field, 0.02, 0, mid, 1.0); strew("rubbish", field, 0.02, 0, mid, 1.0)
+    strew("turf", lawn, 5.4, 0, mid, 1.0); strew("turf_far", lawn, 1.7, mid, mid * 2.4, 1.1); strew("turf_far", lawn, 0.8, mid * 2.4, end, 1.35); strew("tuft", lawn, 0.015, 0, mid * 1.6, 0.42, 0.3); strew("tuft", shapely.union_all([lawn, field]).boundary.buffer(0.5).intersection(shapely.union_all([lawn, field])), 1.6, 0, mid * 1.5, 0.8, 0.45); strew("weed", lawn, 0.12, 0, mid, 1.0, 0.4); strew("fallen", lawn, 0.16, 0, mid * 1.6, 1.0, 0.3); strew("rubbish", lawn, 0.012, 0, mid, 1.0)
+    strew("turf", field, 5.0, 0, mid, 1.0, thirst=0.22, worn=0.4); strew("turf_far", field, 1.7, mid, mid * 2.4, 1.1, thirst=0.22, worn=0.4); strew("turf_far", field, 0.8, mid * 2.4, end, 1.35, thirst=0.22, worn=0.4); strew("tuft", field, 0.010, 0, mid * 2, 0.45, 0.3); strew("fallen", field, 0.02, 0, mid, 1.0); strew("rubbish", field, 0.02, 0, mid, 1.0)
     strew("turf_dry", dry, 4.0, 0, mid, 1.05, 0.2); strew("turf_dry_far", dry, 1.5, mid, mid * 2.4, 1.05); strew("turf_dry_far", dry, 0.8, mid * 2.4, end, 1.3); strew("turf", dry, 1.0, 0, mid, 0.9)
     strew("tall", wild, 1.5, 0, mid * 1.3, 0.85, 0.35); strew("tall", wild, 0.6, mid * 1.3, end, 1.1, 0.35); strew("turf", wild, 2.0, 0, mid * 0.8, 1.5, 0.3); strew("weed", wild, 0.6, 0, mid, 1.7, 0.4); strew("fern", wild, 0.05, 0, mid * 1.5, 0.9, 0.3); strew("fallen", wild, 0.7, 0, mid, 1.1, 0.3); strew("rubbish", wild, 0.03, 0, mid, 1.2)
     strew("tuft", bed, 0.35, 0, mid * 2, 1.0, 0.4); strew("tall", bed, 0.10, 0, end, 0.7, 0.4); strew("weed", bed, 0.15, 0, mid, 1.2, 0.4); strew("fallen", bed, 0.10, 0, mid, 1.0); strew("rubbish", bed, 0.05, 0, mid, 1.2)
     hard = shapely.union_all([outlines.get(k, Polygon()) for k in ("roads", "walks", "yards", "lots")]); view = cone(mid * 1.8); under = [shapely.Point(x, z).buffer(r * 1.12) for x, z, r, k in _crowns() if not k.startswith("palm")]; under = shapely.union_all([g for g in under if g.intersects(view)] or [Polygon()])
-    strew("fallen", under.intersection(shapely.union_all([lawn, wild, bed, field])), 0.85, 0, mid * 1.8, 1.0, 0.35); strew("fallen", under.intersection(hard), 0.13, 0, mid * 1.8, 0.85, 0.35)          # most leaves lie where they fell, paving gets swept
+    strew("fallen", under.intersection(shapely.union_all([lawn, wild, bed, field])), 0.85, 0, mid * 1.8, 0.85, 0.3); strew("fallen", under.intersection(hard), 0.13, 0, mid * 1.8, 0.75, 0.3)          # most leaves lie where they fell, paving gets swept
     strew("fallen", hard, 0.010, 0, mid * 1.4, 0.8, 0.3)      # blown on to the paving
     edge = shapely.union_all([lawn, wild, bed]).boundary.buffer(0.35).intersection(hard); strew("fallen", edge, 0.25, 0, mid * 1.6, 0.8, 0.3); strew("tuft", edge, 0.35, 0, mid * 1.6, 0.35, 0.4)      # gathered along the kerbs
     try:
@@ -349,6 +353,13 @@ def cover(outlines, camera, reach=60.0, seed=0, amount=1.0):
     if lines:          # only where dirt has gathered: along worn stretches, most joints stay clean
         seam = shapely.union_all(lines).intersection(near).buffer(0.022, cap_style=2).intersection(hard); strew("joint", seam, 34, 0, mid * 1.5, 1.0, 0.45)
     print("ground cover:", made, "pieces", flush=True); return made
+
+
+def _own_crown(scene, *_):
+    """Runs before every render: gives every tree its own hue, tone and share of brown, always the same for the same place."""
+    for o in scene.objects:
+        if o.instance_type == "COLLECTION" and "crown" not in o and o.name.split(".")[0] in SIZE:
+            r = np.random.default_rng([int(abs(o.location.x) * 50), int(abs(o.location.y) * 50)]); o["crown"] = [float(r.random() ** 0.8), float(np.clip(r.normal(0.02, 0.17), -0.26, 0.28)), float(r.uniform(0.5, 1.0) if r.random() < 0.22 else r.uniform(0, 0.15))]; o.update_tag()
 
 
 def _cover_now(scene, *_):

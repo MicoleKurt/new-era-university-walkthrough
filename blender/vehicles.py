@@ -655,7 +655,7 @@ class Car(Shell):
             wl = w(x, y, z) - self.flare(y, z) - extra(x, y, z)
             low = smax(wl, z - f["top"](y) + f["crown"](y) * (x / 0.75) ** 2, f["belt_k"](y)); low = smax(low, f["floor"](y) - z if "floor" in f else c["sill"] - z, 0.03)
             gl = (x - f["glass"](z) + f["pinch"](y)) * cg; s = (f["ws"](z) + kw * x * x - y) * cw; g = smax(s, gl, g_ws)
-            g = smax(g, (y - bk(z) + kb * x * x) * cb, g_bk) if bk else smax(g, wl, g_bk)
+            g = smax(g, (y - bk(z) + kb * x * x) * cb, g_bk) if bk else smax(g, wl - step(-0.32, -0.48, w.D(x, y)), g_bk)      # half a metre inside, where front and side wall are equally near, the wall field jumps
             g = np.maximum(smax(g, z - f["roof"](y) + rc * x * x, g_rf), c["belt"] - 0.09 - z)
             return smin(low, g, c.get("join", 0.012))
         W = max(x for x, _ in c["plan"]) + 0.06
