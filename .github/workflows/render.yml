@@ -1,0 +1,89 @@
+# Traces the tour pictures, the film and the light maps with Blender on GitHub's runners.
+# Change blender/render.json to say what is wanted. Results arrive on the branch "renders", to be looked at before they go live.
+name: Render
+
+on:
+  push:
+    branches: [main, farm-test]
+    paths: [blender/render.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render
+  cancel-in-progress: true
+
+env:
+  NEU_ASSETS: ${{ github.workspace }}/blender/.assets
+  PIP_DISABLE_PIP_VERSION_CHECK: 1
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: plan
+        run: python3 blender/farm.py plan >> "$GITHUB_OUTPUT"
+
+  assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/blender
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: blender/.assets
+          key: assets-${{ hashFiles('blender/look.py', 'blender/assets.py', 'blender/people.py', 'blender/b_*.py', 'blender/trees.py') }}
+          restore-keys: assets-
+      - run: python blender/farm.py assets
+
+  render:
+    needs: [plan, assets]
+    if: needs.plan.outputs.jobs != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJson(needs.plan.outputs.jobs) }}
+    name: ${{ matrix.job.name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/blender
+      - uses: actions/cache/restore@v4
+        with:
+          path: blender/.assets
+          key: assets-${{ hashFiles('blender/look.py', 'blender/assets.py', 'blender/people.py', 'blender/b_*.py', 'blender/trees.py') }}
+          restore-keys: assets-
+      - run: python blender/farm.py run "$JOB"
+        env:
+          JOB: ${{ toJson(matrix.job) }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.job.name }}
+          path: renders/farm
+          retention-days: 3
+
+  collect:
+    needs: render
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          path: parts
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 blender/farm.py collect parts
+      - name: Put the results on the branch "renders"
+        run: |
+          mkdir result && cp -r renders/farm/. result/ && cd result
+          git init -q -b renders && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Renders of ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" renders

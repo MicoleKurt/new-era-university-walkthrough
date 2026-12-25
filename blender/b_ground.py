@@ -1,0 +1,543 @@
+"""Everything people walk and drive on: roads, car parks, walks, kerbs, lawns, walls and fences, traced in ground.json.
+
+outlines() gives the same shapes to the plants, street and web work, level(x, z) the finished height including kerbs.
+Neighbouring faces share their corner points, so the whole surface can be bent by a relief function without gaps.
+"""
+import json
+import math
+import os
+import random
+from functools import lru_cache
+
+import numpy as np
+import shapely
+from shapely import STRtree
+from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
+from shapely.ops import polygonize, unary_union
+
+import look
+import site_plan as P
+from site_plan import ground
+
+LOW = P.LOW
+KERB = 0.14
+HERE = os.path.dirname(os.path.abspath(__file__))
+CONC = dict(tex="concrete_floor_worn_001", keep=0.2, var=1.0, rough=(0.7, 0.98), relief=2.0, m=3.0)     # plain poured concrete without the joints of "roadconc"
+for _n, _f, _c, _o in (
+    ("g_road_a", "asphalt", "#98938a", dict(CONC, dirt=0.5)), ("g_road_b", "asphalt", "#918c83", dict(CONC, dirt=0.6)), ("g_road_c", "asphalt", "#a09b91", dict(CONC, dirt=0.4)), ("g_road_d", "asphalt", "#8a857c", dict(CONC, dirt=0.7)),
+    ("g_old_a", "asphalt", "#77736b", dict(CONC, dirt=0.9)), ("g_old_b", "asphalt", "#706c64", dict(CONC, dirt=1.0)), ("g_old_c", "asphalt", "#7f7b72", dict(CONC, dirt=0.8)),
+    ("g_lot_a", "asphalt", "#87837a", dict(CONC, dirt=0.9)), ("g_lot_b", "asphalt", "#7d7970", dict(CONC, dirt=1.0)), ("g_lot_c", "asphalt", "#8f8a80", dict(CONC, dirt=0.8)),
+    ("g_walk", "asphalt", "#a09b91", dict(CONC, dirt=0.4)), ("g_walk_old", "asphalt", "#8a857b", dict(CONC, dirt=0.7)), ("g_path", "asphalt", "#8c8172", dict(CONC, dirt=0.6)), ("g_apron", "asphalt", "#9b968d", dict(CONC, dirt=0.5)),
+    ("g_gutter", "asphalt", "#b0a999", dict(CONC, dirt=0.5)), ("g_kerb", "asphalt", "#c6bfb0", dict(CONC, dirt=0.6)), ("g_kerb_white", "paint", "#dedad0", dict(wear=0.45)), ("g_kerb_yellow", "paint", "#dca226", dict(wear=0.35)), ("g_kerb_black", "paint", "#23221f", dict(wear=0.25)),
+    ("g_asphalt", "asphalt", "#5c5c59", dict(dirt=0.4)), ("g_asphalt_dark", "asphalt", "#474745", dict(dirt=0.5)), ("g_asphalt_old", "asphalt", "#6a6966", dict(dirt=0.7)), ("g_gravel", "asphalt", "#73746f", dict(tex="asphalt_04", m=4.0, dirt=0.5)),
+    ("g_paver", "pavers", "#84726a", {}), ("g_paver_brown", "pavers", "#8d7562", {}), ("g_paver_walk", "pavers", "#7d6963", {}), ("g_brick", "brickpave", "#96594a", {}),
+    ("g_grime", "asphalt", "#5f594c", dict(CONC, dirt=1.0)), ("g_joint", "plain", "#4a463d", {}), ("g_crack", "plain", "#24211d", {}),
+    ("g_white", "paint", "#d9d6cc", dict(wear=0.6)), ("g_white_old", "paint", "#c4c1b7", dict(wear=0.9)), ("g_yellow", "paint", "#dfa32a", dict(wear=0.5)), ("g_yellow_old", "paint", "#c9a257", dict(wear=0.9)),
+    ("g_grass", "lawn", "#6d7a3c", {}), ("g_field", "lawn", "#74803f", dict(m=2.6)), ("g_field_dry", "lawn", "#8f8454", dict(m=2.6)), ("g_wild", "wildgrass", "#6f7a45", {}), ("g_soil", "soil", "#7d6a50", {}), ("g_soil_dark", "soil", "#5d4c3a", {}), ("g_verge", "wildgrass", "#8a7d5c", {}), ("g_dust", "soil", "#8f7f66", {}),
+    ("g_wall_cream", "stucco", "#dfcdb6", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_cap_cream", "stucco", "#e6d8c4", dict(dirt=0.5, streak=0.5)), ("g_red", "stucco", "#8c3a2a", dict(dirt=0.35, streak=0.35, base=LOW)), ("g_step", "castcrete", "#8f7b70", dict(dirt=0.7, streak=0.4, base=LOW)), ("g_nose", "castcrete", "#b3a294", dict(dirt=0.5)),
+    ("g_tile_cream", "castcrete", "#cfc4ae", dict(dirt=0.7, streak=0.6, base=LOW)), ("g_block", "concrete", "#8f8b82", dict(dirt=0.9, streak=0.9, base=LOW)), ("g_steel", "steel", "#a3a5a4", {}), ("g_white_steel", "metal", "#e4e3de", {}), ("g_iron", "metal", "#26272a", {}), ("g_mesh", "metal", "#9ea3a2", {}),
+    ("g_lamp", "light", "#ffd9a0", dict(power=3.0)), ("g_door", "wood", "#4a3327", {}), ("g_brown", "stucco", "#c9a184", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_block_cap", "concrete", "#9c978c", dict(dirt=0.8)), ("g_pink", "stucco", "#c9a294", dict(dirt=0.6, streak=0.6, base=LOW)), ("g_pinkbar", "metal", "#c9aa9e", {}),
+    ("g_base", "wildgrass", "#77785a", {}),
+): look.define(_n, _f, _c, **_o)
+
+# traced surface -> tones, picked slab by slab
+TONES = dict(road=("g_road_a", "g_road_a", "g_road_b", "g_road_c", "g_road_a", "g_road_d"), road_even=("g_road_a",), paver_walk=("g_paver_walk",), road_old=("g_old_a", "g_old_b", "g_old_a", "g_old_c"), road_grey=("g_road_b", "g_road_d", "g_old_c", "g_road_b"), lot=("g_lot_a", "g_lot_b", "g_lot_a", "g_lot_c"), paving=("g_walk_old", "g_road_b", "g_walk_old"),
+             apron=("g_apron",), walk=("g_walk", "g_walk_old", "g_walk"), path=("g_path",), concrete_old=("g_walk_old",), median=("g_walk_old",), asphalt=("g_asphalt_dark",), asphalt_new=("g_asphalt",) * 2, asphalt_gravel=("g_gravel",), paver=("g_paver",), brickpave=("g_brick",),
+             grass=("g_grass",), field=("g_field",), wild=("g_wild",), soil=("g_soil",), verge=("g_verge",))
+SOFT = {"grass", "field", "wild", "soil", "verge"}
+
+
+# ------------------------------------------------------------------ outlines
+def _curve(p):
+    """Straight between corners, a Catmull-Rom curve between points marked with a third value."""
+    n, out = len(p), []
+    for i in range(n):
+        a, b = p[i], p[(i + 1) % n]; out.append((a[0], a[1]))
+        if len(a) > 2 and len(b) > 2:
+            o = p[i - 1]; e = p[(i + 2) % n]; A, B, O, E = (np.array(q[:2], float) for q in (a, b, o, e)); d = np.linalg.norm(B - A)
+            # corners next to a curve pull with the length of the curve piece only
+            O = A + (O - A) * min(1, d / max(1e-6, np.linalg.norm(O - A))); E = B + (E - B) * min(1, d / max(1e-6, np.linalg.norm(E - B)))
+            k = max(2, int(d / 0.9))
+            for j in range(1, k):
+                t = j / k; q = 0.5 * (2 * A + (B - O) * t + (2 * O - 5 * A + 4 * B - E) * t * t + (3 * A - O - 3 * B + E) * t ** 3); out.append((float(q[0]), float(q[1])))
+    return out
+
+
+def _parts(g):
+    return [q for q in getattr(g, "geoms", [g]) if isinstance(q, Polygon) and q.area > 0.004]
+
+
+def _poly(g):
+    """Only the area parts of a shape."""
+    v = _parts(g); return unary_union(v) if v else Polygon()
+
+
+@lru_cache(None)
+def data():
+    return json.load(open(os.path.join(HERE, "ground.json")))
+
+
+@lru_cache(None)
+def areas():
+    """Every traced area with what lies on top of it cut away: list of dicts with n(ame), c(lass), m (surface), h(eight) and g(eometry)."""
+    out, taken = [], Polygon()
+    for a in data()["areas"]:
+        p = a["p"]
+        if "r" in a: g = Point(p[0]).buffer(a["r"], 24)
+        elif "w" in a: g = LineString(_curve(p + [p[-1]])[:-1]).buffer(a["w"] / 2, 8, cap_style=2)
+        else: g = Polygon(_curve(p)).buffer(0)
+        g = _poly(shapely.set_precision(g.difference(taken), 0.001)); taken = unary_union([taken, g]); out.append({**a, "g": g})
+    return out
+
+
+KIND = dict(road="roads", lot="lots", walk="walks", lawn="lawns", wild="wild", soil="soil", field="field", yard="yards", bed="beds")
+CLOSED = ("ministry", "mid road bank", "rear bank", "garden", "psb palms", "avenue south walk", "west garden", "dorm road", "dorm strip")   # not open to visitors
+
+
+@lru_cache(None)
+def outlines():
+    """Shapely shapes in (x, z), none overlapping: roads, lots, yards, walks, lawns, wild, soil, field, beds; `extent` is their union
+    and `walkable` where visitors may go (building footprints inside it are not cut out)."""
+    A = areas(); out = {v: unary_union([a["g"] for a in A if a["c"] == k]) for k, v in KIND.items()}
+    out["extent"] = unary_union([a["g"] for a in A]).buffer(0.4, join_style=2).buffer(-0.4, join_style=2)
+    ok = [a["g"] for a in A if not a["n"].startswith(CLOSED)] + [Polygon(q) for q in data()["open"]]
+    w = unary_union(ok).buffer(1.6, join_style=2).buffer(-1.6, join_style=2); w = max(getattr(w, "geoms", [w]), key=lambda g: g.area)
+    w = Polygon(w.exterior).intersection(box(-345, -300, 165, 300)).difference(unary_union([Polygon(q) for q in data()["shut"]]))
+    out["walkable"] = max(getattr(w, "geoms", [w]), key=lambda g: g.area).simplify(0.15)
+    return out
+
+
+@lru_cache(None)
+def _raised():
+    return [(h, unary_union([a["g"] for a in areas() if a["h"] == h])) for h in sorted({a["h"] for a in areas()} - {0.0})]
+
+
+def level(x, z):
+    """Finished height at a point: kerbed walks, lawns and beds lie 14 cm above the road beside them. Also takes arrays."""
+    if np.ndim(x) == 0: return ground(x, z) + sum(h for h, g in _raised() if shapely.contains_xy(g, x, z))
+    x, z = np.asarray(x, float), np.asarray(z, float)
+    return np.array([ground(a, b) for a, b in zip(x.ravel(), z.ravel())]).reshape(x.shape) + sum(h * shapely.contains_xy(g, x, z) for h, g in _raised())
+
+
+# ------------------------------------------------------------------ surface, cut into pieces that share their corner points
+HIDDEN = ("ministry yard", "ministry shed row", "campus floor", "unlad yard")     # seen from far away only: no joints
+UPPER = ("upper road", "plaza apron", "walk south edge", "walk north edge")
+STAIR, BOXW, PLANT = (2.42, 6.05), 2.42, (6.05, 8.2)      # lower stairs: flights, half width of the box between them, planters (x, both sides)
+SZ = (21.66, 24.36)                                        # top and foot of the flights
+PED = ((-12.4, 23.25), (11.7, 23.5))                       # stepped pedestals beside the lower stairs
+
+
+def climb(x):
+    """How far the road in front of the Main Building has risen at x: 0 to 1."""
+    return min(P._ease((x + 29.4) / 19.4), P._ease((133 - x) / 39))
+
+
+def _height(name):
+    """Road level of one area as a smooth function, so that both sides of a wall keep their own level."""
+    if name.startswith(UPPER): return lambda x, z: LOW * (1 - climb(x))
+    if name.startswith("front bank"): return lambda x, z: LOW + max(0.0, -LOW * climb(x) - 0.25) * min(1.0, max(0.0, z - 9.4) / 2.0)
+    return lambda x, z: LOW
+
+
+def turned_box(cx, cz, length, width, heading):
+    """Rectangle whose long side points `heading` degrees east of north."""
+    a = math.radians(heading); u, v = (math.sin(a), -math.cos(a)), (math.cos(a), math.sin(a))
+    return Polygon([(cx + u[0] * s * length / 2 + v[0] * t * width / 2, cz + u[1] * s * length / 2 + v[1] * t * width / 2) for s, t in ((1, 1), (1, -1), (-1, -1), (-1, 1))])
+
+
+@lru_cache(None)
+def buildings():
+    """Footprints of closed buildings, drawn in by a metre so that a small correction of a wall never opens a hole."""
+    B = P.BUILDINGS; r = lambda q: box(*q[:4]); m = unary_union([r(q["walls"]) for q in B["main"]["parts"].values()]).buffer(6, join_style=2).buffer(-6, join_style=2); g = [Polygon(m.exterior)]
+    for n in ("integrated_a", "integrated_b"): g += [r(B[n]["walls"]).difference(unary_union([r(c).buffer(1.0, join_style=2) for c in B[n]["courts"]]))] + [r(w) for w in B[n]["wings"]]
+    for n in ("covered_court", "management", "management_annex", "management_flat", "library", "recreation", "integrated_stage"): g.append(r(B[n]["walls"]))
+    g += [r(B["ministry"][k]) for k in ("north", "south", "centre")] + [r(B["hall_lokal"]["roof"])]
+    for n in ("professional", "lokal"): b = B[n]; g.append(turned_box(*b["centre"], b["length"], b["width"], b.get("heading", b.get("turn", 0))))
+    return unary_union(g).buffer(-1.0, join_style=2)
+
+
+@lru_cache(None)
+def cuts():
+    """Walls, steps and beds that bring their own faces."""
+    g = [box(-28.0, 11.4, -6.45, 11.7), box(6.45, 11.4, 133.6, 11.7), box(-6.45, 2.4, 6.45, 11.8), box(-29.4, 21.1, 152.2, 21.4), box(-PLANT[1], 21.1, PLANT[1], SZ[1]), Point(P.ROTUNDA[:2]).buffer(7.6, 24)]
+    g += [Point(p).buffer(1.2, 2) for p in PED]
+    return unary_union(g + [buildings()])
+
+
+def _grid(g, deg, du, dv, ox=0.0, oz=0.0):
+    """Joint lines of a slab field: u runs `deg` degrees clockwise from east."""
+    a = math.radians(deg); c, s = math.cos(a), math.sin(a); x0, z0, x1, z1 = g.bounds; q = [((x - ox) * c + (z - oz) * s, -(x - ox) * s + (z - oz) * c) for x in (x0, x1) for z in (z0, z1)]
+    (ua, ub), (va, vb) = ((min(t) - 0.5, max(t) + 0.5) for t in zip(*q)); W = lambda u, v: (ox + u * c - v * s, oz + u * s + v * c); L = []
+    if du: L += [LineString([W(i * du, va), W(i * du, vb)]) for i in range(math.ceil(ua / du), math.floor(ub / du) + 1)]
+    if dv: L += [LineString([W(ua, i * dv), W(ub, i * dv)]) for i in range(math.ceil(va / dv), math.floor(vb / dv) + 1)]
+    return L
+
+
+def _along(line, step=4.6, half=4.0):
+    """Joints of a bending road: its centre line and cuts square to it."""
+    l = LineString(line).simplify(0.01); l = LineString(_curve([(*q, 1) for q in l.coords] + [(*l.coords[-1], 1)])[:-1]) if len(line) > 2 else l; out = [l]
+    for i in range(1, int(l.length / step)):
+        a, b = l.interpolate(i * step - 0.2), l.interpolate(i * step + 0.2); d = np.array([b.x - a.x, b.y - a.y]) / 0.4; m = l.interpolate(i * step); out.append(LineString([(m.x - d[1] * half, m.y + d[0] * half), (m.x + d[1] * half, m.y - d[0] * half)]))
+    return out
+
+
+def _joints(name, g, m):
+    """Where the concrete of one area is jointed. None: poured asphalt, pavers or earth without joints."""
+    if m in SOFT or m in ("paver", "paver_walk", "asphalt", "asphalt_new", "asphalt_gravel"): return None
+    C = data()["centres"]; k = next((k for k in C if name.startswith(k)), None)
+    if k: return _along(C[k]["p"], C[k].get("step", 4.6), C[k]["w"] / 2 + 0.9)
+    if name == "forecourt":      # few joints show round the rotunda, regular ones along the drive
+        x, z, _ = P.ROTUNDA; v = [LineString([(q, 56.5), (q, 168.4)]) for q in (-5.1, 3.7)]; rays = [LineString([(x + 7 * math.cos(t), z + 7 * math.sin(t)), (x + 34 * math.cos(t), z + 34 * math.sin(t))]) for t in np.radians((-158, -122, -88, -52, -8, 34, 152))]
+        return v + rays + [LineString([(-30, 56.5), (30, 56.5)])] + [LineString([(-9, q), (8, q)]) for q in np.arange(61, 168, 4.6)]
+    G = data()["slabs"]; k = next((k for k in G if name.startswith(k)), None)
+    return _grid(g, *G[k]) if k else None
+
+
+def _slabs(name, g, lines):
+    """(tone index source, shape) for every slab."""
+    m = unary_union([g.boundary] + lines); pg = shapely.prepared.prep(g); return [c for c in polygonize(m) if c.area > 0.01 and pg.contains(c.representative_point())]
+
+
+@lru_cache(None)
+def pieces():
+    """The finished surface: list of (surface, polygon, height function, height above the road, area name), plus the joint lines."""
+    rnd = random.Random(4); C = cuts(); A = [{**a, "g": _poly(a["g"].difference(C))} for a in areas()]; hard = unary_union([a["g"] for a in A if a["h"] == 0 and a["m"] not in SOFT and a["n"] != "campus floor"])
+    near = hard.buffer(0.15, join_style=2, mitre_limit=2.0); up = unary_union([a["g"] for a in A if a["h"] > 0]); rim = up.buffer(0.34, join_style=2, mitre_limit=2.0)
+    zones = [(Polygon(q["p"]), q["m"]) for q in data()["kerb_paint"]]; patches = [(Polygon(_curve(q["p"])).buffer(0), q["m"]) for q in data()["patches"]]; out, joints = [], []
+    for a in A:
+        g, h, n, f = a["g"], a["h"], a["n"], _height(a["n"])
+        if g.is_empty: continue
+        add = lambda m, s: out.extend((m, q, f, h, n) for q in _parts(s))
+        if h > 0:
+            k = _poly(g.intersection(near)); g = _poly(g.difference(k)); base = {"white": "g_kerb_white", "yellow": "g_kerb_yellow"}.get(a.get("kerb"), "g_kerb")
+            for z, m in zones: q = _poly(k.intersection(z)); add(m, q); k = _poly(k.difference(q))
+            add(base, k)
+        elif a["c"] == "road" and n not in ("central avenue", "gate forecourt", "exit road asphalt", "exit road south") and not n.startswith("dropped"):
+            k = _poly(g.intersection(rim)); g = _poly(g.difference(k)); add("g_gutter", k)
+        for z, m in patches:
+            if (h == 0 or m == "g_field_dry" and a["m"] == "field") and g.intersects(z): q = _poly(g.intersection(z)); add(m, q); g = _poly(g.difference(q))
+        J = _joints(n, a["g"], a["m"]); T = TONES.get(a["m"], (a["m"],))
+        if J and not g.is_empty:
+            by = {}
+            for c in _slabs(n, g, J): by.setdefault(T[rnd.randrange(len(T))], []).append(c)
+            for m, v in by.items(): add(m, unary_union(v))
+            if n not in HIDDEN: k = g.buffer(-0.02); joints += [(q, f, h) for l in J for q in _lines(l.intersection(k))]
+        elif len(T) > 1 and not g.is_empty:
+            x0, z0, x1, z1 = g.bounds; by = {}
+            for c in _slabs(n, g, _grid(g, 0, 40 if n == "central avenue" else 7.5, 0 if n == "central avenue" else 7.5, x0, z0)): by.setdefault(T[rnd.randrange(len(T))], []).append(c)
+            for m, v in by.items(): add(m, unary_union(v))
+        else: add(T[0], g)
+    X = [-29.4 + 1.94 * i for i in range(11)] + [94 + 3.9 * i for i in range(11)]; done = []        # slopes need their own cuts
+    for m, g, f, h, n in out:
+        if n.startswith(UPPER + ("front bank",)): done += [(m, q, f, h, n) for c in _slabs(n, g, [LineString([(x, 9), (x, 22)]) for x in X]) for q in _parts(c)]
+        else: done.append((m, g, f, h, n))
+    return _share([(m, q, f, h, n) for m, g, f, h, n in done for q in _sound(shapely.set_precision(g, 0.001))]), joints
+
+
+def _tri(g):
+    """Triangles that use every corner of the outline, or None where a hole touches the rim and the library gives up."""
+    try: return [t for t in shapely.constrained_delaunay_triangles(g).geoms if t.area > 1e-5]
+    except shapely.errors.GEOSException: return None
+
+
+def _sound(g, depth=0):
+    """Cuts shapes with awkward holes in two until they can be triangulated."""
+    out = []
+    for q in _parts(g):
+        if depth > 8 or (_tri(q) is not None and (len(q.interiors) < 1 or depth or not any(q.exterior.distance(i) < 0.004 for i in q.interiors))): out.append(q); continue
+        x0, z0, x1, z1 = q.bounds; xs = sorted({c[0] for i in q.interiors for c in i.coords} or {(x0 + x1) / 2}); zs = sorted({c[1] for i in q.interiors for c in i.coords} or {(z0 + z1) / 2})
+        a, b = (box(x0 - 1, z0 - 1, xs[len(xs) // 2], z1 + 1), box(xs[len(xs) // 2], z0 - 1, x1 + 1, z1 + 1)) if x1 - x0 > z1 - z0 else (box(x0 - 1, z0 - 1, x1 + 1, zs[len(zs) // 2]), box(x0 - 1, zs[len(zs) // 2], x1 + 1, z1 + 1))
+        out += _sound(shapely.set_precision(q.intersection(a), 0.001), depth + 1) + _sound(shapely.set_precision(q.intersection(b), 0.001), depth + 1)
+    return out
+
+
+def _lines(g):
+    return [q for q in getattr(g, "geoms", [g]) if isinstance(q, LineString) and q.length > 0.25]
+
+
+def _share(L):
+    """Gives neighbours the same corner points along their common edges."""
+    L = [(m, q, *r) for m, g, *r in L for q in _parts(g)]; pts = np.unique(np.concatenate([shapely.get_coordinates(q) for _, q, *_ in L]), axis=0); V = shapely.points(pts); tree = STRtree(V); out = []
+    rings, own = [], []
+    for i, (_, q, *_) in enumerate(L):
+        for r in [q.exterior] + list(q.interiors): rings.append(np.asarray(r.coords)[:, :2]); own.append(i)
+    seg = np.concatenate([np.stack([r[:-1], r[1:]], 1) for r in rings]); start = np.cumsum([0] + [len(r) - 1 for r in rings]); hit = tree.query(shapely.linestrings(seg), predicate="dwithin", distance=0.003); extra = {}
+    for s, p in zip(*hit):
+        a, b = seg[s]; d = b - a; l2 = float(d @ d); t = float((pts[p] - a) @ d) / l2 if l2 else 0.0
+        if 0.003 < t * math.sqrt(l2) < math.sqrt(l2) - 0.003: extra.setdefault(int(s), []).append((t, p))
+    new = {}
+    for k, r in enumerate(rings):
+        c = []
+        for j in range(len(r) - 1): c.append(tuple(r[j])); c += [tuple(pts[p]) for _, p in sorted(extra.get(start[k] + j, ()))]
+        new.setdefault(own[k], []).append(c)
+    return [(m, Polygon(new[i][0], new[i][1:]), *r) for i, (m, q, *r) in enumerate(L)]
+
+
+def lay(K, mat, g, f):
+    """Triangles over a flat shape at height f(x, z); every corner point of the outline is used."""
+    for q in _parts(g):
+        T = _tri(q)
+        if T is None: K.flat(mat, q, f); continue
+        for t in T: K.poly(mat, [(x, f(x, z), z) for x, z, *_ in list(t.exterior.coords)[:3]], (0, 1, 0))
+
+
+def strip(K, mat, line, w, f, lift):
+    """Flat band along a line, for joints, cracks and markings."""
+    p = np.asarray(line.coords)[:, :2]
+    for a, b in zip(p, p[1:]):
+        d = b - a; l = np.linalg.norm(d)
+        if l < 0.02: continue
+        n = np.array([-d[1], d[0]]) / l * w / 2; q = [a + n, b + n, b - n, a - n]; K.poly(mat, [(x, f(x, z) + lift, z) for x, z in q], (0, 1, 0))
+
+
+# ------------------------------------------------------------------ building it
+def surface(K, seed=8):
+    """Roads, walks and lawns with their kerb faces, slab joints and cracks."""
+    L, joints = pieces(); K.group = "ground"
+    for m, g, f, h, n in L: lay(K, m, g, lambda x, z: f(x, z) + h)
+    low = unary_union([g for _, g, _, h, _ in L if h == 0]); tall = {h: unary_union([g for _, g, _, k, _ in L if k == h]) for h in {q[3] for q in L} - {0}}; gone = cuts().buffer(0.05); E = []
+    for m, g, f, h, n in L:
+        if h == 0: continue
+        for r in [g.exterior] + list(g.interiors):
+            c = np.asarray(r.coords)[:, :2]; a, b = c[:-1], c[1:]; d = b - a; l = np.hypot(*d.T); k = l > 1e-4; a, b, d, l = a[k], b[k], d[k], l[k]
+            s = 1 if r.is_ccw == (r is g.exterior) else -1; nn = np.stack([d[:, 1], -d[:, 0]], 1) / l[:, None] * s; q = (a + b) / 2 + nn * 0.03      # outward side of every edge
+            y = np.full(len(q), -0.06); y[shapely.contains_xy(gone, q[:, 0], q[:, 1])] = 9
+            for t, u in tall.items(): y[shapely.contains_xy(u, q[:, 0], q[:, 1])] = t
+            y[shapely.contains_xy(low, q[:, 0], q[:, 1])] = 0
+            for i in np.nonzero(y < h - 1e-6)[0]:
+                (x0, z0), (x1, z1) = a[i], b[i]; K.poly(m, [(x0, f(x0, z0) + y[i], z0), (x1, f(x1, z1) + y[i], z1), (x1, f(x1, z1) + h, z1), (x0, f(x0, z0) + h, z0)], (nn[i][0], 0, nn[i][1]))
+    K.group = "ground_d"
+    for q, f, h in joints: strip(K, "g_joint", q.simplify(0.02), 0.018, lambda x, z: f(x, z) + h, 0.004)
+    cracks(K, random.Random(seed))
+
+
+def cracks(K, rnd):
+    """Broken slabs: a few traced from tiktok_tour_a.jpg beside the stairs, the others scattered over the old concrete."""
+    start = [(8.6, 27.4, 60, 7.5), (12.4, 31.6, 40, 5.0), (14.2, 33.5, 100, 4.0), (16.2, 26.4, 35, 5.5), (-9.5, 27.6, 170, 6.0), (-17.5, 28.4, 15, 5.0), (-14.6, 36.6, 118, 11.0), (4.0, 28.2, 20, 5.0)]
+    old = [a["g"] for a in areas() if a["n"] in ("upper road", "mid road", "lower road", "staff parking", "north lane", "rear lane", "front lane west", "front lane east", "east lane", "west road", "library lane", "Lokal south yard", "field road", "forecourt", "school front yard")]
+    for g in old:
+        x0, z0, x1, z1 = g.bounds
+        for _ in range(max(2, int(g.area / 130))):
+            for _ in range(20):
+                x, z = rnd.uniform(x0, x1), rnd.uniform(z0, z1)
+                if g.contains(Point(x, z)): start.append((x, z, rnd.choice((0, 90, 180, 270)) + rnd.uniform(-35, 35), rnd.uniform(1.6, 5.5))); break
+    ok = unary_union([a["g"] for a in areas() if a["h"] == 0 and a["m"] not in SOFT]).difference(cuts()).buffer(-0.1); shapely.prepare(ok)
+    for x, z, t, l in start:
+        p = [(x, z)]; w = rnd.uniform(0.010, 0.024)
+        while l > 0: s = rnd.uniform(0.18, 0.5); a = math.radians(t + rnd.gauss(0, 24)); p.append((p[-1][0] + s * math.cos(a), p[-1][1] + s * math.sin(a))); l -= s; t += rnd.gauss(0, 6)
+        for (a, b), (c, d) in zip(p, p[1:]):
+            if ok.contains(LineString([(a, b), (c, d)])): strip(K, "g_crack", LineString([(a, b), (c, d)]), w * rnd.uniform(0.6, 1.4), ground, 0.004)
+
+
+def markings(K):
+    K.group = "ground"; low = unary_union([a["g"] for a in areas() if a["h"] == 0 and a["m"] not in SOFT]).buffer(0.01).buffer(-0.06); shapely.prepare(low)
+    for q in data()["marks"]:
+        for l in _lines(LineString(q["p"]).intersection(low)): strip(K, q["m"], l, q["w"], _height(q["on"]), 0.006)
+    K.group = "ground_d"
+    for x, z, w, d, t in data()["grates"]:       # cast covers and gutter grates
+        a = math.radians(t); T = lambda u, v: (x + u * math.cos(a) - v * math.sin(a), z + u * math.sin(a) + v * math.cos(a)); y = level(x, z) + 0.006
+        K.poly("g_kerb", [(*T(u, v)[:1], y, T(u, v)[1]) for u, v in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))], (0, 1, 0))
+        n = 9 if w > 0.7 else 7
+        for i in range(n):
+            u = -w / 2 + 0.05 + (w - 0.1) * (i + 0.5) / n; b = (w - 0.1) / n * 0.32; K.poly("g_crack", [(*T(a_, v)[:1], y + 0.004, T(a_, v)[1]) for a_, v in ((u - b, -d / 2 + 0.05), (u + b, -d / 2 + 0.05), (u + b, d / 2 - 0.05), (u - b, d / 2 - 0.05))], (0, 1, 0))
+    for x, z in data()["manholes"]:
+        y = ground(x, z)
+        for r, m, e in ((0.40, "g_kerb", 0.005), (0.32, "g_iron", 0.009)): K.poly(m, [(x + r * math.cos(t), y + e, z + r * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 15)[:-1]], (0, 1, 0))
+
+
+def ring(K, mat, c, r0, r1, y, n=96):
+    """Flat ring between two radii."""
+    for i in range(n): a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n; K.poly(mat, [(c[0] + r * math.cos(t), y, c[1] + r * math.sin(t)) for r, t in ((r0, a), (r1, a), (r1, b), (r0, b))], (0, 1, 0))
+
+
+def rotunda(K):
+    """Red planter wall with a cream moulding and black and yellow blocks at its foot (neu_header.jpg, som_fact38b.jpg)."""
+    K.group = "rotunda"; x, z, R = P.ROTUNDA; c = (x, z); y = LOW; n = 96
+    def drum(m, r, y0, y1, inside=False, r1=None):
+        r1 = r if r1 is None else r1
+        for i in range(n):
+            a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n; s = -1 if inside else 1; t = K.tile[m]; L = R * 2 * math.pi / n
+            K.poly(m, [(x + r * math.cos(a), y0, z + r * math.sin(a)), (x + r * math.cos(b), y0, z + r * math.sin(b)), (x + r1 * math.cos(b), y1, z + r1 * math.sin(b)), (x + r1 * math.cos(a), y1, z + r1 * math.sin(a))], (s * math.cos((a + b) / 2), 0, s * math.sin((a + b) / 2)), [(i * L / t, y0 / t), ((i + 1) * L / t, y0 / t), ((i + 1) * L / t, y1 / t), (i * L / t, y1 / t)], True)
+    drum("g_red", R - 0.17, y + 0.0, y + 0.70); drum("g_cap_cream", R - 0.10, y + 0.70, y + 0.78); ring(K, "g_cap_cream", c, R - 0.10, R - 0.05, y + 0.78); drum("g_cap_cream", R, y + 0.78, y + 0.86); drum("g_cap_cream", R, y + 0.86, y + 0.92, r1=R - 0.05); ring(K, "g_cap_cream", c, R - 0.42, R - 0.05, y + 0.92); drum("g_cap_cream", R - 0.42, y + 0.78, y + 0.92, True)
+    for r, h in ((R - 0.10, 0.70), (R, 0.78)):         # shadow side of the moulding
+        for i in range(n): a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n; q = R - 0.17 if h < 0.75 else R - 0.10; K.poly("g_cap_cream", [(x + u * math.cos(t), y + h, z + u * math.sin(t)) for u, t in ((q, a), (r, a), (r, b), (q, b))], (0, -1, 0))
+    m = 236; r = R - 0.13
+    for i in range(m):
+        a, b = 2 * math.pi * i / m, 2 * math.pi * (i + 1) / m; k = "g_kerb_yellow" if i % 2 else "g_kerb_black"; A, B = (math.cos(a), math.sin(a)), (math.cos(b), math.sin(b)); q = R - 0.17
+        K.poly(k, [(x + r * A[0], y, z + r * A[1]), (x + r * B[0], y, z + r * B[1]), (x + r * B[0], y + 0.21, z + r * B[1]), (x + r * A[0], y + 0.21, z + r * A[1])], (A[0], 0, A[1])); K.poly(k, [(x + q * A[0], y + 0.21, z + q * A[1]), (x + r * A[0], y + 0.21, z + r * A[1]), (x + r * B[0], y + 0.21, z + r * B[1]), (x + q * B[0], y + 0.21, z + q * B[1])], (0, 1, 0))
+    K.poly("g_soil_dark", [(x + (R - 0.42) * math.cos(t), y + 0.80, z + (R - 0.42) * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 49)[:-1]], (0, 1, 0))
+    g, K.group = K.group, "COL"; K.cyl("none", c, R - 0.1, y - 0.1, y + 1.3, 24); K.group = g
+
+
+def col(K, *b):
+    g, K.group = K.group, "COL"; K.box("none", *b); K.group = g
+
+
+def run(K, mat, pts, t, y0, y1, cap=None, capt=0.0, caph=0.0, solid=True):
+    """Wall of thickness t along points (x, z), mitred at the corners. y0 and y1 are numbers or functions of the running length;
+    `cap` lies on top, capt wider on each side and caph high."""
+    p = [np.array(q, float) for q in pts]; n = len(p); N = []; f = lambda v, s: v(s) if callable(v) else v
+    for i in range(n):
+        d = [q / np.linalg.norm(q) for q in ([p[i] - p[i - 1]] if i else []) + ([p[i + 1] - p[i]] if i < n - 1 else [])]; m = sum(np.array([-q[1], q[0]]) for q in d); m = m / np.linalg.norm(m); N.append(m / max(0.5, float(m @ np.array([-d[0][1], d[0][0]]))))
+    s = 0.0
+    for i in range(n - 1):
+        A, B = p[i], p[i + 1]; l = float(np.linalg.norm(B - A)); a, b = s, s + l; s = b; u = (B - A) / l; layers = [(t, mat, f(y0, a), f(y0, b), f(y1, a), f(y1, b))]
+        if cap: layers.append((t + 2 * capt, cap, f(y1, a), f(y1, b), f(y1, a) + caph, f(y1, b) + caph))
+        for w, m, l0, l1, h0, h1 in layers:
+            T = K.tile[m]; q = [A + N[i] * w / 2, B + N[i + 1] * w / 2, B - N[i + 1] * w / 2, A - N[i] * w / 2]
+            for (c, d, nn) in ((q[0], q[1], N[i]), (q[3], q[2], -N[i])): K.poly(m, [(c[0], l0, c[1]), (d[0], l1, d[1]), (d[0], h1, d[1]), (c[0], h0, c[1])], (nn[0], 0, nn[1]), [(a / T, l0 / T), (b / T, l1 / T), (b / T, h1 / T), (a / T, h0 / T)])
+            if m == cap or not cap: K.poly(m, [(v[0], h, v[1]) for v, h in zip(q, (h0, h1, h1, h0))], (0, 1, 0))
+            if m == cap and capt: K.poly(m, [(v[0], h, v[1]) for v, h in zip(q, (l0, l1, l1, l0))], (0, -1, 0))
+            if i == 0: K.poly(m, [(q[0][0], l0, q[0][1]), (q[3][0], l0, q[3][1]), (q[3][0], h0, q[3][1]), (q[0][0], h0, q[0][1])], (-u[0], 0, -u[1]))
+            if i == n - 2: K.poly(m, [(q[1][0], l1, q[1][1]), (q[2][0], l1, q[2][1]), (q[2][0], h1, q[2][1]), (q[1][0], h1, q[1][1])], (u[0], 0, u[1]))
+        if solid:
+            g, K.group = K.group, "COL"; v = np.array([-u[1], u[0]]) * (t / 2 + 0.02); lo = min(f(y0, a), f(y0, b)); hi = max(f(y1, a), f(y1, b)) + caph
+            for c, d, nn in ((A + v, B + v, v), (B - v, A - v, -v), (A - v, A + v, -u), (B + v, B - v, u)): K.poly("none", [(c[0], lo, c[1]), (d[0], lo, d[1]), (d[0], hi, d[1]), (c[0], hi, c[1])], (nn[0], 0, nn[1]))
+            K.group = g
+
+
+def embankment(K):
+    """Retaining wall, parapet and the twin stairs down to the rotunda (bar2025.jpg, li_cover.jpg, _f5.jpg, _cb.jpg)."""
+    K.group = "embankment"; X = [-29.4 + 1.94 * i for i in range(11)]; XE = [94 + 3.9 * i for i in range(11)]; road = lambda x: LOW * (1 - climb(x))
+    def wall(xs, z, top): run(K, "g_wall_cream", [(x, z) for x in xs], 0.30, LOW - 0.12, lambda s: road(xs[0] + s) + top)
+    wall([*X, -PLANT[1]], 21.25, 0.85); wall([PLANT[1], 40.0, 70.0, *XE, 152.2], 21.25, 0.85)
+    wall([-28.0, *X[1:], -6.45], 11.55, 1.0); wall([6.45, 40.0, 70.0, *XE], 11.55, 1.0)
+    K.group = "embankment_d"
+    for z, x0, x1, top in ((21.25, 8.2, 152, 0.85), (21.25, -29, -8.2, 0.85), (11.55, 6.45, 133, 1.0), (11.55, -28, -6.45, 1.0)):      # shrinkage grooves
+        for x in np.arange(x0 + 2.4, x1, 2.4):
+            for sd in (-1, 1): e = z + sd * 0.153; K.poly("g_joint", [(x - 0.009, LOW + 0.02 if (z > 20) == (sd > 0) else road(x), e), (x + 0.009, LOW + 0.02 if (z > 20) == (sd > 0) else road(x), e), (x + 0.009, road(x) + top - 0.02, e), (x - 0.009, road(x) + top - 0.02, e)], (0, 0, sd))
+    K.group = "embankment"; f, t = LOW + KERB, KERB; zt, zf = SZ; n = 10; rise, tread = (t - f) / n, (zf - zt) / (n - 1)
+    for s in (-1, 1):
+        a, b = sorted((STAIR[0] * s, STAIR[1] * s)); K.poly("g_walk", [(a, t, 21.1), (b, t, 21.1), (b, t, zt), (a, t, zt)], (0, 1, 0))
+        for i in range(n):
+            y, z = t - (i + 1) * rise, zt + i * tread; K.poly("g_step", [(a, y, z), (b, y, z), (b, y + rise - 0.03, z), (a, y + rise - 0.03, z)], (0, 0, 1)); K.box("g_nose", a, b, y + rise - 0.03, y + rise + 0.002, z - 0.05, z + 0.018, "yxX")
+            if i < n - 1: K.poly("g_step", [(a, y, z), (b, y, z), (b, y, z + tread), (a, y, z + tread)], (0, 1, 0))
+        g, K.group = K.group, "COL"; K.poly("none", [(a, t, 21.1), (b, t, 21.1), (b, t, zt), (a, t, zt)], (0, 1, 0)); K.poly("none", [(a, t, zt), (b, t, zt), (b, f, zf), (a, f, zf)], (0, 1, 0)); K.group = g
+        for x, d in ((STAIR[0] * s, s), (STAIR[1] * s, -s)):       # strings on both sides of a flight, pipe rail above
+            q = [(zt - 0.35, t), (zf + 0.02, f), (zf + 0.02, f + 0.17), (zt - 0.02, t + 0.24), (zt - 0.35, t + 0.24)]; e = x + d * 0.10
+            K.poly("g_cap_cream", [(e, y, z) for z, y in q], (d, 0, 0)); K.poly("g_cap_cream", [(x, y, z) for z, y in (q[3], q[2])] + [(e, y, z) for z, y in (q[2], q[3])], (0, 1, 0.5)); K.poly("g_cap_cream", [(x, y, z) for z, y in (q[1], q[2])] + [(e, y, z) for z, y in (q[2], q[1])], (0, 0, 1)); K.poly("g_cap_cream", [(x, y, z) for z, y in (q[4], q[3])] + [(e, y, z) for z, y in (q[3], q[4])], (0, 1, 0))
+            K.group = "embankment_d"; r = x + d * 0.09; P0, P1 = (r, t + 0.86, zt - 0.12), (r, f + 0.80, zf - 0.32); K.tube("g_steel", P0, P1, 0.021, 7); K.tube("g_steel", (r, P0[1], zt - 0.34), P0, 0.021, 7); K.tube("g_steel", P1, (r, P1[1], zf - 0.10), 0.021, 7)
+            for k in (0.06, 0.5, 0.94): q0 = np.array(P0) + (np.array(P1) - np.array(P0)) * k; K.tube("g_steel", tuple(q0), (x, q0[1] - 0.05, q0[2]), 0.011, 5)
+            if abs(x) > 4:       # step lights in the planter wall
+                for k in range(5): z = zt + 0.05 + k * 0.62; y = t - (z - zt) / (zf - zt) * (t - f) + 0.36; K.box("g_lamp", x, x + d * 0.012, y, y + 0.07, z - 0.08, z + 0.08, "")
+            K.group = "embankment"
+        a, b = sorted((PLANT[0] * s, PLANT[1] * s)); z0, z1, y1 = 21.1, 24.42, 1.32; c0 = y1 - 0.33                               # planter that carries a flagpole
+        K.box("g_red", a, b, f - 0.16, c0, z0, z1, "yY"); K.box("g_cap_cream", a - 0.03, b + 0.03, c0, y1, z0 - 0.03, z1 + 0.03, "yY"); K.box("g_cap_cream", a - 0.015, b + 0.015, f - 0.16, f + 0.12, z1 - 0.2, z1 + 0.015, "yz")
+        for q in (box(a - 0.03, z0 - 0.03, b + 0.03, z1 + 0.03).difference(box(a + 0.24, z0 + 0.24, b - 0.24, z1 - 0.24)),): lay(K, "g_cap_cream", q, lambda x, z: y1)
+        i0, i1 = a + 0.24, b - 0.24; K.box("g_cap_cream", i0, i1, 0.72, y1, z0 + 0.24, z1 - 0.24, "xXyYzZ")
+        for q, nn in (([(i0, z0 + 0.24), (i0, z1 - 0.24)], (1, 0, 0)), ([(i1, z0 + 0.24), (i1, z1 - 0.24)], (-1, 0, 0)), ([(i0, z0 + 0.24), (i1, z0 + 0.24)], (0, 0, 1)), ([(i0, z1 - 0.24), (i1, z1 - 0.24)], (0, 0, -1))): K.poly("g_cap_cream", [(q[0][0], 0.72, q[0][1]), (q[1][0], 0.72, q[1][1]), (q[1][0], y1, q[1][1]), (q[0][0], y1, q[0][1])], nn)
+        K.poly("g_walk_old", [(i0, 0.72, z0 + 0.24), (i1, 0.72, z0 + 0.24), (i1, 0.72, z1 - 0.24), (i0, 0.72, z1 - 0.24)], (0, 1, 0)); K.cyl("g_walk", ((a + b) / 2, 22.6), 0.42, 0.72, 1.16, 16, 0.30)
+        K.box("g_cap_cream", a + 0.02, b - 0.02, t, c0, z0 - 0.012, z0, "yYZ"); K.box("g_red", a + 0.28, b - 0.28, t + 0.17, c0 - 0.16, z0 - 0.02, z0 - 0.012, "yYZxX"); col(K, a, b, f - 0.2, y1, z0, z1)
+    w, y1, z0, z1 = BOXW, 1.03, 21.1, 24.3; o, sp, ar = 2.12, 0.38, 0.47                                                     # cream box between the flights, open to the rotunda
+    arch = [(o * math.cos(u) if 0 < u < math.pi else math.copysign(o, math.cos(u)), sp + (ar - sp) * math.sin(u)) for u in np.linspace(0, math.pi, 13)]
+    K.box("g_cap_cream", -w - 0.03, w + 0.03, y1 - 0.30, y1, z0 - 0.03, z1 + 0.03, "yz")
+    for p, q in zip(arch, arch[1:]): K.poly("g_wall_cream", [(p[0], p[1], z1), (q[0], q[1], z1), (q[0], y1 - 0.30, z1), (p[0], y1 - 0.30, z1)], (0, 0, 1)); K.poly("g_wall_cream", [(p[0], p[1], z1), (q[0], q[1], z1), (q[0], q[1], z1 - 0.3), (p[0], p[1], z1 - 0.3)], (0, -1, 0))
+    for s in (-1, 1):
+        x0, x1 = sorted((o * s, w * s)); K.poly("g_wall_cream", [(x0, f, z1), (x1, f, z1), (x1, y1 - 0.30, z1), (x0, y1 - 0.30, z1)], (0, 0, 1)); K.poly("g_brown", [(o * s, f, z1), (o * s, f, 21.7), (o * s, sp, 21.7), (o * s, sp, z1)], (-s, 0, 0))
+        K.poly("g_red", [(w * s, f, zf), (w * s, t, zt - 0.4), (w * s, y1 - 0.30, zt - 0.4), (w * s, y1 - 0.30, zf - 0.36), (w * s, f, zf - 0.36)][:4], (s, 0, 0)); K.box("g_wall_cream", w * s - 0.0, w * s + 0.012 * s, f, y1 - 0.30, z1 - 0.34, z1, "yYx" if s > 0 else "yYX"); K.poly("g_wall_cream", [(w * s, t, z0), (w * s, t, zt - 0.4), (w * s, y1 - 0.30, zt - 0.4), (w * s, y1 - 0.30, z0)], (s, 0, 0))
+    K.poly("g_brown", [(-o, f, 21.7), (o, f, 21.7), (o, sp, 21.7), (-o, sp, 21.7)], (0, 0, 1)); K.poly("g_wall_cream", [(-o, sp, 21.7), (o, sp, 21.7), (o, sp, z1 - 0.3), (-o, sp, z1 - 0.3)], (0, -1, 0)); K.poly("g_walk_old", [(-w, f, 21.7), (w, f, 21.7), (w, f, zf), (-w, f, zf)], (0, 1, 0))
+    K.box("g_door", -1.75, -0.95, f, f + 1.62, 21.7, 21.74, "yz"); K.box("g_wall_cream", -0.6, 1.95, f, f + 0.40, 21.7, 22.12, "yz"); K.box("g_walk", -0.64, 1.99, f + 0.40, f + 0.46, 21.7, 22.17, "z")
+    K.poly("g_wall_cream", [(-w, t, z0), (w, t, z0), (w, y1 - 0.30, z0), (-w, y1 - 0.30, z0)], (0, 0, -1)); K.poly("g_cap_cream", [(-w - 0.03, y1 - 0.30, z0 - 0.03), (w + 0.03, y1 - 0.30, z0 - 0.03), (w + 0.03, y1, z0 - 0.03), (-w - 0.03, y1, z0 - 0.03)], (0, 0, -1)); K.poly("g_red", [(-w + 0.35, t + 0.12, z0 - 0.01), (w - 0.35, t + 0.12, z0 - 0.01), (w - 0.35, y1 - 0.40, z0 - 0.01), (-w + 0.35, y1 - 0.40, z0 - 0.01)], (0, 0, -1)); col(K, -w, w, f - 0.2, y1, z0, z1)
+    for cx, cz in PED:       # stepped pedestals, once for lamp posts; the eastern one carries the directory board
+        y = LOW + KERB
+        for r, h in ((1.18, 0.20), (0.90, 0.19), (0.62, 0.17)):
+            K.cyl("g_tile_cream", (cx, cz), r, y, y + h - 0.05, 8, caps=False); K.cyl("g_cap_cream", (cx, cz), r + 0.03, y + h - 0.05, y + h, 8); y += h
+        K.box("g_tile_cream", cx - 0.55, cx + 0.55, LOW, LOW + KERB + 0.51, 21.4, cz - 0.55, "yzZ"); K.box("g_cap_cream", cx - 0.58, cx + 0.58, LOW + KERB + 0.51, LOW + KERB + 0.56, 21.4, cz - 0.5, "yzZ"); col(K, cx - 0.9, cx + 0.9, LOW, y, 21.4, cz + 0.9)
+
+
+def fences(K):
+    """Campus walls and fences of ground.json."""
+    def stations(p, step):
+        for (a, b), (c, d) in zip(p, p[1:]):
+            l = math.hypot(c - a, d - b); n = max(1, round(l / step)); yield [((a + (c - a) * i / n, b + (d - b) * i / n)) for i in range(n + 1)], (c - a) / l, (d - b) / l
+    def slab(m, a, b, y0, y1, ux, uz, off=0.0):        # a bar or wire as a flat strip seen from both sides
+        n = (-uz, ux)
+        for s in (1, -1): K.poly(m, [(a[0] + n[0] * off, y0, a[1] + n[1] * off), (b[0] + n[0] * off, y0, b[1] + n[1] * off), (b[0] + n[0] * off, y1, b[1] + n[1] * off), (a[0] + n[0] * off, y1, a[1] + n[1] * off)], (n[0] * s, 0, n[1] * s))
+    def post(m, x, z, w, y0, y1, ux, uz, cap=None):
+        c = [(x + ux * i * w / 2 - uz * j * w / 2, z + uz * i * w / 2 + ux * j * w / 2) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; g = Polygon(c)
+        K.prism(m, g, y0, y1); (K.prism(cap, g.buffer(0.035, join_style=2), y1, y1 + 0.06, bottom=False) if cap else None)
+    for W in data()["walls"]:
+        k, h, p = W["t"], W["h"], W["p"]; y = LOW
+        if k in ("block", "whitecap", "cream", "low", "curb", "brownlow"):
+            m, t, cap, ct, ch = {"block": ("g_block", 0.16, "g_block_cap", 0.03, 0.07), "whitecap": ("g_block", 0.18, "g_cap_cream", 0.05, 0.10), "cream": ("g_wall_cream", 0.18, "g_cap_cream", 0.04, 0.08), "low": ("g_wall_cream", 0.22, "g_cap_cream", 0.05, 0.08), "curb": ("g_walk_old", 0.22, None, 0, 0), "brownlow": ("g_brown", 0.18, "g_cap_cream", 0.04, 0.07)}[k]
+            K.group = "fences"; run(K, m, p, t, y - 0.3, y + h - ch, cap, ct, ch)
+            if k in ("block", "whitecap", "cream"):
+                for q, ux, uz in stations(p, 3.8):
+                    for x, z in q[:-1]: post(m, x, z, t + 0.14, y - 0.2, y + h - ch - 0.02, ux, uz)
+        elif k == "pink":        # posts and flat bars on a low wall
+            K.group = "fences"; w, base = 0.28, 0.30; run(K, "g_pink", p, 0.16, y - 0.2, y + base)
+            for q, ux, uz in stations(p, 2.6):
+                for i, (x, z) in enumerate(q):
+                    K.group = "fences"; post("g_pink", x, z, w, y - 0.1, y + h, ux, uz, "g_pink")
+                    if i == len(q) - 1: continue
+                    l = math.hypot(q[i + 1][0] - x, q[i + 1][1] - z); A = lambda d: (x + ux * d, z + uz * d)
+                    for v in (base + 0.08, h - 0.32): slab("g_pinkbar", A(w / 2), A(l - w / 2), y + v, y + v + 0.05, ux, uz, 0.012)
+                    K.group = "fences_d"
+                    for b in range(11): d = w / 2 + (l - w) * (b + 0.5) / 11; slab("g_pinkbar", A(d - 0.011), A(d + 0.011), y + base + 0.02, y + h - 0.22, ux, uz)
+            g, K.group = K.group, "COL"
+            for a, b in zip(p, p[1:]): run(K, "none", [a, b], 0.2, y - 0.2, y + h, solid=False)
+            K.group = g
+        elif k == "mesh":        # chain link on pipe posts
+            for q, ux, uz in stations(p, 2.5):
+                for i, (x, z) in enumerate(q):
+                    K.group = "fences"; K.cyl("g_mesh", (x, z), 0.028, y - 0.05, y + h + 0.02, 7)
+                    if i == len(q) - 1: continue
+                    X, Z = q[i + 1]; l = math.hypot(X - x, Z - z)
+                    for v in (0.12, h): K.tube("g_mesh", (x, y + v, z), (X, y + v, Z), 0.018, 5)
+                    K.group = "fences_d"; s = 0.15; H = h - 0.14; w = 0.0035
+                    for d in (1, -1):
+                        for j in range(int((l + H) / s) + 1):
+                            u0 = j * s - H; a, b = max(0.0, u0), min(l, u0 + H)
+                            if b - a < 0.03: continue
+                            v0, v1 = a - u0, b - u0; v0, v1 = (v0, v1) if d > 0 else (H - v0, H - v1); A, B = (x + ux * a, z + uz * a), (x + ux * b, z + uz * b)
+                            for sd in (1, -1): K.poly("g_mesh", [(A[0], y + 0.13 + v0 - w, A[1]), (B[0], y + 0.13 + v1 - w, B[1]), (B[0], y + 0.13 + v1 + w, B[1]), (A[0], y + 0.13 + v0 + w, A[1])], (-uz * sd, 0, ux * sd))
+            g, K.group = K.group, "COL"
+            for a, b in zip(p, p[1:]): run(K, "none", [a, b], 0.12, y - 0.2, y + h, solid=False)
+            K.group = g
+    K.group = "fences_d"
+    for x, z, t in data()["barriers"]:        # white crowd barriers on the parking kerb
+        a = math.radians(t); ux, uz = math.cos(a), math.sin(a); y = level(x, z); A = lambda d, v: (x + ux * d, y + v, z + uz * d)
+        for p, q in ((A(-1.05, 0.02), A(-1.05, 1.02)), (A(1.05, 0.02), A(1.05, 1.02)), (A(-1.05, 1.02), A(1.05, 1.02)), (A(-1.05, 0.22), A(1.05, 0.22))): K.tube("g_white_steel", p, q, 0.019, 6)
+        for i in range(1, 10): d = -1.05 + 2.1 * i / 10; K.tube("g_white_steel", A(d, 0.22), A(d, 1.02), 0.008, 4)
+        for d in (-0.9, 0.9): K.tube("g_white_steel", (x + ux * d - uz * 0.28, y + 0.015, z + uz * d + ux * 0.28), (x + ux * d + uz * 0.28, y + 0.015, z + uz * d - ux * 0.28), 0.016, 5)
+        g, K.group = K.group, "COL"; run(K, "none", [(x - ux * 1.05, z - uz * 1.05), (x + ux * 1.05, z + uz * 1.05)], 0.1, y - 0.1, y + 1.0, solid=False); K.group = g
+
+
+def goal(K):
+    """Small goal on the west side of the open field, frame only."""
+    K.group = "ground_d"; y = LOW + KERB; F = ((-223.7, -143.0), (-228.2, -139.9)); B = ((-224.7, -144.7), (-229.2, -141.6)); r = 0.045
+    for f, b in zip(F, B): K.tube("g_white_steel", (f[0], y, f[1]), (f[0], y + 2.0, f[1]), r, 7); K.tube("g_white_steel", (f[0], y + 2.0, f[1]), (b[0], y + 0.05, b[1]), r * 0.7, 6); K.tube("g_white_steel", (f[0], y + 0.05, f[1]), (b[0], y + 0.05, b[1]), r * 0.7, 6)
+    K.tube("g_white_steel", (F[0][0], y + 2.0, F[0][1]), (F[1][0], y + 2.0, F[1][1]), r, 7); K.tube("g_white_steel", (B[0][0], y + 0.05, B[0][1]), (B[1][0], y + 0.05, B[1][1]), r * 0.7, 6)
+
+
+def surroundings(K):
+    """Plain ground under the neighbourhood out to 700 m, and the avenue beyond the traced stretch."""
+    K.group = "groundbase"; E = outlines()["extent"]; out = []
+    for p in ([(-420, 197.75), (-500, 198.8), (-700, 200.6)], [(200, 192.15), (240, 191.05), (390, 192.4), (534, 193.1), (581, 190.0), (665, 185.1), (700, 183.2)]):
+        l = LineString(p); r = l.buffer(6.95, cap_style=2); w = l.buffer(9.8, cap_style=2).difference(r); lay(K, "g_asphalt", _poly(r.difference(E)), lambda x, z: LOW); lay(K, "g_walk_old", _poly(w.difference(E)), lambda x, z: LOW + 0.12); out += [r, w]
+    for q in _sound(shapely.set_precision(box(-700, -700, 700, 700).difference(unary_union([E.buffer(0.02), *out])), 0.01)): lay(K, "g_base", q, lambda x, z: LOW - 0.02)
+
+
+def collision(K):
+    """Walking surface with kerbs as short ramps, and a wall 14 m high round the area open to visitors."""
+    g, K.group = K.group, "COL"; W = outlines()["walkable"]; L, _ = pieces(); by = {}
+    for m, q, f, h, n in L: by.setdefault((n if n.startswith(UPPER + ("front bank",)) else "", h), []).append((q, f))
+    for (n, h), v in by.items():
+        f = v[0][1]; u = _poly(unary_union([q for q, _ in v]).buffer(0.01).intersection(W)); shapes = [u.simplify(0.08)] if not n else [_poly(q.intersection(W)) for q, _ in v]
+        for q in shapes:
+            if h == 0 or n: lay(K, "none", _clean(q), lambda x, z: f(x, z) + h); continue
+            i = q.buffer(-0.16, join_style=2); lay(K, "none", _clean(i), lambda x, z: f(x, z) + h); rim = q.boundary; e = q.difference(i)
+            for t in _sound(shapely.set_precision(e, 0.001)):
+                for tri in _tri(t) or (): K.poly("none", [(x, f(x, z) + (0 if rim.distance(Point(x, z)) < 0.02 else h), z) for x, z, *_ in list(tri.exterior.coords)[:3]], (0, 1, 0))
+    for r in [W.exterior]:
+        for (a, b), (c, d) in zip(r.coords, r.coords[1:]):
+            q = [(a, -6.0, b), (c, -6.0, d), (c, 14.0, d), (a, 14.0, b)]; K.poly("none", q, (d - b, 0, a - c)); K.poly("none", q, (b - d, 0, c - a))
+    K.group = g
+
+
+def _clean(g):
+    v = _sound(shapely.set_precision(g, 0.001)); return shapely.MultiPolygon(v) if len(v) != 1 else v[0]
+
+
+def build(K, D):
+    surface(K); markings(K); rotunda(K); embankment(K); fences(K); goal(K); surroundings(K); collision(K)

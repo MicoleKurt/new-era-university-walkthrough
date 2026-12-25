@@ -1,0 +1,70 @@
+"""Splits the slow Blender work over many machines. .github/workflows/render.yml runs it on GitHub's runners.
+
+    python blender/farm.py plan                 # prints the job list made from render.json
+    python blender/farm.py assets               # fetches scans and builds caches that every job needs
+    python blender/farm.py run '{"name": ...}'  # does one job, results go to renders/farm
+    python blender/farm.py collect DIR          # sorts finished parts, joins the film
+
+render.json: {"views": ["--mods|all|--cam|name x y z tx ty tz fov|--slopes"], "stills": ["main", ...] or "all", "stills_spp": 64, "film": ["gate", ...] or "all", "film_spp": 28, "chunk": 36, "light": ["main", ...] or "all"}
+"""
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+OUT = os.path.join(ROOT, "renders/farm")
+sys.path.insert(0, HERE)
+
+
+def plan():
+    want = json.load(open(os.path.join(HERE, "render.json"))); jobs = [dict(name=f"view-{i}", run=["shot.py", *v.split("|"), "--out", OUT]) for i, v in enumerate(want.get("views", []))]
+    pick = lambda key, names: names if want.get(key) == "all" else [n for n in names if n in (want.get(key) or [])]
+    index = json.load(open(os.path.join(HERE, "farm_index.json")))      # names are kept here, so that planning needs no Blender
+    for g in pick("light", index["light"]): jobs.append(dict(name=f"light-{g}", run=["campus.py", "--trace", g, "--raw", OUT]))
+    for s in pick("stills", index["stills"]): jobs.append(dict(name=f"still-{s}", run=["stills.py", "--stops", s, "--spp", str(want.get("stills_spp", 64)), "--out", OUT]))
+    step = want.get("chunk", 36)
+    for s in pick("film", list(index["film"])):
+        for a in range(0, index["film"][s], step): jobs.append(dict(name=f"film-{s}-{a:04d}", run=["film.py", "--shot", s, "--frames", f"{a}:{min(a + step, index['film'][s])}", "--spp", str(want.get("film_spp", 28)), "--out", OUT]))
+    return jobs
+
+
+def index():
+    """Writes the names of everything that can be rendered."""
+    import bake, campus, film, places
+    data = dict(stills=[s["id"] for s in places.stops()], film={n: s["seconds"] * film.FPS for n, s in film.shots().items()}, light=[*campus.MAPS, "ground", *bake.CHUNKS])
+    json.dump(data, open(os.path.join(HERE, "farm_index.json"), "w"), indent=1)
+
+
+def assets():
+    import bpy, shot
+    if os.path.exists(os.path.join(HERE, "people.py")): subprocess.run([sys.executable, os.path.join(HERE, "people.py"), "--caches"], check=False)
+    bpy.ops.wm.read_factory_settings(use_empty=True); K, D = shot.make([*shot.ORDER, "people"]); shot.emit(K); shot.scatter(D); shot.sky(152.0); print("assets ready")
+
+
+def collect(parts):
+    os.makedirs(OUT, exist_ok=True)
+    for f in glob.glob(os.path.join(parts, "**", "*.*"), recursive=True):
+        if os.path.isfile(f): shutil.copy(f, OUT)
+    frames = sorted(glob.glob(os.path.join(OUT, "*_[0-9][0-9][0-9][0-9].jpg"))); order = list(json.load(open(os.path.join(HERE, "farm_index.json")))["film"])
+    if frames:
+        rows = [f for s in order for f in frames if os.path.basename(f).rsplit("_", 1)[0] == s]; lst = os.path.join(OUT, "frames.txt")
+        open(lst, "w").write("".join(f"file '{f}'\nduration {1 / 24:.6f}\n" for f in rows))
+        for name, height, crf in (("film_1080", 1080, 21), ("film_720", 720, 23)):
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-r", "24", "-f", "concat", "-safe", "0", "-i", lst, "-vf", f"scale=-2:{height}:flags=lanczos,format=yuv420p", "-r", "24", "-c:v", "libx264", "-preset", "slow", "-crf", str(crf), "-movflags", "+faststart", os.path.join(OUT, name + ".mp4")], check=True)
+        if "--keep-frames" not in sys.argv:
+            for f in frames: os.remove(f)
+        os.remove(lst)
+    print("collected", sorted(os.path.basename(f) for f in glob.glob(os.path.join(OUT, "*"))))
+
+
+if __name__ == "__main__":
+    what = sys.argv[1]
+    if what == "plan": print("jobs=" + json.dumps(plan(), separators=(",", ":")))
+    elif what == "index": index()
+    elif what == "assets": assets()
+    elif what == "run": job = json.loads(sys.argv[2]); os.makedirs(OUT, exist_ok=True); subprocess.run([sys.executable, os.path.join(HERE, job["run"][0]), *job["run"][1:]], check=True)
+    elif what == "collect": collect(sys.argv[2])
