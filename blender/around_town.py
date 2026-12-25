@@ -240,7 +240,9 @@ def lanes(K, poly, tree, d, walkable):
     try: from b_ground import outlines; ext = outlines()["extent"].buffer(0.3)
     except ImportError: ext = Polygon()
     road = unary_union(streets).difference(ext).buffer(0).simplify(0.5); yard = quarter.difference(road).difference(ext)
-    for g, mat, step in ((yard, "ar_yard", 24.0), (road, "ar_lane", 24.0)):
+    # paved ground round the dormitories in the east, trodden earth behind the shops on the avenue, forecourts in the west
+    paved = unary_union([box(101.5, 101, 177, 183.4), box(56, 141, 101.5, 183.4), box(98.4, 68, 178, 96)]).difference(ext).difference(road); earth = Polygon([(-114, 186.4), (-106, 165), (-90, 140), (-60, 141), (-34, 143), (-14, 142), (-12.4, 186.4)]).difference(ext)
+    for g, mat, step in ((yard, "ar_yard", 24.0), (paved, "ar_yard", 24.0), (earth, "ar_earth", 24.0), (road, "ar_lane", 24.0)):
         x0, z0, x1, z1 = g.bounds
         for i in range(int((x1 - x0) // step) + 1):
             for j in range(int((z1 - z0) // step) + 1):
@@ -361,7 +363,7 @@ def _masts(K, lattice):
     for x, z, b, h, c in ((-255, -478, -5, 48, ("ar_mast_red", "ar_mast_white")), (205, -330, 6, 42, ("ar_steel",)), (-418, 120, -2, 38, ("ar_steel",)), (60, 330, 7, 40, ("ar_mast_red", "ar_mast_white"))): mast(x, z, b, h, 3.0, 1.0, 7, c, 0.08, "mast_phone")
 
 
-for _n, _f, _c, _o in (("ar_yard", "slab", "#8f8a80", dict(dirt=1.0, m=4.0)), ("ar_lane", "roadconc", "#948f86", dict(joint=4.5, joint2=3.5, dirt=0.9)), ("ar_canopy", "lawn", "#3b4c27", dict(m=9.0, relief=300.0)), ("ar_canopy_dark", "plain", "#1d2614", {}), ("ar_far_wall", "smooth", "#e7e5df", {}), ("ar_far_roof", "bitumen", "#8b8a86", {}), ("ar_mast_red", "metal", "#a8402f", {}), ("ar_mast_white", "metal", "#dcd9d2", {})): look.define(_n, _f, _c, **_o)
+for _n, _f, _c, _o in (("ar_yard", "slab", "#8f8a80", dict(dirt=1.0, m=4.0)), ("ar_earth", "soil", "#85796a", {}), ("ar_lane", "roadconc", "#948f86", dict(joint=4.5, joint2=3.5, dirt=0.9)), ("ar_canopy", "lawn", "#3b4c27", dict(m=9.0, relief=300.0)), ("ar_canopy_dark", "plain", "#1d2614", {}), ("ar_far_wall", "smooth", "#e7e5df", {}), ("ar_far_roof", "bitumen", "#8b8a86", {}), ("ar_mast_red", "metal", "#a8402f", {}), ("ar_mast_white", "metal", "#dcd9d2", {})): look.define(_n, _f, _c, **_o)
 
 
 def build(K, D):

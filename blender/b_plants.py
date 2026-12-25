@@ -19,7 +19,7 @@ import assets
 import trees
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CORE = 1        # raise by one after a change in the shared part of trees.py that should regrow every plant
+CORE = 3        # raise by one after a change in the shared part of trees.py that should regrow every plant
 
 DRY = dict(col=("#7d8440", "#b3a764"), dry=0.38, n=420, h=(0.02, 0.055))
 GOLD = dict(col=("#8f9f2a", "#dcd24c"), fresh=0.45, leaf=(0.032, 0.05), core="#23260c", mat="leaf_matt")
@@ -37,24 +37,25 @@ COVER_GREEN = dict(H=0.30, n=240, leaf=(0.05, 0.08), lw=0.42, cell="gloss", col=
 
 # kind -> recipe, options of each variant, and the kind that supplies its boughs
 KINDS = {
-    "mango": (trees.mango, [dict(), dict(H=8.6, R=5.0, trunk=0.22), dict(H=9.8, R=5.9, fork=2.0, trunk=0.28)], "mango_bough"),
-    "mango_big": (trees.mango, [dict(H=12.6, R=8.3, fork=2.0, trunk=0.42, floor=3.4, low=-0.5), dict(H=11.8, R=7.8, fork=1.4, trunk=0.38, floor=3.2, low=-0.5)], "mango_bough"),
-    "mango_young": (trees.mango, [dict(H=5.6, R=3.1, fork=1.1, trunk=0.12), dict(H=6.2, R=3.5, fork=1.3, trunk=0.14)], "mango_bough"),
+    "mango": (trees.mango, [dict(), dict(H=8.8, R=5.0, trunk=0.22), dict(H=10.0, R=5.9, fork=2.2, trunk=0.28)], "mango_bough"),
+    "mango_big": (trees.mango, [dict(H=12.6, R=8.3, fork=2.2, trunk=0.42, floor=2.9, low=-0.6), dict(H=11.8, R=7.8, fork=1.6, trunk=0.38, floor=2.8, low=-0.6)], "mango_bough"),
+    "mango_young": (trees.mango, [dict(H=6.2, R=3.1, fork=1.9, trunk=0.12, floor=1.7), dict(H=6.8, R=3.5, fork=2.0, trunk=0.14, floor=1.8)], "mango_bough"),
     "rain_tree": (trees.rain_tree, [dict(), dict(H=11.5, R=8.0, trunk=0.36)], "rain_bough"),
-    "narra": (trees.narra, [dict(), dict(H=9.6, R=5.4, trunk=0.26)], "narra_bough"),
-    "narra_young": (trees.narra, [dict(H=6.6, R=3.7, fork=1.5, trunk=0.13)], "narra_bough"),
+    "narra": (trees.narra, [dict(), dict(H=9.8, R=5.4, trunk=0.26)], "narra_bough"),
+    "narra_young": (trees.narra, [dict(H=7.2, R=3.7, fork=2.0, trunk=0.13, floor=1.9)], "narra_bough"),
     "mahogany": (trees.mahogany, [dict(), dict(H=9.8, R=4.1, trunk=0.20)], "mahogany_bough"),
-    "mahogany_young": (trees.mahogany, [dict(H=6.8, R=2.9, fork=1.6, trunk=0.11)], "mahogany_bough"),
+    "mahogany_young": (trees.mahogany, [dict(H=7.2, R=2.9, fork=2.1, trunk=0.11, floor=1.6)], "mahogany_bough"),
     "talisay": (trees.talisay, [dict(), dict(H=6.8, R=3.6, tiers=6, trunk=0.13)], "talisay_branch"),
     "mantaly": (trees.mantaly, [dict(R=2.1), dict(H=4.0, R=1.8, tiers=5), dict(H=5.6, R=2.3, tiers=7)], "mantaly_branch"),
     "small_tree": (trees.small_tree, [dict(), dict(H=3.8, R=1.3), dict(H=5.4, R=2.1, trunk=0.085)], "small_bough"),
-    "airy_tree": (trees.airy_tree, [dict(), dict(H=6.0, R=2.7, trunk=0.08)], "airy_bough"),
+    "small_tree_high": (trees.small_tree, [dict(H=5.6, R=1.8, fork=2.3, trunk=0.07, floor=2.0), dict(H=6.2, R=2.1, fork=2.4, trunk=0.08, floor=2.1)], "small_bough"),
+    "airy_tree": (trees.airy_tree, [dict(), dict(H=6.6, R=2.7, trunk=0.08)], "airy_bough"),
     "mast_tree": (trees.mast_tree, [dict(H=4.6, R=0.62, trunk=0.045), dict(H=5.2, R=0.60, trunk=0.05), dict(H=4.1, R=0.58, trunk=0.04)], None),
     "mast_young": (trees.mast_tree, [dict(H=3.0, R=0.48, trunk=0.03, density=95), dict(H=3.3, R=0.44, trunk=0.03, density=95)], None),
     "banana": (trees.banana, [dict(), dict(stems=2, H=1.8, L=1.7)], None),
     "bamboo": (trees.bamboo, [dict()], None),
     "palm_royal": (trees.palm_royal, [dict(), dict(H=7.6, L=3.5), dict(H=5.0, L=3.1, n=14)], None),
-    "palm_foxtail": (trees.palm_foxtail, [dict(), dict(H=3.4, n=9), dict(H=5.6, n=11)], None),
+    "palm_foxtail": (trees.palm_foxtail, [dict(), dict(H=4.2, n=9), dict(H=5.6, n=11)], None),
     "palm_coconut": (trees.palm_coconut, [dict(), dict(H=7.2, n=24)], None),
     "palm_triangle": (trees.palm_triangle, [dict(), dict(L=2.4, n=18)], None),
     "palm_triangle_tall": (trees.palm_triangle, [dict(H=2.2, L=3.1, n=24), dict(H=1.9, L=3.0, n=22)], None),
@@ -434,9 +435,10 @@ def for_web(instances):
 
 
 # ------------------------------------------------------------------ placement
-# crown width and height of each kind as modelled; a listed tree takes the size class nearest to its measured crown
-SIZE = {"mango": (10.6, 9.2), "mango_big": (15.8, 12.2), "mango_young": (6.3, 6.5), "narra": (10.8, 10.8), "narra_young": (8.0, 6.9), "mahogany": (8.6, 10.5), "mahogany_young": (6.0, 7.6), "rain_tree": (18.8, 12.0), "talisay": (7.3, 7.6),
-        "small_tree": (3.4, 4.9), "airy_tree": (6.4, 8.0), "mast_young": (0.95, 3.2), "mast_tree": (1.25, 4.6), "palm_royal": (5.6, 9.7), "palm_foxtail": (3.7, 6.6), "palm_coconut": (7.7, 10.3), "palm_triangle": (4.2, 3.1), "palm_fan": (2.8, 3.0), "palm_clump": (3.4, 3.0), "bamboo": (3.4, 7.0), "banana": (3.0, 3.5)}
+# crown width, height and height of the lowest leaves of each kind as modelled; a listed tree takes the size class nearest to its crown
+SIZE = {"mango": (10.1, 9.9, 2.8), "mango_big": (15.3, 11.8, 3.6), "mango_young": (5.4, 6.4, 2.6), "narra": (11.8, 10.6, 3.1), "narra_young": (7.4, 7.6, 2.6), "mahogany": (8.7, 10.8, 3.3), "mahogany_young": (5.8, 7.5, 2.5), "rain_tree": (18.1, 11.7, 6.8), "talisay": (7.3, 7.6, 2.2),
+        "small_tree": (3.5, 4.6, 1.6), "small_tree_high": (3.6, 6.1, 2.8), "airy_tree": (6.5, 8.0, 3.0), "mast_young": (0.95, 3.3, 0), "mast_tree": (1.25, 4.6, 0), "palm_royal": (5.7, 9.8, 4.3), "palm_foxtail": (3.7, 7.0, 2.8), "palm_coconut": (7.8, 10.3, 3.4), "palm_triangle": (4.2, 3.1, 1.3), "palm_fan": (2.8, 3.0, 0), "palm_clump": (3.4, 3.0, 0), "bamboo": (3.4, 7.0, 1.2), "banana": (3.0, 3.5, 0)}
+HEADROOM = 2.75           # nothing hangs lower than this over walks, yards and roads
 ORDER = {"mango": ("mango_young", "mango", "mango_big"), "narra": ("narra_young", "narra"), "mahogany": ("mahogany_young", "mahogany")}
 SOFT = ("lawns", "wild", "beds", "soil", "field")
 
@@ -477,9 +479,9 @@ class Site:
             import b_ground
             o = b_ground.outlines(); self.names = {}
             for a in b_ground.areas(): self.names[a["n"]] = a["g"]
-            self.soft = unary_union([o[k] for k in SOFT if k in o]).buffer(-0.12).difference(self.walls).difference(self.clear).difference(self.free); self.hard = unary_union([o[k] for k in ("roads", "lots") if k in o]).buffer(0.3).union(self.walls); self.paved = unary_union([o[k] for k in ("walks", "yards") if k in o])
+            self.soft = unary_union([o[k] for k in SOFT if k in o]).buffer(-0.12).difference(self.walls).difference(self.clear).difference(self.free); self.hard = unary_union([o[k] for k in ("roads", "lots") if k in o]).buffer(0.3).union(self.walls); self.paved = unary_union([o[k] for k in ("walks", "yards") if k in o]); self.under = unary_union([o[k] for k in ("roads", "lots", "walks", "yards") if k in o])
         except ImportError:
-            self.names, self.soft, self.hard, self.paved = {}, Polygon(), self.walls, Polygon()
+            self.names, self.soft, self.hard, self.paved, self.under = {}, Polygon(), self.walls, Polygon(), Polygon()
 
     def stand(self, x, z, reach):
         from shapely.geometry import Point
@@ -509,7 +511,8 @@ def _inside(rng, shape, n):
 
 
 # nothing may be planted here: (x0, z0, x1, z1) or an outline. Stairs, doors and gates with the way up to them
-FREE = [(-10.3, -1, 10.3, 21), (-8.4, 21, 8.4, 27), (-12.6, 9.4, -10.2, 11.4), (10.2, 9.4, 12.6, 11.4), (-174.4, 147, -155.7, 158), [(-183.9, 64.0), (-180.6, 64.5), (-183.7, 81.5), (-187.1, 81.0)], [(-201.5, 44.5), (-196.0, 45.5), (-197.5, 55.5), (-203.5, 54.5)], (-105, -26, -91, -18), (-104.6, 8, -92, 16), (76, 36, 86, 60), (-165.0, 176, -153.4, 192), (-321, 160, -312, 190), (-262, 150.2, -240, 150.4)]
+FREE = [(-10.3, -1, 10.3, 21), (-8.4, 21, 8.4, 27), (-12.6, 9.4, -10.2, 11.4), (10.2, 9.4, 12.6, 11.4), (-174.4, 147, -155.7, 158), [(-183.9, 64.0), (-180.6, 64.5), (-183.7, 81.5), (-187.1, 81.0)], [(-201.5, 44.5), (-196.0, 45.5), (-197.5, 55.5), (-203.5, 54.5)], (-105, -26, -91, -18), (-104.6, 8, -92, 16), (76, 36, 86, 60),
+        (-178.5, 177.5, -157.0, 187.0), (-165.0, 158, -159.0, 192), (-321, 160, -312, 190), (-262, 150.2, -240, 150.4)]
 SOLID = {"ball_green": 0.42, "dome_green": 0.30, "dome_pale": 0.12, "palm_triangle": 0.30, "mantaly": 0.10, "palm_foxtail": 0.12, "swordplant": 0.2}
 
 
@@ -528,7 +531,10 @@ def build(K, D):
         k, s = _sized(kind, w * rng.uniform(0.97, 1.03)); a = turn()          # drawn for every plant, placed or not, so that nothing else moves
         if sure < 2: x -= 0.17 * 0.62 * SIZE[k][1] * s          # crowns lean east on the picture
         at = S.stand(x, z, max(3.4, 0.45 * w)) if sure < 2 else (x, z)
-        if at is None or free(*at): lost.append((kind, round(x, 1), round(z, 1))); continue
+        if at is None or (free(*at) and sure < 3): lost.append((kind, round(x, 1), round(z, 1))); continue
+        if SIZE[k][2] and S.under.distance(Point(*at)) < SIZE[k][0] / 2 * s - 0.35:          # the crown reaches over paving: prune it up
+            if k == "small_tree": k, s = "small_tree_high", w / SIZE["small_tree_high"][0]
+            s = max(s, HEADROOM / SIZE[k][2])
         D.put(k, *at, a, s); trunk(*at, 0.15 if not k.startswith(("mango_big", "rain")) else 0.3)
     for kind, x, z, a, s, *up in P["singles"]:
         if free(x, z) and not up: lost.append((kind, x, z)); continue

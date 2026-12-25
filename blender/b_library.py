@@ -12,7 +12,7 @@ import site_plan as P
 from b_management import fitted
 from b_professional import bar, panes
 from kit import Face
-from parts import UV, col, picture, rail, slope
+from parts import UV, col, picture, rail, slope, wall_with_openings
 from PIL import Image, ImageDraw, ImageFilter
 from shapely.geometry import LineString, Polygon
 
@@ -165,17 +165,18 @@ def small_things(K):
     with K.transform(lambda x, y, z: (82.05 + x * c - z * s, g + y, ZN + 4.5 + x * s + z * c)):       # LIBRARY ZONE
         K.box("lib_dark", -0.34, 0.02, 0.0, 0.17, -0.13, 0.13, "y"); K.box("lib_yellow", 0.02, 0.38, 0.0, 0.17, -0.13, 0.13, "y"); [K.cyl(m, (0.02, 0.0), 0.026, a, b, 8, caps=False) for m, a, b in (("lib_dark", 0.17, 0.62), ("lib_yellow", 0.62, 0.98), ("lib_dark", 0.98, 1.62))]
         K.box("lib_frame", -0.39, 0.39, 1.60, 2.38, -0.045, -0.028); F = Face(K, (0.38, 1.61, -0.047), "z"); F.quad("lib_zone", 0, 0.76, 0, 0.76, 0, UV)
-    # guard house: thin walls, open windows, navy roof slab
-    K.group = "library"; x0, x1, z0, z1, h, t = 72.75, 75.40, 35.95, 41.05, 2.55, 0.14; w = [(1.05, 1.75, 0.88, 2.10), (2.80, 4.30, 0.88, 2.10)]
-    for org, f, L, hh in (((x0, 0, z0), "x", z1 - z0, w), ((x1, 0, z1), "X", z1 - z0, [(z1 - z0 - b, z1 - z0 - a, c, d) for a, b, c, d in w[1:]] + [(3.35, 4.15, 0.0, 2.1)]), ((x0, 0, z1), "Z", x1 - x0, [(0.8, 1.9, 0.88, 2.1)]), ((x1, 0, z0), "z", x1 - x0, [(0.8, 1.9, 0.88, 2.1)])):
-        F = Face(K, org, f); from parts import wall_with_openings
-        wall_with_openings(K, F, "lib_cream", 0, L, -0.25, h, hh, t, "lib_cream")
-        I = Face(K, (org[0] - F.n[0] * t, 0, org[2] - F.n[1] * t), f)
+    # guard house on the parking lot: thin walls, windows one looks through, navy roof slab (lib_1; its rear side is an estimate)
+    K.group = "library"; x0, x1, z0, z1, h, t = 72.75, 75.40, 36.75, 41.20, 2.70, 0.14; v = (1.20, 2.16); m = z1 - z0
+    for org, f, L, hh in (((x0, 0, z0), "x", m, [(0.18, 0.61, *v), (1.49, 2.62, *v)]), ((x1, 0, z1), "X", m, [(0.95, 1.85, 0.02, 2.16), (m - 0.95, m - 0.15, *v)]), ((x0, 0, z1), "Z", x1 - x0, [(0.8, 1.9, *v)]), ((x1, 0, z0), "z", x1 - x0, [(0.8, 1.9, *v)])):
+        F = Face(K, org, f); wall_with_openings(K, F, "lib_cream", 0, L, -0.25, h, hh, t, "lib_cream"); I = Face(K, (org[0] - F.n[0] * t, 0, org[2] - F.n[1] * t), f)
         for a, b, c_, d_ in _solid(t, L - t, 0.05, h, hh): K.poly("lib_inside", [I.p(a, c_, 0), I.p(b, c_, 0), I.p(b, d_, 0), I.p(a, d_, 0)], (-F.n[0], 0, -F.n[1]))
         for a, b, c_, d_ in hh:
-            if c_ > 0: [bar(K, F, "lib_frame", *q, -t + 0.02, -t + 0.06) for q in ((a, a + 0.05, c_, d_), (b - 0.05, b, c_, d_), (a, b, c_, c_ + 0.05), (a, b, d_ - 0.05, d_), ((a + b) / 2 - 0.025, (a + b) / 2 + 0.025, c_, d_))]; F.box("lib_cream", a - 0.06, b + 0.06, c_ - 0.07, c_, 0, 0.06)
+            if c_ < 1: continue
+            for q in ((a, a + 0.05, c_, d_), (b - 0.05, b, c_, d_), (a + 0.05, b - 0.05, c_, c_ + 0.05), (a + 0.05, b - 0.05, d_ - 0.05, d_)) + ((((a + b) / 2 - 0.025, (a + b) / 2 + 0.025, c_ + 0.05, d_ - 0.05),) if b - a > 0.6 else ()): bar(K, F, "lib_frame", *q, -t + 0.02, -0.02)
+            F.box("lib_frame", a - 0.05, b + 0.05, c_ - 0.05, c_, 0, 0.03)
     K.poly("lib_floor", [(x0 + t, 0.05, z0 + t), (x1 - t, 0.05, z0 + t), (x1 - t, 0.05, z1 - t), (x0 + t, 0.05, z1 - t)], (0, 1, 0)); K.poly("lib_inside", [(x0 + t, h - 0.01, z0 + t), (x1 - t, h - 0.01, z0 + t), (x1 - t, h - 0.01, z1 - t), (x0 + t, h - 0.01, z1 - t)], (0, -1, 0))
-    K.box("lib_navy", x0 - 0.38, x1 + 0.38, h, h + 0.28, z0 - 0.38, z1 + 0.38, "", top="lib_joint"); col(K, x0, x1, 0, 2.6, z0, z1)
+    K.box("lib_navy", x0 - 0.38, x1 + 0.38, h, h + 0.27, z0 - 0.28, z1 + 0.55, "", top="lib_joint"); K.box("lib_frame", x0 - 0.24, x0 - 0.14, 0, h, z0 - 0.17, z0 - 0.07, "yY"); col(K, x0, x1, 0, 2.6, z0, z1)
+    for z in (39.05, 41.45): K.box("lamp", x0 - 0.30, x0 - 0.12, h - 0.03, h, z - 0.05, z + 0.05, "Y")
 
 
 def _solid(u0, u1, v0, v1, holes):

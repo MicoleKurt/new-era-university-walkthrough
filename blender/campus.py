@@ -30,6 +30,7 @@ import shot
 ROOT = shot.ROOT
 # light maps and their size in pixels; every module has one, the gym has its own because its light does not follow the day
 MAPS = dict(main=4096, integrated=4096, professional=2048, management=2048, library=2048, lokal=2048, sports=2048, gym=2048, gate=2048, unlad=2048)
+HOST = dict(ground="gate")         # walls, fences and the rotunda of the ground module share the gate's light map
 TILE = 64.0            # metres; parts are cut into tiles so that the browser can skip what is out of view
 DETAIL = 130.0         # fine parts disappear beyond this distance
 # files in the order in which the page loads them; the first one is needed to start walking
@@ -43,12 +44,12 @@ def centred_uv(uv):
 
 def mapped(K):
     """group -> light map, for groups of large faces. Everything else keeps its light in the vertices."""
-    size = {}
+    size = {}; home = lambda g: HOST.get(K.owner[g], K.owner[g])
     for (g, _), (V, F, U, S) in K.parts.items():
-        if g == "COL" or g.endswith("_d") or K.owner[g] not in MAPS or not len(F): continue
+        if g in ("COL", "ground", "ground_base") or g.endswith("_d") or home(g) not in MAPS or not len(F): continue
         P = np.array(V); n = np.array([len(f) for f in F]); at = np.concatenate([[0], np.cumsum(n)[:-1]]); i = np.fromiter((v for f in F for v in f), np.int64); j = np.arange(len(i)) + 1; j[at + n - 1] = at
         a = size.setdefault(g, [0.0, 0]); a[0] += np.linalg.norm(np.add.reduceat(np.cross(P[i], P[i[j]]), at), axis=1).sum() / 2; a[1] += len(F)
-    return {g: (g if g in MAPS else K.owner[g]) for g, (area, faces) in size.items() if area > 60 and area / faces > 0.15}
+    return {g: (g if g in MAPS else home(g)) for g, (area, faces) in size.items() if area > 60 and area / faces > 0.15}
 
 
 def cut(K):

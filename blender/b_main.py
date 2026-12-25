@@ -657,7 +657,7 @@ def stairwell(K, H):
         ym = (FL[l] + FL[l + 1]) / 2; flight(H, i0, i1, zb, FL[l], zf, ym); flight(H, o0, o1, zf, ym, zb, FL[l + 1]); H.box("main_floor", TI, TO, ym - 0.18, ym, zl, zf, "xXZ"); deck(K, H.area(TI, zf - 0.02, TO, zl), ym)
     for l, y in enumerate(FL):
         t = FL[l + 1] if l < 3 else TOPS[3]; H.box("main_floor", TI, TO, y - 0.18, y, zr, zb, "xXz" + ("y" if l == 0 else "")); deck(K, H.area(TI, zr, TO, zb), y); H.poly("main_inner", [(x, y, zl), (x, y, zi), (x, t, zi), (x, t, zl)], (-1, 0, 0))
-        if l in (0, 3): H.poly("main_inner", [(TI + 0.02, y, zl), (TI + 0.02, y, zr), (TI + 0.02, t, zr), (TI + 0.02, t, zl)], (1, 0, 0))
+        if l in (0, 3): H.poly("main_inner", [(TI + 0.02, y, zl), (TI + 0.02, y, zi), (TI + 0.02, t, zi), (TI + 0.02, t, zl)], (1, 0, 0))
     H.poly("main_ceiling", [(TI, TOPS[3], zl), (TO, TOPS[3], zl), (TO, TOPS[3], zr), (TI, TOPS[3], zr)], (0, -1, 0)); H.poly("main_inner", [(TI, FL[0], zl), (TO, FL[0], zl), (TO, TOPS[3], zl), (TI, TOPS[3], zl)], (0, 0, -1)); H.box("main_wall", TI + 0.02, o0 - 0.1, FL[3], FL[3] + 1.05, zb, zb + 0.10, "y"); H.poly("main_slab", [(i0, FL[0], zl), (o1, FL[0], zl), (o1, FL[0], zb), (i0, FL[0], zb)], (0, 1, 0))
     H.col(x, TO, FOOT, 13.0, zi, zl); H.col(TI - 0.1, TI + 0.1, FOOT, LOBBY - 0.3, zr, zl); H.col(TI - 0.1, TI + 0.1, LOBBY - 0.3, 13.0, zb + 0.05, zl); H.col(TI, o0 - 0.1, FL[3], FL[3] + 1.1, zb, zb + 0.1); H.col(o0 - 0.15, o1, FL[0] - 0.2, FL[0] + 1.2, zb + 0.9, zb + 1.0)
 
@@ -834,19 +834,21 @@ def side_stairs(K, H, W):
 
 # ------------------------------------------------------------------ lobby
 def openings(F, mat, u0, u1, v0, v1, holes, back=0.30):
-    """Wall with framed holes (a, b, foot, spring, apex, kind): kind g ends in a shallow gable, r in rounded corners."""
-    K = F.k; H = [(a, b, f, p) for a, b, f, s, p, k in holes]; us = sorted({u0, u1, *[v for h in H for v in h[:2]]})
+    """Wall with framed holes (a, b, foot, spring, apex, kind), closed on both sides: kind g ends in a shallow gable, r in rounded corners."""
+    K = F.k; flip = (-F.n[0], 0, -F.n[1])
+    def both(pts): F.poly(mat, pts); K.poly(mat, [F.p(u, v, -back) for u, v in pts], flip)
+    H = [(a, b, f, p) for a, b, f, s, p, k in holes]; us = sorted({u0, u1, *[v for h in H for v in h[:2]]})
     for a, b in zip(us, us[1:]):
         h = next((h for h in H if h[0] <= (a + b) / 2 <= h[1]), None)
         for lo, hi in ((v0, h[2]), (h[3], v1)) if h else ((v0, v1),):
-            if hi - lo > 1e-4: F.quad(mat, a, b, lo, hi)
+            if hi - lo > 1e-4: both([(a, lo), (b, lo), (b, hi), (a, hi)])
     for a, b, f, s, p, k in holes:
         m = (a + b) / 2
         if k == "g": C = [[(a, s), (m, p), (a, p)], [(b, s), (b, p), (m, p)]]; E = [(a, s), (m, p), (b, s)]
         else: r = p - s; q = [(a + r - r * math.cos(math.pi * i / 8), s + r * math.sin(math.pi * i / 8)) for i in range(5)]; w = [(a + b - x, y) for x, y in q]; C = [q + [(a, p)], w + [(b, p)]]; E = q + w[::-1]
         for c in C:
-            if k == "g": F.poly(mat, c)
-            else: [F.poly(mat, [c[i], c[i + 1], c[-1]]) for i in range(len(c) - 2)]
+            if k == "g": both(c)
+            else: [both([c[i], c[i + 1], c[-1]]) for i in range(len(c) - 2)]
         E = [(a, f), *E, (b, f)]
         for (x0, y0), (x1, y1) in zip(E, E[1:]):
             d = math.hypot(x1 - x0, y1 - y0); ox, oy = -(y1 - y0) / d * 0.13, (x1 - x0) / d * 0.13; q = m - (x0 + x1) / 2; K.poly(mat, [F.p(x0, y0, -back), F.p(x1, y1, -back), F.p(x1, y1, 0), F.p(x0, y0, 0)], (F.u[0] * q, min(0, f - y0) - (0.01 if y0 != y1 else 0), F.u[1] * q) if abs(x1 - x0) < 1e-6 else (F.u[0] * q * 0.2, -1, F.u[1] * q * 0.2))
@@ -860,7 +862,7 @@ def lobby(K):
     K.group = "main"; zr, zc = -7.30, -7.60; K.flat("main_floor", rect(-TI, zc, TI, 1.76), LOBBY); deck(K, rect(-TI, zc, TI, 1.8), LOBBY); m = "main_inner"
     for s in (-1, 1):                                                           # side walls behind the red part: open to the stairs, framed openings above
         F = Wall(K, s * TI, "x" if s > 0 else "X"); w = lambda a, b: sorted((s * a, s * b)); u0, u1 = w(zr, -1.5); a, b = w(-7.2, -2.15); c, d = w(-6.6, -2.5)
-        openings(F, m, u0, u1, LOBBY, 5.60, [(a, b, LOBBY, 4.62, 5.02, "g")], 0.16); openings(F, m, u0, u1, 5.60, CEIL, [(c, d, 6.02, 7.90, 8.22, "r")], 0.16)
+        openings(F, m, u0, u1, LOBBY, 5.60, [(a, b, LOBBY, 4.62, 5.02, "g")], 0.16); openings(F, m, u0, u1, 5.60, FL[3], [(c, d, 6.02, 7.90, 8.22, "r")], 0.16)
         with fine(K): rail(K, "main_black", [(s * (TI + 0.08), 6.02, -6.6), (s * (TI + 0.08), 6.02, -2.5)], 0.95, 0.02, 1, 0.6)
         p, q = w(-6.35, -2.15); F.bar("main_trim", p, q, LOBBY, 3.36, -0.14, -0.04, "y"); F.inside("main_trim", p, q, LOBBY, 3.36, -0.14)
     F = Wall(K, zr, "Z"); S = [(-5.60, -2.62), (2.62, 5.60)]                                            # rear wall: three wide openings on each floor
@@ -890,10 +892,10 @@ def cross_corridor(K, zc):
         K.flat("main_floor", rect(-TO, ze, TO, zc).union(rect(-TO, ze, -TI, -7.5)).union(rect(TI, ze, TO, -7.5)), y); K.flat("main_ceiling", rect(-TO, ze, TO, zc if l in (1, 2) else -7.5), top, -1); deck(K, rect(-TO, ze, TO, -7.4 if l != 1 else zc), y)
         if l != 1: F.quad(m, -TO, TO, y, top)
         if l in (0, 3): B.quad(m, -TI, TI, y, top)
-        else: B.quad(m, -TI, TI, 5.55 if l == 1 else 8.3, top) if top > (5.55 if l == 1 else 8.3) else None
+        elif l == 2: B.quad(m, -TI, TI, CEIL, top)
         for x in (-7.5, 7.5) if l == 1 else (-7.5, 0.0, 7.5):
             with fine(K): K.box("main_white", x - 0.62, x + 0.62, top - 0.09, top, -8.99, -8.81, "Y"); K.box("main_tube", x - 0.6, x + 0.6, top - 0.12, top - 0.09, -8.95, -8.85, "Y")
-    for y0, y1, L in ((LOBBY, 5.55, ((-TI, -5.60), (-2.62, -1.75), (1.75, 2.62), (5.60, TI))), (5.97, 8.3, ((-TI, -5.60), (-2.62, -1.90), (1.90, 2.62), (5.60, TI)))): [B.quad(m, a, b, y0, y1) for a, b in L]     # back of the rear wall
+    for q in (-1, 1): K.poly(m, [(q * TI, LOBBY, zc), (q * TI, LOBBY, zc + 0.3), (q * TI, CEIL, zc + 0.3), (q * TI, CEIL, zc)], (q, 0, 0))     # ends of the rear wall
     K.poly("main_trim", [(-TI, LOBBY, zc), (TI, LOBBY, zc), (TI, FL[1], zc), (-TI, FL[1], zc)], (0, 0, 1)); ramp(K, (-TI, LOBBY, zc + 0.35), (TI, LOBBY, zc + 0.35), (TI, FL[1], zc), (-TI, FL[1], zc)); col(K, -TO, TO, FOOT, 13.0, ze - 0.4, ze); [col(K, -TI, TI, FL[l], FL[l] + (1.0 if l == 2 else 2.6), zc - 0.05, zc + 0.3) for l in (0, 2, 3)]
     # front of University Hall: marble wall, dark glazed double door, polished letters with a blue glow
     y, top, dw, dh = FL[1], TOPS[1], 1.35, 2.05

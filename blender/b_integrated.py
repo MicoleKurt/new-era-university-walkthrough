@@ -31,9 +31,9 @@ for _n, _f, _c, _o in (
     ("is_frame", "metal", "#c8987a", dict(dirt=0.4, streak=0.2)), ("is_frame_pale", "metal", "#d9d2c4", dict(dirt=0.5, streak=0.3)),
     ("is_pane", "plastic", "#d2d1b4", dict(dirt=0.45, streak=0.4)), ("is_pane_b", "plastic", "#bcc3ae", dict(dirt=0.45, streak=0.4)), ("is_pane_c", "plastic", "#d9d2b0", dict(dirt=0.5, streak=0.5)), ("is_pane_sky", "plastic", "#8ea4aa", dict(dirt=0.3, streak=0.3)),
     ("is_curtain", "plastic", "#979c99", dict(dirt=0.2, streak=0.2)), ("is_curtain_b", "plastic", "#aca699", dict(dirt=0.2, streak=0.2)), ("is_veil", "plastic", "#b3b3b5", dict(dirt=0.2, streak=0.2)), ("is_dark", "plain", "#15140f", dict(dirt=0.0)), ("is_core", "smooth", "#7d756a", dict(dirt=0.6)),
-    ("is_soffit", "seam", "#6e3527", dict(pitch=0.17, dirt=0.35)), ("is_fascia", "castcrete", "#827e76", dict(dirt=1.0, streak=1.0)), ("is_plinth", "castcrete", "#7b7266", dict(dirt=0.8, streak=0.4)),
+    ("is_soffit", "seam", "#6e3527", dict(pitch=0.17, dirt=0.35)), ("is_fascia", "castcrete", "#938a80", dict(dirt=0.9, streak=0.9)), ("is_plinth", "castcrete", "#7b7266", dict(dirt=0.8, streak=0.4)),
     ("is_ac", "metal", "#ddd4bf", dict(dirt=0.8, streak=0.6, rust=0.12)), ("is_mesh", "metal", "#2b2a27", {}), ("is_louvre", "metal", "#5d5547", dict(dirt=0.6)), ("is_slat", "metal", "#b3aa96", dict(dirt=0.6, streak=0.5)), ("is_shelf", "metal", "#8d8674", dict(dirt=0.9, streak=0.6, rust=0.35)), ("is_strut", "metal", "#7f8286", dict(rust=0.3)),
-    ("is_stain", "stucco", "#c9b691", dict(dirt=0.7, streak=0.8)), ("is_rust", "stucco", "#bb976b", dict(dirt=0.7, streak=0.8)), ("is_cement", "concrete", "#aeaaa0", dict(dirt=0.8, streak=0.9)), ("is_cement_pale", "concrete", "#c3c0b8", dict(dirt=0.7, streak=0.9)),
+    ("is_stain", "stucco", "#cdb890", dict(dirt=0.6, streak=0.7)), ("is_rust", "stucco", "#c5a273", dict(dirt=0.6, streak=0.7)), ("is_cement", "concrete", "#aeaaa0", dict(dirt=0.8, streak=0.9)), ("is_cement_pale", "concrete", "#c3c0b8", dict(dirt=0.7, streak=0.9)),
     ("is_cap", "metal", "#cfcdc6", dict(dirt=0.8)), ("is_flash", "metal", "#9b9990", dict(dirt=0.9)), ("is_vent", "metal", "#a39d92", dict(dirt=0.6)), ("is_barge", "metal", "#d9d2b4", dict(dirt=0.6)), ("is_inner", "smooth", "#8b7263", dict(dirt=0.4)), ("is_pipe", "plastic", "#c9c3b4", dict(dirt=0.6)),
     ("is_globe", "plastic", "#eeeae0", dict(dirt=0.2)), ("is_walkroof", "seam", "#7f9b94", dict(pitch=0.22, dirt=0.7)), ("is_purlin", "metal", "#8d867a", dict(dirt=0.6, rust=0.2)), ("is_post", "metal", "#d8d4c8", dict(dirt=0.6, rust=0.1)), ("is_barge_white", "metal", "#dcd8ce", dict(dirt=0.6)),
     ("is_greyroof", "corrugated", "#97968f", dict(dirt=0.9)), ("is_soffit_pale", "smooth", "#cfc6b5", dict(dirt=0.4)), ("lamp_off", "plastic", "#e8e8e2", {}), ("is_bench", "wood", "#3a2f28", {}),
@@ -91,10 +91,11 @@ def aircon(F, u, v, w=0.66, h=0.42):
 
 
 def drips(F, u, v0, v1, rng, mat="is_stain", w=0.5, d=0.009):
-    """Tapering water marks down a wall from v1 towards v0."""
-    for i in range(rng.randint(2, 4)):
-        c = u + rng.uniform(-w / 2, w / 2); a = rng.uniform(0.015, 0.07); L = (v1 - v0) * rng.uniform(0.45, 1.0)
-        F.poly(mat, [(c - a * 0.25, v1 - L), (c + a * 0.25, v1 - L), (c + a * 0.8, v1 - L * 0.55), (c + a, v1), (c - a, v1), (c - a * 0.7, v1 - L * 0.5)], d + i * 0.004)
+    """Faint water marks that taper down a wall from v1 towards v0. Most units drain without a trace."""
+    if rng.random() > 0.4: return
+    for i in range(rng.choice((1, 1, 2, 3))):
+        c = u + rng.uniform(-w / 2, w / 2); a = rng.uniform(0.008, 0.035); L = (v1 - v0) * rng.uniform(0.5, 1.0); q = rng.uniform(-0.4, 0.4) * a
+        F.poly(mat, [(c - a * 0.3 + q, v1 - L), (c + a * 0.3 + q, v1 - L), (c + a * 0.9, v1 - L * 0.45), (c + a, v1), (c - a, v1), (c - a * 0.8, v1 - L * 0.55)], d + i * 0.004)
 
 
 # ------------------------------------------------------------------ windows
@@ -163,7 +164,7 @@ def rect_storey(F, a, b, v0, vL, rng, look_, frame, ac, ledge=True):
     glazing(F, u0, u1, foot, head - 0.38, head, n, rng, look_, frame, ac if n >= 6 else None)
     if ac is not None and n >= 6:
         with fine(K):
-            c = u0 + (ac + 1) * (u1 - u0) / n; drips(F, c, v0, foot - 0.15, rng, rng.choice(("is_stain", "is_stain", "is_rust")), 0.6)
+            c = u0 + (ac + 1) * (u1 - u0) / n; drips(F, c, v0, foot - 0.15, rng, rng.choice(("is_stain", "is_stain", "is_stain", "is_rust")), 0.6)
 
 
 def arch(hw, spring, apex, r=0.45):

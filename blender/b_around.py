@@ -461,6 +461,20 @@ def houses_east(K, D):
         with K.transform(parts.turned(52.4, 133.2, -43)): K.box("ar_rose", -10.2, 10.2, -1.4, 6.2, -2.9, 2.9, "yY"); parts.gable(K, "ar_roof_brown", -10.8, 10.8, -3.5, 3.5, 6.2, 1.3, along="x", soffit="ar_white_old"); [K.poly("ar_rose", [(x, 6.2, -2.9), (x, 6.2, 2.9), (x, 7.3, 0)], (s, 0, 0)) for x, s in ((-10.2, -1), (10.2, 1))]; [rows(K, Wall(K, x, 0, z, f), 0.4, 20.0, 2, 0, 3, 3.3, 1.5, 1.2, 0.95, 2, 1, ac=0.3, rnd=rnd) for x, z, f in ((-10.2, 2.9, "Z"), (10.2, -2.9, "z"))]
 
 
+def front_walls(K, D):
+    """Plastered walls and gates of the houses and dormitories along the avenue, east of the main gate."""
+    groups(K, "front_walls"); z = lambda x: P.avenue(x) - 2.6
+    def run(a, c, h, mat, cap="ar_white_old"):
+        n = max(1, round((c - a) / 4.2))
+        for i in range(n): u, v = a + (c - a) * i / n, a + (c - a) * (i + 1) / n; K.box(mat, u, v, LOW - 0.6, LOW + h, z(u) - 0.16, z(u), "yxX", cap); K.box(cap, u - 0.16, u + 0.16, LOW - 0.6, LOW + h + 0.25, z(u) - 0.24, z(u) + 0.08, "y")
+    def gate(a, c, h=2.1, mat="ar_dark"):
+        K.box(mat, a, c, LOW + 0.1, LOW + 0.9, z(a) - 0.1, z(a) - 0.06, "xX"); g = K.group; fine(K)
+        for u in np.arange(a + 0.08, c, 0.16): K.poly(mat, [(u - 0.014, LOW + 0.9, z(a) - 0.07), (u + 0.014, LOW + 0.9, z(a) - 0.07), (u + 0.014, LOW + h, z(a) - 0.07), (u - 0.014, LOW + h, z(a) - 0.07)], (0, 0, 1))
+        for v in (0.9, h): K.box(mat, a, c, LOW + v, LOW + v + 0.05, z(a) - 0.1, z(a) - 0.05, "xX")
+        K.group = g
+    run(33.5, 45.0, 1.9, "ar_white_old"); gate(45.2, 49.6); run(49.8, 61.0, 1.9, "ar_concrete"); run(104.0, 132.0, 2.0, "ar_cream"); gate(132.2, 137.6); run(137.8, 146.0, 2.0, "ar_cream"); gate(146.2, 152.6); run(152.8, 175.0, 2.0, "ar_cream")
+
+
 def tall_house(K, D):
     """Narrow white house of five floors beside the main gate, blank towards the south and east, a roof terrace in the north."""
     groups(K, "tall_house")
@@ -579,7 +593,7 @@ for _n, _f, _c, _o in (
 ): look.define(_n, _f, _c, **_o)
 
 LOW = P.LOW
-TIER_A = dict(ministry=ministry, yard=ministry_grounds, hall=hall_lokal, brown=brown, warehouse=warehouse, tower=water_tower, barn=barn, dzem=dzem, dorms_east=dorms_east, houses_east=houses_east, tall_house=tall_house, dorm_4=dorm_4, blue=blue_dorms, sheds=north_sheds, striped=striped, south_wall=ministry_wall_south)
+TIER_A = dict(ministry=ministry, yard=ministry_grounds, hall=hall_lokal, brown=brown, warehouse=warehouse, tower=water_tower, barn=barn, dzem=dzem, dorms_east=dorms_east, houses_east=houses_east, front_walls=front_walls, tall_house=tall_house, dorm_4=dorm_4, blue=blue_dorms, sheds=north_sheds, striped=striped, south_wall=ministry_wall_south)
 
 
 def count(K, before={}):
