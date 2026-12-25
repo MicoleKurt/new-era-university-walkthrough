@@ -35,7 +35,7 @@ for _n, _f, _c, _o in (
     ("g_old_a", "concrete", "#75726a", OLD), ("g_old_b", "concrete", "#706d65", OLD), ("g_old_c", "concrete", "#7b776f", OLD), ("g_lot_a", "concrete", "#8f8b82", OLD), ("g_lot_b", "concrete", "#858178", OLD), ("g_lot_c", "concrete", "#97938a", CONC),
     ("g_walk", "concrete", "#a8a399", FINE), ("g_walk_old", "concrete", "#918c82", dict(OLD, dirt=0.4)), ("g_path", "concrete", "#8c8172", OLD), ("g_apron", "concrete", "#9b978f", FINE), ("g_gutter", "concrete", "#b4ad9d", FINE), ("g_kerb", "concrete", "#c6bfb0", dict(FINE, dirt=0.6)),
     ("g_kerb_white", "paint", "#e2ded5", dict(wear=0.18)), ("g_kerb_yellow", "paint", "#dca226", dict(wear=0.35)), ("g_kerb_black", "paint", "#23221f", dict(wear=0.25)),
-    ("g_asphalt", "asphalt", "#6b6c69", dict(TAR, dirt=0.3)), ("g_asphalt_dark", "asphalt", "#62635f", dict(TAR, dirt=0.4)), ("g_lane_dark", "asphalt", "#55575a", dict(TAR, dirt=0.35)), ("g_scuff", "asphalt", "#7e7f7c", dict(TAR, dirt=0.2)), ("g_gutter_old", "concrete", "#77756e", OLD), ("g_asphalt_old", "asphalt", "#73726d", dict(TAR, dirt=0.5)), ("g_gravel", "soil", "#747772", dict(tex="asphalt_04", m=4.0, keep=0.2, var=0.8, rough=(0.8, 1.0), relief=6.0)),
+    ("g_asphalt", "asphalt", "#6b6c69", dict(TAR, dirt=0.3)), ("g_asphalt_dark", "asphalt", "#62635f", dict(TAR, dirt=0.4)), ("g_lane_dark", "asphalt", "#55575a", dict(TAR, dirt=0.35)), ("g_scuff", "asphalt", "#7e7f7c", dict(TAR, dirt=0.2)), ("g_gutter_old", "concrete", "#77756e", OLD), ("g_asphalt_old", "asphalt", "#73726d", dict(TAR, dirt=0.5)), ("g_gravel", "soil", "#6a6d69", dict(tex="asphalt_04", m=4.0, keep=0.2, var=0.8, rough=(0.8, 1.0), relief=6.0)),
     # zigzag stones of 11 x 22 cm, nearly even in tone (roam_1.jpg, neu_header.jpg)
     ("g_paver", "pavers", "#7a7169", dict(STONES)), ("g_paver_dark", "pavers", "#6b645e", dict(STONES)), ("g_paver_brown", "pavers", "#8b8072", dict(STONES)), ("g_paver_walk", "pavers", "#786c65", dict(STONES)), ("g_paver_pale", "pavers", "#a59c8b", dict(STONES)), ("g_brick", "brickpave", "#a07866", dict(keep=0.3, var=0.8)),
     ("g_grime", "concrete", "#6a6456", OLD), ("g_moss", "soil", "#6a6a4a", dict(m=1.4)), ("g_oil", "concrete", "#625d54", OLD), ("g_oil_b", "concrete", "#7a756c", OLD), ("g_joint", "plain", "#5b564c", {}), ("g_tar", "asphalt", "#5a5750", dict(TAR, dirt=0.2)), ("g_crack", "plain", "#24211d", {}),
@@ -680,6 +680,14 @@ def upright(T, x, z):
     return f
 
 
+def lane_steps(K):
+    """Steps from the lane beside the school down to the covered walk, under the link to the Main Building (2024-02-03_walk_portico.jpg). Collision is the slope below them."""
+    K.group = "ground_far_steps"; z0, z1, n = -25.3, -19.2, 7; hi, lo = LOW + 1.34 + KERB, LOW + 0.14 + KERB; rise = (hi - lo) / n; tread = 2.3 / n; p = lambda x, y, z: (x, y - float(lifts(x, z)), z)
+    for i in range(n):
+        x, y = -104.6 + tread * i, hi - rise * i; X = x + tread; K.poly("g_walk", [p(x, y + .004, z0), p(X, y + .004, z0), p(X, y + .004, z1), p(x, y + .004, z1)], (0, 1, 0)); K.poly("g_step", [p(X, y - rise, z0), p(X, y - rise, z1), p(X, y + .004, z1), p(X, y + .004, z0)], (1, 0, 0))
+        for z, s in ((z0, -1), (z1, 1)): K.poly("g_step", [p(x, y - rise - .3, z), p(X, y - rise - .3, z), p(X, y + .004, z), p(x, y + .004, z)], (0, 0, s))
+
+
 def utility_house(K):
     """Two-storey-high grey house of the pumps and generators north-east of the Professional Schools Building, measured in fac6.jpg and the aerial view."""
     from kit import Face
@@ -764,12 +772,17 @@ def surroundings(K):
     for m, q, *_ in _share([("ground_far" if away[j] else "ground_base", t, P.lower, 0.0, "base") for _, j, r in _cut(B, c) for t in _sound(r)]): K.group = m; lay(K, "g_base", q, lambda x, z: LOW - 0.02)
 
 
+def _banks(g):
+    """The walking surface joins areas of one height; along the lane beside the school it must break where the bank does."""
+    return [q for a, b in zip((-1e3, -104.6, -103.5, -102.3, -100.8, -97.6), (-104.6, -103.5, -102.3, -100.8, -97.6, 1e3)) for q in _parts(shapely.set_precision(g.intersection(box(a, -1e3, b, 1e3)), 0.001))]
+
+
 def collision(K):
     """Walking surface with kerbs as short ramps, and a wall 14 m high round the area open to visitors."""
     g, K.group = K.group, "COL"; W = outlines()["walkable"]; by = {}; C = cuts()
     for a in areas(): by.setdefault((a["n"] if a["n"].startswith(UPPER + ("front bank",)) else "", a["h"]), []).append(a["g"])
     for (n, h), v in by.items():
-        f = _height(n); u = _poly(unary_union(v).buffer(0.01).difference(C).intersection(W)); flat = lambda g: [r for _, r in _bend([g], bool(n) and n.startswith(UPPER))]
+        f = _height(n); u = _poly(unary_union(v).buffer(0.01).difference(C).intersection(W)); flat = lambda g: [r for _, r in _bend(_banks(g), bool(n) and n.startswith(UPPER))]
         if n or h == 0:
             for q in flat(u if n else _poly(u.simplify(0.08))): lay(K, "none", _clean(q), lambda x, z: f(x, z) + h)
             continue
@@ -791,4 +804,4 @@ def _clean(g):
 
 
 def build(K, D):
-    S, feet = surface(K); grime(K, S, feet); markings(K, S); rotunda(K); embankment(K); fences(K); goal(K); sheds(K); junk(K); surroundings(K); collision(K)
+    S, feet = surface(K); grime(K, S, feet); markings(K, S); rotunda(K); embankment(K); fences(K); goal(K); lane_steps(K); sheds(K); junk(K); surroundings(K); collision(K)

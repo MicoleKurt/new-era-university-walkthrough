@@ -27,7 +27,7 @@ import look
 from kit import Kit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ORDER = ["ground", "main", "integrated", "field", "sports", "professional", "management", "library", "lokal", "unlad", "gate", "around", "plants", "street"]
+ORDER = ["ground", "main", "integrated", "field", "sports", "professional", "management", "library", "lokal", "unlad", "gate", "barriers", "around", "plants", "street"]
 SKY = "kloofendal_48d_partly_cloudy_puresky"
 HAZE, VEIL = (json.load(open(os.path.join(ROOT, "public/sky/sky.json")))["morning"][k] for k in ("haze", "veil"))        # light of the air near the horizon; colour and share of the humid air in front of the rest of the sky
 
