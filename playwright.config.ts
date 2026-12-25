@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4179;
-const OUT = 'node_modules/.cache/e2e-dist';
+/** Two runs can go side by side on different ports, for example with --shard. */
+const PORT = Number(process.env.E2E_PORT ?? 4179);
+const OUT = `node_modules/.cache/e2e-dist-${PORT}`;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -9,7 +10,7 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   workers: 2,
   reporter: 'list',
-  outputDir: 'node_modules/.cache/e2e-results',
+  outputDir: `node_modules/.cache/e2e-results-${PORT}`,
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'off',
