@@ -110,6 +110,8 @@ def glowing(name, spec):
 def traced(name):
     """Plain stand-in for a surface while light is traced: textures would only slow it down."""
     n = "t_" + name; spec = look.SPEC.get(name, {})
+    if spec.get("family") == "clear" and n not in bpy.data.materials:          # daylight passes through shop windows
+        m = plain_material(n, (0, 0, 0)); nt = m.node_tree; t = nt.nodes.new("ShaderNodeBsdfTransparent"); t.inputs[0].default_value = (0.85, 0.85, 0.85, 1); nt.links.new(t.outputs[0], next(x for x in nt.nodes if x.type == "OUTPUT_MATERIAL").inputs[0])
     return bpy.data.materials.get(n) or (glowing(n, spec) if spec.get("family") == "light" else plain_material(n, average_color(name)))
 
 
@@ -369,4 +371,4 @@ class Baker:
                 n = len(o.data.loops); c = rgba[k : k + n]; k += n       # two texture coordinates, because the vertex colour is taken by the paint; glTF turns v round
                 for layer, u, v in (("LightA", 0, 1), ("LightB", 2, 3)): o.data.uv_layers.new(name=layer).data.foreach_set("uv", np.stack([c[:, u], 1 - c[:, v]], 1).astype(np.float32).ravel())
         groups = {o["group"].split("@")[0] for o in self.objs}
-        return dict(maps={k: k for k in self.jobs}, bounds=list(self.bounds), scale=SCALE, indoor=[k for k in ("gym", "gym_d", "hall", "hall_d") if k in groups])
+        return dict(maps={k: k for k in self.jobs}, bounds=list(self.bounds), scale=SCALE, indoor=[k for k in ("gym", "gym_d", "hall", "hall_d", "unlad_in", "unlad_in_d") if k in groups])

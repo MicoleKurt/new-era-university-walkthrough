@@ -103,9 +103,10 @@ def mass(K, F, L, foot, top, left, ground, slots=()):
     K.poly("lib_panel", [F.p(m(at(y0)), y0, 0), F.p(m(top), SOFFIT, 0), F.p(m(top), SOFFIT, -RECESS), F.p(m(at(y0)), y0, -RECESS)], tuple(c * (1 if left else -1) for c in (F.u[0], 0.45 * (1 if left else -1), F.u[1])))
     shape = Polygon([(m(s), v) for s, v in ((0, y0), (at(y0), y0), (top, SOFFIT), (0, SOFFIT))])
     for a, b, h, mat in slots:
-        u0, u1 = sorted((m(a), m(b))); shape = shape.difference(Polygon([(u0, y0), (u1, y0), (u1, h), (u0, h)])); D = 0.38; F.quad(mat, u0, u1, y0, h, -D)
-        for u, s in ((u0, 1), (u1, -1)): K.poly("lib_panel", [F.p(u, y0, -D), F.p(u, h, -D), F.p(u, h, 0), F.p(u, y0, 0)], (s * F.u[0], 0, s * F.u[1]))
+        u0, u1 = sorted((m(a), m(b))); shape = shape.difference(Polygon([(u0, y0), (u1, y0), (u1, h), (u0, h)])); D = 0.38; F.quad(mat, u0 - 0.02, u1 + 0.02, y0, h + 0.02, -D)
+        for w, s in ((u0 - 0.004, 1), (u1 + 0.004, -1)): K.poly("lib_panel", [F.p(w, y0, -D), F.p(w, h + 0.02, -D), F.p(w, h + 0.02, 0), F.p(w, y0, 0)], (s * F.u[0], 0, s * F.u[1]))
         K.poly("lib_dark", [F.p(u0, h, -D), F.p(u1, h, -D), F.p(u1, h, 0), F.p(u0, h, 0)], (0, -1, 0)); g = ground(u0) + 0.32; bar(K, F, "lib_dark", u0, u1, y0, g, -D, -0.02, "fu"); bar(K, F, "lib_dark", u0, u1, h - 0.10, h, -D, -D + 0.05, "fd")
+    for t in shapely.constrained_delaunay_triangles(shape).geoms: F.poly("lib_joint", list(t.exterior.coords)[:-1], -0.02)        # behind the sheets, so that no sky shows through a hair between them
     sheets(K, F, shape, sorted(columns), GRID); grp, K.group = K.group, "library_d"; joints(K, F, shape, columns, GRID); K.group = grp
     # painted plinth that follows the pavement
     s = 0.0

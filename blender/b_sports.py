@@ -1138,8 +1138,9 @@ def poster(w=512, h=1140):
         x = 34
         for q in parts_:
             if isinstance(q, str): d.text((x, y), q, fill="#17181a", font=f(n), anchor="ls"); x += d.textlength(q + " ", font=f(n)); continue
-            for k in range(q): u = x + k * n * 0.62; d.rectangle([u, y - n * 0.70, u + n * 0.42, y], fill="#2c2d2f")
-            x += q * n * 0.62 + n * 0.3
+            z = (int(x), int(y - n * 0.75), int(x + q * n * 0.62), int(y + 4)); s = im.crop(z); e = ImageDraw.Draw(s)          # a word that cannot be read: worn, out of focus
+            for k in range(q): u = k * n * 0.62; e.rectangle([u + 2, n * 0.12, u + n * 0.42, n * 0.70], outline="#55565a", width=max(3, n // 9))
+            im.paste(s.filter(ImageFilter.GaussianBlur(n / 9)), z[:2]); x += q * n * 0.62 + n * 0.3
     line(520, 74, [6, 3]); line(628, 74, [8]); line(720, 46, [4, "WITH SOAP"]); line(792, 46, ["AT LEAST", 6]); line(864, 46, ["REDUCE THE", 4]); line(936, 46, [2, "DISEASES"])
     return im
 
