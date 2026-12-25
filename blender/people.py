@@ -100,6 +100,28 @@ def wave(p, side, T, seed):
     return f
 
 
+SEAT = .44                                                  # height of the benches that people sit on
+
+
+def sitting(p, T, seed, hold=None):
+    """On a bench without a back: feet on the ground, forearms on the thighs, breath and small looks."""
+    r = p.rig; n = np.random.default_rng(seed + 60).uniform(-1, 1, 12); hold = hold or {}; hip, knee, ank = (r.bn[f"{x}.L"][0] for x in ("upperleg01", "lowerleg01", "foot")); thigh = np.linalg.norm(knee - hip); z = SEAT + (.082 if p.sex == "f" else .088)
+    def f(ph):
+        br = Sn(ph * 2); look = 5 * n[0] + 5 * Sn(ph + n[1]); P = Poser(r, (0, 0, z - hip[2])); P.trunk(hips=(-10, 0, 2 * n[2]), bend=(17 - .5 * br, 2 * n[3], 0), chest=(6 - .8 * br, 0, 2 * n[4]), neck=(2, 0, look * .5), head=(2 * n[5], 2 * n[6], look * .6))
+        for sd, sg in (("L", 1), ("R", -1)): P.leg(sd, (sg * (.10 if p.sex == "f" else .135), hip[1] - thigh * .97 + (.05 * sg * n[7]), ank[2] + p.shoe), yaw=8, knee_out=2 if p.sex == "f" else 7)
+        for sd, sg in (("L", 1), ("R", -1)):
+            P.shoulder(sd, up=-3 + .5 * br, fwd=5)
+            if sd in hold: hold[sd](P, ph)
+            else: P.reach_arm(sd, (sg * .085, hip[1] - .235, z + .098), (sg * .8, .5, -.15), pron=62, hand=(4, 0)); P.fingers(sd, (16, 20, 24, 28), close=.95, thumb=(10, 14, 14))
+        return P
+    return f
+
+
+def bench(D, z0, z1):
+    """Seat between the heights z0 and z1 during one step; it ends short of the hollow of the knees."""
+    r = D.p.rig; y0 = r.bn["upperleg01.L"][0][1] - np.linalg.norm(r.bn["lowerleg01.L"][0] - r.bn["upperleg01.L"][0]) * .62; x, y = np.meshgrid(np.linspace(-.40, .40, 17), np.linspace(y0, y0 + .60, 13)); i = np.arange(x.size).reshape(x.shape); a, b, c, d = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel(); at = lambda z: np.stack([x.ravel(), y.ravel(), np.full(x.size, z)], 1); D.slab = (at(z0), at(z1), np.r_[np.stack([a, b, c], 1), np.stack([a, c, d], 1)])
+
+
 def blink(t, at, dur=.20):
     for a in at:
         x = (t - a) / dur
@@ -115,6 +137,7 @@ def script(kind, clip, p):
     if clip == "Idle": return 6.0, standing(p, side, 6.0, c["seed"], hold=h), 6, lids([1.2, 4.1]), none
     if clip == "Talk":
         g = "L" if "R" in h else "R"; syl = lambda t: max(0, math.sin(2 * math.pi * t * 2.6) * math.sin(2 * math.pi * t * .9 + 1)) * float(ss(.4, .8, t % 7) * (1 - ss(4.6, 5.2, t % 7))); return 7.0, standing(p, side, 7.0, c["seed"], amount=0 if g in h else 1.0, gesture=g, hold=h), 12, {**lids([.9, 3.3, 5.8]), "mouth-open": lambda t: .30 * syl(t), "mouth-parling": lambda t: .35 * syl(t + .1), "eyebrows-left-up": lambda t: .35 * float(ss(1, 1.3, t) * (1 - ss(2, 2.5, t))), "eyebrows-right-up": lambda t: .35 * float(ss(1, 1.3, t) * (1 - ss(2, 2.5, t)))}, none
+    if clip == "Sit": return 6.0, sitting(p, 6.0, c["seed"], hold=h), 6, lids([1.2, 4.1]), none
     if clip == "Wave": return 2.5, wave(p, side, 2.5, c["seed"]), 12, {**lids([1.9]), "mouth-corner-puller": lambda t: .35 * float(ss(.2, .7, t) * (1 - ss(2.0, 2.4, t)))}, none
     raise KeyError(clip)
 
@@ -143,6 +166,9 @@ def record(D, clip):
     """Runs a clip through the cloth and returns its moments, closed into a loop, and its length in seconds."""
     T, pose, rate, face, bounce = script(D.kind, clip, D.p); D.face = {k: D.p.target(f"expression/units/asian/{k}") for k in face}; n = int(round(T * rate)); sub = 3 if clip == "Walk" else max(1, int(round(48 / rate))); fps = rate * sub; t0 = time.time(); D.rewind(); fr = D.C.frame; D.C.frame = partial(fr, fps=fps); first = pose(0.0); lead = 2 if clip == "Walk" else 0; pre = n if clip == "Walk" else int(n * .30)
     for i in range(48): k = (i + 1) / 48; D.step(pose((-pre - 1) / n % 1 if clip != "Walk" else 0.0), k * k * (3 - 2 * k))
+    if clip == "Sit":                                       # the seat comes up from below and folds the back of the skirt under the thighs
+        for i in range(60): z = lambda j: .06 + (SEAT - .06) * float(ss(0, 50, j)); bench(D, z(i), z(i + 1)); D.step(pose((-pre - 1) / n % 1), damp=.992)
+        bench(D, SEAT, SEAT)
     for i in range(20 if clip != "Walk" else 0): D.step(pose((-pre - 1) / n % 1), damp=.992)
     X, Gs = {}, {}
     for i in range(-pre - lead * n if clip == "Walk" else -pre, n):
@@ -206,7 +232,7 @@ def build(D, moments, seconds=None, name="p", fine=1.0):
     for nm, cor in (("eye", False), ("cornea", True)):
         ev, ef, euv = L.eyeball(R, cor)
         for e, sg in zip(Es, (1, -1)): x = e + ev @ rot("z", -2.0 * sg).T; T.add(nm, lambda m, x=x: st(m, x), ef, euv)
-    vl, fl, rl = L.lashes(p, rng, long=1.0 if F else .80, upper=105 if F else 85); vb, fb, rb = L.brows(p, D.scalp, c["brow"], rng, n=300 if F else 380, dark=.95 if F else 1.15, long=.0066 if F else .0078); lid = np.r_[p.q[:, [0, 1, 2]], p.q[:, [0, 2, 3]]][np.r_[p.part["head"][p.q].all(1), p.part["head"][p.q].all(1)]]; ls = np.concatenate([L.card(f"helper-{s}-eyelashes-{k}", s)[0] for s in "lr" for k in (1, 2)]); bl, bb = L.Bind(vl, p.v, ls, rl), L.Bind(vb, p.v, lid, rb); T.add("lash", lambda m: bl.at(m.v), fl); T.add("brow", lambda m: bb.at(m.v), fb)
+    vl, fl, rl = L.lashes(p, rng, **(dict(upper=100) if F else dict(upper=64, lower=9, long=.70, thick=.00009))); vb, fb, rb = L.brows(p, D.scalp, c["brow"], rng, n=300 if F else 380, dark=.95 if F else 1.15, long=.0066 if F else .0078); lid = np.r_[p.q[:, [0, 1, 2]], p.q[:, [0, 2, 3]]][np.r_[p.part["head"][p.q].all(1), p.part["head"][p.q].all(1)]]; ls = np.concatenate([L.card(f"helper-{s}-eyelashes-{k}", s)[0] for s in "lr" for k in (1, 2)]); bl, bb = L.Bind(vl, p.v, ls, rl), L.Bind(vb, p.v, lid, rb); T.add("lash", lambda m: bl.at(m.v), fl); T.add("brow", lambda m: bb.at(m.v), fb)
     names, vs, fs, ix, us, o_ = [], [], [], [], [], 0
     for mt, fn, fc, uv_ in T.items:
         x = fn(m0); vs.append(len(x)); fc = fc if fc.shape[1] == 4 else np.c_[fc, fc[:, 2]]; fs.append(fc + o_); o_ += len(x); names.append(mt) if mt not in names else None; ix.append(np.full(len(fc), names.index(mt))); us.append(np.asarray(uv_)[fc] if uv_ is not None and mt not in ("leather",) else np.zeros((*fc.shape, 2)))
@@ -221,10 +247,12 @@ def build(D, moments, seconds=None, name="p", fine=1.0):
         style = c["hair"]; tie = L.STYLES[style].get("tie"); loc = lambda m: (m.x[D.C.parts["hair"]] - m.G[1][head]) @ m.G[0][head]; shape = D.hair["shape"]; G0 = loc(m0).reshape(*shape, 3); st_ = []
         if tie: i, w, o3 = L.strands_f(s, style, D.guides, rng, int(20000 * fine), spread=.0022); st_.append((L.mix(D.guides, i, w, o3 * (1 - np.linspace(0, 1, D.guides.shape[1]) ** 3)[None, :, None]) - a, .000066 / fine ** .5)); n = int(9000 * fine); i = rng.integers(0, shape[0], (n, 3)); w = rng.dirichlet((1, 1, 1), n); o3 = rng.normal(0, 1, (n, 1, 3)) * (.0022 + .0030 * np.linspace(0, 1, shape[1]))[None, :, None]
         else: i, w, o3 = L.strands_f(s, style, D.guides, rng, int(27000 * fine))
-        A = L.mix(G0, i, w, o3); cut = rng.integers(0, 4, len(A)); u = np.linspace(0, 1, shape[1]); A = np.stack([np.stack([[np.interp(u * (1 - .035 * k), u, A[h, :, d]) for d in range(3)] for h in np.where(cut == k)[0]]).transpose(0, 2, 1) for k in range(4) if (cut == k).any()][0:0]) if False else A; ob = add(S.hair(name + "_hair", [(A, .000066 / fine ** .5)], mat("hair"), hd)); extra = list(st_)
+        A = L.mix(G0, i, w, o3)
+        if not tie: bad = np.any([L.astray(s, loc(m).reshape(*shape, 3), a) for m in moments], 0); k = ~((bad[i] & (w > .1)).any(1) | L.astray(s, A, a)); A, i, w = A[k], i[k], w[k]          # guides that slid over the face at any time
+        ob = add(S.hair(name + "_hair", [(A, .000066 / fine ** .5)], mat("hair"), hd)); extra = st_
         if L.STYLES[style].get("bangs"): extra.append((L.bangs_f(s, L.STYLES[style]["bangs"], rng, int(1500 * fine)) - a, .000062))
         if extra: add(S.hair(name + "_fixed", extra, mat("hair"), hd))
-        if tie: import mathutils; v_, f_ = tie_ring(s.E + V(0, tie[0] + .014, tie[1]) - a); r_ = S.mesh(name + "_tie", v_, [f_], [mat("navy")]); r_.parent = hd; made.append(r_)
+        if tie: v_, f_ = tie_ring(s.E + V(0, tie[0] + .014, tie[1]) - a); r_ = S.mesh(name + "_tie", v_, [f_], [mat("navy")]); r_.parent = hd; made.append(r_)
         if seconds: gd = S.mesh(name + "_guides", G0.reshape(-1, 3), [np.stack([np.arange(shape[0] * shape[1] - 1)] * 2 + [np.arange(1, shape[0] * shape[1])] * 1, 1)[:1]]); S.attribute(gd, "rest", "FLOAT_VECTOR", G0.reshape(-1, 3)); S.keys(gd, [loc(m) for m in moments], frames); gd.parent = hd; gd.hide_render = True; made.append(gd); j = np.arange(shape[1]); S.follow_guides(ob, gd, (i[:, None] * shape[1] + j[None, :, None]).reshape(-1, 3), np.repeat(w, shape[1], 0), G0)
     return root, made
 
@@ -258,7 +286,7 @@ def caches(want):
     want = [j for j in (want or jobs()) if not os.path.exists(cache(j))]; groups = {}
     for j in want: groups.setdefault(j.split(":")[0], []).append(j)
     if not groups: print("people are ready"); return
-    for f in ("human.json", "targets.bin", "skins/young_asian_female_2k.webp", "skins/young_asian_male_2k.webp"): B.source(f)
+    for f in ("human.json", "targets.bin"): B.source(f)
     run = [[sys.executable, os.path.abspath(__file__), "--make", *g] for g in groups.values()]; n = max(1, int(os.environ.get("NEU_JOBS", os.cpu_count() or 1))); live = []; bad = 0
     if len(run) == 1: make(next(iter(groups.values()))); return
     while run or live:

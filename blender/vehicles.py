@@ -252,10 +252,10 @@ def keep_shape(P, tol):
     return keep
 
 
-def thin(V, T, tag, target):
+def thin(V, T, tag, target, w=1.0):
     """Collapses edges until `target` triangles are left. Open edges and lines where `tag` changes keep their course, and points only ever
     move onto other points, so what remains still lies on the original surface. Returns the kept points, the triangles and their tags."""
-    P = np.asarray(V, float); f = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); area = np.linalg.norm(f, axis=1); n = f / np.maximum(area, 1e-15)[:, None]; pl = np.column_stack([n, -(n * P[T[:, 0]]).sum(1)]); K = pl[:, :, None] * pl[:, None, :] * area[:, None, None]
+    P = np.asarray(V, float); f = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); area = np.linalg.norm(f, axis=1); n = f / np.maximum(area, 1e-15)[:, None]; pl = np.column_stack([n, -(n * P[T[:, 0]]).sum(1)]); K = pl[:, :, None] * pl[:, None, :] * (area**w)[:, None, None]
     Q = np.zeros((len(P), 4, 4)); [np.add.at(Q, T[:, i], K) for i in range(3)]; tri = {i: list(map(int, t)) for i, t in enumerate(T)}; at = [set() for _ in P]
     for i, t in tri.items(): [at[v].add(i) for v in t]
     E = {}
@@ -444,6 +444,7 @@ class Shell(Model):
 
     def panel(self, mat, part, inset=0.0, lip=0.012, lipmat=None, lipdir=None, keep=None):
         """Adds a piece of the body: sunk by `inset`, with its edges folded inwards by `lip`."""
+        self.last = mat
         V, T = part
         if not len(T) or (LIGHT[0] and mat == "lens_clear"): return
         if LIGHT[0]: k, T, _ = thin(V, T, np.zeros(len(T), int), max(6, len(T) // 7)); V = V[k]; lip = 0
@@ -468,7 +469,7 @@ class Shell(Model):
     def bucket(self, part, depth, wall="gloss", back="reflector", d=None):
         """Housing behind a lamp or grille opening."""
         V, T = part
-        if LIGHT[0]: return self.panel(back, part)
+        if LIGHT[0]: return self.panel(back, part) if self.last == "lens_clear" else None
         N = unit(grad(self.F, V)); d = -N if d is None else np.tile(unit(np.array(d, float)), (len(V), 1)); B = V + d * depth; self.add(back, B, T, N)
         E = rims(T); A = np.vstack([V[E[:, 0]], V[E[:, 1]], B[E[:, 1]], B[E[:, 0]]]); n = len(E); i = np.arange(n); self.add(wall, A, np.vstack([np.stack([i + n, i, i + 3 * n], 1), np.stack([i + n, i + 3 * n, i + 2 * n], 1)]))
 
@@ -604,7 +605,7 @@ def wheel(D, w, rim, style="ten", mat="alloy", nuts=5, seg=36):
 
 def light_wheel(D, w, rim, mat="hubcap", uv=None):
     """Tyre and a flat rim that carries a picture of the real one."""
-    M = Model(); R, h, s, n = D / 2, w / 2, rim * 0.0254 / 2 + 0.006, 14; t = np.arange(n) * TAU / n; c = np.stack([0 * t, np.sin(t), np.cos(t)], 1); ring = lambda x, r: c * r + (x, 0, 0)
+    M = Model(); R, h, s, n = D / 2, w / 2, rim * 0.0254 / 2 + 0.006, 22; t = np.arange(n) * TAU / n; c = np.stack([0 * t, np.sin(t), np.cos(t)], 1); ring = lambda x, r: c * r + (x, 0, 0)
     M.loft("tyre", [ring(h * 0.90, s), ring(h, R * 0.90)], caps=False); M.loft("tyre", [ring(h, R * 0.90), ring(h * 0.72, R)], caps=False); M.loft("tyre", [ring(h * 0.72, R), ring(-h * 0.8, R)], caps=False); V = ring(h * 0.86, s)
     M.add(mat, V, np.array([(0, i, i + 1) for i in range(1, n - 1)]), np.tile((1.0, 0, 0), (n, 1)), None if uv is None else np.stack([uv[0] + uv[2] * c[:, 1], uv[1] + uv[2] * c[:, 2]], 1))
     for p in M.parts[:3]: p[3] = p[3] if (p[3] * (p[1] - (0, 0, 0))).sum() > 0 else -p[3]; f = np.cross(p[1][p[2][:, 1]] - p[1][p[2][:, 0]], p[1][p[2][:, 2]] - p[1][p[2][:, 0]]); p[2] = p[2] if (f * p[3][p[2][:, 0]]).sum() > 0 else p[2][:, ::-1]
@@ -880,6 +881,9 @@ def mc_plate(M, p, tilt, w=0.225, h=0.115, front=False):
 
 def top_box(M, y, z, mat="trim"):
     """Parcel box on a rear rack."""
+    if LIGHT[0]:
+        def ring(h, e=0.0): a, b, c = 0.205 + 0.12 * h + e, 0.185 + 0.10 * h + e, 0.045; return np.array([(a, b - c), (a - c, b), (c - a, b), (-a, b - c), (-a, c - b), (c - a, -b), (a - c, -b), (a, c - b)]) @ np.eye(2, 3) + (0, y, z + h)
+        M.loft(mat, [ring(0.004), ring(0.182)], caps=False); M.loft(mat, [ring(0.182, 0.010), ring(0.262, 0.010), ring(0.296, -0.032)]); M.box("red_plastic", (-0.15, y + 0.212, z + 0.150), (0.15, y + 0.216, z + 0.172)); M.box("black_steel", (-0.09, y - 0.16, z - 0.014), (0.09, y + 0.15, z)); return
     F = lambda P: smax(smax(np.abs(P[:, 0]) - 0.205 - 0.12 * (P[:, 2] - z), np.abs(P[:, 1] - y) - 0.185 - 0.10 * (P[:, 2] - z), 0.05), np.abs(P[:, 2] - z - 0.15) - 0.145, 0.05); S = Shell(F, (-0.28, y - 0.27, z - 0.03), (0.28, y + 0.27, z + 0.33), 0.03); S.panel(mat, S.cut(lambda V: V[:, 2] - z - 0.185, 0.006), 0, 0.01); S.panel(mat, (S.V, S.T), 0, 0.01)
     M.merge(S); M.box("red_plastic", (-0.15, y + 0.192, z + 0.150), (0.15, y + 0.203, z + 0.172), 0.004); M.box("black_steel", (-0.09, y - 0.16, z - 0.014), (0.09, y + 0.15, z), 0.004)
     for x in (-0.07, 0.07): M.tube("black_steel", [(x, y - 0.16, z - 0.01), (x, y - 0.05, z - 0.045), (x, y + 0.02, z - 0.10)], 0.007, 6)
@@ -1234,10 +1238,10 @@ def plate_sheet(bike):
     from kit import TEX
     p = os.path.join(TEX, f"plates_{'bike' if bike else 'car'}.png")
     if not os.path.exists(p):
-        w, h = 256, 131 if bike else 92; im = Image.new("RGB", (8 * w, 32 * h), (228, 229, 224)); d = ImageDraw.Draw(im); f = ImageFont.truetype("/usr/share/fonts/truetype/crosextra/Carlito-Bold.ttf", 66 if bike else 60); g = ImageFont.truetype("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf", 11)
+        w, h = 256, 131 if bike else 92; im = Image.new("RGB", (8 * w, 32 * h), (228, 229, 224)); d = ImageDraw.Draw(im); face = lambda text: (lambda z, f: f(int(z * min(1, w * 0.405 / f(z).getlength(text)))))(66 if bike else 60, lambda z: ImageFont.truetype("/usr/share/fonts/truetype/crosextra/Carlito-Bold.ttf", z)); g = ImageFont.truetype("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf", 11)
         for i in range(256):
             x, y = i % 8 * w, (31 - i // 8) * h; let, dig, old = plate_text(i, bike); ink = (20, 88, 50) if old else (24, 26, 28); d.rounded_rectangle((x + 3, y + 3, x + w - 4, y + h - 4), 9, outline=ink, width=3); l, r = (dig, let) if bike else (let, dig); ty = y + (22 if bike else 6)
-            d.text((x + w * 0.45 - d.textlength(l, font=f), ty), l, font=f, fill=ink); d.text((x + w * 0.505, ty), r, font=f, fill=ink); t = "PILIPINAS"; d.text((x + (w - d.textlength(t, font=g)) / 2, y + h - 21), t, font=g, fill=ink)
+            base = ty + (62 if bike else 56); d.text((x + w * 0.45, base), l, font=face(l), fill=ink, anchor="rs"); d.text((x + w * 0.505, base), r, font=face(r), fill=ink, anchor="ls"); t = "PILIPINAS"; d.text((x + (w - d.textlength(t, font=g)) / 2, y + h - 21), t, font=g, fill=ink)
         im.save(p)
     return p
 
@@ -1277,8 +1281,8 @@ def truck():
     zm = zb + 0.98; n = 21; zs = np.linspace(zb + 0.10, zm, n * 4 + 1); dx = np.tile([0.0, 0.0, 0.010, 0.010], n + 1)[: len(zs)]
     for s in (1, -1):      # ribs run along the box
         x = X - 0.016 + dx
-        if LIGHT[0]: M.flat("alu_box", [[(s * (X - 0.006), y0 + 0.05, zb + 0.10), (s * (X - 0.006), y0 + 0.05, zm), (s * (X - 0.006), y1 - 0.05, zm), (s * (X - 0.006), y1 - 0.05, zb + 0.10)][::s]])
-        else: M.flat("alu_box", [[(s * x[i], y0 + 0.05, zs[i]), (s * x[i + 1], y0 + 0.05, zs[i + 1]), (s * x[i + 1], y1 - 0.05, zs[i + 1]), (s * x[i], y1 - 0.05, zs[i])][::s] for i in range(len(zs) - 1)][::1])
+        if LIGHT[0]: M.flat("alu_box", [[(s * (X - 0.006), y0 + 0.05, zb + 0.10), (s * (X - 0.006), y0 + 0.05, zm), (s * (X - 0.006), y1 - 0.05, zm), (s * (X - 0.006), y1 - 0.05, zb + 0.10)][::-s]])
+        else: M.flat("alu_box", [[(s * x[i], y0 + 0.05, zs[i]), (s * x[i + 1], y0 + 0.05, zs[i + 1]), (s * x[i + 1], y1 - 0.05, zs[i + 1]), (s * x[i], y1 - 0.05, zs[i])][::-s] for i in range(len(zs) - 1)])
         M.box("white_metal", (min(s * (X - 0.02), s * (X - 0.008)), y0 + 0.05, zm), (max(s * (X - 0.02), s * (X - 0.008)), y1 - 0.05, zt - 0.05)); M.box("alu_box", (min(s * (X - 0.02), s * X), y0 + 0.05, zm - 0.012), (max(s * (X - 0.02), s * X), y1 - 0.05, zm + 0.028), 0.004)
         for y in np.linspace(y0 + 0.05, y1 - 0.05, 5)[1:-1]: M.box("alu_box", (min(s * (X - 0.02), s * (X - 0.004)), y - 0.018, zm + 0.02), (max(s * (X - 0.02), s * (X - 0.004)), y + 0.018, zt - 0.05), 0.003)
         for y in (y0 + 0.16, y1 - 0.16): M.box("amber_plastic", (min(s * X, s * (X + 0.018)), y - 0.045, zt - 0.115), (max(s * X, s * (X + 0.018)), y + 0.045, zt - 0.075), 0.006)
@@ -1443,7 +1447,7 @@ def light_car(kind, target=2550):
     for a in S.axles:
         if a > c["L"]: continue
         ring = np.stack([0 * t, a + (S.ra + 0.004) * np.cos(t), zc + (S.ra + 0.004) * np.sin(t)], 1)
-        for s in (1, -1): S.add("under", np.vstack([ring + (s * xo, 0, 0), ring + (s * 0.42, 0, 0)]), grid_faces(2, 8)[:, :: s]); S.flat("under", [(ring + (s * 0.42, 0, 0))[::-s]])
+        for s in (1, -1): S.add("under", np.vstack([ring + (s * xo, 0, 0), ring + (s * 0.42, 0, 0)]), grid_faces(2, 8)[:, ::-s]); S.flat("under", [(ring + (s * 0.42, 0, 0))[::s]])
     w = S.wall; i = np.linspace(0, len(w.q) - 1, 11).astype(int); o = w.q[i] - w.n[i] * (w.T(w.u[i], np.full(11, c["sill"] + 0.02)) + 0.01)[:, None]; S.flat("under", [np.column_stack([np.r_[o[:, 0], -o[::-1, 0]], np.r_[o[:, 1], o[::-1, 1]], np.full(22, c["sill"] + 0.014)])[::-1]])
     if "bed" in c: x, y0, y1, d = c["bed"]; z = 1.235; q = [(-x, y0), (x, y0), (x, y1), (-x, y1)]; S.flat("liner_black", [[(u, v, z - d) for u, v in q]] + [[(*q[j], z), (*q[(j + 1) % 4], z), (*q[(j + 1) % 4], z - d), (*q[j], z - d)] for j in range(4)])
     S.both(lambda: S.mirror_unit("trim" if len(c["mirror"]) > 4 else "carpaint", *c["mirror"])); [S.number_plate(*f) for f in c.get("plates", ())]
@@ -1452,58 +1456,79 @@ def light_car(kind, target=2550):
     d, tw, rim = c["tyre"]; W = light_wheel(d, tw, rim, "DETAIL", disc); S.wheels = [(W, s, a, c["track"], d / 2 - 0.004) for a in S.axles for s in (1, -1)]; S.length = c["L"]; S.pictures = {"paint": picture, "detail": path}; LIGHT[0] = was; return S
 
 
-WEB_EXTRA = {"lens_clear": ("#d3d8d9", 0.12, 0.2), "lens_red": ("#8a0f14", 0.15, 0), "lens_amber": ("#c8690f", 0.15, 0), "facet": ("#c9ccce", 0.2, 0.4), "reflector": ("#c9ccce", 0.15, 0.5), "chrome": ("#c4c8ca", 0.16, 0.7), "tyre": ("#171717", 0.9, 0)}      # colours of the page that differ from the render list
+WEB_EXTRA = {"lens_clear": ("#d3d8d9", 0.12, 0.2), "lens_red": ("#8a0f14", 0.15, 0), "lens_amber": ("#c8690f", 0.15, 0), "facet": ("#c9ccce", 0.2, 0.4), "reflector": ("#c9ccce", 0.15, 0.5), "chrome": ("#c4c8ca", 0.16, 0.7), "tyre": ("#171717", 0.9, 0), "page_glass": ("#0c0f10", 0.05, 0)}      # colours of the page that differ from the render list
+BODIES = ("sedan", "hatch", "mpv", "suv", "pickup", "van", "vanlow", "truck")      # their places in the shared pictures
+CELLS, PLATES = (1640, 1216, 24, 8), {False: (12, 48, 170, 61, 1424), True: (16, 32, 128, 66, 1672)}      # plain colours: corner and size of a cell; plates (car, bike): per row, number, size, top
+_page = []
 
 
 def web_cell(name, _names=[]):
-    """Place of a plain colour in the shared picture of 16 x 16 colours. The list is fixed by the first call."""
-    if not _names: _names += sorted({**PLAIN, **WEB_EXTRA})
-    i = _names.index(name); return (i % 16 + 0.5) / 16, 1 - (i // 16 + 0.5) / 16
+    """Place of a plain colour in the shared picture. The list is fixed by the first call."""
+    if not _names: _names += sorted({**PLAIN, **WEB_EXTRA}); assert len(_names) <= 256
+    i = _names.index(name); x, y, w, h = CELLS; return (x + (i % 16 + 0.5) * w) / 2048, 1 - (y + (i // 16 + 0.5) * h) / 2048
 
 
-def web_surface(name, pictures=None, kind=""):
-    """Material of the web page: CARPAINT_<colour number>[_<body>], GLASS_vehicle, LAMP_globe, and textured ones for the rest."""
-    m = bpy.data.materials.get(name)
-    if m: return m
+def web_sheets():
+    """The pictures all vehicles share on the page: paintwork of the eight bodies; fronts, rears, rims, plates and plain colours; and the gloss of the latter."""
+    if _page: return _page
     from PIL import Image
     from kit import TEX, rgb
+    A, P, O = Image.new("RGB", (2048, 2048), "white"), Image.new("RGB", (2048, 2048), (70, 70, 72)), np.tile((1.0, 0.35, 0.0), (1024, 1024, 1)); web_cell("trim")
+    for i, k in enumerate(BODIES):
+        q = light(k).pictures; A.paste(Image.open(q["paint"]).resize((682, 682), Image.LANCZOS), (i % 3 * 682, i // 3 * 682)); d = Image.open(q["detail"]); P.paste(d.crop((0, 0, 1024, 304)), (i % 2 * 1024, i // 2 * 304)); P.paste(d.crop((0, 308, 204, 512)), (i * 204, 1216))
+    for bike, (per, n, w, h, top) in PLATES.items():
+        sheet = Image.open(plate_sheet(bike)).convert("RGB"); u, v = sheet.width // 8, sheet.height // 32; O[top // 2 : (top + h * -(-n // per)) // 2] = (1, 0.45, 0)
+        for i in range(n): P.paste(sheet.crop((i % 8 * u, (31 - i // 8) * v, (i % 8 + 1) * u, (32 - i // 8) * v)).resize((w, h), Image.LANCZOS), (i % per * w, top + i // per * h))
+    a = np.asarray(P, np.float32).copy() / 255
+    for n, (c, r, m) in {**PLAIN, **WEB_EXTRA}.items():
+        u, v = web_cell(n); w, h = CELLS[2:]; x, y = round(u * 2048 - w / 2), round((1 - v) * 2048 - h / 2); a[y : y + h, x : x + w] = rgb(c); O[y // 2 : (y + h) // 2, x // 2 : (x + w) // 2] = (1, r, m * 0.8)
+    for name, im in (("paint.png", A), ("parts.png", Image.fromarray((a * 255).round().astype(np.uint8))), ("gloss.png", Image.fromarray((O * 255).round().astype(np.uint8)))): p = os.path.join(TEX, "vehicles_" + name); im.save(p + f".{os.getpid()}.png"); os.replace(p + f".{os.getpid()}.png", p); _page.append(p)
+    return _page
+
+
+def web_surface(name):
+    """Materials of the page: CARPAINT_0 plain and CARPAINT_1 metallic paint, both coloured by the vertices, VEHICLE_parts for everything else, LAMP_globe for what shines at night."""
+    m = bpy.data.materials.get(name)
+    if m: return m
     from surfaces import material
-    if name.startswith("CARPAINT_"): c, metal = list(PAINT.values())[int(name.split("_")[1])]; return material(name, c, 0.34, min(metal, 0.35), albedo=pictures["paint"] if pictures else None)
-    if name == "GLASS_vehicle": return material(name, "#0c0f10", 0.05)
     if name == "LAMP_globe": return material(name, "#eef0ec", 0.3, emit="#ffe6bd", estr=1.0)
-    if name.startswith("VEHICLE_plate"): return material(name, "#ffffff", 0.45, albedo=plate_sheet(name.endswith("bike")))
     if name.startswith("STREET_"): return material(name, "#ffffff", 0.6, albedo=IMAGES[name[7:]])
-    if name == "VEHICLE_parts":
-        web_cell("trim"); a, o = np.zeros((128, 128, 3)), np.zeros((128, 128, 3))
-        for n, (c, r, k) in {**PLAIN, **WEB_EXTRA}.items(): u, v = web_cell(n); x, y = int(u * 16) * 8, int((1 - v) * 16) * 8; a[y : y + 8, x : x + 8] = rgb(c); o[y : y + 8, x : x + 8] = (1, r, k * 0.8)
-        q = [os.path.join(TEX, f"vehicle_parts_{k}.png") for k in "ao"]; [Image.fromarray((v * 255).round().astype(np.uint8)).save(p) for v, p in zip((a, o), q)]; return material(name, "#ffffff", albedo=q[0], orm=q[1], metal=1.0)
-    return material(name, "#ffffff", 0.35, albedo=pictures["detail"])
+    paint, parts, gloss = web_sheets()
+    if name == "VEHICLE_parts": m = material(name, "#ffffff", albedo=parts, orm=gloss, metal=1.0); m.use_backface_culling = False; return m
+    m = material(name, "#ffffff", 0.36, 0.35 if name.endswith("1") else 0.0, albedo=paint); nt = m.node_tree; b = nt.nodes["Principled BSDF"]; b.inputs["Coat Weight"].default_value, b.inputs["Coat Roughness"].default_value = 1.0, 0.06; m.use_backface_culling = False
+    vc = nt.nodes.new("ShaderNodeVertexColor"); vc.layer_name = "tint"; mix = nt.nodes.new("ShaderNodeMix"); mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"; mix.inputs["Factor"].default_value = 1; into = [q for q in mix.inputs if q.type == "RGBA"]; nt.links.new(b.inputs["Base Color"].links[0].from_socket, into[0]); nt.links.new(vc.outputs[0], into[1]); nt.links.new([q for q in mix.outputs if q.type == "RGBA"][0], b.inputs["Base Color"]); return m
 
 
-def web_mesh(name, M, kind="", paint=None, origin=(0, 0, 0), number=0, textured=()):
-    """One mesh for the page. Everything without a picture of its own shares one material and points at its colour there."""
-    out = Model(); paints = list(PAINT); label = f"CARPAINT_{paints.index(paint)}" + (f"_{kind}" if getattr(M, "pictures", None) else "") if paint else None
+def web_mesh(name, M, kind="", paint=None, origin=(0, 0, 0), number=0):
+    """One mesh for the page with at most two materials for a vehicle. Windows are dark opaque panes among the parts: a GLASS_ name would make them glow at night like the windows of a room."""
+    from kit import lin
+    out = Model(); tint = []; i = BODIES.index(kind) if kind in BODIES else 8; white = (np.array((2.5 * 682, 2048 - 2.5 * 682)) / 2048)[None]
     for mat, V, T, N, uv in M.parts:
-        if mat in ("paint", "carpaint") or mat.startswith("paint_"): m = label if mat in ("paint", "carpaint") else f"CARPAINT_{paints.index(mat[6:])}"; uv = np.tile((0.985, 0.015), (len(V), 1)) if mat == "carpaint" else uv
-        elif mat.startswith(("GLASS", "glass")): m = "GLASS_vehicle"
-        elif mat == "DETAIL": m = f"VEHICLE_{kind}"
-        elif mat in ("plate_car", "plate_bike"): m = "VEHICLE_" + mat; i = number % 192; uv = np.stack([(i % 8 + uv[:, 0]) / 8, (i // 8 + uv[:, 1]) / 32], 1)
+        c = (1, 1, 1)
+        if mat in ("paint", "carpaint") or mat.startswith("paint_"):
+            hue, metal = PAINT[mat[6:] or paint] if mat != "carpaint" else PAINT[paint]; m = f"CARPAINT_{int(metal > 0.3)}"; c = lin(hue)[:3]
+            if mat == "paint" and i < 8: q = np.clip(uv, 0.002, 0.998); uv = np.stack([(i % 3 + q[:, 0]) * 682, 2048 - (i // 3 + 1 - q[:, 1]) * 682], 1) / 2048
+            else: uv = np.tile(white, (len(V), 1))
+        elif mat == "DETAIL":
+            m = "VEHICLE_parts"; x, y = uv[:, 0] * 1024, (1 - uv[:, 1]) * 512; rim = np.median(y[T]) > 306; x, y = (i * 204 + x, 1216 + np.clip(y - 308, 1, 203)) if rim else (i % 2 * 1024 + np.clip(x, 1, 1023), i // 2 * 304 + np.clip(y, 1, 303)); uv = np.stack([x, 2048 - y], 1) / 2048
+        elif mat in ("plate_car", "plate_bike"): per, n, w, h, top = PLATES[mat == "plate_bike"]; j = number % n; m = "VEHICLE_parts"; uv = np.stack([(j % per + uv[:, 0]) * w, 2048 - top - (j // per + 1 - uv[:, 1]) * h], 1) / 2048
         elif mat == "globe": m = "LAMP_globe"
         elif mat.startswith("img_"): m = "STREET_" + mat[4:]
-        elif mat in textured: m = mat
-        else: m = "VEHICLE_parts"; uv = np.tile(web_cell(mat), (len(V), 1))
-        out.parts.append([m, V, T, N, uv])
-    return out.mesh(name, lambda n: textured[n] if n in textured else web_surface(n, getattr(M, "pictures", None), kind), origin)
+        else: m = "VEHICLE_parts"; uv = np.tile(web_cell("page_glass" if mat.startswith(("GLASS", "glass")) else mat), (len(V), 1))
+        out.parts.append([m, V, T, N, uv]); tint.append(np.tile((*c, 1), (len(V), 1)))
+    me = out.mesh(name, web_surface, origin)
+    if any(p[0].startswith("CARPAINT") for p in out.parts): a = me.color_attributes.new("tint", "FLOAT_COLOR", "POINT"); a.data.foreach_set("color", np.vstack(tint).astype(np.float32).ravel()); me.color_attributes.active_color = a
+    return me
 
 
 _light = {}
 
 
 def _kept(key, make):
-    """Light models take up to half a minute each, so they stay on disk until this file changes."""
+    """Light models take up to half a minute each, so they stay on disk until this file changes (its page materials aside)."""
     import glob, hashlib, shutil
     import assets
-    d = os.path.join(assets.DIR, "vehicles"); os.makedirs(d, exist_ok=True); code = hashlib.md5(open(__file__, "rb").read()).hexdigest()[:10]; base = os.path.join(d, f"{key[0]}{key[1]}."); p = base + code + ".npz"
+    d = os.path.join(assets.DIR, "vehicles"); os.makedirs(d, exist_ok=True); src = open(__file__).read(); code = hashlib.md5((src[: src.index("WEB_EXTRA = {")] + src[src.index("_light = {}") :]).encode()).hexdigest()[:10]; base = os.path.join(d, f"{key[0]}{key[1]}."); p = base + code + ".npz"
     if not os.path.exists(p):
         M = make(); pics = {}
         for k, f in getattr(M, "pictures", {}).items(): pics[k] = base + code + "." + k + ".jpg"; shutil.copy(f, pics[k])
@@ -1517,33 +1542,36 @@ def _kept(key, make):
     return M
 
 
-def web_model(kind, paint="white", variant=0):
-    """Light version of a vehicle as one object: cars about 3,000 triangles, motorcycles 1,500."""
+def light(kind, variant=0):
+    """Light version of a vehicle as a Model, from the disk if this file has not changed."""
     key = (kind, variant if kind in BIKES else 0)
     if key not in _light:
         def make():
             was, LIGHT[0] = LIGHT[0], True
             try:
                 if kind in CARS: M = light_car(kind)
-                elif kind in HEAVY: M = slim(HEAVY[kind](), {"truck": 3100, "bus": 3250, "jeepney": 3000}[kind])
-                else: f, V, L, mid = BIKES[kind]; M = slim(f(V[variant % len(V)]), {"tricycle": 2700, "bicycle": 700}.get(kind, 1390))
+                elif kind in HEAVY: M = slim(HEAVY[kind](), {"truck": 3100, "bus": 3600, "jeepney": 3200}[kind])
+                else: f, V, L, mid = BIKES[kind]; M = slim(f(V[variant % len(V)]), {"tricycle": 2700, "bicycle": 700}.get(kind, 1480))
                 for w, s, a, track, r in getattr(M, "wheels", ()): i = M.mark(); M.merge(w); M.move(i, turn("x", 40 * a + 20 * s) if s > 0 else turn("z", 180) @ turn("x", 40 * a), (s * track, a, r))
             finally: LIGHT[0] = was
             return M
         _light[key] = _kept(key, make)
-    M = _light[key]; mid = BIKES[kind][3] if kind in BIKES else M.length / 2; paint = BIKES[kind][1][variant % len(BIKES[kind][1])]["paint"] if kind in BIKES else paint; name = f"web_{kind}{variant if kind in BIKES else ''}_{paint}"
-    return bpy.data.objects.new(name, bpy.data.meshes.get(name) or web_mesh(name, M, "cab" if kind == "truck" else kind, paint, (0, mid, 0), sum(map(ord, name)) * 7 + variant))
+    return _light[key]
+
+
+def web_model(kind, paint="white", variant=0):
+    """The same as one object for the page: cars about 3,000 triangles, motorcycles 1,500."""
+    M = light(kind, variant); mid = BIKES[kind][3] if kind in BIKES else M.length / 2; paint = BIKES[kind][1][variant % len(BIKES[kind][1])]["paint"] if kind in BIKES else paint; name = f"web_{kind}{variant if kind in BIKES else ''}_{paint}"
+    return bpy.data.objects.new(name, bpy.data.meshes.get(name) or web_mesh(name, M, kind, paint, (0, mid, 0), sum(map(ord, name)) * 7 + variant))
 
 
 def slim(M, target):
-    """Brings a light model down to its budget, taking most from the parts that have most."""
-    for _ in range(3):
-        n = M.tris()
-        if n <= target: break
-        big = [p for p in M.parts if len(p[2]) > 20]; spare = sum(len(p[2]) for p in big) - (n - target)
-        for p in big: k, T, _ = thin(p[1], p[2], np.zeros(len(p[2]), int), max(8, int(len(p[2]) * max(0.2, spare / sum(len(q[2]) for q in big))))); p[1], p[2], p[3], p[4] = p[1][k], T, p[3][k], p[4][k]
-        big = None
-    return M
+    """Brings a light model down to its budget. All parts are thinned together, so the edges that change the shape least go first, wherever they are."""
+    if M.tris() <= target: return M
+    at = np.cumsum([0] + [len(p[1]) for p in M.parts]); V, N, U = (np.vstack([p[i] for p in M.parts]) for i in (1, 3, 4)); k, T, tag = thin(V, np.vstack([p[2] + a for p, a in zip(M.parts, at)]), np.repeat(np.arange(len(M.parts)), [len(p[2]) for p in M.parts]), target, 0.6); out = []
+    for i, p in enumerate(M.parts):
+        if (tag == i).any(): u, q = np.unique(T[tag == i], return_inverse=True); out.append([p[0], V[k[u]], q.reshape(-1, 3), N[k[u]], U[k[u]]])
+    M.parts = out; return M
 
 
 # variants of the two-wheelers: paint and equipment

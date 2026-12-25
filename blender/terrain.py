@@ -8,6 +8,7 @@ import shapely
 from shapely.geometry import Polygon
 
 import relief as R
+import site_plan as P
 
 CELL = 4.0
 EASE = 6.0                                      # metres over which the ground eases to a building's level
@@ -47,6 +48,15 @@ def building(x, z):
 
 def lift(x, z):
     return float(ground(x, z)[0])
+
+
+ON_WHEELS = ("hatch", "sedan", "suv", "mpv", "van", "truck", "bus", "jeepney", "tricycle", "motorcycle", "pickup", "car")
+
+
+def slope(x, z):
+    """How steep the road is along x and z at a parked vehicle. Kerbs and walls beside it do not count."""
+    top = lambda a, b: ground(a, b) + np.array([P.ground(float(p), float(q)) for p, q in zip(a, b)]); r = 1.1
+    g = np.stack([top(x + r, z) - top(x - r, z), top(x, z + r) - top(x, z - r)], 1) / (2 * r); return np.where(np.abs(g) < 0.13, g, 0.0)
 
 
 def _split(p, u, axis, at):
@@ -98,6 +108,6 @@ def shape(K, D):
                 for p, u in cut.get(i) or [(q[start[i] : start[i] + sizes[i]], UV[start[i] : start[i] + sizes[i]])]: f.append(tuple(range(len(v), len(v) + len(p)))); v.extend(p); uv.extend(map(tuple, u)); s.append(S[i])
             F, U, S, P = f, uv, s, np.array(v, np.float64)
         P[:, 1] += field(P[:, 0], P[:, 2]); K.parts[key] = ([tuple(p) for p in P.tolist()], F, U, S)
-    for rows in D.instances.values():
-        a = np.array(rows, float); y = np.round(a[:, 1] + ground(a[:, 0], a[:, 2]), 3)
-        for r, h in zip(rows, y): r[1] = float(h)
+    for kind, rows in D.instances.items():
+        a = np.array(rows, float); y = np.round(a[:, 1] + ground(a[:, 0], a[:, 2]), 3); wheels = kind.startswith(ON_WHEELS)
+        for r, h, g in zip(rows, y, slope(a[:, 0], a[:, 2]) if wheels else a): r[1] = float(h); r[5:] = [round(float(v), 3) for v in g] if wheels else []

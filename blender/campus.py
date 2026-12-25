@@ -171,7 +171,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mods = [m for m in shot.ORDER if m != "people"]; K, D = shot.make(mods, slopes=True); data = places.data(D); path = os.path.join(ROOT, "public/data/campus.json"); os.makedirs(os.path.dirname(path), exist_ok=True)
     if arg("--only", "") == "data":
-        old = json.load(open(path)) if os.path.exists(path) else {}; data.update({k: old[k] for k in ("light", "detail", "later", "models", "film") if k in old}); keep_renders(old, data); json.dump(data, open(path, "w"), separators=(",", ":")); return
+        old = json.load(open(path)) if os.path.exists(path) else {}; data.update({k: old[k] for k in ("instances", "light", "detail", "later", "models", "film") if k in old}); keep_renders(old, data); json.dump(data, open(path, "w"), separators=(",", ":")); return
     cut(K); keys = list(K.parts); objs = K.emit({})
     for o, (g, m) in zip(objs, keys):
         o["surface"] = m; o["group"] = g

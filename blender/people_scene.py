@@ -1,4 +1,5 @@
 """Turns the numbers of people_body, people_cloth and people_look into Blender objects: materials, meshes with one shape key per moment, and hair curves."""
+import io
 import math
 import os
 
@@ -20,8 +21,8 @@ def skin_picture(sex):
     """The skin map without anything that clothes cover: only head, arms, hands, lower legs and feet are kept, the rest is one flat tone."""
     path = os.path.join(DIR, f"skin_{sex}.png")
     if not os.path.exists(path):
-        from people_body import base
-        B = base(); im = Image.open(source(f"skins/young_asian_{'female' if sex == 'f' else 'male'}_2k.webp")).convert("RGB"); W = im.width; dom = np.array([B.wn[i].split("____")[0] for i in B.wi[np.arange(len(B.v)), B.ww.argmax(1)]]); ok = ~np.array([d.startswith(("spine", "root", "pelvis", "breast", "upperleg", "clavicle", "shoulder", "upperarm01")) for d in dom]); y = B.v[:, 1]; ok |= y > B.v[B.joints["neck01____head"]].mean(0)[1] - .9
+        from people_body import SKINS, base, fetch        # the original stays in memory, only the cleared picture is stored
+        B = base(); im = Image.open(io.BytesIO(fetch(f"{SKINS}skins/young_asian_{'female' if sex == 'f' else 'male'}_2k.webp"))).convert("RGB"); W = im.width; dom = np.array([B.wn[i].split("____")[0] for i in B.wi[np.arange(len(B.v)), B.ww.argmax(1)]]); ok = ~np.array([d.startswith(("spine", "root", "pelvis", "breast", "upperleg", "clavicle", "shoulder", "upperarm01")) for d in dom]); y = B.v[:, 1]; ok |= y > B.v[B.joints["neck01____head"]].mean(0)[1] - .9
         q = B.q[B.m == 0]; uv = B.uv[B.quv[B.m == 0]]; keep = ok[q].all(1); m = Image.new("L", im.size, 0); d = ImageDraw.Draw(m)
         for t in uv[keep]: d.polygon([(float(u) * W, (1 - float(v)) * W) for u, v in t], fill=255)
         a = np.asarray(im, np.float32); m = np.asarray(m.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(3)), np.float32)[..., None] / 255; tone = np.median(a[(m[..., 0] > .9)], 0); im = Image.fromarray((a * m + tone * (1 - m)).astype(np.uint8)); tmp = f"{path}.{os.getpid()}.png"; im.save(tmp); os.replace(tmp, path)

@@ -621,7 +621,7 @@ def gym_things(K):
 # ------------------------------------------------------------------ the covered court
 for _n, _f, _c, _o in (
     ("cc_roof", "seam", "#cfcdc6", dict(pitch=0.36, dirt=0.35)), ("cc_lining", "corrugated", "#9a9f94", dict(dirt=0.7, streak=0.0, base=-99)), ("cc_edge", "metal", "#dedcd4", dict(dirt=0.4)), ("cc_steel", "metal", "#5b615c", dict(dirt=0.5, streak=0.2, rust=0.10)),
-    ("cc_tan", "seam", "#c4a87e", dict(pitch=0.283, dirt=0.3, base=-99)), ("cc_back", "corrugated", "#93978f", dict(dirt=0.8)), ("cc_board", "wood", "#7a4f30", dict(dirt=0.6)), ("cc_slab", "concrete", "#a9a59b", {}), ("cc_green_post", "metal", "#123a22", dict(dirt=0.4)),
+    ("cc_tan", "seam", "#cbb088", dict(pitch=0.283, dirt=0.14, base=-99)), ("cc_back", "corrugated", "#93978f", dict(dirt=0.8)), ("cc_board", "wood", "#7a4f30", dict(dirt=0.6)), ("cc_slab", "concrete", "#a9a59b", {}), ("cc_green_post", "metal", "#123a22", dict(dirt=0.4)),
     ("cc_orange", "metal", "#cf4a20", dict(dirt=0.3)), ("haz_yellow", "metal", "#e0b41c", dict(dirt=0.3)), ("haz_black", "metal", "#1b1b1b", dict(dirt=0.3)), ("cc_trim", "metal", "#d9cba6", dict(dirt=0.3)), ("cc_line", "metal", "#6b5636", dict(dirt=0)), ("cc_hole", "metal", "#2b2a27", dict(dirt=0)), ("cc_chair", "wood", "#6e2c22", dict(dirt=0.1)), ("cc_lamp", "light", "#f6f8ff", dict(power=5.0)),
 ):
     look.define(_n, _f, _c, **_o)
@@ -756,7 +756,7 @@ def goal(K, x, z0, z1):
 
 
 # ------------------------------------------------------------------ stage on the open field
-for _n, _f, _c, _o in (("stage_tan", "smooth", "#b59c86", dict(dirt=0.75, streak=0.7)), ("stage_wall", "smooth", "#a98b80", dict(dirt=0.45, streak=0.35)), ("stage_front", "stucco", "#b0967b", dict(dirt=0.9, streak=0.8)), ("stage_floor", "slab", "#8c8379", dict(dirt=0.8)),
+for _n, _f, _c, _o in (("stage_tan", "smooth", "#b59c86", dict(dirt=0.75, streak=0.7)), ("stage_wall", "smooth", "#a98b80", dict(dirt=0.45, streak=0.35)), ("stage_front", "stucco", "#bb9a74", dict(dirt=0.45, streak=0.3)), ("stage_floor", "slab", "#8c8379", dict(dirt=0.8)),
                        ("stage_steel", "metal", "#cdbba2", dict(dirt=0.5, streak=0.4, rust=0.12)), ("stage_under", "corrugated", "#6e5a4c", dict(dirt=0.7, streak=0.0)), ("stage_roof", "corrugated", "#8f9ca0", dict(dirt=0.7)), ("stage_dark", "metal", "#4a3a30", dict(dirt=0.4))):
     look.define(_n, _f, _c, **_o)
 

@@ -449,7 +449,7 @@ def houses_east(K, D):
             for a, b in ((64.8, 67.2), (70.2, 74.0)): W = Wall(K, b, 0, z0 + 2.4, "z"); pane(K, W, 0.15, b - a - 0.15, 3.1 * k + 1.0, 3.1 * k + 2.4, 3, 2, "ar_glass_grey", d=0.03)
         for f, x, z, L in (("x", x0, z0 + 3.6, 32.0), ("X", x1, z1, 32.0)):
             W = Wall(K, x, 0, z, f); rows(K, W, 0.8, L - 0.8, 4, 0, 3.1, 3.5, 2.4, 1.35, 1.0, 3, 2, ac=0.4, rnd=rnd, ledge="ar_ivory")
-        W = Wall(K, x0, 0, z1, "Z"); rows(K, W, 0.6, 16.2, 4, 0, 3.1, 3.2, 1.9, 1.3, 1.0, 2, 2, ac=0.4, rnd=rnd); W.quad("ar_shutter", 1.0, 4.4, 0, 2.7, 0.06); W.quad("ar_shutter", 5.0, 8.4, 0, 2.7, 0.06); W.quad("ar_glass_grey", 9.4, 14.6, 0.3, 2.7, 0.06)
+        W = Wall(K, x0, 0, z1, "Z"); rows(K, W, 0.6, 16.2, 3, 3.1, 3.1, 3.2, 1.9, 1.3, 1.0, 2, 2, ac=0.4, rnd=rnd); W.quad("ar_shutter", 1.0, 4.4, 0, 2.7, 0.06); W.quad("ar_shutter", 5.0, 8.4, 0, 2.7, 0.06); W.quad("ar_glass_grey", 9.4, 14.6, 0.3, 2.7, 0.06)
         g = K.group; fine(K); [K.cyl("ar_tank", (62.9 + 2.1 * i, 146.4 + 3.4), 0.75, H, H + 2.1, 12) for i in range(2)]; [K.cyl("ar_steel", (68.0 + 0.9 * i, z0 + 3), 0.03, H + 3.4, H + 6.2 - i * 0.6, 5) for i in range(3)]; K.box("roof_corr", 64, 74, H + 0.9, H + 1.0, 156, 166); [K.cyl("ar_steel", (x, z), 0.05, H, H + 0.9, 5) for x in (64.3, 73.7) for z in (156.3, 165.7)]; K.group = g
         # red roof
         K.box("ar_ivory", 80.4, 98.4, -1.6, 9.8, 150.4, 177.8, "yY"); parts.gable(K, "ar_roof_red", 80.0, 98.8, 150.0, 178.2, 9.8, 2.0, along="z", soffit="ar_white_old"); [K.poly("ar_ivory", [(80.4, 9.8, z), (98.4, 9.8, z), (89.4, 11.7, z)], (0, 0, s)) for z, s in ((150.4, -1), (177.8, 1))]
