@@ -1,0 +1,14 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+medium 1280x720 started after 5194 ms
+complete after 9078 ms
+morning_medium_gate.png {"calls":865,"triangles":2628499,"geometries":738,"textures":1230,"programs":81}
+morning_medium_rotunda.png {"calls":900,"triangles":2688311,"geometries":800,"textures":1353,"programs":81}
+morning_medium_main.png {"calls":720,"triangles":2385787,"geometries":828,"textures":1400,"programs":81}
+morning_medium_hall.png {"calls":184,"triangles":1754770,"geometries":893,"textures":1421,"programs":83}
+morning_medium_courtyard.png {"calls":1005,"triangles":3484728,"geometries":925,"textures":1482,"programs":84}
+morning_medium_gym.png {"calls":885,"triangles":3182836,"geometries":929,"textures":1509,"programs":84}
+morning_medium_covered-court.png {"calls":705,"triangles":2388686,"geometries":941,"textures":1519,"programs":84}
+morning_medium_school.png {"calls":732,"triangles":3057334,"geometries":943,"textures":1523,"programs":85}
+morning_medium_field.png {"calls":675,"triangles":2633160,"geometries":943,"textures":1523,"programs":85}
+textures [["storage 4x4 f8814",[456,7296]],["storage 1x1 f8236",[363,363]],["storage 20x20 f8814",[121,48400]],["storage 2x2 f8236",[93,372]],["storage 1024x1024 f8e8d",[58,60817408]],["storage 8x8 f8814",[38,2432]],["storage 512x512 f8e8c",[33,8650752]],["storage 3x3 f8236",[28,252]],["storage 1024x1024 f8c43",[26,27262976]],["storage 1024x1024 f8e8c",[25,26214400]],["image 256x256 f881a",[24,1572864]],["storage 16x16 f8814",[24,6144]],["storage 512x512 f8058",[20,5242880]],["storage 12x12 f8814",[16,2304]],["storage 2048x2048 f8e8d",[11,46137344]],["storage 5x5 f8236",[10,250]],["storage 4x4 f8236",[10,160]],["storage 512x512 f8e8d",[8,2097152]],["storage 512x512 f8c43",[8,2097152]],["image 1x1 f1908",[7,7]],["storage 256x256 f8e8d",[7,458752]],["storage 7x7 f8236",[6,294]],["storage 6x6 f8236",[6,216]],["storage 1536x1536 f8058",[5,11796480]],["storage 768x768 f8229",[5,2949120]]]
+memory MB 662
