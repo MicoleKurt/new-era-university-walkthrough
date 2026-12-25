@@ -23,7 +23,7 @@ for _n, _f, _c, _o in (
     ("lib_panel", "metal", "#b4b5bb", dict(dirt=0.35, streak=0.5)), ("lib_panel_b", "metal", "#adaeb5", dict(dirt=0.45, streak=0.5)), ("lib_panel_c", "metal", "#babbc0", dict(dirt=0.3, streak=0.4)), ("lib_spot", "light", "#d9d6cc", dict(power=0.35)), ("lib_navy", "metal", "#423f71", dict(dirt=0.6, streak=1.0)), ("lib_soffit", "metal", "#10173a", dict(dirt=0.15, streak=0.0)), ("lib_plinth", "smooth", "#404457", dict(dirt=0.6, streak=0.3)),
     ("lib_joint", "metal", "#7d7f86", dict(dirt=0.2)), ("lib_navy_joint", "metal", "#2b2a4e", dict(dirt=0.2)), ("lib_beige", "metal", "#b4ada5", dict(dirt=0.3, streak=0.3)), ("lib_mirror", "mirror", "#97a5a8", {}), ("lib_glass", "glass", "#0c1516", {}), ("lib_glass2", "glass", "#15262a", {}),
     ("lib_frame", "metal", "#c4c7ca", dict(dirt=0.2)), ("lib_dark", "metal", "#1a1c20", {}), ("lib_green", "plastic", "#176560", dict(dirt=0.2)), ("lib_white", "plastic", "#c9d0d8", dict(dirt=0.2)), ("lib_red", "plastic", "#ac1c25", dict(dirt=0.2)),
-    ("lib_frost", "plastic", "#dfe2e3", dict(dirt=0.15)), ("lib_letter", "metal", "#e4e4e4", dict(dirt=0.25, streak=0.3)), ("lib_roof", "seam", "#5ea3a4", dict(pitch=0.32, dirt=0.35)), ("lib_teal", "metal", "#2c8784", dict(dirt=0.4)), ("lib_step", "slab", "#aaa59b", dict(dirt=0.5)), ("lib_floor", "tile", "#b3ada4", dict(dirt=0.3)),
+    ("lib_frost", "plastic", "#dfe2e3", dict(dirt=0.15)), ("lib_letter", "metal", "#e4e4e4", dict(dirt=0.25, streak=0.3)), ("lib_roof", "seam", "#50836f", dict(pitch=0.32, dirt=0.35)), ("lib_teal", "metal", "#2c8784", dict(dirt=0.4)), ("lib_step", "slab", "#aaa59b", dict(dirt=0.5)), ("lib_floor", "tile", "#b3ada4", dict(dirt=0.3)),
     ("lib_rail", "steel", "#c6c9cb", {}), ("lib_cream", "smooth", "#cdbf9f", dict(dirt=0.45, streak=0.4)), ("lib_inside", "smooth", "#d6d0c0", dict(dirt=0.2, streak=0.0)), ("lib_yellow", "plastic", "#d9b21c", dict(dirt=0.4)), ("lib_brass", "metal", "#4b2a22", dict(dirt=0.4)),
 ): look.define(_n, _f, _c, **_o)
 
@@ -188,7 +188,7 @@ def entrance(K, F, ground):
 def roof(K):
     """Shallow teal roof sunk behind the parapet, with the braces that hold the parapet up."""
     t, zc, r, e = 0.25, (ZN + ZS) / 2, 14.32, 12.35; a, b, c, d = XW + t, XE - t, ZN + t, ZS - t
-    slope(K, "lib_roof", [(a, e, d), (b, e, d), (b, r, zc), (a, r, zc)]); slope(K, "lib_roof", [(b, e, c), (a, e, c), (a, r, zc), (b, r, zc)]); K.box("lib_teal", a, b, r - 0.02, r + 0.04, zc - 0.18, zc + 0.18, "yxX"); K.group = "library_d"
+    slope(K, "lib_roof", [(a, e, d), (b, e, d), (b, r, zc), (a, r, zc)]); slope(K, "lib_roof", [(b, e, c), (a, e, c), (a, r, zc), (b, r, zc)]); K.box("lib_teal", a, b, r - 0.02, r + 0.04, zc - 0.18, zc + 0.18, "yxX"); K.box("lib_white", 86.6, 88.6, 12.6, 15.5, 54.6, 58.2, "y"); K.group = "library_d"
     for x in (92.0, 99.7, 107.4, 115.2):
         for z, s in ((c, 1), (d, -1)):
             y = e + (r - e) * 4.0 / (zc - c)
