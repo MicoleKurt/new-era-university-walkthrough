@@ -794,12 +794,13 @@ def walks(K):
     with fine(K):                                                        # benches between the western posts near the south end
         for z in (8.4, 5.3, 2.2, -4.0, -10.1): K.box("is_bench", x0 + 0.55, x0 + 0.92, y(fl + 0.42), y(fl + 0.47), z - 1.25, z + 1.25); col(K, x0 + 0.55, x0 + 0.92, y(fl), y(fl + 0.5), z - 1.25, z + 1.25); [K.box("is_purlin", x0 + 0.70, x0 + 0.76, y(fl - 0.4), y(fl + 0.42), z + s - 0.03, z + s + 0.03, "yY") for s in (-1.0, 1.0)]
     # link to the Main Building
-    a, b, c, d = -104.6, -92.0, -25.5, -19.0; e = 3.65; h = (d - c) / 2; r = 1.15
+    a, b, c, d = -104.6, -92.0, -25.65, -18.85; e = 3.65; h = (d - c) / 2; r = 1.15
     q = [(a, y(e), c), (b, y(e), c), (b, y(e), d), (a, y(e), d)]; m0, m1 = (a + h, y(e + r), c + h), (b, y(e + r), c + h)
     for f in ([q[0], q[1], m1, m0], [q[2], q[3], m0, m1], [q[3], q[0], m0]): slope(K, "roof_white", f)
     K.box("is_fascia", a, b, y(e - 0.35), y(e), c, d, "yY"); K.poly("is_soffit_pale", [(a, y(e - 0.2), c), (b, y(e - 0.2), c), (b, y(e - 0.2), d), (a, y(e - 0.2), d)], (0, -1, 0)); K.poly("is_wall", [q[1], q[2], m1], (1, 0, 0)); ribbon(K, [q[0], m0, m1], 0.25); ribbon(K, [q[3], m0], 0.25)
     for x in (a + 0.6, -97.6, b - 0.5):                                  # the walk passes between the first two pairs
-        for z in (c + 0.6, d - 0.6): K.box("is_pier", x - 0.18, x + 0.18, y(0.3), y(e - 0.2), z - 0.18, z + 0.18, "yY"); K.box("is_plinth", x - 0.24, x + 0.24, y(POST), y(0.35), z - 0.24, z + 0.24, "y"); col(K, x - 0.2, x + 0.2, y(0), y(3), z - 0.2, z + 0.2)
+        west = x < -103; o, w, f = (0.17, 0.15, 1.52) if west else (0.75, 0.18, 0.35)      # the western pair stands beside the steps to the lane, on the level of the lane
+        for z in (c + o, d - o): K.box("is_pier", x - w, x + w, y(f - 0.05), y(e - 0.2), z - w, z + w, "yY"); K.box("is_plinth", x - w - 0.06, x + w + 0.06, y(POST), y(f), z - w - 0.06, z + w + 0.06, "y"); col(K, x - 0.2, x + 0.2, y(0), y(3), z - w, z + w)
     # canopy over the lane
     a, b, c, d = RX["ee"] - 0.1, -100.8, -79.6, -71.9; e = 3.2; zc = (c + d) / 2; q = [(a, y(e), c), (b, y(e), c), (b, y(e), d), (a, y(e), d)]; m0, m1 = (a, y(e + 0.42), zc), (b - 3.6, y(e + 0.42), zc)
     for f in ([q[0], q[1], m1, m0], [q[2], q[3], m0, m1], [q[1], q[2], m1]): slope(K, "is_greyroof", f)
@@ -1031,7 +1032,7 @@ def wicket(K, a, b, h, foot):
 def lane_fence(K, D):
     """East side of the lane: pipe posts with a rail at the top and one close to the plants, woven wire between them. Seen in 2022-09_school_road_fence_trees.jpg; its height,
     2.3 m, is measured in the photograph of 22 November 2025. Open where people cross: under the link to the Main Building and at both ends."""
-    x = -103.42; rng = random.Random(9); g0, K.group = K.group, "ground_lane_d"                  # a group that follows the ground, not the level of the school
+    x = -103.56; rng = random.Random(9); g0, K.group = K.group, "ground_lane_d"                  # a group that follows the ground, not the level of the school
     for z0, z1 in ((-50.2, -26.2), (-18.2, 8.6)):
         g = lambda z: float(level(x, z)) - BASE; n = round((z1 - z0) / 3.0); zs = [z0 + (z1 - z0) * i / n for i in range(n + 1)]
         for z in zs: K.cyl("is_pipe_rail", (x, z), 0.030, BASE + g(z) - 0.25, BASE + g(z) + 2.33, 8); K.cyl("is_cement", (x, z), 0.12, BASE + g(z) - 0.10, BASE + g(z) + 0.05, 8, 0.10)
@@ -1040,7 +1041,7 @@ def lane_fence(K, D):
         for z in zs[:-1]: K.box("is_strut", x - 0.10, x - 0.02, y + 0.02, y + 0.30, z + 1.45, z + 1.49)
         with K.transform(lambda a, b, c: (x - c, b, z0 + a)): mesh(K, 0.0, z1 - z0, y + 0.31, y + 2.26, 0.115)
         hang(K, (x + 0.03, y + 2.24, z0 + 2.0), (x + 0.03, y + 2.27, z1 - 2.0), 0.14, 0.006, 9); col(K, x - 0.06, x + 0.06, y - 0.5, y + 2.6, z0, z1)
-        for i in range(int((z1 - z0) / 1.22)): D.put("hedge_green", x + 0.46 + rng.uniform(-0.03, 0.03), z0 + 0.65 + 1.22 * i, math.pi / 2 + rng.choice((0.0, math.pi)), rng.uniform(1.18, 1.30), BASE + g(z0 + 1.0))
+        for i in range(int((z1 - z0) / 1.22)): D.put("hedge_green", x + 0.42 + rng.uniform(-0.03, 0.03), z0 + 0.65 + 1.22 * i, math.pi / 2 + rng.choice((0.0, math.pi)), rng.uniform(1.18, 1.30), BASE + g(z0 + 1.0))
     for z, w in ((-37.2, 0.04), (-34.9, -0.03), (-12.6, 0.06)): D.put("barrier_white", -103.95, z, math.pi / 2 + w)      # they stand on the walk in 2022-09_school_road_white_fence.jpg
     K.group = g0
 

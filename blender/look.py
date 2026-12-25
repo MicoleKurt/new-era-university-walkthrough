@@ -305,7 +305,7 @@ def web(name):
     if label in bpy.data.materials: return bpy.data.materials[label]
     if fam == "image": return material(label, s["color"], s.get("roughness", 0.5), albedo=s["image"], **({"emit": "#ffffff", "estr": min(1.0, s["power"])} if s.get("power") else {}))
     if fam == "light": return material(label, s["color"], 0.5, emit=s["color"], estr=1.0)
-    if fam == "clear": return material(label, s["color"], 0.05, alpha=0.25)
+    if fam == "clear": return material(label, "#1f2826", 0.05, alpha=0.22)      # dark, because a pale pane would look milky
     if F.get("tex"): alb, nor, orm, _ = _web_maps(fam, F); return material(label, "#ffffff", albedo=alb, normal=nor, orm=orm)
     if fam == "seam":
         from surfaces import textures
