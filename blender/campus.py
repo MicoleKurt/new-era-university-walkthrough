@@ -104,7 +104,7 @@ def merge(objs):
             me = o.data; v, l, p = len(me.vertices), len(me.loops), len(me.polygons); k = look.uv_scale(o["surface"])
             V.append(read(me.vertices, "co", v * 3, np.float32)); L.append(read(me.loops, "vertex_index", l, np.int32) + nv); S.append(read(me.polygons, "loop_start", p, np.int32) + nl); F.append(read(me.polygons, "use_smooth", p, bool))
             for u in me.uv_layers: U.setdefault(u.name, []).append(read(u.data, "uv", l * 2, np.float32) * (k if u.name == "UVMap" else 1))
-            C.append(np.tile(np.array([*look.shared(o["surface"])[1], 1], np.float32), l)); nv += v; nl += l
+            tone = np.repeat(look.face_tones(o["surface"], p), read(me.polygons, "loop_total", p, np.int32)); C.append(np.column_stack([np.clip(np.outer(tone, look.shared(o["surface"])[1]), 0, 1), np.ones(l)]).astype(np.float32).ravel()); nv += v; nl += l
         me = bpy.data.meshes.new(f"{group}_{name}"); me.vertices.add(nv); me.vertices.foreach_set("co", np.concatenate(V)); me.loops.add(nl); me.loops.foreach_set("vertex_index", np.concatenate(L)); S = np.concatenate(S); me.polygons.add(len(S)); me.polygons.foreach_set("loop_start", S); me.polygons.foreach_set("use_smooth", np.concatenate(F))
         for n, a in U.items(): me.uv_layers.new(name=n, do_init=False).data.foreach_set("uv", np.concatenate(a))
         c = me.color_attributes.new("Tint", "FLOAT_COLOR", "CORNER"); c.data.foreach_set("color", np.concatenate(C)); me.color_attributes.active_color = c; me.update(calc_edges=True); me.materials.append(stand_in(part[0]["surface"]))
@@ -199,7 +199,7 @@ def main():
     for o in seen:          # panes stay when the small parts of a building are left out in the distance, or its windows would be holes
         g, *tile = o["group"].split("@")
         if g.endswith("_d") and look.SPEC.get(o["surface"], {}).get("family") in ("glass", "mirror"): o["group"] = "@".join([g[:-2] + "_pane", *tile]); K.owner.setdefault(g[:-2] + "_pane", K.owner[g])
-    data["detail"] = {g: 45.0 if g == "unlad_in_d" else DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
+    data["detail"] = {g: 45.0 if g in ("unlad_in_d", "library_in_d") else DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
     solid = [o for o in objs if o["group"] == "COL"]; t = time.time(); seen = merge(seen); print("merged in", round(time.time() - t), "s into", len(seen), "meshes", flush=True); data["later"] = []
     for o in seen + solid: recentre(o)
     export(solid, "collision", exact=True); data["models"].append(dict(url="models/collision.glb", position=[0, 0, 0], yaw=0))

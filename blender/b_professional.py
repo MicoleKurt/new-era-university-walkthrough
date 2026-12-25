@@ -98,9 +98,9 @@ def room(name, w, h, seed, blind=0.0, tone=1.0, tint=(255, 250, 240)):
 
 # ------------------------------------------------------------------ surfaces
 for _n, _f, _c, _o in (
-    ("psb_blue", "smooth", "#2f4b79", dict(dirt=0.45, streak=0.4)), ("psb_white", "smooth", "#e2e4e4", dict(dirt=0.45, streak=0.6)), ("psb_wall", "smooth", "#d5d2c9", dict(dirt=0.7, streak=1.0)),
+    ("psb_blue", "smooth", "#2f4b79", dict(dirt=0.85, streak=0.9)), ("psb_faded", "smooth", "#3d5a83", dict(dirt=0.7, streak=0.7)), ("psb_patch", "smooth", "#294573", dict(dirt=0.5, streak=0.4)), ("psb_white", "smooth", "#dfe0de", dict(dirt=0.8, streak=1.0)), ("psb_wall", "smooth", "#d5d2c9", dict(dirt=0.7, streak=1.0)),
     ("psb_roof", "seam", "#345a97", dict(pitch=0.30, dirt=0.35)), ("psb_shed", "seam", "#4d5363", dict(pitch=0.25, dirt=0.8)), ("psb_eave", "smooth", "#78726f", dict(dirt=0.7, streak=0.7)),
-    ("psb_acp", "metal", "#b3b5b8", dict(dirt=0.5, streak=0.5)), ("psb_joint", "metal", "#55575b", dict(dirt=0.2)), ("psb_soffit", "smooth", "#c9cbcc", dict(dirt=0.3, streak=0.0)),
+    ("psb_acp", "metal", "#b3b5b8", dict(dirt=0.8, streak=0.9)), ("psb_joint", "metal", "#55575b", dict(dirt=0.2)), ("psb_soffit", "smooth", "#c9cbcc", dict(dirt=0.3, streak=0.0)),
     ("psb_frame", "metal", "#d5d9dc", dict(dirt=0.25)), ("psb_glass", "glass", "#0c151c", {}), ("psb_glass2", "glass", "#0f1b28", {}), ("psb_glass3", "glass", "#142536", {}), 
     ("psb_unit", "metal", "#b3a99c", dict(dirt=0.6)), ("psb_dark", "metal", "#2b2d2f", dict(dirt=0.3)), ("psb_tank", "steel", "#d3d6d8", dict(rough=(0.16, 0.34), dirt=0.3)), ("psb_rail", "steel", "#a9adaf", dict(dirt=0.3)),
     ("psb_deck", "slab", "#a7a49b", dict(dirt=0.8)), ("psb_floor", "tile", "#a8a29b", dict(dirt=0.4)), ("psb_step", "slab", "#c4b9a6", dict(dirt=0.5)), ("psb_pipe", "plastic", "#8fb0d6", dict(dirt=0.4)),
@@ -125,8 +125,12 @@ def _vblind():
 def _notice():
     """Poster on the stand: two small pictures and lines of writing, which cannot be read in the photograph and stay a blur here."""
     im = Image.new("RGB", (896, 464), "#e9ebea"); d = ImageDraw.Draw(im); r = random.Random(9); d.rectangle([54, 40, 236, 200], fill="#6d6a66"); d.rectangle([54, 226, 236, 420], fill="#7f97b8"); d.polygon([(80, 400), (120, 262), (180, 250), (214, 400)], fill="#27468f")
-    for i in range(10): w = r.randint(180, 470); d.rectangle([580 - w // 2, 60 + 36 * i, 580 + w // 2, 74 + 36 * i], fill="#8c9098" if i else "#56607c")
-    return picture("psb_notice", im.filter(ImageFilter.GaussianBlur(5)))
+    for x, y, a, c in ((96, 70, 26, "#3d3a3c"), (150, 74, 30, "#c9b7a2"), (196, 84, 24, "#2f3e5a"), (120, 150, 40, "#9a8f84"), (190, 160, 36, "#544c4a")): d.ellipse([x - a, y - a, x + a, y + a], fill=c)      # the upper picture shows people
+    im = im.filter(ImageFilter.GaussianBlur(4)); d = ImageDraw.Draw(im)
+    for i in range(13):
+        x, e = 580 - r.randint(110, 260) * (0.8 if i < 2 else 1), 0; e = 1160 - x
+        while x < e: w = r.randint(9, 40); d.rectangle([x, 62 + 28 * i, min(e, x + w), 68 + 28 * i + (5 if i < 2 else 0)], fill="#59648a" if i < 2 else "#7d828c"); x += w + r.randint(6, 11)
+    return picture("psb_notice", im.filter(ImageFilter.GaussianBlur(2.2)))
 
 
 def surfaces():
@@ -287,7 +291,7 @@ def canopy(K, back):
     for i, x in enumerate((6.93, 5.58, 4.14, 2.99, 1.99, 0.89, -0.66, -2.05, -3.45, -4.92, -5.97, -6.85, -8.07, -9.2)): F.quad("psb_joint", u(x) - 0.006, u(x) + 0.006, 4.52, 5.56, d + 0.004)
     for x in (3.33, -5.26): F.quad("psb_joint", u(x + 0.30), u(x - 0.30), 2.44, 2.452, 0.224)
     for x in (6.6, 3.0, -1.0, -5.0, -8.6):
-        c = F.p(u(x), 4.59, 2.4); K.poly("lamp", [(c[0] + 0.09 * math.cos(t), c[1], c[2] + 0.09 * math.sin(t)) for t in [math.pi * k / 6 for k in range(12)]], (0, -1, 0))
+        c = F.p(u(x), 4.59, 2.4); K.poly("psb_tube", [(c[0] + 0.09 * math.cos(t), c[1], c[2] + 0.09 * math.sin(t)) for t in [math.pi * k / 6 for k in range(12)]], (0, -1, 0))
     if not back:
         K.poly("psb_floor", [(-8.4, 0.36, zw), (x0, 0.36, zw), (x0, 0.36, zw - 1.45), (-8.4, 0.36, zw - 1.45)], (0, 1, 0))
         K.box("psb_mat", -1.7, 0.1, 0.361, 0.372, -46.6, -44.4, "y"); furniture(K)
@@ -428,7 +432,15 @@ def build(K, D):
         for z, n in ((ZR - 0.02, -1), (ZB + 0.02, 1)): K.poly("psb_acp", [(TX, 20.9, z), (ME + 0.32, 20.9, z), (ME + 0.32, EAVE, z), (XR, RIDGE + 0.06, z), (TX, RIDGE - (XR - TX) * (RIDGE - EAVE) / (XR - MW + 0.32), z)], (0, 0, n))
         K.box("psb_eave", XR - 0.22, XR + 0.22, RIDGE - 0.04, RIDGE + 0.05, ZR, ZB, "y")
         for a, b, z0, z1 in ((XW, XE, ZF, ZR), (INSIDE, 15.98, ZR, ZB), (XW, XE, ZB, ZE), (XW + .3, INSIDE, ZR, -17.75)): col(K, a, b, -0.3, 6, z0, z1)
-        pots(K, D, T)
+        weather(K); pots(K, D, T)
+
+
+def weather(K):
+    """Repaired spots and faded fields in the blue paint near eye level, a hair in front of the walls."""
+    r = random.Random(23); g, K.group = K.group, "professional_d"; N, W, E, C = Face(K, (XE, 0, ZF), "z"), Face(K, (XW, 0, ZF), "x"), Face(K, (XE, 0, ZB), "X"), Face(K, (MW - (MW - XW) + 0.32, 0, ZR), "x")
+    for F, u, v, w, h, m in ((N, 4.4, 1.3, 1.9, 1.1, "psb_faded"), (N, 27.7, 2.6, 2.4, 1.3, "psb_faded"), (N, 29.3, 0.8, 0.9, 0.7, "psb_patch"), (W, 1.2, 1.2, 1.7, 1.2, "psb_faded"), (W, 5.6, 0.7, 0.8, 0.6, "psb_patch"), (C, 7.5, 2.0, 2.4, 1.3, "psb_faded"), (C, 12.6, 0.9, 1.0, 0.8, "psb_patch"), (E, -7.4, 2.8, 1.2, 1.0, "psb_faded"), (E, -6.6, 0.8, 1.3, 0.7, "psb_patch")):
+        F.poly(m, [(u + w / 2 * math.cos(t) * q, v + h / 2 * math.sin(t) * q) for t, q in ((2 * math.pi * i / 14, r.uniform(0.84, 1.0)) for i in range(14))], 0.004)
+    K.group = g
 
 
 def _flip(K, before):

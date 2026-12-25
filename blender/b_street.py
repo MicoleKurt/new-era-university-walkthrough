@@ -351,7 +351,7 @@ def hires(kind):
     if kind == "motorcycle_ridden": return [_objects(f"ridden{i}", lambda: _rider_bike(i)) for i in range(len(RIDERS))]
     if kind == "bicycle": return [V.model("bicycle", variant=i) for i in range(2)]
     if kind == "tricycle": return [V.model("tricycle", variant=i) for i in range(2)]
-    if (body in V.CARS or body in V.HEAVY) and colour in V.PAINT: return [V.model(body, colour)]
+    if (body in V.CARS or body in V.HEAVY) and colour in V.PAINT: return [V.model(body, colour, i) for i in ((0, 1, 0, 2) if body in V.CARS else (0,))]
     if kind in HAVEN: name, keep = HAVEN[kind]; return [_haven(name, keep or (lambda n: True))]
     if kind in FURNITURE: pictures(); return [_objects(f"{kind}{i}", f) for i, f in enumerate(FURNITURE[kind])]
     return None
@@ -370,6 +370,14 @@ def _scan(kind, most):
             M.parts.append(["img_" + kind, rows[:, :3], inv.ravel()[T].reshape(-1, 3), rows[:, 3:6], rows[:, 6:]]); C.objects.unlink(o)
         me = V.web_mesh("web_" + kind, M)
     return bpy.data.objects.new("web_" + kind, me)
+
+
+def for_web(rows):
+    """On the page every colour of a body costs draw calls, so rare ones join their neighbours."""
+    near = dict(darkblue="grey", bronze="grey", beige="silver", red="darkred"); out = {}
+    for kind, q in rows.items():
+        body, _, tone = kind.partition("_"); out.setdefault(f"{body}_{near[tone]}" if body in ("hatch", "mpv", "suv", "pickup", "van", "vanlow") and tone in near else kind, []).extend(q)
+    return out
 
 
 def web(kind):
@@ -400,6 +408,9 @@ def web(kind):
 
 # ------------------------------------------------------------------ where everything stands
 BODY = dict(s="sedan", h="hatch", m="mpv", u="suv", p="pickup", v="van", l="vanlow"); COLOUR = dict(w="white", s="silver", g="grey", k="black", r="red", b="blue", n="brown")
+# The satellite view tells light from dark but not the tone. These shares come from two photographs of the same car park and rotunda with 60 cars
+# (2018_philsat_10.jpg, 2019_forum_front_steps_carpark.jpg): a quarter each white, silver and dark grey to black, one red in ten, and a few blue, brown and beige ones.
+TONE = dict(w=(("white", 78), ("silver", 17), ("beige", 5)), s=(("silver", 80), ("beige", 20)), g=(("grey", 76), ("darkblue", 24)), k=(("black", 48), ("grey", 26), ("darkblue", 18), ("bronze", 8)), r=(("darkred", 72), ("red", 28)), b=(("darkblue", 1),), n=(("bronze", 1),))
 SIZE = dict({k: (c["L"], 2 * max(x for x, _ in c["plan"])) for k, c in V.CARS.items()}, truck=(6.2, 2.1), bus=(10.6, 2.49), jeepney=(6.35, 1.9), tricycle=(2.3, 1.9), motorcycle=(1.9, 0.75), motorcycle_ridden=(1.9, 0.75), car=(4.38, 1.79))
 # body and colour, x, z, heading of the front in degrees (0 south, 90 east). Read from the satellite view; the car park of a weekday morning.
 # The truck and two vans at the School of Management come from the drone photo; the strip along the Lokal's front wall stays free on request.
@@ -485,22 +496,22 @@ def wires(K, level):
 
 def build(K, D):
     from b_ground import level, outlines
-    walk = outlines()["walkable"]; rnd = random.Random(77); block = []
+    walk = outlines()["walkable"]; rnd = random.Random(77); pick = random.Random(5); block = []
     def put(kind, x, z, head, base=None):
         """A vehicle on its wheels: where the traced kerb runs under it, the level of the road counts."""
         L, W = SIZE[base or kind.split("_")[0]]; a = math.radians(head); s, c = math.sin(a), math.cos(a); at = lambda u, v: (x + u * s + v * c, z + u * c - v * s); ys = [level(*at(i * L * 0.33, j * W * 0.4)) for i in (1, -1) for j in (1, -1)]
         D.put(kind, x, z, a, 1.0, None if max(ys + [level(x, z)]) - min(ys + [level(x, z)]) < 0.02 else sorted(ys)[1]); q = Polygon([at(i * L / 2, j * W / 2) for i, j in ((1, 1), (1, -1), (-1, -1), (-1, 1))])
         if walk.intersects(q): block.append((q, min(ys), 1.0 if "motorcycle" in kind else 1.5))
     for e in CARS.replace("\n", ";").split(";"):
-        if e.strip(): k, x, z, h = e.split(); put(f"{BODY[k[0]]}_{COLOUR[k[1]]}", float(x), float(z), float(h) + rnd.gauss(0, 0.8))
+        if e.strip(): k, x, z, h = e.split(); tone = pick.choices(*zip(*TONE[k[1]]))[0]; a, along, side = math.radians(float(h)), max(-0.32, min(0.32, pick.gauss(0, 0.17))), max(-0.12, min(0.12, pick.gauss(0, 0.07))); put(f"{BODY[k[0]]}_{tone}", float(x) + along * math.sin(a) + side * math.cos(a), float(z) + along * math.cos(a) - side * math.sin(a), float(h) + max(-4.5, min(4.5, pick.gauss(0, 1.9))))
     for k, x, z, h in BIG: put(k, x, z, h)
     for x, z, h in RIDDEN: put("motorcycle_ridden", x, z, h, "motorcycle")
     for x0, drift, head, runs in ROWS:
         for a, b in runs:
-            for i in range(max(1, round((b - a) / 0.62))):
-                z = a + 0.31 + i * 0.62
-                if rnd.random() < 0.035: continue
-                put("motorcycle", x0 + drift * (z - 28) + rnd.gauss(0, 0.09), z + rnd.gauss(0, 0.03), head + (180 if rnd.random() < 0.18 else 0) + rnd.gauss(0, 4))
+            z = a + 0.31
+            while z < b - 0.2:      # people park as it comes: closer, wider, a gap where somebody has just left
+                if pick.random() > 0.11: put("motorcycle", x0 + drift * (z - 28) + max(-0.28, min(0.28, pick.gauss(0, 0.13))), z, head + (180 if pick.random() < 0.22 else 0) + max(-15, min(15, pick.gauss(0, 6.5))))
+                z += pick.uniform(0.66, 0.88)
     for x, z, h in BIKES: put("motorcycle", x, z, h + rnd.gauss(0, 5))
     posts = []
     for k, x, z, a in LAMPS: D.put(k, x, z, math.radians(a), 0.70 if k == "lamp_curved" else 1.0); posts.append((x, z, 0.2))
@@ -509,6 +520,7 @@ def build(K, D):
     D.put("pole_line", -244.7, 188.3, 0.4); posts.append((-244.7, 188.3, 0.2))          # the group in front of the School for Ministers, sfm_video_3
     for x, z in ((-243.9, 188.3), (-283.9, 188.6)): D.put("lamp_single", x, z, math.radians(-90)); posts.append((x, z, 0.2))
     D.put("sign_noparking", -281.7, 188.2, math.radians(0)); posts.append((-281.7, 188.2, 0.1))
+    D.put("pole_multi", -195.9, -185.5, math.radians(120)); posts.append((-195.9, -185.5, 0.22))      # behind the utility house, two sight lines of 2024 and 2026 cross there, +-5 m
     D.put("pole_mast", -200.3, 73.1, math.radians(35)); posts.append((-200.3, 73.1, 0.26))
     D.put("flag_ph", -7.1, 22.7, 0.45, 1.0, 0.95); D.put("flag_neu", 7.1, 22.7, 0.45, 1.0, 0.95)      # they stand in the planters of the lower stairs
     D.put("board_directory", 11.7, 23.62, math.radians(-6), 1.0, level(11.7, 26.4) + 0.56)              # on the stepped pedestal
