@@ -43,7 +43,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: blender/.assets
-          key: assets-${{ hashFiles('blender/look.py', 'blender/assets.py', 'blender/people.py', 'blender/b_*.py', 'blender/trees.py') }}
+          key: assets-${{ hashFiles('blender/look.py', 'blender/assets.py', 'blender/people*.py', 'blender/b_*.py', 'blender/trees.py') }}
           restore-keys: assets-
       - run: python blender/farm.py assets
 
@@ -63,8 +63,15 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: blender/.assets
-          key: assets-${{ hashFiles('blender/look.py', 'blender/assets.py', 'blender/people.py', 'blender/b_*.py', 'blender/trees.py') }}
+          key: assets-${{ hashFiles('blender/look.py', 'blender/assets.py', 'blender/people*.py', 'blender/b_*.py', 'blender/trees.py') }}
           restore-keys: assets-
+      # Light of a group that has not changed since the last run is used again.
+      - uses: actions/cache@v4
+        if: startsWith(matrix.job.name, 'light-')
+        with:
+          path: renders/farm/light
+          key: ${{ matrix.job.name }}-${{ github.run_id }}
+          restore-keys: ${{ matrix.job.name }}-
       - run: python blender/farm.py run "$JOB"
         env:
           JOB: ${{ toJson(matrix.job) }}
@@ -85,7 +92,7 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: blender/.assets
-          key: assets-${{ hashFiles('blender/look.py', 'blender/assets.py', 'blender/people.py', 'blender/b_*.py', 'blender/trees.py') }}
+          key: assets-${{ hashFiles('blender/look.py', 'blender/assets.py', 'blender/people*.py', 'blender/b_*.py', 'blender/trees.py') }}
           restore-keys: assets-
       - uses: actions/download-artifact@v5
         with:

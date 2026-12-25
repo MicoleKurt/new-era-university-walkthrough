@@ -9,6 +9,7 @@ import random
 
 import look
 import numpy as np
+import shapely
 import site_plan as P
 from b_management import fitted
 from b_professional import bar, panes
@@ -19,10 +20,10 @@ from shapely.geometry import LineString, Polygon
 
 R = random.Random(2024)
 for _n, _f, _c, _o in (
-    ("lib_panel", "metal", "#b4b5bb", dict(dirt=0.35, streak=0.5)), ("lib_navy", "metal", "#2b356d", dict(dirt=0.45, streak=0.8)), ("lib_soffit", "metal", "#10173a", dict(dirt=0.15, streak=0.0)), ("lib_plinth", "smooth", "#404457", dict(dirt=0.6, streak=0.3)),
-    ("lib_joint", "metal", "#7d7f86", dict(dirt=0.2)), ("lib_navy_joint", "metal", "#1c2450", dict(dirt=0.2)), ("lib_beige", "metal", "#b4ada5", dict(dirt=0.3, streak=0.3)), ("lib_mirror", "mirror", "#97a5a8", {}), ("lib_glass", "glass", "#0c1516", {}), ("lib_glass2", "glass", "#15262a", {}),
-    ("lib_frame", "metal", "#c4c7ca", dict(dirt=0.2)), ("lib_dark", "metal", "#1a1c20", {}), ("lib_green", "plastic", "#08332f", dict(dirt=0.2)), ("lib_white", "plastic", "#aeb5c1", dict(dirt=0.2)), ("lib_red", "plastic", "#741019", dict(dirt=0.2)),
-    ("lib_frost", "light", "#e3e5e6", dict(power=0.32)), ("lib_letter", "metal", "#e4e4e4", dict(dirt=0.25, streak=0.3)), ("lib_roof", "seam", "#5ea3a4", dict(pitch=0.32, dirt=0.35)), ("lib_teal", "metal", "#2c8784", dict(dirt=0.4)), ("lib_step", "slab", "#aaa59b", dict(dirt=0.5)), ("lib_floor", "tile", "#b3ada4", dict(dirt=0.3)),
+    ("lib_panel", "metal", "#b4b5bb", dict(dirt=0.35, streak=0.5)), ("lib_panel_b", "metal", "#adaeb5", dict(dirt=0.45, streak=0.5)), ("lib_panel_c", "metal", "#babbc0", dict(dirt=0.3, streak=0.4)), ("lib_spot", "light", "#d9d6cc", dict(power=0.35)), ("lib_navy", "metal", "#41466c", dict(dirt=0.6, streak=1.0)), ("lib_soffit", "metal", "#10173a", dict(dirt=0.15, streak=0.0)), ("lib_plinth", "smooth", "#404457", dict(dirt=0.6, streak=0.3)),
+    ("lib_joint", "metal", "#7d7f86", dict(dirt=0.2)), ("lib_navy_joint", "metal", "#2b2f4c", dict(dirt=0.2)), ("lib_beige", "metal", "#b4ada5", dict(dirt=0.3, streak=0.3)), ("lib_mirror", "mirror", "#97a5a8", {}), ("lib_glass", "glass", "#0c1516", {}), ("lib_glass2", "glass", "#15262a", {}),
+    ("lib_frame", "metal", "#c4c7ca", dict(dirt=0.2)), ("lib_dark", "metal", "#1a1c20", {}), ("lib_green", "plastic", "#176560", dict(dirt=0.2)), ("lib_white", "plastic", "#c9d0d8", dict(dirt=0.2)), ("lib_red", "plastic", "#ac1c25", dict(dirt=0.2)),
+    ("lib_frost", "plastic", "#dfe2e3", dict(dirt=0.15)), ("lib_letter", "metal", "#e4e4e4", dict(dirt=0.25, streak=0.3)), ("lib_roof", "seam", "#5ea3a4", dict(pitch=0.32, dirt=0.35)), ("lib_teal", "metal", "#2c8784", dict(dirt=0.4)), ("lib_step", "slab", "#aaa59b", dict(dirt=0.5)), ("lib_floor", "tile", "#b3ada4", dict(dirt=0.3)),
     ("lib_rail", "steel", "#c6c9cb", {}), ("lib_cream", "smooth", "#cdbf9f", dict(dirt=0.45, streak=0.4)), ("lib_inside", "smooth", "#d6d0c0", dict(dirt=0.2, streak=0.0)), ("lib_yellow", "plastic", "#d9b21c", dict(dirt=0.4)), ("lib_brass", "metal", "#4b2a22", dict(dirt=0.4)),
 ): look.define(_n, _f, _c, **_o)
 
@@ -57,7 +58,19 @@ def _board():
     return picture("lib_board", im.filter(ImageFilter.GaussianBlur(5)))
 
 
+def _band():
+    """Eight panels of the navy band: every sheet has faded differently, lime and soot run down from the joints of the parapet (lib_fact45, lib_4)."""
+    n, a, h = 8, 160, 240; r = random.Random(77); im = Image.new("RGB", (n * a, h)); d = ImageDraw.Draw(im)
+    for i in range(n): f = r.uniform(0.92, 1.08); d.rectangle([i * a, 0, i * a + a, h], fill=tuple(int(c * f) for c in (65, 70, 108)))
+    run = Image.new("RGBA", im.size, (0, 0, 0, 0)); q = ImageDraw.Draw(run)
+    for _ in range(95):
+        x, w, l = r.uniform(0, n * a), r.uniform(2, 11), h * r.uniform(0.35, 1.05); pale = r.random() < 0.62; top = r.randint(24, 74)
+        for k in range(24): q.rectangle([x, l * k / 24, x + w, l * (k + 1) / 24], fill=(*((158, 162, 182) if pale else (30, 32, 48)), int(top * (1 - k / 24) ** 0.7)))
+    im.paste(run, (0, 0), run.split()[3]); return picture("lib_band", im.filter(ImageFilter.GaussianBlur(1.4)))
+
+
 def surfaces():
+    look.define("lib_band", "image", image=_band(), roughness=0.45)
     look.define("lib_board", "image", image=_board(), roughness=0.35); look.define("lib_lobby", "image", image=_lobby(), roughness=0.05); look.define("lib_zone", "image", image=_zone(), roughness=0.4)
 
 
@@ -73,19 +86,28 @@ def joints(K, F, shape, us, vs, mat="lib_joint", w=0.005, d=0.003):
 GRID = [0.54 + 1.2 * k for k in range(7)]
 
 
+def sheets(K, F, shape, us, vs, d=0.0):
+    """Cladding sheets of a face one by one, because no two of them have kept the same tone."""
+    x0, y0, x1, y1 = shape.bounds; X, Y = ([a, *[c for c in q if a < c < b], b] for a, q, b in ((x0, us, x1), (y0, vs, y1)))
+    for a, b in zip(X, X[1:]):
+        for c, e in zip(Y, Y[1:]):
+            g = shape.intersection(Polygon([(a, c), (b, c), (b, e), (a, e)])); mat = R.choice(("lib_panel", "lib_panel", "lib_panel_b", "lib_panel_c"))
+            for p in getattr(g, "geoms", [g]):
+                if not isinstance(p, Polygon) or p.area < 1e-4: continue
+                for t in [p] if p.convex_hull.area - p.area < 1e-6 else shapely.constrained_delaunay_triangles(p).geoms: F.poly(mat, list(t.exterior.coords)[:-1], d)
+
+
 def mass(K, F, L, foot, top, left, ground, slots=()):
     """Leaning corner mass: upright at the corner of the building, its inner edge sloping from a wide foot to a narrow head."""
-    m = lambda s: s if left else L - s; y0 = -0.25; at = lambda v: foot + (top - foot) * v / SOFFIT; edge = lambda s: SOFFIT * (foot - s) / (foot - top); P_ = lambda pts: F.poly("lib_panel", [(m(s), v) for s, v in pts])
-    cuts = sorted({0.0, top, at(y0), *[q for a in slots for q in a[:2]]})
-    for a, b in zip(cuts, cuts[1:]):
-        h = next((q[2] for q in slots if q[0] <= a < q[1]), y0); va, vb = min(SOFFIT, edge(a)), min(SOFFIT, edge(b)); P_([(a, h), (b, h), (b, vb), (a, va)] if vb - h > 1e-3 else [(a, h), (b, h), (a, va)])
+    m = lambda s: s if left else L - s; y0 = -0.25; at = lambda v: foot + (top - foot) * v / SOFFIT; columns = [m(1.1 + 1.2 * k) for k in range(8)] if foot > 8 else [m(1.0 + 0.95 * k) for k in range(7)]
     K.poly("lib_panel", [F.p(m(at(y0)), y0, 0), F.p(m(top), SOFFIT, 0), F.p(m(top), SOFFIT, -RECESS), F.p(m(at(y0)), y0, -RECESS)], tuple(c * (1 if left else -1) for c in (F.u[0], 0.45 * (1 if left else -1), F.u[1])))
     shape = Polygon([(m(s), v) for s, v in ((0, y0), (at(y0), y0), (top, SOFFIT), (0, SOFFIT))])
     for a, b, h, mat in slots:
-        u0, u1 = sorted((m(a), m(b))); shape = shape.difference(Polygon([(u0, y0), (u1, y0), (u1, h), (u0, h)])); D = 0.38; F.quad(mat, u0, u1, y0, h, -D)
-        for u, s in ((u0, 1), (u1, -1)): K.poly("lib_panel", [F.p(u, y0, -D), F.p(u, h, -D), F.p(u, h, 0), F.p(u, y0, 0)], (s * F.u[0], 0, s * F.u[1]))
+        u0, u1 = sorted((m(a), m(b))); shape = shape.difference(Polygon([(u0, y0), (u1, y0), (u1, h), (u0, h)])); D = 0.38; F.quad(mat, u0 - 0.02, u1 + 0.02, y0, h + 0.02, -D)
+        for w, s in ((u0 - 0.004, 1), (u1 + 0.004, -1)): K.poly("lib_panel", [F.p(w, y0, -D), F.p(w, h + 0.02, -D), F.p(w, h + 0.02, 0), F.p(w, y0, 0)], (s * F.u[0], 0, s * F.u[1]))
         K.poly("lib_dark", [F.p(u0, h, -D), F.p(u1, h, -D), F.p(u1, h, 0), F.p(u0, h, 0)], (0, -1, 0)); g = ground(u0) + 0.32; bar(K, F, "lib_dark", u0, u1, y0, g, -D, -0.02, "fu"); bar(K, F, "lib_dark", u0, u1, h - 0.10, h, -D, -D + 0.05, "fd")
-    grp, K.group = K.group, "library_d"; joints(K, F, shape, [m(1.1 + 1.2 * k) for k in range(8)] if foot > 8 else [m(1.0 + 0.95 * k) for k in range(7)], GRID); K.group = grp
+    for t in shapely.constrained_delaunay_triangles(shape).geoms: F.poly("lib_joint", list(t.exterior.coords)[:-1], -0.02)        # behind the sheets, so that no sky shows through a hair between them
+    sheets(K, F, shape, sorted(columns), GRID); grp, K.group = K.group, "library_d"; joints(K, F, shape, columns, GRID); K.group = grp
     # painted plinth that follows the pavement
     s = 0.0
     for a, b in [(q[0], q[1]) for q in slots] + [(at(0.2), None)]:
@@ -125,8 +147,8 @@ def side(K, F, L, foot, top, columns, w, ground, slots=(), entrance=None, masses
     for a, b in ([(l0, l1)] if entrance is None else [(l0, columns[entrance - 1] - w / 2), (columns[entrance] + w / 2, l1)]): bar(K, F, "lib_navy", a, b, *LEDGE, -RECESS, -0.05, "fud")
     a, b = top if masses[0] else 0, L - top if masses[1] else L; a1, b1 = a if masses[0] else RECESS, b if masses[1] else L - RECESS
     K.poly("lib_soffit", [F.p(a1, SOFFIT, -RECESS), F.p(b1, SOFFIT, -RECESS), F.p(b, SOFFIT, 0), F.p(a, SOFFIT, 0)], (0, -1, 0))
-    K.poly("lib_soffit", [F.p(0, SOFFIT, 0), F.p(L, SOFFIT, 0), F.p(L + OUT, BAND[0], OUT), F.p(-OUT, BAND[0], OUT)], (0, -1, 0)); F.quad("lib_navy", -OUT, L + OUT, *BAND, OUT); K.poly("lib_navy", [F.p(0, BAND[1], 0), F.p(L, BAND[1], 0), F.p(L + OUT, BAND[1], OUT), F.p(-OUT, BAND[1], OUT)], (0, 1, 0))
-    F.quad("lib_panel", 0, L, BAND[1], TOP, 0); t = 0.25; K.poly("lib_panel", [F.p(0, TOP, 0), F.p(L, TOP, 0), F.p(L - t, TOP, -t), F.p(t, TOP, -t)], (0, 1, 0)); K.poly("lib_teal", [F.p(t, 12.1, -t), F.p(L - t, 12.1, -t), F.p(L - t, TOP, -t), F.p(t, TOP, -t)], (-F.n[0], 0, -F.n[1]))
+    K.poly("lib_soffit", [F.p(0, SOFFIT, 0), F.p(L, SOFFIT, 0), F.p(L + OUT, BAND[0], OUT), F.p(-OUT, BAND[0], OUT)], (0, -1, 0)); n = round((L + 2 * OUT) / 9.6); [F.quad("lib_band", -OUT + (L + 2 * OUT) * i / n, -OUT + (L + 2 * OUT) * (i + 1) / n, *BAND, OUT, UV) for i in range(n)]; K.poly("lib_navy", [F.p(0, BAND[1], 0), F.p(L, BAND[1], 0), F.p(L + OUT, BAND[1], OUT), F.p(-OUT, BAND[1], OUT)], (0, 1, 0))
+    sheets(K, F, Polygon([(0, BAND[1]), (L, BAND[1]), (L, TOP), (0, TOP)]), [1.1 + 1.2 * k for k in range(int(L / 1.2))], [11.37, 12.57, 13.77]); t = 0.25; K.poly("lib_panel", [F.p(0, TOP, 0), F.p(L, TOP, 0), F.p(L - t, TOP, -t), F.p(t, TOP, -t)], (0, 1, 0)); K.poly("lib_teal", [F.p(t, 12.1, -t), F.p(L - t, 12.1, -t), F.p(L - t, TOP, -t), F.p(t, TOP, -t)], (-F.n[0], 0, -F.n[1]))
     K.group = "library_d"; joints(K, F, Polygon([(0, BAND[1]), (L, BAND[1]), (L, TOP), (0, TOP)]), [1.1 + 1.2 * k for k in range(int(L / 1.2))], [11.37, 12.57, 13.77]); joints(K, F, Polygon([(-OUT, BAND[0]), (L + OUT, BAND[0]), (L + OUT, BAND[1]), (-OUT, BAND[1])]), [0.5 + 1.2 * k for k in range(int(L / 1.2) + 1)], [], "lib_navy_joint", 0.008, OUT + 0.003)
     for a, b, q in piers: joints(K, F, Polygon([(a, 0), (b, 0), (b, SOFFIT), (a, SOFFIT)]), [], GRID, d=-FRONT + 0.003)
     for i, f in dict(blank).items():                                        # panel joints of the blank walls
@@ -142,7 +164,7 @@ def entrance(K, F, ground):
     K.poly("lib_navy", [q(a, LEDGE[1], f), q(b, LEDGE[1], f), q(b, LEDGE[1], d), q(a, LEDGE[1], d)], (0, 1, 0)); K.poly("lib_navy", [q(a, hi, d), q(b, hi, d), q(b, LEDGE[1], d), q(a, LEDGE[1], d)], (F.n[0], 0, F.n[1])); K.poly("lib_soffit", [q(a, lo, f), q(b, lo, f), q(b, hi, d), q(a, hi, d)], (0, -1, 0))
     for u, s in ((a, -1), (b, 1)): K.poly("lib_navy", [q(u, lo, f), q(u, hi, d), q(u, LEDGE[1], d), q(u, LEDGE[1], f)], (s * F.u[0], 0, s * F.u[1]))
     K.poly("lib_soffit", [q(11.58, LEDGE[0], -RECESS), q(20.72, LEDGE[0], -RECESS), q(20.72, lo, f), q(11.58, lo, f)], (0, -1, 0))
-    for i in range(5): u = 12.2 + i * 1.98; c = 1.05; v = lo + (hi - lo) * (c - f) / (d - f) - 0.006; K.poly("lamp", [q(u + 0.09 * math.cos(t), v, c + 0.09 * math.sin(t)) for t in [math.pi * k / 6 for k in range(12)]], (0, -1, 0))
+    for i in range(5): u = 12.2 + i * 1.98; c = 1.05; v = lo + (hi - lo) * (c - f) / (d - f) - 0.006; K.poly("lib_spot", [q(u + 0.09 * math.cos(t), v, c + 0.09 * math.sin(t)) for t in [math.pi * k / 6 for k in range(12)]], (0, -1, 0))
     # doors: dark frames, a translucent panel between the two groups (white by day, lit from inside in the evening), a notice board
     u0, u1, e = 11.58, 20.72, -RECESS - 0.10; F.quad("lib_panel", u0, u1, -0.25, FLOOR, -RECESS); us = [u0 + (15.35 - u0) * i / 4 for i in range(5)], [16.95 + (u1 - 16.95) * i / 4 for i in range(5)]; F.quad("lib_frost", 15.35, 16.95, FLOOR, HEAD, -RECESS); t = lambda u: (u - u0) / (u1 - u0); bar(K, F, "lib_frame", 17.60, 19.15, 1.52, 2.36, -RECESS + 0.10, -RECESS + 0.125, "fudlr"); F.quad("lib_board", 17.63, 19.12, 1.55, 2.33, -RECESS + 0.127, UV)
     for g in us:
@@ -181,7 +203,7 @@ def small_things(K):
         fitted(K, "LIBRARY", "lib_letter", 1.35, 8.55, 11.66, 12.90, 0.02, 0.12, "sans"); fitted(K, "NEW ERA UNIVERSITY", "lib_letter", 1.15, 8.50, 13.35, 13.86, 0.02, 0.09, "sans")
     K.group = "library_d"
     for x in (86.55, 87.05): K.tube("lib_brass", (x, 0.97, ZN), (x, 0.97, ZN - 0.16), 0.055, 10); K.tube("lib_dark", (x, 0.97, ZN - 0.16), (x, 0.97, ZN - 0.24), 0.085, 10); K.poly("lib_dark", [(x + 0.085 * math.cos(t), 0.97 + 0.085 * math.sin(t), ZN - 0.24) for t in [math.pi * k / 5 for k in range(10)]], (0, 0, -1))
-    g = RISE * 4.5; c, s = math.cos(math.radians(-18)), math.sin(math.radians(-18))
+    g = 0.085; c, s = math.cos(math.radians(-18)), math.sin(math.radians(-18))
     with K.transform(lambda x, y, z: (82.05 + x * c - z * s, g + y, ZN + 4.5 + x * s + z * c)):       # LIBRARY ZONE
         K.box("lib_dark", -0.34, 0.02, 0.0, 0.17, -0.13, 0.13, "y"); K.box("lib_yellow", 0.02, 0.38, 0.0, 0.17, -0.13, 0.13, "y"); [K.cyl(m, (0.02, 0.0), 0.026, a, b, 8, caps=False) for m, a, b in (("lib_dark", 0.17, 0.62), ("lib_yellow", 0.62, 0.98), ("lib_dark", 0.98, 1.62))]
         K.box("lib_frame", -0.39, 0.39, 1.60, 2.38, -0.045, -0.028); F = Face(K, (0.38, 1.61, -0.047), "z"); F.quad("lib_zone", 0, 0.76, 0, 0.76, 0, UV)

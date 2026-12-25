@@ -193,9 +193,9 @@ class Person:
         if not hasattr(s, "_c"): q = s.q[~np.array([k.startswith(("finger", "toe", "wrist", "metacarpal", "lowerarm02")) for k in s.dom])[s.q].any(1)]; S, Q = catmull(q, len(s.v)); use = np.unique(Q); mp = -np.ones(S.shape[0], int); mp[use] = np.arange(len(use)); Q = mp[Q]; s._c = (S[use].tocsr(), np.r_[Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
         return s._c
 
-    def shown(s, arm_from, neck_low=.115, leg_top=None, half=.080):
+    def shown(s, arm_from, neck_low=.115, leg_top=None, half=.104):
         """Faces of skin that a dressed person shows, chosen in the rest pose: head and neck with the open collar, arms from `arm_from` metres below the shoulder joint, hands, and lower legs below height leg_top."""
-        v, z0, y0 = s.v, s.rig.bn["neck01"][0][2], s.rig.bn["neck01"][0][1]; keep = s.part["head"] | s.part["neck"] | s.part["hand"]; keep |= (np.abs(v[:, 0]) < half) & ~s.part["arm"] & ((v[:, 2] > z0 - .02) | (v[:, 2] > z0 - neck_low) & (v[:, 1] < y0 + .05))
+        v, z0, y0 = s.v, s.rig.bn["neck01"][0][2], s.rig.bn["neck01"][0][1]; keep = s.part["head"] | s.part["neck"] | s.part["hand"]; keep |= (np.abs(v[:, 0]) < half) & ~s.part["arm"] & ((v[:, 2] > z0 - .032) | (v[:, 2] > z0 - neck_low) & (v[:, 1] < y0 + .05))
         for sd in "LR": a, b = s.rig.bn[f"upperarm01.{sd}"][0], s.rig.bn[f"lowerarm01.{sd}"][0]; keep |= s.part["arm"] & (v[:, 0] * a[0] > 0) & ((v - a) @ ((b - a) / np.linalg.norm(b - a)) > arm_from)
         if leg_top is not None: keep |= (s.part["leg"] | s.part["foot"]) & (v[:, 2] < leg_top)
         return np.where(keep[s.q].all(1))[0]
@@ -334,8 +334,8 @@ class Walk:
         for i, (sd, o, sg) in enumerate((("L", .5, 1), ("R", 0, -1))):
             k = s.arms[i]
             if sd in s.hold: s.hold[sd](P, ph); continue
-            w = C(ph + o - .03); f = math.radians((3 + 15 * w) * k + 2 * n[5]); e = math.radians((15 + 13 * (C(ph + o - .10) + 1) / 2) * (.75 + .25 * k)); ab = math.radians(7.0 + 1.2 * n[6 + i] + w * w); P.shoulder(sd, up=-3.0 + .8 * w, fwd=1.5 + 3 * w * k); q = 3 * n[8 + i]
-            P.arm(sd, (sg * math.sin(ab), -math.sin(f), -math.cos(f)), (sg * (.040 - .05 * max(w, 0)), -math.sin(f + e), -math.cos(f + e)), pron=10 + 6 * w, hand=(6 - 5 * C(ph + o - .16), 2)); P.fingers(sd, (9 + q, 13 + q, 16 + q, 19))
+            w = C(ph + o - .03); f = math.radians((3 + 15 * w) * k + 2 * n[5]); e = math.radians((15 + 13 * (C(ph + o - .10) + 1) / 2) * (.75 + .25 * k)); ab = math.radians((10.0 if s.sex == "f" else 7.0) + 1.2 * n[6 + i] + w * w); P.shoulder(sd, up=-3.0 + .8 * w, fwd=1.5 + 3 * w * k); q = 3 * n[8 + i]
+            P.arm(sd, (sg * math.sin(ab), -math.sin(f), -math.cos(f)), (sg * ((.215 if s.sex == "f" else .040) - .05 * max(w, 0)), -math.sin(f + e), -math.cos(f + e)), pron=10 + 6 * w, hand=(6 - 5 * C(ph + o - .16), 2)); P.fingers(sd, (18 + q, 24 + q, 28 + q, 32), close=.95, thumb=(13, 17, 17))
         return P
 
 
@@ -356,7 +356,7 @@ class Run(Walk):
 
 def standing(p, side=1, T=7.0, seed=0, amount=0.0, gesture="R", hold=None, stance=.86):
     """Standing with the weight on one leg: breathing, small shifts and looks; amount > 0 adds nods and a speaking hand. Returns f(phase) -> Poser."""
-    rig = p.rig; r = np.random.default_rng(seed); n = r.uniform(-1, 1, 16); ank = rig.bn["foot.L"][0]; shoe = p.shoe; hold = hold or {}
+    rig = p.rig; r = np.random.default_rng(seed); n = r.uniform(-1, 1, 16); ank = rig.bn["foot.L"][0]; shoe = p.shoe; hold = hold or {}; lat = .15 if p.sex == "f" else 0.0          # women's forearms point outwards a little, so hands hang beside the skirt
     def f(ph):
         br = Sn(ph * 2 + .1); sh = Sn(ph + n[1]); g = lambda c, w: math.exp(-(((ph - c + .5) % 1) - .5) ** 2 / w); P = Poser(rig, (side * (.024 + .006 * sh), .004 * Sn(ph + .3), shoe - .013 - .002 * sh * sh))
         nod = amount * (5 * g(.10 + .03 * n[2], .0008) + 4 * g(.17 + .03 * n[2], .0008) + 6 * g(.62 + .05 * n[3], .0012)); look = 4 * n[6] + 4 * Sn(ph + n[7])
@@ -366,8 +366,8 @@ def standing(p, side=1, T=7.0, seed=0, amount=0.0, gesture="R", hold=None, stanc
             P.shoulder(sd, up=-3.5 + .5 * br, fwd=2)
             if sd in hold: hold[sd](P, ph)
             elif amount and sd == gesture:
-                e = min(1.1, amount * (g(.18, .006) + .85 * g(.40, .004) + g(.72, .006))); m = Sn(ph * 6 + n[10]); P.arm(sd, (sg * (.17 + .10 * e), -.03 - .30 * e, -1), (sg * (.03 + (.10 + .16 * m) * e), -.36 - 1.7 * e, -1 + 1.05 * e + .12 * m * e), pron=10 - 60 * e, hand=(6 - 16 * e + 6 * m * e, 3)); P.fingers(sd, (8 - 3 * e, 12 - 2 * e, 15 + 2 * e, 18 + 4 * e), close=.75 - .3 * e)
-            else: P.arm(sd, (sg * .160, .02, -1), (sg * .045, -.20 - .02 * br, -1), pron=12, hand=(6, 3)); P.fingers(sd, (8, 12, 15, 18))
+                e = min(1.1, amount * (g(.18, .006) + .85 * g(.40, .004) + g(.72, .006))); m = Sn(ph * 6 + n[10]); P.arm(sd, (sg * (.17 + .2 * lat + .10 * e), -.03 - .30 * e, -1), (sg * (.03 + lat + (.10 - lat + .16 * m) * e), -.36 - 1.7 * e, -1 + 1.05 * e + .12 * m * e), pron=10 - 60 * e, hand=(6 - 16 * e + 6 * m * e, 3)); P.fingers(sd, (17 - 12 * e, 23 - 13 * e, 27 - 10 * e, 31 - 9 * e), close=.95 - .5 * e, thumb=(13 - 7 * e, 17 - 8 * e, 17 - 7 * e))
+            else: P.arm(sd, (sg * (.160 + .2 * lat), .02, -1), (sg * (.045 + lat), -.20 - .02 * br, -1), pron=12, hand=(6, 3)); P.fingers(sd, (17, 23, 27, 31), close=.95, thumb=(13, 17, 17))
         return P
     return f
 

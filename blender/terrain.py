@@ -8,6 +8,7 @@ import shapely
 from shapely.geometry import Polygon
 
 import relief as R
+import site_plan as P
 
 CELL = 4.0
 EASE = 6.0                                      # metres over which the ground eases to a building's level
@@ -31,9 +32,26 @@ def _eased(x, z, outlines):
     return top / total
 
 
+def _walk(z):
+    """Floor of the covered walk beside the school: a straight ramp, as its ridge shows in tiktok_tour_b.jpg."""
+    return 0.14 + 0.60 * np.clip((z + 5.0) / 16.7, 0, 1)
+
+
+def _lane(x, z, h):
+    """The lane between the school and the covered walk is level across. It lies 1.2 m above the floor of the walk (people behind the trees in
+    2022-09_school_road_fence_trees.jpg); the planted strip between them takes the drop, at the link to the Main Building a flight of steps."""
+    k = np.nonzero((x > -114) & (x < -92) & (z > -108) & (z < 13))[0]
+    if not len(k): return h
+    X, Z, was = x[k], z[k], h[k]; top = np.interp(Z, (-6, 0), (1.34, 1.27)); south = np.clip((13 - Z) / 9, 0, 1); south = south * south * (3 - 2 * south); north = np.clip((Z + 108) / 4, 0, 1)
+    side = np.clip((X + 114) / 2, 0, 1); steps = (Z > -25.4) & (Z < -19.1); planted = np.clip((Z + 76) / 4, 0, 1)      # north of the trees the paved yard takes the drop
+    a = np.where(steps, -104.6, -104.6 + 1.1 * planted); b = -100.8 - 1.5 * planted; t = np.clip((X - a) / (b - a), 0, 1)
+    foot = was + (_walk(Z) - was) * planted * np.clip((-92 - X) / 5.6, 0, 1); new = top * (1 - t) + foot * t
+    h[k] = was + (new - was) * south * north * side; return h
+
+
 def ground(x, z):
     """Lift of the ground surface and of everything that stands on it."""
-    return _eased(x, z, _LEVEL)
+    x, z = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float)); return _lane(x, z, _eased(x, z, _LEVEL))
 
 
 def building(x, z):
@@ -41,12 +59,21 @@ def building(x, z):
     x, z = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float)); h = np.atleast_1d(np.asarray(R.hold(x, z), float)); k = np.isnan(h)
     if k.any(): h[k] = _eased(x[k], z[k], _ALL)
     k = np.nonzero(shapely.contains_xy(_WALK, x, z))[0]
-    if len(k): h[k] = 0.14 + 0.60 * np.clip((z[k] + 5.0) / 16.7, 0, 1)      # a straight ramp, as its ridge shows in tiktok_tour_b.jpg
+    if len(k): h[k] = _walk(z[k])
     return h
 
 
 def lift(x, z):
     return float(ground(x, z)[0])
+
+
+ON_WHEELS = ("hatch", "sedan", "suv", "mpv", "van", "truck", "bus", "jeepney", "tricycle", "motorcycle", "pickup", "car")
+
+
+def slope(x, z):
+    """How steep the road is along x and z at a parked vehicle. Kerbs and walls beside it do not count."""
+    top = lambda a, b: ground(a, b) + np.array([P.ground(float(p), float(q)) for p, q in zip(a, b)]); r = 1.1
+    g = np.stack([top(x + r, z) - top(x - r, z), top(x, z + r) - top(x, z - r)], 1) / (2 * r); return np.where(np.abs(g) < 0.13, g, 0.0)
 
 
 def _split(p, u, axis, at):
@@ -98,6 +125,6 @@ def shape(K, D):
                 for p, u in cut.get(i) or [(q[start[i] : start[i] + sizes[i]], UV[start[i] : start[i] + sizes[i]])]: f.append(tuple(range(len(v), len(v) + len(p)))); v.extend(p); uv.extend(map(tuple, u)); s.append(S[i])
             F, U, S, P = f, uv, s, np.array(v, np.float64)
         P[:, 1] += field(P[:, 0], P[:, 2]); K.parts[key] = ([tuple(p) for p in P.tolist()], F, U, S)
-    for rows in D.instances.values():
-        a = np.array(rows, float); y = np.round(a[:, 1] + ground(a[:, 0], a[:, 2]), 3)
-        for r, h in zip(rows, y): r[1] = float(h)
+    for kind, rows in D.instances.items():
+        a = np.array(rows, float); y = np.round(a[:, 1] + ground(a[:, 0], a[:, 2]), 3); wheels = kind.startswith(ON_WHEELS)
+        for r, h, g in zip(rows, y, slope(a[:, 0], a[:, 2]) if wheels else a): r[1] = float(h); r[5:] = [round(float(v), 3) for v in g] if wheels else []

@@ -2,7 +2,8 @@
 
 Drawn with its front facing -z, then turned onto its outline. All positions were measured in a photograph of the front and north-west
 side whose camera was solved against the satellite plan (fit 0.5 px) and checked in a second one taken from the field. Two blue end
-blocks, 34 m wide, hold a white middle of five storeys; each block has a tower at its north-west corner and plant on its deck.
+blocks, 34 m wide, hold a white middle of five storeys; each block has a tower at its north-west corner and plant on its deck. The long
+sides differ on the ground: cars stand under the building in the north-west, boards and a blue wall close the south-east (picture of May 2023).
 The helpers at the top are shared with b_management.py and b_library.py.
 """
 import math
@@ -97,13 +98,14 @@ def room(name, w, h, seed, blind=0.0, tone=1.0, tint=(255, 250, 240)):
 
 # ------------------------------------------------------------------ surfaces
 for _n, _f, _c, _o in (
-    ("psb_blue", "smooth", "#173894", dict(dirt=0.3, streak=0.25)), ("psb_white", "smooth", "#e2e4e4", dict(dirt=0.45, streak=0.6)), ("psb_wall", "smooth", "#dcdfe1", dict(dirt=0.4, streak=0.5)),
+    ("psb_blue", "smooth", "#2b4b84", dict(dirt=0.45, streak=0.4)), ("psb_white", "smooth", "#e2e4e4", dict(dirt=0.45, streak=0.6)), ("psb_wall", "smooth", "#dcdcd8", dict(dirt=0.7, streak=1.0)),
     ("psb_roof", "seam", "#5a6883", dict(pitch=0.30, dirt=0.35)), ("psb_shed", "seam", "#4d5363", dict(pitch=0.25, dirt=0.8)), ("psb_eave", "smooth", "#78726f", dict(dirt=0.7, streak=0.7)),
-    ("psb_acp", "metal", "#a6a8ad", dict(dirt=0.4, streak=0.4)), ("psb_joint", "metal", "#55575b", dict(dirt=0.2)), ("psb_soffit", "smooth", "#c9cbcc", dict(dirt=0.3, streak=0.0)),
+    ("psb_acp", "metal", "#b3b5b8", dict(dirt=0.5, streak=0.5)), ("psb_joint", "metal", "#55575b", dict(dirt=0.2)), ("psb_soffit", "smooth", "#c9cbcc", dict(dirt=0.3, streak=0.0)),
     ("psb_frame", "metal", "#d5d9dc", dict(dirt=0.25)), ("psb_glass", "glass", "#0c151c", {}), ("psb_glass2", "glass", "#0f1b28", {}), ("psb_glass3", "glass", "#142536", {}), 
     ("psb_unit", "metal", "#b3a99c", dict(dirt=0.6)), ("psb_dark", "metal", "#2b2d2f", dict(dirt=0.3)), ("psb_tank", "steel", "#d3d6d8", dict(rough=(0.16, 0.34), dirt=0.3)), ("psb_rail", "steel", "#a9adaf", dict(dirt=0.3)),
     ("psb_deck", "slab", "#a7a49b", dict(dirt=0.8)), ("psb_floor", "tile", "#a8a29b", dict(dirt=0.4)), ("psb_step", "slab", "#c4b9a6", dict(dirt=0.5)), ("psb_pipe", "plastic", "#8fb0d6", dict(dirt=0.4)),
     ("psb_pot", "castcrete", "#8a4a38", dict(dirt=0.7)), ("psb_soil", "soil", "#6c5a45", {}), ("psb_door", "metal", "#d9dad4", dict(dirt=0.5)), ("psb_mat", "fabric", "#1d2220", {}),
+    ("psb_board", "smooth", "#a9a8a2", dict(dirt=0.6, streak=0.7)), ("psb_seam", "smooth", "#1a3563", dict(dirt=0.3)), ("psb_red", "metal", "#9c2320", dict(dirt=0.4)), ("psb_void", "plain", "#0b0c0d", {}), ("psb_duct", "metal", "#c6bca9", dict(dirt=0.6, streak=0.6)), ("psb_park", "slab", "#8f8b82", dict(dirt=0.9)),
 ): look.define(_n, _f, _c, **_o)
 
 
@@ -120,8 +122,16 @@ def _vblind():
     d.rectangle([0, 0, 256, 16], fill=(40, 48, 60)); return picture("psb_vblind", im.filter(ImageFilter.GaussianBlur(1.2)))
 
 
+def _notice():
+    """Poster on the stand: two small pictures and lines of writing, which cannot be read in the photograph and stay a blur here."""
+    im = Image.new("RGB", (896, 464), "#e9ebea"); d = ImageDraw.Draw(im); r = random.Random(9); d.rectangle([54, 40, 236, 200], fill="#6d6a66"); d.rectangle([54, 226, 236, 420], fill="#7f97b8"); d.polygon([(80, 400), (120, 262), (180, 250), (214, 400)], fill="#27468f")
+    for i in range(10): w = r.randint(180, 470); d.rectangle([580 - w // 2, 60 + 36 * i, 580 + w // 2, 74 + 36 * i], fill="#8c9098" if i else "#56607c")
+    return picture("psb_notice", im.filter(ImageFilter.GaussianBlur(5)))
+
+
 def surfaces():
     """Pictures are drawn when the building is, not at import."""
+    look.define("psb_notice", "image", image=_notice(), roughness=0.4)
     look.define("psb_hazard", "image", image=_hazard(), roughness=0.6)
     look.define("psb_vblind", "image", image=_vblind(), roughness=0.06)
     look.define("psb_lobby", "image", image=room("psb_lobby", 1536, 512, 7, 0.0, 1.05), roughness=0.05)
@@ -152,6 +162,14 @@ def vent(K, F, u0, u1, v0, v1, n=3, open_=None):
     if open_ is not None: sash(K, F, us[open_] + 0.02, us[open_ + 1] - 0.02, v0, v1, 0.02, 48, "psb_glass3", "psb_frame", 0.035)
 
 
+def grille(K, F, a, b, c, e, slats, cols=1):
+    """Air inlet: pale frame, dark behind, level slats."""
+    F.quad("psb_void", a, b, c, e, -0.055); w = 0.03; us = [a + (b - a) * i / cols for i in range(cols + 1)]
+    for i in range(1, slats): v = c + (e - c) * i / slats; bar(K, F, "psb_frame", a, b, v - 0.008, v + 0.008, -0.05, -0.012, "fud")
+    for u in us: bar(K, F, "psb_frame", u - w / 2, u + w / 2, c, e, -0.055, 0.015, "flr")
+    for v in (c, e): bar(K, F, "psb_frame", a - w / 2, b + w / 2, v - w / 2, v + w / 2, -0.055, 0.016, "fud")
+
+
 def end_block(K, back):
     """Tower, office floors and plant deck. The block is drawn as the north-east one; `back` builds the other as its mirror image."""
     zf = ZF; F = Face(K, (XE, 0, zf), "z"); u = lambda x: XE - x             # u runs from the south-east to the north-west corner
@@ -166,13 +184,15 @@ def end_block(K, back):
         F.quad("psb_glass3", u(7.27), u(6.93), SILL[f] + 0.08, HEAD[f] - 0.08, -0.086)
     window(K, F, u(-5.65), u(-9.46), 17.12, 19.0, 4, open_=() if back else (1,)); vent(K, F, u(-6.3), u(-8.58), 23.12, 23.36)
     window(K, F, u(7.33), u(3.64), 0.95, 3.19, 4, split=0.28); window(K, F, u(-5.65), u(-9.5), 0.93, 3.18, 4, split=0.28)
-    # sides: the tower's flank with its small stair windows, the blank flank towards the field, the returns to the middle
+    # sides: the tower's flank with its small stair windows, the flank towards the field, the returns to the middle
     S = Face(K, (XW, 0, zf), "x"); D = ZR - ZF; vs = ((2.16, 2.46, 1), (7.50, 7.90, None), (11.20, 11.56, None), (14.78, 15.14, 0), (18.34, 18.68, 0), (23.16, 23.48, None)); a, b = 4.95, 7.11
     wall_with_openings(K, S, "psb_blue", 0, D, -0.25, TOWER - 0.95, [(a, b, c, e) for c, e, _ in vs], 0.10, "psb_blue")
     for c, e, o in vs: vent(K, S, a, b, c, e, 3, o)
-    Face(K, (XE, 0, ZR), "X").quad("psb_blue", 0, D, -0.25, PARAPET[0], 0)
-    B = Face(K, (XW, 0, ZR), "Z"); w = MW - XW
-    B.quad("psb_blue", 0, w, -0.25, TOWER - 0.95, 0); B.quad("psb_blue", w, TX - XW, EAVE - 0.9, TOWER - 0.95, 0); B.quad("psb_blue", ME - XW, XE - XW, -0.25, PARAPET[0], 0)
+    E = Face(K, (XE, 0, ZR), "X"); G = ((2.55, 2.92, 4.27, 4.59, 8, 1), (1.36, 3.10, 1.64, 2.03, 4, 2)) if back else ((1.45, 2.25, 7.62, 7.96, 1, 1),); wall_with_openings(K, E, "psb_blue", 0, D, -0.25, PARAPET[0], [g[:4] for g in G], 0.055, "psb_blue"); [grille(K, E, *g) for g in G]
+    B = Face(K, (XW, 0, ZR), "Z"); w = MW - XW; door = [(1.10, 1.98, -0.12, 2.09)] if back else []; wall_with_openings(K, B, "psb_blue", 0, w, -0.25, TOWER - 0.95, door, 0.05, "psb_blue")
+    for a, b, c, e in door:             # white steel door under the shed, with a narrow pane
+        B.quad("psb_door", a, b, c, e, -0.03); [bar(K, B, "psb_frame", p, q, r, t, -0.03, 0.02) for p, q, r, t in ((a, a + 0.05, c, e), (b - 0.05, b, c, e), (a + 0.05, b - 0.05, e - 0.05, e))]; B.quad("psb_void", b - 0.36, b - 0.27, c + 1.05, c + 1.85, -0.027); bar(K, B, "psb_dark", a + 0.13, a + 0.23, c + 1.0, c + 1.04, -0.03, 0.03, "fudlr")
+    B.quad("psb_blue", w, TX - XW, EAVE - 0.9, TOWER - 0.95, 0); B.quad("psb_blue", ME - XW, XE - XW, -0.25, PARAPET[0], 0)
     Face(K, (TX, 0, ZR), "X").quad("psb_blue", 0, D, DECK, TOWER - 0.95, 0)
     # white bands and parapets
     ring = [(MW, ZR), (XW, ZR), (XW, zf), (XE, zf), (XE, ZR), (ME, ZR)]; ring = ring[::-1]
@@ -270,7 +290,7 @@ def canopy(K, back):
         c = F.p(u(x), 4.59, 2.4); K.poly("lamp", [(c[0] + 0.09 * math.cos(t), c[1], c[2] + 0.09 * math.sin(t)) for t in [math.pi * k / 6 for k in range(12)]], (0, -1, 0))
     if not back:
         K.poly("psb_floor", [(-8.4, 0.36, zw), (x0, 0.36, zw), (x0, 0.36, zw - 1.45), (-8.4, 0.36, zw - 1.45)], (0, 1, 0))
-        K.box("psb_mat", -1.7, 0.1, 0.361, 0.372, -46.6, -44.4, "y")
+        K.box("psb_mat", -1.7, 0.1, 0.361, 0.372, -46.6, -44.4, "y"); furniture(K)
         # ramp along the wall towards the north corner, with its railings
         K.poly("psb_step", [(-8.4, 0.36, zw), (-13.2, 0.02, zw), (-13.2, 0.02, zw - 1.45), (-8.4, 0.36, zw - 1.45)], (0, 1, 0)); K.poly("psb_step", [(-8.4, 0.36, zw - 1.45), (-13.2, 0.02, zw - 1.45), (-13.2, -0.2, zw - 1.45), (-8.4, -0.2, zw - 1.45)], (0, 0, -1))
         g_, K.group = K.group, "COL"; K.poly("none", [(-8.4, 0.36, zw), (-13.2, 0.02, zw), (-13.2, 0.02, zw - 1.45), (-8.4, 0.36, zw - 1.45)], (0, 1, 0)); K.group = g_
@@ -281,47 +301,84 @@ def canopy(K, back):
     K.group = "professional"
 
 
+def furniture(K):
+    """What stands on the platform in the photograph: a notice board on a white pipe stand and a bench along the planter."""
+    z = -44.4; N = Face(K, (3.62, 0.36, z - 0.03), "z")
+    for x in (1.32, 3.68): K.tube("psb_frame", (x, 0.40, z), (x, 1.82, z), 0.024, 8); K.tube("psb_frame", (x, 0.39, z - 0.42), (x, 0.39, z + 0.42), 0.024, 8); col(K, x - 0.05, x + 0.05, 0, 1.8, z - 0.4, z + 0.4)
+    K.tube("psb_frame", (1.32, 1.82, z), (3.68, 1.82, z), 0.024, 8); N.quad("psb_notice", 0, 2.24, 0.24, 1.40, 0, UV); K.poly("psb_frame", [(1.38, 0.60, z - 0.02), (3.62, 0.60, z - 0.02), (3.62, 1.76, z - 0.02), (1.38, 1.76, z - 0.02)], (0, 0, 1)); col(K, 1.3, 3.7, 0, 1.8, z - 0.05, z + 0.05)
+    for i in range(4): K.box("psb_frame", 4.52 + 0.12 * i, 4.61 + 0.12 * i, 0.78, 0.81, -45.3, -42.75)
+    for q in (-45.15, -44.03, -42.9): K.box("psb_frame", 4.54, 4.95, 0.74, 0.78, q - 0.02, q + 0.02); [K.box("psb_frame", x - 0.02, x + 0.02, 0.36, 0.74, q - 0.02, q + 0.02, "yY") for x in (4.57, 4.92)]
+    col(K, 4.52, 4.98, 0, 0.8, -45.3, -42.75)
+
+
 def side(K, west):
-    """Long white side: four rows of ribbon windows over a shed roof; the ground floor is open for cars but for two bays of rooms."""
+    """Long white side: four rows of ribbon windows over a shed roof that hangs from the wall without posts."""
     F = Face(K, (MW, 0, ZR), "x") if west else Face(K, (ME, 0, ZB), "X"); L = ZB - ZR; u = (lambda z: z - ZR) if west else (lambda z: ZB - z)
-    if west: rows = _west_rows()
-    else: rows = _east_rows()
-    H = [(min(u(a), u(b)), max(u(a), u(b)), c, d, k) for a, b, c, d, k in rows]
-    wall_with_openings(K, F, "psb_wall", 0, L, 2.95, EAVE - 0.88, [h[:4] for h in H], 0.12, "psb_wall"); F.quad("psb_blue", 0, L, -0.25, 2.95, 0)
+    H = [(min(u(a), u(b)), max(u(a), u(b)), c, d, k) for a, b, c, d, k in (_west_rows() if west else _east_rows())]
+    wall_with_openings(K, F, "psb_wall", 0, L, 5.9, EAVE - 0.88, [h[:4] for h in H], 0.12, "psb_wall")
     for a, b, c, d, k in H:
         if b - a > 2.2:
             n = max(2, round((b - a) / 1.12)); top = c > 17
             window(K, F, a, b, c, d, n, d=-0.09, blind=0.85 if top else 0.22, open_=[i for i in range(n) if R.random() < (0.10 if c < 14 else 0.04)])
         elif d - c > 1.5: window(K, F, a, b, c, d, max(1, round((b - a) / 0.8)), d=-0.09)
         else: vent(K, F, a, b, c, d, 1, 0 if k else None)
-    # eave: grey gutter fascia, the gap under it
-    F.box("psb_eave", 0, L, EAVE - 0.88, EAVE, 0, 0.30, "" if west else "")
-    # shed roof with panel-clad fascia
-    out = (MW - XW) if west else 16.42 - ME; b0, b1 = 4.74, 5.82
+    F.box("psb_eave", 0, L, EAVE - 0.88, EAVE, 0, 0.30, "")           # grey gutter fascia, the gap under it
+    # shed roof with panel-clad fascia; the two sides hang at different heights
+    out = (MW - XW) if west else 16.42 - ME; b0, b1 = (4.88, 5.82) if west else (4.53, 5.50); under = b0 + 0.07
     q = [F.p(0, b1 - 0.02, out - 0.12), F.p(L, b1 - 0.02, out - 0.12), F.p(L, 6.02, 0), F.p(0, 6.02, 0)]; slope(K, "psb_shed", q)
     bar(K, F, "psb_acp", 0, L, b0, b1, out - 0.12, out, "fudb"); bar(K, F, "psb_blue", 0, L, 6.0, 6.28, 0, 0.12, "fud")
-    K.poly("psb_soffit", [F.p(0, 4.95, 0), F.p(L, 4.95, 0), F.p(L, 4.95, out - 0.12), F.p(0, 4.95, out - 0.12)], (0, -1, 0))
+    inner = 0 if west else out - 0.44; K.poly("psb_soffit", [F.p(0, under, inner), F.p(L, under, inner), F.p(L, under, out - 0.12), F.p(0, under, out - 0.12)], (0, -1, 0))
     if not west: bar(K, F, "psb_acp", L, L, b0, b1, XE - ME, out, "r"); bar(K, F, "psb_acp", 0, 0, b0, b1, XE - ME, out, "l")
-    r0, r1 = sorted((u(ZR), u(-17.75))); e = out - 0.32                   # rooms next to the entrance block
-    F.quad("psb_blue", r0, r1, -0.25, 4.95, e); bar(K, F, "psb_blue", r1, r1, -0.25, 4.95, 0, e, "r") if west else bar(K, F, "psb_blue", r0, r0, -0.25, 4.95, 0, e, "l")
-    for i in range(3, 9):
-        c = u(ZR + BAY * i); F.box("psb_white", c - 0.12, c + 0.12, -0.2, 4.95, out - 0.62, out - 0.38, "yY"); a, b = F.p(c - .12, 0, out - .62), F.p(c + .12, 3, out - .38); col(K, a[0], b[0], 0, 3, a[2], b[2])
-        F.box("psb_white", c - 0.10, c + 0.10, 4.70, 4.95, 0, out - 0.12)
+    if west: r1 = u(-17.75); e = out - 0.32; F.quad("psb_blue", 0, r1, -0.25, under, e); bar(K, F, "psb_blue", r1, r1, -0.25, under, 0, e, "r"); parking(K, under)       # rooms next to the entrance block, then the parking bays
+    else: closed(K, under)
     K.group = "professional_d"
-    n = 48
+    n = 61
     for i in range(1, n): F.quad("psb_joint", L * i / n - 0.006, L * i / n + 0.006, b0, b1, out + 0.004)
-    doors = ((-16.6, 1.3), (-3.9, 0.95), (9.6, 0.95), (33.4, 1.9)) if west else ((-16.6, 1.5), (3.1, 0.95), (19.0, 1.9), (30.6, 0.95))
-    for z, w in doors:
-        c = u(z); F.quad("psb_dark" if z < -16 else "psb_door", c - w / 2, c + w / 2, 0.02, 2.15, 0.012); [bar(K, F, "psb_frame", a, b, v0, v1, 0, 0.05) for a, b, v0, v1 in ((c - w / 2 - 0.07, c - w / 2, 0, 2.22), (c + w / 2, c + w / 2 + 0.07, 0, 2.22), (c - w / 2, c + w / 2, 2.15, 2.22))]
-        if z > -16: F.box("psb_rail", c + w / 2 - 0.16, c + w / 2 - 0.05, 1.02, 1.05, 0.012, 0.07)
-    for a, b in (((15.8, 20.6), (24.0, 28.6), (-8.4, -4.8)) if west else ((8.0, 12.8), (22.6, 28.0))):     # striped bumpers behind the cars
-        p, q = sorted((u(a), u(b))); K.poly("psb_hazard", [F.p(p, 0.12, 0.03), F.p(q, 0.12, 0.03), F.p(q, 1.22, 0.03), F.p(p, 1.22, 0.03)], (F.n[0], 0, F.n[1]), [(0, 0), ((q - p) / 4.4, 0), ((q - p) / 4.4, 1), (0, 1)]); [bar(K, F, "psb_dark", p, q, v, v + 0.03, 0, 0.034, "fud") for v in (0.10, 1.21)]
-    for i in range(4, 9): c = F.p(u(ZR + BAY * (i - 0.5)), 4.93, out * 0.5); K.box("lamp", c[0] - 0.08, c[0] + 0.08, c[1] - 0.05, c[1], c[2] - 0.6, c[2] + 0.6, "Y")
     if west:       # four big units on a frame beside the rooms
+        for i in range(4, 9): c = F.p(u(ZR + BAY * (i - 0.5)), under - 0.02, out * 0.5); K.box("lamp", c[0] - 0.08, c[0] + 0.08, c[1] - 0.05, c[1], c[2] - 0.6, c[2] + 0.6, "Y")
         for i in range(4): z = -33.1 + i * 1.28; fan_unit(K, XW - 1.05, z, 0.42, "psb_unit", "psb_dark", 1.22, 0.78, 1.62, "z", 1, "x")
         for z in (-33.75, -31.2, -28.65): [K.box("metal", x - 0.03, x + 0.03, 0, 0.42, z - 0.03, z + 0.03, "yY") for x in (XW - 1.42, XW - 0.68)]
         for x in (XW - 1.42, XW - 0.68): K.box("metal", x - 0.03, x + 0.03, 0.34, 0.42, -33.8, -28.6)
         K.box("metal", XW - 0.02, XW + 0.28, 2.0, 2.22, -33.9, -28.4); col(K, XW - 1.5, XW - 0.5, 0, 2, -33.8, -28.6)
+    else:          # sheet metal air duct beside the first window
+        F.box("psb_duct", u(32.36), u(31.92), 5.85, 8.98, 0, 0.42, "yz"); F.box("psb_duct", u(31.92), u(31.22), 8.58, 8.98, 0, 0.42, "z")
+    K.group = "professional"
+
+
+INSIDE, ROAD = MW + 5.7, -0.14          # back wall of the parking bays; level of the lane, which runs in without a kerb
+
+
+def parking(K, top):
+    """Bays under the building in the north-west: white columns on the bay lines, blue walls between the bays, striped boards on two of them.
+    The photograph sees them from above and only for a metre and a half; how deep they are is an estimate (a car and a little more)."""
+    a, b = -17.75, ZB; wall = lambda p, q, n: K.poly("psb_blue", [(p[0], ROAD - 0.1, p[1]), (q[0], ROAD - 0.1, q[1]), (q[0], top, q[1]), (p[0], top, p[1])], n)
+    wall((INSIDE, a), (INSIDE, b), (-1, 0, 0)); wall((MW, a), (INSIDE, a), (0, 0, 1)); wall((MW, b), (INSIDE, b), (0, 0, -1))
+    K.poly("psb_park", [(-12.02, ROAD, a), (INSIDE, ROAD, a), (INSIDE, ROAD, b), (-12.02, ROAD, b)], (0, 1, 0)); K.poly("psb_soffit", [(MW, top, a), (INSIDE, top, a), (INSIDE, top, b), (MW, top, b)], (0, -1, 0))
+    for i in range(3, 9):
+        z = ZR + BAY * i; c, d, e, f = MW - 0.24, MW - 0.08, MW + 1.1, z - 0.35
+        K.box("psb_white", c, d, ROAD - 0.1, top, f, z + 0.35, "yYX"); K.box("psb_blue", d, e, ROAD - 0.1, top, f, z + 0.35, "yYx"); K.box("psb_blue", e, INSIDE, ROAD - 0.1, top, f, f + 0.2, "yYxX"); col(K, c, e, -0.3, 3, f, z + 0.35); col(K, e, INSIDE, -0.3, 3, f, f + 0.2)
+        if i > 6: W = Face(K, (e, ROAD, f), "z"); w = e - d; K.group = "professional_d"; W.quad("psb_hazard", 0.02, w, 0.02, 1.02, 0.006, [(0, 0), (w / 1.05, 0), (w / 1.05, 3.8), (0, 3.8)]); K.group = "professional"
+
+
+def closed(K, top):
+    """South-east ground floor as in 2023: boards over a blue wall under the edge of the shed, one bay and the rooms at the entrance block blue
+    to the top. Openings are (from, to, foot, head, kind) along z."""
+    F = Face(K, (15.98, 0, ZB), "X"); u = lambda z: ZB - z; m = 2.90; L = ZB - ZR
+    holes = ((35.50, 37.02, ROAD, m, "gate"), (32.75, 33.65, ROAD, 1.95, "door"), (30.05, 30.40, 1.88, 2.23, "vent"), (26.10, 27.73, 1.05, 1.98, "bars"), (23.40, 23.77, 1.98, 2.33, "vent"), (12.30, 13.50, ROAD, m, "dark"), (-17.70, -16.30, ROAD, m, "dark"))
+    wall_with_openings(K, F, "psb_blue", 0, L, -0.25, m, [(u(b), u(a), c, d) for a, b, c, d, _ in holes], 0.12, "psb_blue")
+    for a, b, mat in ((ZB, 21.29, "psb_board"), (21.29, 13.89, "psb_blue"), (13.89, -17.70, "psb_board"), (-17.70, ZR, "psb_blue")): F.quad(mat, u(a), u(b), m, top, 0)
+    K.group = "professional_d"
+    for a, b, c, d, kind in holes:
+        p, q = u(b), u(a); F.quad("psb_blue" if kind == "door" else "psb_void", p, q, c, d, -0.12 if kind != "door" else -0.05)
+        if kind == "gate":              # a red leaf stands inside, a pipe grille in front of the lower part
+            F.quad("psb_red", p + 0.02, p + 0.78, c, d - 0.02, -0.11); [K.tube("psb_frame", F.p(p + 0.06 + (q - p - 0.12) * i / 11, c + 0.08, -0.05), F.p(p + 0.06 + (q - p - 0.12) * i / 11, 2.23, -0.05), 0.011, 5) for i in range(12)]; [K.tube("psb_frame", F.p(p + 0.04, v, -0.05), F.p(q - 0.04, v, -0.05), 0.018, 5) for v in (c + 0.08, 1.1, 2.23)]
+        elif kind in ("door", "vent"): [bar(K, F, "psb_frame" if kind == "door" else "psb_dark", *r, -0.05, 0.02) for r in ((p, p + 0.05, c, d), (q - 0.05, q, c, d), (p + 0.05, q - 0.05, d - 0.05, d))]
+        elif kind == "bars": panes(K, F, [p, (p + q) / 2, q], [c, d], -0.10, "psb_glass", "psb_frame", 0.04, 0.03, 0.05); [K.tube("psb_frame", F.p(p + (q - p) * i / 13, c, -0.02), F.p(p + (q - p) * i / 13, d, -0.02), 0.008, 4) for i in range(1, 13)]
+    F.quad("psb_joint", u(ZB), u(21.29), m - 0.008, m + 0.008, 0.004); F.quad("psb_joint", u(13.89), u(-17.70), m - 0.008, m + 0.008, 0.004)
+    for k in range(47):
+        z = 36.83 - 1.19 * k
+        if z > 21.4 or -17.6 < z < 13.8: F.quad("psb_joint", u(z) - 0.005, u(z) + 0.005, m, top, 0.004)
+    for z in (35.06, 32.11, 28.68, 25.46, 22.09, 17.6, 10.4, 7.1, 3.8, 0.5, -2.8, -6.1, -9.4, -12.7, -21.0, -25.3, -29.6): v = top if 13.9 < z < 21.3 or z < -17.7 else m; F.quad("psb_seam", u(z) - 0.02, u(z) + 0.02, -0.2, v, 0.003)
     K.group = "professional"
 
 
@@ -345,12 +402,15 @@ def _west_rows():
 
 
 def _east_rows():
-    B, g, out = _bays(), 0.40, []
+    """Openings of the south-east side: full bays, and where a photograph shows it shorter windows with small ones beside them."""
+    B, g, out = _bays(), 0.44, []; low = lambda z, w=0.5, h=0.62, y=6.95: out.append((z, z + w, y, y + h, 0))
     for f in range(4):
         for i in range(9):
-            if f == 0 and i in (1, 3, 6): out += [(B[i][0] + 2.3, B[i][1] - g, SILL[0], HEAD[0], 0), (B[i][0] + 1.35, B[i][0] + 1.85, SILL[0] + 0.7, SILL[0] + 1.34, 0)]
-            else: out.append((B[i][0] + g, B[i][1] - g, SILL[f], HEAD[f], 0))
-    return out
+            if f == 0 and i in (1, 2, 3, 4, 8): continue
+            out.append((-0.30 if (f, i) == (2, 4) else B[i][0] + g, B[i][1] - g, SILL[f], HEAD[f], 0))
+    for a, b in ((-23.9, -18.6), (-17.65, -12.5), (-8.25, -2.9), (-2.08, 0.50), (29.66, 31.65)): out.append((a, b, SILL[0], HEAD[0], 0))
+    for z in (-25.1, -11.7, -9.5, 1.25, 3.95): low(z)
+    low(32.42, 0.70, 0.62, 7.12); low(35.12, 0.80, 0.62, 7.12); low(33.52, 0.30, 0.30, 7.95); out.append((-1.50, -0.92, 13.95, 14.90, 0)); return out
 
 
 def build(K, D):
@@ -367,7 +427,7 @@ def build(K, D):
         gable(K, "psb_roof", MW - 0.32, ME + 0.32, ZR, ZB, EAVE + 0.01, RIDGE - EAVE, "z", None)
         for z, n in ((ZR - 0.02, -1), (ZB + 0.02, 1)): K.poly("psb_acp", [(TX, 20.9, z), (ME + 0.32, 20.9, z), (ME + 0.32, EAVE, z), (XR, RIDGE + 0.06, z), (TX, RIDGE - (XR - TX) * (RIDGE - EAVE) / (XR - MW + 0.32), z)], (0, 0, n))
         K.box("psb_eave", XR - 0.22, XR + 0.22, RIDGE - 0.04, RIDGE + 0.05, ZR, ZB, "y")
-        for a, b, z0, z1 in ((XW, XE, ZF, ZR), (MW, ME, ZR, ZB), (XW, XE, ZB, ZE), (XW + .3, MW, ZR, -17.75), (ME, 16.1, ZR, -17.75)): col(K, a, b, 0, 6, z0, z1)
+        for a, b, z0, z1 in ((XW, XE, ZF, ZR), (INSIDE, 15.98, ZR, ZB), (XW, XE, ZB, ZE), (XW + .3, INSIDE, ZR, -17.75)): col(K, a, b, -0.3, 6, z0, z1)
         pots(K, D, T)
 
 
@@ -385,13 +445,15 @@ def pots(K, D, T):
     for q in ([(-8.6, -44.3), (-13.0, -44.3), (-13.0, -47.9), (-8.6, -47.9)], [(-14.9, -42.7), (-18.0, -42.7), (-18.4, -44.4), (-18.2, -46.6), (-17.2, -47.7), (-14.9, -47.9)], [(-20.2, 46.1), (-11.3, 46.1), (-11.3, 51.4), (-17.2, 51.4), (-19.4, 50.6), (-20.3, 48.6)], [(9.2, 46.1), (17.0, 46.1), (17.2, 49.4), (16.2, 51.0), (14.2, 51.6), (9.2, 51.6)], [(-10.6, 50.6), (-7.3, 50.6), (-7.3, 51.6), (-10.6, 51.6)], [(4.7, 50.6), (8.6, 50.6), (8.6, 51.6), (4.7, 51.6)]):
         g = Polygon(q); K.flat("grass", g.buffer(-0.12, join_style=2), 0.07); K.prism("psb_step", g.difference(g.buffer(-0.12, join_style=2)), -0.05, 0.10)
     K.group = "professional_d"; n = 16
-    for x, z, r, kind, s in ((12.0, -45.7, 0.52, "palm_clump", 0.62), (15.0, -45.5, 0.50, "bush_green", 1.5), (7.4, -46.9, 0.42, "bush_green", 1.7), (-9.0, -46.9, 0.46, "bush_green", 1.8), (-20.0, -27.0, 0.5, "palm_clump", 0.62), (13.4, 47.6, 0.0, "ball_green", 2.4), (-16.0, 48.0, 0.0, "bush_green", 1.5), (-13.6, 49.0, 0.0, "bush_green", 1.3), (-18.4, 47.4, 0.0, "bush_green", 1.2)):
+    for x, z, r, kind, s in ((12.0, -45.7, 0.52, "palm_clump", 0.62), (15.0, -45.5, 0.50, "bush_green", 1.5), (8.25, -46.15, 0.50, "bush_green", 1.9), (6.55, -46.75, 0.42, "bush_gold", 1.1), (-9.0, -46.9, 0.46, "bush_green", 1.8), (-20.0, -27.0, 0.5, "palm_clump", 0.62), (13.4, 47.6, 0.0, "ball_green", 2.4), (-16.0, 48.0, 0.0, "bush_green", 1.5), (-13.6, 49.0, 0.0, "bush_green", 1.3), (-18.4, 47.4, 0.0, "bush_green", 1.2)):
         put(kind, x, z, s, 0.66 if r else 0.05)
         if not r: continue
         ring = lambda q: [(x + q * math.cos(2 * math.pi * i / n), z + q * math.sin(2 * math.pi * i / n)) for i in range(n)]; e, f = ring(r * 1.06), ring(r * 0.94)
         K.cyl("psb_pot", (x, z), r * 0.68, 0, 0.62, n, r1=r, caps=False); K.cyl("psb_pot", (x, z), r * 1.06, 0.62, 0.72, n, caps=False); K.poly("psb_pot", [(a, 0.62, b) for a, b in e], (0, -1, 0)); K.poly("psb_soil", [(a, 0.68, b) for a, b in f], (0, 1, 0)); col(K, x - r * 0.8, x + r * 0.8, 0, 1.2, z - r * 0.8, z + r * 0.8)
         for i in range(n): j = (i + 1) % n; K.poly("psb_pot", [(e[i][0], 0.72, e[i][1]), (e[j][0], 0.72, e[j][1]), (f[j][0], 0.72, f[j][1]), (f[i][0], 0.72, f[i][1])], (0, 1, 0))
     for z in (-47.4, -46.4, -45.4, -44.4, -43.4): put("bush_pale", 5.5, z, 0.52, 0.85)
+    # cars in the bays, front out, where the photograph shows some
+    for k, x, z in (("sedan_red", -12.45, 33.1), ("hatch_red", -11.75, 25.9), ("sedan_red", -11.4, 18.4), ("suv_white", -12.3, 11.9), ("suv_red", -12.5, 8.3), ("sedan_brown", -12.15, 2.7)): a, _, b = T(x, 0, z); D.put(k, a, b, math.radians(236.5 + R.uniform(-1, 1)), 1.0, base + ROAD); L = 2.25; col(K, x - L, x + L, -0.3, 1.3, z - 0.85, z + 0.85)
     for z in (-47.4, -46.5, -45.6, -44.8): put("bush_pale", -7.93, z, 0.52, 1.2)
     for x, z, s in ((-10.7, -46.3, 0.62), (-16.3, -45.5, 0.60)): put("palm_triangle", x, z, s, 0.05); [put("bush_green", x + R.uniform(-0.6, 0.6), z + R.uniform(-0.5, 0.5), 0.5, 0.05) for _ in range(3)]
     K.group = "professional"

@@ -269,7 +269,8 @@ def _web_maps(fam, F, cache={}):
     if key not in cache:
         T = assets.texture(F["tex"]); size = (1024, 1024)
         a = np.asarray(Image.open(T["diff"]).convert("RGB").resize(size, Image.LANCZOS), np.float32) / 255
-        g = a / a.mean((0, 1)); l = g.mean(2, keepdims=True)
+        from scipy.ndimage import gaussian_filter
+        g = a / a.mean((0, 1)); broad = gaussian_filter(g.mean(2), 70, mode="wrap")[..., None]; g = g / broad ** 0.85; l = g.mean(2, keepdims=True)      # large stains would show the repeat; the baked wear brings its own
         d = 1 + (l * (1 - keep) + g * keep - 1) * F["var"]
         d = np.clip(d * np.clip(1 / np.percentile(d, 98), 0.55, 0.96), 0, 1)           # as bright as the scan's contrast allows
         tag = f"{F['tex']}_{int(keep * 100)}"
@@ -304,7 +305,7 @@ def web(name):
     if label in bpy.data.materials: return bpy.data.materials[label]
     if fam == "image": return material(label, s["color"], s.get("roughness", 0.5), albedo=s["image"], **({"emit": "#ffffff", "estr": min(1.0, s["power"])} if s.get("power") else {}))
     if fam == "light": return material(label, s["color"], 0.5, emit=s["color"], estr=1.0)
-    if fam == "clear": return material(label, s["color"], 0.05, alpha=0.25)
+    if fam == "clear": return material(label, "#1f2826", 0.05, alpha=0.22)      # dark, because a pale pane would look milky
     if F.get("tex"): alb, nor, orm, _ = _web_maps(fam, F); return material(label, "#ffffff", albedo=alb, normal=nor, orm=orm)
     if fam == "seam":
         from surfaces import textures

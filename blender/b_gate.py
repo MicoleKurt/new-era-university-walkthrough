@@ -269,7 +269,7 @@ def led(K, b):
 
 def huts(K, b):
     """White site cabin and a lean-to right behind the wall; only their tops show from the street."""
-    K.group = "gate"; K.box("cabin", -10.95, -8.72, b, b + 3.08, 169.45, 173.75, "yY"); slope(K, "gate_roof", [(-8.66, b + 3.08, 173.81), (-8.66, b + 3.08, 169.39), (-11.0, b + 3.20, 169.39), (-11.0, b + 3.20, 173.81)])
+    K.group = "gate"; K.box("cabin", -10.95, -8.72, b, b + 3.08, 169.45, 173.75, "yY"); slope(K, "gate_roof", [(-8.66, b + 3.08, 173.81), (-8.66, b + 3.08, 169.39), (-11.0, b + 3.20, 169.39), (-11.0, b + 3.20, 173.81)]); K.box("gate_white", -11.01, -8.65, b + 3.04, b + 3.22, 169.38, 173.82, "yY")
     slope(K, "gate_roof", [(-8.8, b + 2.55, 175.9), (-8.8, b + 2.70, 174.0), (-10.4, b + 2.95, 174.0), (-10.4, b + 2.80, 175.2)])
     slope(K, "gate_roof_grey", [(-11.1, b + 2.65, 175.0), (-11.1, b + 2.65, 169.2), (-14.4, b + 2.95, 169.2), (-14.4, b + 2.95, 175.0)])
     K.box("gate_stain", -14.3, -11.15, b, b + 2.62, 169.3, 169.42, "yY"); K.box("gate_stain", -14.3, -14.18, b, b + 2.9, 169.42, 174.9, "yY")
@@ -331,7 +331,7 @@ def booth(K, b):
     for F, k in ((S, "S"), (W, "W"), (E, "E")):
         for a, c, y0, y1 in win[k]: window(K, F, a, c, y0, y1, 1 if y0 < 0.5 else 2, 1, "gate_dark", "gate_glass", 0.08, 0.07, None)
     K.group = "gate"; K.box("gate_white", x0 - 0.4, x1 + 0.35, f + h, f + h + 0.02, z0 - 0.35, z1 + 0.4, "xXYzZ")
-    K.box("gate_brown", x0 - 0.40, x1 + 0.35, f + h + 0.02, f + h + 0.24, z0 - 0.35, z1 + 0.40, "yY")
+    K.box("gate_brown", x0 - 0.40, x1 + 0.35, f + h, f + h + 0.24, z0 - 0.35, z1 + 0.40, "yY")
     K.box("gate_cream", x0 - 0.46, x1 + 0.41, f + h + 0.24, f + h + 0.40, z0 - 0.41, z1 + 0.46, "Y", )
     K.poly("gate_stain", [(x0 - 0.46, f + h + 0.40, z0 - 0.41), (x1 + 0.41, f + h + 0.40, z0 - 0.41), (x1 + 0.41, f + h + 0.40, z1 + 0.46), (x0 - 0.46, f + h + 0.40, z1 + 0.46)], (0, 1, 0))
     col(K, x0, x1, b, b + 2.6, z0, z1)
@@ -379,7 +379,7 @@ def hall(K, D, b):
     K.box("hall_clad", 20.12, 20.30, f, top, 152.4, 169.3, "yYX"); K.box("hall_clad", 12.75, 20.12, f, top, 152.4, 152.6, "yYX"); K.box("hall_clad", 8.5, 9.15, f, top, 152.4, 152.6, "yYx")
     K.box("hall_clad", 9.15, 12.75, f + 2.55, top, 152.4, 152.6, "YxX"); K.box("hall_clad", 7.625, 8.14, b + 2.5, top, 169.3, 169.42, "Y")
     col(K, 20.1, 20.4, b, top, 152.4, 172.0); col(K, 12.75, 20.2, b, top, 152.35, 152.65); col(K, 8.2, 9.15, b, top, 152.35, 152.65)
-    K.box("hall_clad", 8.24, 8.40, f, f + 0.85, 152.75, 164.4, "yzZ", "gate_cap"); K.box("hall_clad", 8.24, 8.40, f, f + 0.85, 166.6, 169.2, "yzZ", "gate_cap"); col(K, 8.2, 8.45, b, b + 2.9, 152.7, 164.4); col(K, 8.2, 8.45, b, b + 2.9, 166.6, 169.3)
+    K.box("hall_clad", 8.24, 8.40, f, f + 0.85, 152.75, 164.4, "yz", "gate_cap"); K.box("hall_clad", 8.24, 8.40, f, f + 0.85, 166.6, 169.2, "yZ", "gate_cap"); col(K, 8.2, 8.45, b, b + 2.9, 152.7, 164.4); col(K, 8.2, 8.45, b, b + 2.9, 166.6, 169.3)
     # bars, lights, benches and a guard's table
     K.group = "gate_d"; bh = b + 2.80
     for i, (p, q) in enumerate(zip(X, X[1:])):
@@ -405,7 +405,7 @@ def hall(K, D, b):
 def canopy(K, b):
     """White flat roof over both lanes, resting on the edge of the hall's roof. Only its top is known, columns and underside follow the hall."""
     x0, x1, z0, z1, y0, y1 = -8.85, 9.05, 160.1, 168.42, b + 3.90, b + 4.20; K.group = "gate"
-    K.box("hall_edge", x0, x1, y0, y1, z0, z1, "yY"); slope(K, "gate_roof", [(x1, y1 - 0.02, z1), (x1, y1 - 0.02, z0), (x0, y1 + 0.04, z0), (x0, y1 + 0.04, z1)])
+    K.box("hall_edge", x0, x1, y0, y1, z0, z1, "yY"); slope(K, "gate_roof", [(x1, y1 - 0.07, z1), (x1, y1 - 0.07, z0), (x0, y1 - 0.02, z0), (x0, y1 - 0.02, z1)])
     K.poly("gate_white", [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], (0, -1, 0))
     P_ = [(-8.42, 161.2), (-8.42, 167.4), (-1.70, 167.4), (0.92, 167.4), (-1.70, 161.2), (0.92, 161.2)]
     for x, z in P_: g = b + (0.14 if x > -3 else 0); K.box("hall_clad", x - 0.15, x + 0.15, g, y0 - 0.22, z - 0.15, z + 0.15, "yY"); col(K, x - 0.17, x + 0.17, b, y0, z - 0.17, z + 0.17)
@@ -415,6 +415,7 @@ def canopy(K, b):
     # cream strip over the way in, right above the gate line
     K.group = "gate"; a, c = b + 3.55, b + 3.30; q = [(0.45, a, 168.75), (5.85, a, 168.75), (5.85, c, 169.95), (0.45, c, 169.95)]; K.poly("gate_awning", q, (0, 1, 0))
     K.poly("gate_awning", [(x, y - 0.035, z) for x, y, z in q], (0, -1, 0)); K.box("gate_awning", 0.45, 5.85, c - 0.12, c + 0.004, 169.95, 169.975)
+    for (p, r), n in (((q[0], q[1]), (0, 0, -1)), ((q[0], q[3]), (-1, 0, 0)), ((q[1], q[2]), (1, 0, 0))): K.poly("gate_awning", [p, r, (r[0], r[1] - 0.035, r[2]), (p[0], p[1] - 0.035, p[2])], n)          # edges of the sheet
     K.group = "gate_d"
     for x in (0.55, 2.3, 4.0, 5.75):
         beam(K, "hall_edge", (x, y0 + 0.05, 168.45), (x, a - 0.05, 168.76), 0.03, 0.03); beam(K, "hall_edge", (x, a - 0.06, 168.75), (x, c - 0.06, 169.94), 0.03, 0.04)
@@ -436,7 +437,7 @@ def east_block(K, b):
     A = Face(K, (20.72, f, 179.0), "Z"); AW, AE = Face(K, (20.72, f, z1), "x"), Face(K, (25.35, f, 179.0), "X")
     wall_with_openings(K, A, "gate_white", 0, 4.63, 0, 3.25, [(0.7, 2.0, 0.0, 2.25), (2.6, 4.1, 1.05, 2.25)], 0.10); wall_with_openings(K, AW, "gate_white", 0, 4.95, 0, 3.25, [], 0.1)
     AE.quad("gate_white", 0, 4.95, 0, 3.25)
-    K.box("hall_edge", 20.6, 25.47, f + 3.25, f + 3.40, z1, 179.12, "yzY"); slope(K, "gate_roof", [(20.6, f + 3.40, 179.12), (25.47, f + 3.40, 179.12), (25.47, f + 3.46, z1), (20.6, f + 3.46, z1)])
+    K.box("hall_edge", 20.6, 25.47, f + 3.25, f + 3.49, z1, 179.12, "yzY"); slope(K, "gate_roof", [(20.6, f + 3.40, 179.12), (25.47, f + 3.40, 179.12), (25.47, f + 3.46, z1), (20.6, f + 3.46, z1)])
     K.box("gate_white", 17.92, 18.10, b + 0.1, b + 1.0, 172.05, 177.45, "y", "gate_cap"); col(K, 17.9, 18.12, b, b + 1.1, 172.05, 177.45); col(K, x0, x1, b, b + 4, z0, z1); col(K, 20.72, 25.35, b, b + 3, z1, 179.0)
     K.group = "gate_d"
     for F, ho in ((E, we), (S, ws), (A, [(2.6, 4.1, 1.05, 2.25)])):

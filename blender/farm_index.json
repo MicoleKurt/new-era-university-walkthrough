@@ -13,8 +13,11 @@
   "lokal",
   "management",
   "unlad",
+  "utc-shops",
+  "utc-cafe",
   "library",
-  "barn"
+  "barn",
+  "hall"
  ],
  "film": {
   "gate": 108,

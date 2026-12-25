@@ -27,9 +27,11 @@ import look
 from kit import Kit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ORDER = ["ground", "main", "integrated", "sports", "professional", "management", "library", "lokal", "unlad", "gate", "around", "plants", "street"]
+ORDER = ["ground", "main", "integrated", "field", "sports", "professional", "management", "library", "lokal", "unlad", "gate", "around", "plants", "street"]
 SKY = "kloofendal_48d_partly_cloudy_puresky"
-HAZE = json.load(open(os.path.join(ROOT, "public/sky/sky.json")))["morning"]["haze"]        # light of the air near the horizon
+HAZE, VEIL = (json.load(open(os.path.join(ROOT, "public/sky/sky.json")))["morning"][k] for k in ("haze", "veil"))        # light of the air near the horizon; colour and share of the humid air in front of the rest of the sky
+
+AIR = (0.76, 0.87, 0.98)        # the air in front of distant things is a little darker and bluer than the haze at the horizon
 
 
 class Tiles:
@@ -96,12 +98,16 @@ def sky(azimuth, elevation=None, strength=1.0, name=SKY, res="8k"):
     nt.links.new(c.outputs["Generated"], m.inputs[0]); nt.links.new(m.outputs[0], env.inputs[0])
     # milky air above the horizon, the same curve as in src/world/sky.ts
     up = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(c.outputs["Generated"], up.inputs[0]); r = nt.nodes.new("ShaderNodeMapRange"); r.interpolation_type = "SMOOTHSTEP"; r.inputs[1].default_value, r.inputs[2].default_value = -0.012, 0.16; nt.links.new(up.outputs[2], r.inputs[0])
-    x = nt.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; A, B = [q for q in x.inputs if q.type == "RGBA"]; A.default_value = (*HAZE, 1); nt.links.new(r.outputs[0], x.inputs[0]); nt.links.new(env.outputs[0], B); nt.links.new([q for q in x.outputs if q.type == "RGBA"][0], bg.inputs[0])
+    def mix(share, a, b):
+        x = nt.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; sides = [q for q in x.inputs if q.type == "RGBA"]
+        for q, v in ((x.inputs[0], share), *zip(sides, (a, b))): nt.links.new(v, q) if isinstance(v, bpy.types.NodeSocket) else setattr(q, "default_value", v)
+        return [q for q in x.outputs if q.type == "RGBA"][0]
+    nt.links.new(mix(r.outputs[0], (*HAZE, 1), mix(VEIL[3], env.outputs[0], (*VEIL[:3], 1))), bg.inputs[0])
     W.cycles.sampling_method = "MANUAL"; W.cycles.sample_map_resolution = 4096
     return (v - 0.5) * 180
 
 
-def air(density=0.00085, reach=5000.0):
+def air(density=0.00033, reach=50000.0):
     """Distance fades into the haze, by the same rule as the fog of the web page. Uses the depth pass, because blended values at
     the edge of the sky would draw a pale line round everything."""
     S = bpy.context.scene; S.view_layers[0].use_pass_z = True
@@ -114,8 +120,8 @@ def air(density=0.00085, reach=5000.0):
             elif v is not None: L.new(v, q.inputs[i])
         return q.outputs[0]
 
-    d = calc("MULTIPLY", r.outputs["Depth"], density); f = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", calc("MULTIPLY", d, d), -1.0))); f = calc("MULTIPLY", f, calc("LESS_THAN", r.outputs["Depth"], reach))
-    x = n.new("ShaderNodeMix"); x.data_type = "RGBA"; A, B = [q for q in x.inputs if q.type == "RGBA"]; L.new(f, x.inputs[0]); L.new(r.outputs["Image"], A); B.default_value = (*(0.92 * v for v in HAZE), 1)
+    d = calc("MULTIPLY", r.outputs["Depth"], density); f = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", d, -1.0))); f = calc("MULTIPLY", f, calc("LESS_THAN", r.outputs["Depth"], reach))
+    x = n.new("ShaderNodeMix"); x.data_type = "RGBA"; A, B = [q for q in x.inputs if q.type == "RGBA"]; L.new(f, x.inputs[0]); L.new(r.outputs["Image"], A); B.default_value = (*(t * v for t, v in zip(AIR, HAZE)), 1)
     o = n.new("NodeGroupOutput"); L.new([q for q in x.outputs if q.type == "RGBA"][0], o.inputs[0]); S.render.use_compositing = True; S.render.compositor_device = "CPU"
 
 
@@ -135,28 +141,76 @@ def engine(w, h, spp, threads=0, exposure=0.35):
     S.render.resolution_x, S.render.resolution_y, S.render.resolution_percentage = w, h, 100
     S.render.use_persistent_data = True
     if threads: S.render.threads_mode = "FIXED"; S.render.threads = threads
-    S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Medium High Contrast"; S.view_settings.exposure = exposure
+    # The picture is stored as linear light, four stops under, and grade() develops it. `exposure` adds stops to what the light meter there chooses; 0.35 is none.
+    S.view_settings.view_transform = "Standard"; S.view_settings.look = "None"; S.view_settings.exposure = -STOPS; S["ev"] = exposure - 0.35
     S.render.image_settings.file_format = "PNG"; S.render.image_settings.color_depth = "16"
 
 
-def grade(png, out, grain=0.012, sat=1.14, warm=0.012, vignette=0.16, seed=1):
-    """What a phone or a mirrorless camera adds: glow, a soft curve, falling corners, a trace of colour fringing and grain."""
-    a = np.asarray(Image.open(png).convert("RGB"), np.float32) / 255
-    h, w = a.shape[:2]
-    blur = lambda x, r: np.asarray(Image.fromarray((np.clip(x, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r)), np.float32) / 255
-    glow = blur(np.clip((a - 0.78) / 0.22, 0, 1) * a, w / 90); a = 1 - (1 - a) * (1 - glow * 0.16)
-    l = a @ np.array([0.2126, 0.7152, 0.0722], np.float32); a = l[..., None] + (a - l[..., None]) * sat
-    a = np.clip(a, 0, 1); a = a * 0.86 + (a * a * (3 - 2 * a)) * 0.14
-    a[..., 0] *= 1 + warm; a[..., 2] *= 1 - warm
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); r2 = ((xx / w - 0.5) ** 2 + ((yy / h - 0.5) * h / w) ** 2) / 0.33
-    a *= (1 - vignette * r2)[..., None]
-    if w >= 900:
-        k = 0.6 / w                                    # half a pixel of lateral colour at the edges
-        for ch, s in ((0, 1 + k), (2, 1 - k)):
-            im = Image.fromarray((np.clip(a[..., ch], 0, 1) * 255).astype(np.uint8)); a[..., ch] = np.asarray(im.transform((w, h), Image.AFFINE, (1 / s, 0, w / 2 * (1 - 1 / s), 0, 1 / s, h / 2 * (1 - 1 / s)), Image.BICUBIC), np.float32) / 255
-    rng = np.random.default_rng(seed); n = rng.normal(0, 1, (h, w, 1)).astype(np.float32) * 0.75 + rng.normal(0, 1, (h, w, 3)).astype(np.float32) * 0.25
-    a += n * grain * (0.35 + 0.65 * (1 - l[..., None]))
-    Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.UnsharpMask(1.1, 45, 2)).save(out, quality=93, subsampling=0)
+STOPS = 4.0                      # room above white in the stored pictures
+KEY = -1.9                       # log2 of the average brightness that needs no correction, as in src/render/grade.ts
+LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
+FILTERS = np.array([[1.07, -0.02, -0.05], [-0.02, 0.90, 0.12], [0.0, 0.0, 1.0]], np.float32)        # colour filters of a phone sensor: skies lean to cyan, greens to olive, neutrals stay
+
+
+def light(png):
+    """Linear light of a picture that engine() has set up."""
+    i = bpy.data.images.load(os.path.abspath(png), check_existing=False); i.colorspace_settings.name = "Non-Color"; w, h = i.size; a = np.empty(w * h * 4, np.float32); i.pixels.foreach_get(a); bpy.data.images.remove(i)
+    a = a.reshape(h, w, 4)[::-1, :, :3]; return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4) * 2 ** STOPS
+
+
+def _size(x, w, h, how=Image.BILINEAR):
+    c = [np.asarray(Image.fromarray(np.ascontiguousarray(q, np.float32)).resize((w, h), how)) for q in (np.moveaxis(x, -1, 0) if x.ndim == 3 else [x])]
+    return np.stack(c, -1) if x.ndim == 3 else c[0]
+
+
+def _blur(x, r):
+    """Soft blur over about r pixels."""
+    h, w = x.shape[:2]; k = max(1.0, r / 2); a = _size(x, max(4, round(w / k)), max(4, round(h / k)), Image.BOX)
+    for ax in (0, 1, 0, 1):
+        p = np.pad(a, [(1, 1) if i == ax else (0, 0) for i in range(a.ndim)], mode="edge"); n = np.arange(a.shape[ax]); a = (np.take(p, n, ax) + 2 * np.take(p, n + 1, ax) + np.take(p, n + 2, ax)) / 4
+    return _size(a, w, h)
+
+
+def _box(x, r):
+    for ax in (0, 1):
+        p = np.pad(x, [(r + 1, r) if i == ax else (0, 0) for i in range(2)], mode="edge").cumsum(ax, dtype=np.float64); n = np.arange(x.shape[ax]); x = ((np.take(p, n + 2 * r + 1, ax) - np.take(p, n, ax)) / (2 * r + 1)).astype(np.float32)
+    return x
+
+
+def _areas(l):
+    """Brightness of whole areas in stops, without the detail in them. Stops at edges (guided filter), so nothing gets a halo."""
+    h, w = l.shape; s = _size(l, 240, max(8, round(240 * h / w)), Image.BOX); m = _box(s, 8); v = _box(s * s, 8) - m * m; a = v / (v + 0.35)
+    return _size(_box(a, 8), w, h) * l + _size(_box(m * (1 - a), 8), w, h)
+
+
+def meter(x):
+    """log2 of the average brightness; the lower middle counts most, as in src/render/meter.ts."""
+    p = np.log2(np.clip(x @ LUMA, 0.004, 1.6)); h, w = p.shape; yy, xx = np.mgrid[0:h, 0:w]; k = 0.12 + np.exp(-2.2 * (2.25 * ((xx + 0.5) / w - 0.5) ** 2 + 3.61 * ((yy + 0.5) / h - 0.58) ** 2)); return float((p * k).sum() / k.sum())
+
+
+def develop(x, ev=0.0, sat=1.0, warm=0.0, vignette=0.04, glare=0.015, shade=0.28, bright=0.08, detail=1.15, contrast=0.8):
+    """From linear light to the picture of a phone: half automatic exposure, a trace of stray light in the lens, areas in the
+    shade lifted without flattening what is in them, and a curve on which sunlit white really gets white. src/render/grade.ts
+    does the same, so change both."""
+    h, w = x.shape[:2]; x = x * 2 ** (0.5 * (KEY - meter(x)) + ev + 0.22)
+    x = np.maximum(np.minimum(x, 12) @ FILTERS.T, 0); x = x * (1 - glare) + (_blur(x, w / 160) * 0.4 + _blur(x, w / 40) * 0.35 + _blur(x, w / 10) * 0.25) * glare
+    l = np.log2(np.maximum(x @ LUMA, 1e-4)); b = _areas(l); over = b + 1.2; lift = shade * 4.5 * np.tanh(np.maximum(-over, 0) / 4.5) - bright * np.maximum(over, 0)
+    x = x * (2 ** (lift + (detail - 1) * (l - b)))[..., None]; x = np.where(x < 0.42, x, 0.42 + 0.58 * (1 - np.exp((0.42 - x) / 0.58)))
+    c = np.where(x <= 0.0031308, 12.92 * x, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - 0.055); y = (c @ LUMA)[..., None]; c = np.clip(y + (c - y) * sat, 0, 1); c = c + (c * c * (3 - 2 * c) - c) * contrast
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); r2 = (((xx + 0.5) / w - 0.5) ** 2 + (((yy + 0.5) / h - 0.5) * h / w) ** 2) / 0.33
+    return np.clip(c * np.array([1 + warm, 1, 1 - warm], np.float32) * (1 - vignette * r2)[..., None], 0, 1).astype(np.float32), r2
+
+
+def grade(png, out, grain=0.012, sat=1.0, warm=0.0, vignette=0.04, seed=1):
+    """Develops a rendered picture and adds what is left of the camera: softer corners, sharpening, the soft blotches that a phone's noise filter leaves, and JPEG."""
+    S = bpy.context.scene; ev = S.get("ev"); w0 = 1280
+    if ev is None or S.view_settings.view_transform != "Standard":        # made with other settings: it is a finished picture already
+        a = np.asarray(Image.open(png).convert("RGB"), np.float32) / 255; r2 = np.zeros(a.shape[:2], np.float32)
+    else: a, r2 = develop(light(png), ev, sat, warm, vignette)
+    h, w = a.shape[:2]; k = np.clip(r2 - 0.25, 0, 1)[..., None] * 0.7; a = a * (1 - k) + _blur(a, max(1.0, 1.6 * w / w0)) * k
+    l = a @ LUMA; rng = np.random.default_rng(seed); spots = lambda f: _size(rng.normal(0, 1, (round(h / f) + 1, round(w / f) + 1)).astype(np.float32), w, h, Image.BICUBIC)
+    f = max(1.0, w / w0); n = 0.8 * spots(1.7 * f) + 0.6 * spots(3.2 * f); a = a + (n * grain * 0.33 * (0.45 + 0.75 * (1 - l)) * (1 - 0.35 * np.clip((l - 0.4) * 4, 0, 1)))[..., None]
+    Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).filter(ImageFilter.UnsharpMask(1.0 * f, 28, 2)).save(out, quality=88, subsampling=2)
 
 
 def beside(shot, ref, out):
@@ -181,16 +235,17 @@ def scatter(D, only=("plants", "street", "people")):
             for o in group:
                 for u in list(o.users_collection):
                     if u is not c: u.objects.unlink(o)
-        for i, (x, y, z, r, s) in enumerate(rows):
+        for i, (x, y, z, r, s, *slope) in enumerate(rows):
             e = bpy.data.objects.new(f"{kind}.{i}", None); e.instance_type = "COLLECTION"; e.instance_collection = cols[i * 7919 % len(cols)]
-            e.location = (x, -z, y); e.rotation_euler = (0, 0, r); e.scale = (s, s, s); S.collection.objects.link(e)
+            e.location = (x, -z, y); e.scale = (s, s, s); S.collection.objects.link(e)
+            e.rotation_euler = (Vector((0, 0, 1)).rotation_difference(Vector((-slope[0], slope[1], 1))).to_matrix() @ Matrix.Rotation(r, 3, "Z")).to_euler() if any(slope) else (0, 0, r)
 
 
 def main():
     p = argparse.ArgumentParser(); A = p.add_argument
     A("--mods", default="all"); A("--cam", action="append", required=True); A("--size", default="960x540"); A("--spp", type=int, default=24); A("--out", default=os.path.join(ROOT, "renders/tmp"))
     A("--ref"); A("--sun", default="152"); A("--exposure", type=float, default=0.35); A("--threads", type=int, default=int(os.environ.get("NEU_THREADS", 0))); A("--blur", type=float, default=0.0)
-    A("--slopes", action="store_true", help="real relief instead of two flat levels; cameras are lifted with the ground"); A("--no-copies", action="store_true"); A("--floor", type=float, default=None, help="add a plain floor at this height"); A("--save", help="also store the scene as a .blend")
+    A("--slopes", action="store_true", help="real relief instead of two flat levels; cameras are lifted with the ground"); A("--no-copies", action="store_true"); A("--floor", type=float, default=None, help="add a plain floor at this height"); A("--save", help="also store the scene as a .blend"); A("--raw", action="store_true", help="keeps the linear light of every picture as <name>_light.png")
     a = p.parse_args(); t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mods = ORDER if a.mods == "all" else a.mods.split(",")
@@ -209,7 +264,7 @@ def main():
         if a.slopes: import terrain; v[1] += terrain.lift(v[0], v[2]); v[4] += terrain.lift(v[3], v[5])
         bpy.context.scene.camera = camera(n, *v, blur=a.blur)
         png = os.path.abspath(os.path.join(a.out, n + ".png")); bpy.context.scene.render.filepath = png; bpy.ops.render.render(write_still=True)
-        jpg = png[:-4] + ".jpg"; grade(png, jpg); os.remove(png); print("rendered", jpg, round(time.time() - t, 1), "s", flush=True)
+        jpg = png[:-4] + ".jpg"; grade(png, jpg); os.replace(png, png[:-4] + "_light.png") if a.raw else os.remove(png); print("rendered", jpg, round(time.time() - t, 1), "s", flush=True)
         if a.ref and i == 0: beside(jpg, a.ref, png[:-4] + "_vs.jpg"); print("comparison", png[:-4] + "_vs.jpg")
 
 

@@ -74,6 +74,7 @@ def material(name, color="#ffffff", rough=0.8, metal=0.0, albedo=None, normal=No
     b = nt.nodes["Principled BSDF"]
     b.inputs["Roughness"].default_value = rough
     b.inputs["Metallic"].default_value = metal
+    if alpha is not None: b.inputs["Alpha"].default_value = alpha; m.surface_render_method = "BLENDED"
     c = lin(color)
     if albedo:
         t = nt.nodes.new("ShaderNodeTexImage")
