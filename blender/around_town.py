@@ -235,8 +235,8 @@ SHOPS = [(-103.4, 180.2, -99.8, 185.4, 3.2, 6, "shed", 21, 2), (-99.6, 179.0, -9
 
 # cream four-storey apartments beside the avenue in the west, seen from the recreation centre
 KNOWN += [(c, dict(kind="hip", roof=12, walls=[12], storeys=4)) for c in ((-541.3, 178.7), (-550.7, 178.6), (-551.0, 160.2), (-541.7, 160.0), (-559.0, 132.1), (-540.0, 131.7), (-601.0, 134.2), (-587.7, 176.5), (-571.1, 176.0), (-570.4, 184.7), (-587.4, 185.3), (-557.9, 141.1), (-539.5, 140.2), (-578.6, 133.7), )]
-# middle line of Central Avenue beyond the traced stretch, as in b_ground.surroundings(); the road and its pavements reach 9.8 m to both sides
-AVENUE = unary_union([LineString(p).buffer(9.8, cap_style=2) for p in ([(-420, 197.75), (-500, 198.8), (-700, 200.6)], [(200, 192.15), (240, 191.05), (390, 192.4), (534, 193.1), (581, 190.0), (665, 185.1), (700, 183.2)])])
+# middle line of Central Avenue west and east of the shops, beyond the traced stretch as in b_ground.surroundings(); the road and its pavements reach 9.8 m to both sides
+AVENUE = unary_union([LineString(p).buffer(9.8, cap_style=2) for p in ([(-345, 197.1), (-420, 197.75), (-500, 198.8), (-700, 200.6)], [(177, 192.5), (200, 192.15), (240, 191.05), (390, 192.4), (534, 193.1), (581, 190.0), (665, 185.1), (700, 183.2)])])
 OWN = unary_union([box(-364, 160, -340, 187), box(36, 112, 58, 121), box(224, 111, 244, 132)])      # built by station(); the second is only in the map data, not on the satellite view; the third is the foot of the radio mast
 
 
