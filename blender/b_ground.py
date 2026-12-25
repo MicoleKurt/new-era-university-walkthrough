@@ -429,7 +429,7 @@ def surface(K, seed=8):
 
 def cracks(K, S, rnd):
     """Broken slabs: a few traced from tiktok_tour_a.jpg beside the stairs, the others scattered over the old concrete."""
-    start = [(8.6, 27.4, 60, 7.5), (12.4, 31.6, 40, 5.0), (14.2, 33.5, 100, 4.0), (16.2, 26.4, 35, 5.5), (-9.5, 27.6, 170, 6.0), (-17.5, 28.4, 15, 5.0), (-14.6, 36.6, 118, 11.0), (4.0, 28.2, 20, 5.0)]; items = []
+    start = [(8.6, 27.4, 60, 7.5), (12.4, 31.6, 40, 5.0), (14.2, 33.5, 100, 4.0), (16.2, 26.4, 35, 5.5), (-9.5, 27.6, 170, 6.0), (-17.5, 28.4, 15, 5.0), (-14.6, 36.6, 118, 11.0), (4.0, 28.2, 20, 5.0), (-6.5, 183.4, 25, 4.5), (3.5, 185.6, 200, 5.0), (9.6, 183.0, 70, 3.0), (13.0, 185.4, 170, 4.0)]; items = []
     old = [a["g"] for a in areas() if a["n"] in ("upper road", "mid road", "lower road", "staff parking", "north lane", "rear lane", "front lane west", "front lane east", "east lane", "west road", "library lane", "Lokal south yard", "field road", "forecourt", "school front yard", "library pavement", "library pavement")]
     for g in old:
         x0, z0, x1, z1 = g.bounds
@@ -587,16 +587,27 @@ def embankment(K):
         K.poly("g_walk_old", [(i0, d0, z0 + 0.24), (i1, d0, z0 + 0.24), (i1, d0, z1 - 0.24), (i0, d0, z1 - 0.24)], (0, 1, 0)); K.cyl("g_walk", ((a + b) / 2, 22.6), 0.42, d0, d0 + 0.44, 16, 0.30)
         K.box("g_cap_cream", a + 0.02, b - 0.02, t, c0, z0 - 0.012, z0, "yYZ"); K.box("g_red", a + 0.28, b - 0.28, t + 0.17, c0 - 0.16, z0 - 0.02, z0 - 0.012, "yYZxX"); col(K, a, b, f - 0.2, y1, z0, z1)
     w, y1, z0, z1 = BOXW, 1.0, 21.1, 24.3; c0 = y1 - 0.30; o, sp, ar = 2.12, 0.30, 0.42                                      # cream box between the flights, open to the rotunda
+    # inside, measured in 2019_front_1946.jpg: back wall 2.9 m behind the front, door x 1.06..1.75 with its top at -0.31 (also in bar2025.jpg), short sloping rails, floor lower than the sill (three steps are an estimate)
+    zi, fl, d0, d1, dt = 21.42, f - 0.44, 1.02, 1.80, -0.31
     arch = [(o * math.cos(u) if 0 < u < math.pi else math.copysign(o, math.cos(u)), sp + (ar - sp) * math.sin(u)) for u in np.linspace(0, math.pi, 13)]
     K.box("g_cap_cream", -w - 0.03, w + 0.03, c0, y1, z0 - 0.03, z1 + 0.03, "y")
     for p, q in zip(arch, arch[1:]): K.poly("g_wall_cream", [(p[0], p[1], z1), (q[0], q[1], z1), (q[0], c0, z1), (p[0], c0, z1)], (0, 0, 1)); K.poly("g_wall_cream", [(p[0], p[1], z1), (q[0], q[1], z1), (q[0], q[1], z1 - 0.3), (p[0], p[1], z1 - 0.3)], (0, -1, 0))
     for s in (-1, 1):
-        x0, x1 = sorted((o * s, w * s)); K.poly("g_wall_cream", [(x0, f, z1), (x1, f, z1), (x1, c0, z1), (x0, c0, z1)], (0, 0, 1)); K.poly("g_brown", [(o * s, f, z1), (o * s, f, 21.7), (o * s, ar, 21.7), (o * s, ar, z1 - 0.3), (o * s, sp, z1)], (-s, 0, 0))
+        x0, x1 = sorted((o * s, w * s)); K.poly("g_wall_cream", [(x0, f, z1), (x1, f, z1), (x1, c0, z1), (x0, c0, z1)], (0, 0, 1)); K.poly("g_brown", [(o * s, f - 0.46, z1), (o * s, f - 0.46, zi), (o * s, ar, zi), (o * s, ar, z1 - 0.3), (o * s, sp, z1)], (-s, 0, 0))
         # side towards the flight: red between a cream post in front and cream above
         K.poly("g_red", [(w * s, f, z1 - 0.34), (w * s, f + rise * 1.2, z1 - 0.34), (w * s, c0, z1 - 0.34), (w * s, c0, zt - 0.4), (w * s, t, zt - 0.4)], (s, 0, 0)); K.poly("g_wall_cream", [(w * s, f, z1), (w * s, f, z1 - 0.34), (w * s, c0, z1 - 0.34), (w * s, c0, z1)], (s, 0, 0)); K.poly("g_wall_cream", [(w * s, t, z0), (w * s, t, zt - 0.4), (w * s, c0, zt - 0.4), (w * s, c0, z0)], (s, 0, 0))
-    K.poly("g_brown", [(-o, f, 21.7), (o, f, 21.7), (o, ar, 21.7), (-o, ar, 21.7)], (0, 0, 1)); K.poly("g_wall_cream", [(-o, ar, 21.7), (o, ar, 21.7), (o, ar, z1 - 0.3), (-o, ar, z1 - 0.3)], (0, -1, 0)); K.poly("g_walk_old", [(-w, f, 21.7), (w, f, 21.7), (w, f, zf), (-w, f, zf)], (0, 1, 0))
-    K.box("g_door", -1.75, -0.95, f, f + 1.95, 21.7, 21.74, "yz"); K.box("g_wall_cream", -0.6, 1.95, f, f + 0.40, 21.7, 22.12, "yz"); K.box("g_walk", -0.64, 1.99, f + 0.40, f + 0.46, 21.7, 22.17, "z")
-    K.poly("g_wall_cream", [(-w, t, z0), (w, t, z0), (w, c0, z0), (-w, c0, z0)], (0, 0, -1)); K.poly("g_red", [(-w + 0.35, t + 0.12, z0 - 0.01), (w - 0.35, t + 0.12, z0 - 0.01), (w - 0.35, c0 - 0.10, z0 - 0.01), (-w + 0.35, c0 - 0.10, z0 - 0.01)], (0, 0, -1)); col(K, -w, w, f - 0.2, y1, z0, z1)
+    for a, b, lo in ((-o, d0, fl), (d0, d1, dt), (d1, o, fl)): K.poly("g_brown", [(a, lo, zi), (b, lo, zi), (b, ar, zi), (a, ar, zi)], (0, 0, 1))
+    K.poly("g_wall_cream", [(-o, ar, zi), (o, ar, zi), (o, ar, z1 - 0.3), (-o, ar, z1 - 0.3)], (0, -1, 0)); K.poly("g_walk_old", [(-w, f, z1 - 0.12), (w, f, z1 - 0.12), (w, f, zf), (-w, f, zf)], (0, 1, 0))
+    for i in range(3):
+        y, z = f - i * (f - fl) / 3, z1 - 0.12 - 0.30 * i; b = z - 0.30 if i < 2 else zi; e = y - (f - fl) / 3; K.poly("g_step", [(-o, e, z), (o, e, z), (o, y, z), (-o, y, z)], (0, 0, -1)); K.poly("g_step" if i < 2 else "g_walk_old", [(-o, e, b), (o, e, b), (o, e, z), (-o, e, z)], (0, 1, 0))
+    for a, b in ((d0 - 0.05, d0), (d1, d1 + 0.05)): K.box("g_door", a, b, fl, dt + 0.05, zi, zi + 0.03, "yz")
+    K.box("g_door", d0, d1, dt, dt + 0.05, zi, zi + 0.03, "xXz")
+    for s in (-1, 1):
+        K.poly("g_cap_cream", [(w * s, f, z1), (w * s, f, zf + 0.02), (w * s, f + 0.17, zf + 0.02), (w * s, f + 0.24, z1)], (-s, 0, 0))                    # back of the stair string beside the post
+        r = s * (o - 0.07); A, C = (r, -1.02, z1 - 0.38), (r, -1.42, z1 - 1.16); E = [(r, A[1], A[2] + 0.14), A, C, (r, C[1], C[2] - 0.14)]; [K.tube("g_dark" if "g_dark" in look.SPEC else "g_door", p, q, 0.022, 7) for p, q in zip(E, E[1:])]
+        for p in (A, C): K.tube("g_door", p, (s * o, p[1] - 0.05, p[2]), 0.011, 5)
+    K.poly("g_wall_cream", [(-w, t, z0), (w, t, z0), (w, c0, z0), (-w, c0, z0)], (0, 0, -1)); K.poly("g_red", [(-w + 0.35, t + 0.12, z0 - 0.01), (w - 0.35, t + 0.12, z0 - 0.01), (w - 0.35, c0 - 0.10, z0 - 0.01), (-w + 0.35, c0 - 0.10, z0 - 0.01)], (0, 0, -1)); [col(K, *v) for v in ((-w, -o, f - 0.7, y1, z0, z1), (o, w, f - 0.7, y1, z0, z1), (-o, d0, f - 0.7, y1, z0, zi), (d1, o, f - 0.7, y1, z0, zi), (d0, d1, 0.02, y1, z0, zi))]
+    g, K.group = K.group, "COL"; K.poly("none", [(-o, f, z1 - 0.1), (o, f, z1 - 0.1), (o, f, zf + 0.1), (-o, f, zf + 0.1)], (0, 1, 0)); K.poly("none", [(-o, fl, z1 - 1.0), (o, fl, z1 - 1.0), (o, f, z1 - 0.1), (-o, f, z1 - 0.1)], (0, 1, 0)); K.poly("none", [(-o, fl, zi - 0.1), (o, fl, zi - 0.1), (o, fl, z1 - 1.0), (-o, fl, z1 - 1.0)], (0, 1, 0)); K.group = g
     for cx, cz in PED:       # stepped pedestals with an arm to the wall; the eastern one carries the directory board
         b0 = P.lower(cx, cz) + KERB; y = b0
         for r, h in ((1.18, 0.20), (0.90, 0.19), (0.62, 0.17)):
@@ -611,7 +622,7 @@ def fences(K):
             l = math.hypot(c - a, d - b); n = max(1, round(l / step)); yield [((a + (c - a) * i / n, b + (d - b) * i / n)) for i in range(n + 1)], (c - a) / l, (d - b) / l
     def slab(m, a, b, y0, y1, ux, uz, off=0.0):        # a bar or wire as a flat strip seen from both sides
         n = (-uz, ux)
-        for s in (1, -1): K.poly(m, [(a[0] + n[0] * off, y0, a[1] + n[1] * off), (b[0] + n[0] * off, y0, b[1] + n[1] * off), (b[0] + n[0] * off, y1, b[1] + n[1] * off), (a[0] + n[0] * off, y1, a[1] + n[1] * off)], (n[0] * s, 0, n[1] * s))
+        for s, o in ((1, off + 0.0008), (-1, off - 0.0008)): K.poly(m, [(a[0] + n[0] * o, y0, a[1] + n[1] * o), (b[0] + n[0] * o, y0, b[1] + n[1] * o), (b[0] + n[0] * o, y1, b[1] + n[1] * o), (a[0] + n[0] * o, y1, a[1] + n[1] * o)], (n[0] * s, 0, n[1] * s))
     def post(m, x, z, w, y0, y1, ux, uz, cap=None):
         c = [(x + ux * i * w / 2 - uz * j * w / 2, z + uz * i * w / 2 + ux * j * w / 2) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; g = Polygon(c)
         K.prism(m, g, y0, y1); (K.prism(cap, g.buffer(0.035, join_style=2), y1, y1 + 0.06, bottom=False) if cap else None)

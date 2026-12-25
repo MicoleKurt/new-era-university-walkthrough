@@ -2,54 +2,55 @@
  "views": [
   [
    "--mods",
-   "labd78bd481",
+   "ground,main,integrated,field,sports,professional,management,library,lokal,unlad,gate,around,plants,street,people",
+   "--slopes",
    "--cam",
-   "end 0 1.5 3 0 1.4 0 20",
+   "entrance 4.09 2.15 12.14 -2.33 7.7 0 78",
    "--size",
-   "64x64",
+   "544x367",
    "--spp",
-   "1"
-  ],
-  [
-   "--mods",
-   "laba1e6f1b1",
-   "--cam",
-   "end 0 1.5 3 0 1.4 0 20",
-   "--size",
-   "64x64",
-   "--spp",
-   "1"
-  ],
-  [
-   "--mods",
-   "labf0025f2d",
-   "--cam",
-   "end 0 1.5 3 0 1.4 0 20",
-   "--size",
-   "64x64",
-   "--spp",
-   "1"
+   "128"
   ],
   [
    "--mods",
    "all",
    "--slopes",
    "--cam",
-   "E 1065.75 133.98 -32.52 -125 5.4 50 13.29",
-   "--cam",
-   "N 2743.97 355.29 -987.58 -170 6.65 -30 13.29",
+   "gate 8.5 0.11 186.32 -3.67 2.73 170.67 98.3",
    "--size",
-   "1920x1080",
+   "678x452",
    "--spp",
-   "16"
+   "128"
+  ],
+  [
+   "--mods",
+   "all",
+   "--slopes",
+   "--cam",
+   "aerial 74.19 40.87 114.94 56.8 33.3 90.5 78.8",
+   "--size",
+   "1600x798",
+   "--spp",
+   "64"
+  ],
+  [
+   "--mods",
+   "ground,main,integrated,field,sports,professional,management,library,lokal,unlad,gate,around,plants,street,people",
+   "--slopes",
+   "--cam",
+   "unlad -127.0 0.2 187.9 -114.51 1.21 172.31 69",
+   "--size",
+   "1280x960",
+   "--spp",
+   "64"
   ]
  ],
  "folders": {
-  "0": "d78bd481",
-  "1": "a1e6f1b1",
-  "2": "f0025f2d",
-  "3": "1755958d"
+  "0": "12b228ab",
+  "1": "ced5418d",
+  "2": "470c2270",
+  "3": "856dc63c"
  },
  "assets": false,
- "n": 1798183048.300916
+ "n": 1798183718.985588
 }

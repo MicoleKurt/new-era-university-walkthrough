@@ -31,7 +31,7 @@ ORDER = ["ground", "main", "integrated", "field", "sports", "professional", "man
 SKY = "kloofendal_48d_partly_cloudy_puresky"
 HAZE, VEIL = (json.load(open(os.path.join(ROOT, "public/sky/sky.json")))["morning"][k] for k in ("haze", "veil"))        # light of the air near the horizon; colour and share of the humid air in front of the rest of the sky
 
-AIR = (0.76, 0.87, 0.98)        # the air in front of distant things is a little darker and bluer than the haze at the horizon
+AIR = (0.55, 0.75, 1.0)         # the air in front of distant things is darker and bluer than the haze at the horizon
 
 
 class Tiles:
@@ -107,8 +107,8 @@ def sky(azimuth, elevation=None, strength=1.0, name=SKY, res="8k"):
     return (v - 0.5) * 180
 
 
-def air(density=0.00027, reach=50000.0):
-    """Distance fades into the haze, by the same rule as the fog of the web page. Uses the depth pass, because blended values at
+def air(density=0.00007, reach=50000.0, end=5200.0):
+    """Distance fades into the haze, as much as on two drone pictures of the campus from 1.1 and 3.2 km (February 2026), by the same rule as the fog of the web page. Uses the depth pass, because blended values at
     the edge of the sky would draw a pale line round everything."""
     S = bpy.context.scene; S.view_layers[0].use_pass_z = True
     g = bpy.data.node_groups.new("air", "CompositorNodeTree"); S.compositing_node_group = g; g.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); n, L = g.nodes, g.links; r = n.new("CompositorNodeRLayers"); r.scene = S
@@ -120,8 +120,9 @@ def air(density=0.00027, reach=50000.0):
             elif v is not None: L.new(v, q.inputs[i])
         return q.outputs[0]
 
-    d = calc("MULTIPLY", r.outputs["Depth"], density); f = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", d, -1.0))); f = calc("MULTIPLY", f, calc("LESS_THAN", r.outputs["Depth"], reach))
-    x = n.new("ShaderNodeMix"); x.data_type = "RGBA"; A, B = [q for q in x.inputs if q.type == "RGBA"]; L.new(f, x.inputs[0]); L.new(r.outputs["Image"], A); B.default_value = (*(t * v for t, v in zip(AIR, HAZE)), 1)
+    # At `end`, where the modelled land stops, the air closes and takes the colour of the sky at the horizon, so that no edge is left there.
+    d = calc("MULTIPLY", r.outputs["Depth"], density); far = calc("POWER", calc("MULTIPLY", r.outputs["Depth"], 1 / end), 4.0); f = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", calc("ADD", d, far), -1.0))); f = calc("MULTIPLY", f, calc("LESS_THAN", r.outputs["Depth"], reach))
+    x = n.new("ShaderNodeMix"); x.data_type = "RGBA"; A, B = [q for q in x.inputs if q.type == "RGBA"]; L.new(f, x.inputs[0]); L.new(r.outputs["Image"], A); y = n.new("ShaderNodeMix"); y.data_type = "RGBA"; a, b = [q for q in y.inputs if q.type == "RGBA"]; L.new(calc("MULTIPLY", f, f), y.inputs[0]); a.default_value, b.default_value = (*(t * v for t, v in zip(AIR, HAZE)), 1), (*HAZE, 1); L.new([q for q in y.outputs if q.type == "RGBA"][0], B)
     o = n.new("NodeGroupOutput"); L.new([q for q in x.outputs if q.type == "RGBA"][0], o.inputs[0]); S.render.use_compositing = True; S.render.compositor_device = "CPU"
 
 
@@ -149,7 +150,7 @@ def engine(w, h, spp, threads=0, exposure=0.35):
 STOPS = 4.0                      # room above white in the stored pictures
 KEY = -1.9                       # log2 of the average brightness that needs no correction, as in src/render/grade.ts
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
-FILTERS = np.array([[1.07, -0.02, -0.05], [-0.02, 0.92, 0.10], [0.0, 0.0, 1.0]], np.float32)        # colour filters of a phone sensor: skies lean to cyan, greens to olive, neutrals stay
+FILTERS = np.array([[1.03, -0.01, -0.02], [-0.01, 0.97, 0.04], [0.0, 0.0, 1.0]], np.float32)        # colour filters of a phone sensor: skies lean a trace to cyan, greens to olive, neutrals stay
 
 
 def light(png):
@@ -197,20 +198,20 @@ def cast(x):
     r, b = (np.log2((x[..., i] + 0.004) / (x[..., 1] + 0.004)) for i in (0, 2)); return float(np.clip((np.clip((b - r) / 2, -1, 1) * _weights(*x.shape[:2])).sum(), 0, 0.6))
 
 
-def develop(x, ev=0.0, sat=1.0, warm=0.0, vignette=0.04, glare=0.01, shade=0.22, detail=1.2, contrast=1.0):
+def develop(x, ev=0.0, sat=0.92, warm=0.0, vignette=0.04, glare=0.01, shade=0.22, bright=0.3, detail=1.2, contrast=1.0):
     """From linear light to the picture of a phone: half automatic exposure and white balance, a trace of stray light in the lens, areas in the
-    shade lifted without flattening what is in them, and a curve on which sunlit white really gets white. src/render/grade.ts
+    shade lifted and bright sky held back without flattening what is in them, and a curve on which sunlit white really gets white. src/render/grade.ts
     does the same, so change both."""
     h, w = x.shape[:2]; blue = 0.35 * cast(x); x = x * 2 ** (0.6 * (KEY - meter(x)) + ev - 0.12) * np.array([2 ** blue, 1, 2 ** -blue], np.float32)
     x = np.maximum(np.minimum(x, 12) @ FILTERS.T, 0); x = x * (1 - glare) + (_blur(x, w / 160) * 0.4 + _blur(x, w / 40) * 0.35 + _blur(x, w / 10) * 0.25) * glare
-    l = np.log2(np.maximum(x @ LUMA, 1e-4)); b = _areas(l); lift = shade * 4.5 * np.tanh(np.maximum(-1.2 - b, 0) / 4.5)
+    l = np.log2(np.maximum(x @ LUMA, 1e-4)); b = _areas(l); lift = shade * 4.5 * np.tanh(np.maximum(-1.2 - b, 0) / 4.5) - bright * np.maximum(b + 1.2, 0)
     x = x * (2 ** (lift + (detail - 1) * (l - b)))[..., None]; x = np.where(x < 0.42, x, 0.42 + 0.58 * (1 - np.exp((0.42 - x) / 0.58)))
     c = np.where(x <= 0.0031308, 12.92 * x, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - 0.055); y = (c @ LUMA)[..., None]; c = np.clip(y + (c - y) * sat, 0, 1); c = c + (c * c * (3 - 2 * c) - c) * contrast
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); r2 = (((xx + 0.5) / w - 0.5) ** 2 + (((yy + 0.5) / h - 0.5) * h / w) ** 2) / 0.33
     return np.clip(c * np.array([1 + warm, 1, 1 - warm], np.float32) * (1 - vignette * r2)[..., None], 0, 1).astype(np.float32), r2
 
 
-def grade(png, out, grain=0.012, sat=1.0, warm=0.0, vignette=0.04, seed=1):
+def grade(png, out, grain=0.012, sat=0.92, warm=0.0, vignette=0.04, seed=1):
     """Develops a rendered picture and adds what is left of the camera: softer corners, sharpening, the soft blotches that a phone's noise filter leaves, and JPEG."""
     S = bpy.context.scene; ev = S.get("ev"); w0 = 1280
     if ev is None or S.view_settings.view_transform != "Standard":        # made with other settings: it is a finished picture already

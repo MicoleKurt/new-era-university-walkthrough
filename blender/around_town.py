@@ -148,8 +148,9 @@ class Town:
             back = (b[1] - a[1]) / l * away[0] - (b[0] - a[0]) / l * away[1]                     # 1: the wall looks straight away from the campus
             if back > 0.3 and dist > BEHIND: continue
             ta, tb = top(*a), top(*b); foot = float(self.low[i]) - 0.12, float(self.low[(i + 1) % n]) - 0.12; ground = (foot[0] + foot[1]) / 2 + 0.12
-            if lod == 2 and big: u, v = max(1, round(l / 3.2)) / 8, max(1, round(H / 3.1)) / 8; self.face(face_, [(b[0], foot[1], b[1]), (a[0], foot[0], a[1]), (a[0], ta, a[1]), (b[0], tb, b[1])], [(0, 0), (u, 0), (u, v), (0, v)]); continue
+            if lod == 2 and big: u, v = max(1, round(l / 3.2)) / 8, max(1, round(H / 3.1)) / 8; o, w = r.integers(8, size=2) / 8; self.face(face_, [(b[0], foot[1], b[1]), (a[0], foot[0], a[1]), (a[0], ta, a[1]), (b[0], tb, b[1])], [(o, w), (o + u, w), (o + u, w + v), (o, w + v)]); continue
             if lod == 2: self.wall(ks[0], a, b, foot if cover <= 0 else cover, H, ta, tb, 0.0); continue
+            pitch, broad, tall = r.uniform(2.9, 4.4), r.uniform(1.2, 2.3), r.uniform(1.05, 1.6)
             plain = lod == 1 and dist > 150                       # one piece of wall over all floors
             if plain: self.wall(ks[0], a, b, foot if cover <= 0 else cover, H, ta, tb, 0.0)
             signs = []                                            # a sign may reach up to the next floor
@@ -159,7 +160,7 @@ class Town:
                 lo = -0.1 if j == 0 and cover <= 0 else max(v0, cover); holes = [*signs]
                 def wall(): plain or self.wall(ks[j], a, b, foot if j == 0 and cover <= 0 else lo, v1, ta if j == s - 1 else None, tb if j == s - 1 else None, 0.0 if j == 0 else (lo - v0) / (v1 - v0) * 0.9, holes if lod == 0 else ())
                 if l < 1.7 or lo > v0 + 0.6 or (lod and back > 0.1): wall(); continue
-                step = 3.4 if big else r.uniform(2.2, 3.1) if lod == 0 else r.uniform(2.9, 4.2) if dist < 160 else r.uniform(3.8, 5.4); c_ = max(1, int(l / step)); fh = v1 - v0
+                step = pitch if big else r.uniform(2.2, 3.1) if lod == 0 else r.uniform(2.9, 4.2) if dist < 160 else r.uniform(3.8, 5.4); c_ = max(1, int(l / step)); fh = v1 - v0
                 for t in range(c_):
                     u = l * (t + 0.5) / c_ + (0 if big else r.uniform(-0.25, 0.25))
                     if j == 0 and i == door and t == c_ // 2:
@@ -169,7 +170,8 @@ class Town:
                         else: holes += [(u - 0.475, u + 0.475, g_, g_ + 2.05)]; self.opening(32 + int(r.integers(8)), a, b, u, 0.95, ground, ground + 2.05, out)
                         continue
                     if not big and r.random() < (0.30 if ks[j] in LIGHT else 0.20): continue
-                    w = 1.7 if big else r.uniform(0.8, 1.5); hh = min(fh * 0.55, 1.35 if big else r.uniform(0.8, 1.25)); y = v0 + fh * (0.36 if big else r.uniform(0.30, 0.38)); kk = int(r.integers(32)) if not big else 8 + int(r.choice([1, 4, 7])); self.opening(kk, a, b, u, w, y, y + hh, 0.04)
+                    if big and r.random() < 0.09: continue
+                    w = broad * (0.55 if big and r.random() < 0.15 else 1) if big else r.uniform(0.8, 1.5); hh = min(fh * 0.55, tall if big else r.uniform(0.8, 1.25)); y = v0 + fh * (0.36 if big else r.uniform(0.30, 0.38)); kk = int(r.integers(32)) if not big else 8 + int(r.choice([1, 4, 7, 1, 4, 0, 2, 5])); self.opening(kk, a, b, u, w, y, y + hh, 0.04)
                     if lod == 0 and r.random() < 0.30: z = r.uniform(0.45, 0.8); self.opening(56 + int(r.choice([1, 3, 6, 0, 7])), a, b, u, w + 0.5, y + hh + 0.05, y + hh + 0.42, 0.03, True, z)
                     elif lod == 0 and j and r.random() < 0.12:
                         for z in range(int(r.integers(2, 5))): self.opening(56 + int(r.integers(8)), a, b, min(l - 0.3, max(0.3, u + 0.45 * (z - 1.5))), 0.36, y - 0.75, y - 0.05, 0.28, True)
@@ -470,12 +472,17 @@ def _land(path):
 def _facade(path):
     from PIL import Image, ImageDraw
     n = 1024; im = Image.new("RGB", (n, n), (232, 229, 222)); d = ImageDraw.Draw(im); r = np.random.default_rng(3); s = n // 8
+    cloth = [(150, 90, 80), (110, 130, 150), (190, 180, 160), (120, 140, 110)]
     for i in range(8):
         for j in range(8):
-            x, y = i * s, j * s; t = r.uniform(0.75, 1.2); g = tuple(int(v * t) for v in (54, 66, 74)); d.rectangle([x + s * 0.14, y + s * 0.26, x + s * 0.86, y + s * 0.74], fill=g); d.line([(x + s * 0.5, y + s * 0.26), (x + s * 0.5, y + s * 0.74)], fill=(200, 198, 192), width=4)
-            if r.random() < 0.3: d.rectangle([x + s * 0.16, y + s * 0.28, x + s * 0.48, y + s * 0.72], fill=tuple(int(v) for v in r.choice([(170, 160, 145), (120, 135, 145), (196, 190, 178)])))
-            if r.random() < 0.35: d.rectangle([x + s * 0.55, y + s * 0.76, x + s * 0.80, y + s * 0.90], fill=(178, 177, 172))
-            d.line([(x, y + s - 3), (x + s, y + s - 3)], fill=(196, 192, 184), width=5)
+            x, y = i * s, j * s; t = r.uniform(0.65, 1.3); g = tuple(int(v * t) for v in (54, 64, 70)); k = r.random(); d.line([(x, y + s - 3), (x + s, y + s - 3)], fill=(196, 192, 184), width=5)
+            u = x + s * r.uniform(0.05, 0.95); d.line([(u, y), (u, y + s * r.uniform(0.1, 0.9))], fill=(212, 208, 199), width=6)      # rain run
+            if k < 0.12: continue                                                            # blank wall
+            l, w, top, low = (r.uniform(0.08, 0.2), r.uniform(0.62, 0.8), 0.24, 0.72) if k < 0.6 else (r.uniform(0.2, 0.42), r.uniform(0.3, 0.42), r.uniform(0.22, 0.34), 0.7) if k < 0.85 else (0.05, 0.9, 0.16, 0.86)
+            q = [x + s * l, y + s * top, x + s * min(0.97, l + w), y + s * low]; d.rectangle(q, fill=g); [d.line([(u, q[1]), (u, q[3])], fill=(188, 186, 178), width=4) for u in np.linspace(q[0], q[2], 2 + int(w * 4))[1:-1]]
+            if r.random() < 0.35: u = q[0] + (q[2] - q[0]) * r.uniform(0.3, 0.6); d.rectangle([q[0] + 3, q[1] + 3, u, q[3] - 3], fill=tuple(int(v) for v in r.choice([(160, 150, 134), (110, 124, 132), (184, 178, 164)])))
+            if k >= 0.85: d.rectangle([x + s * 0.03, y + s * 0.62, x + s * 0.97, y + s * 0.88], fill=(212, 207, 196)); [d.rectangle([x + s * o, y + s * 0.42, x + s * (o + 0.1), y + s * 0.62], fill=cloth[int(r.integers(4))]) for o in r.uniform(0.1, 0.8, int(r.integers(0, 4)))]      # balcony, washing
+            elif r.random() < 0.3: d.rectangle([x + s * 0.55, y + s * 0.75, x + s * 0.78, y + s * 0.89], fill=(176, 174, 168))
     im.save(path); return path
 
 
@@ -484,7 +491,23 @@ def skyline(K):
     K.group = "around_far"; B = lambda *a, **k: slab_block(K, *a, **k); L = np.linspace(-1, 1, 13); ring = [(t, -1) for t in L[:-1]] + [(1, t) for t in L[:-1]] + [(-t, 1) for t in L[:-1]] + [(-1, -t) for t in L[:-1]]
     for (r0, r1, m) in ((698, 1150, "ar_land"), (1150, 2000, "ar_land"), (2000, 4200, "ar_land")):         # land beyond the modelled square
         for (a, b), (c, d) in zip(ring, ring[1:] + ring[:1]): q = [(a * r0, -1.7, b * r0), (c * r0, -1.7, d * r0), (c * r1, -1.7, d * r1), (a * r1, -1.7, b * r1)]; K.poly(m, q, (0, 1, 0), [(x / 420, z / 420) for x, _, z in q])
-    with K.transform(lambda x, y, z: (x, y - relief.relief(x, z), z)): towers(K, B)
+    with K.transform(lambda x, y, z: (x, y - relief.relief(x, z), z)): towers(K, B); horizon(K)
+
+
+def horizon(K):
+    """City beyond the modelled square, out to 4 km: fronts of houses and tree tops, fewer and wider with distance, and the mountains in the east as a far line."""
+    r = np.random.default_rng(44); n = 3400; az = r.uniform(0, 2 * math.pi, n); far = 760 * (4100 / 760) ** r.uniform(0, 1, n); roofs = ["ar_far_roof", "ar_far_rust", "ar_far_grey", "ar_far_grey", "ar_far_red"]; walls = ["ar_far_white", "ar_far_beige", "ar_far_sand", "ar_far_cement", "ar_far_cement", "ar_far_rose"]
+    for a, d, tree in zip(az, far, r.random(n) < 0.55):
+        x, z = -80 + d * math.sin(a), 40 - d * math.cos(a); u, v = (math.cos(a), math.sin(a)), (math.sin(a), -math.cos(a)); at = lambda s, h, t=0.0: (x + u[0] * s + v[0] * t, h, z + u[1] * s + v[1] * t)
+        if tree:                                                                          # a row of tree tops, seen from the campus
+            w = r.uniform(14, 34) * (0.8 + d / 1700); h = r.uniform(7, 13) * (0.9 + d / 6000); k = 6; top = [at((i / k - 0.5) * w, -1.7 + h * (0.3 if i in (0, k) else r.uniform(0.62, 1.0)), w * 0.2 * (i % 2)) for i in range(k + 1)]; m = LEAVES[int(r.integers(3))]
+            K.poly(m, [at(-w * 0.5, -1.9), at(w * 0.5, -1.9), *top[::-1]], (-v[0], 0.4, -v[1]), [(p[0] / 9 + p[2] / 9, p[1] / 9) for p in (at(-w * 0.5, -1.9), at(w * 0.5, -1.9), *top[::-1])])
+        else:
+            w = r.uniform(9, 24) * (0.8 + d / 2200); h = (r.uniform(4, 9) if r.random() < 0.86 else r.uniform(11, 24)) * (0.9 + d / 7000); q = r.uniform(-0.5, 0.5) * w; b = r.integers(8) / 8; uv = lambda W: [(b, b), (b + round(W / 3.2) / 8, b), (b + round(W / 3.2) / 8, b + max(1, round(h / 3.1)) / 8), (b, b + max(1, round(h / 3.1)) / 8)]
+            K.poly(str(r.choice(walls)), [at(-w / 2, -1.9), at(w / 2, -1.9, q), at(w / 2, -1.7 + h, q), at(-w / 2, -1.7 + h)], (-v[0], 0, -v[1]), uv(w)); K.poly(str(r.choice(roofs)), [at(-w / 2 - 0.5, -1.7 + h, -0.5), at(w / 2 + 0.5, -1.7 + h, q - 0.5), at(w / 2 + 0.5, 0.6 + h, q + w * 0.6), at(-w / 2 - 0.5, 0.6 + h, w * 0.6)], (-v[0] * 0.3, 1, -v[1] * 0.3))
+    # mountains 15 to 25 km away stand at the edge of the model, so their bluish colour already holds the air in front of them
+    N = 150; line = lambda t: sum(c * math.sin(k * t * 2 * math.pi + p) for k, c, p in ((3, 0.30, 1.0), (7, 0.22, 2.1), (13, 0.13, 0.4), (29, 0.07, 3.0))); H = [6 + (62 + 70 * line(i / N)) * math.sin(math.pi * i / N) ** 0.5 for i in range(N + 1)]; A = [math.radians(8 + 142 * i / N) for i in range(N + 1)]; p = [(4150 * math.sin(a), -4150 * math.cos(a)) for a in A]
+    for i in range(N): K.poly("ar_mountain", [(p[i][0], -2, p[i][1]), (p[i + 1][0], -2, p[i + 1][1]), (p[i + 1][0], max(4, H[i + 1]), p[i + 1][1]), (p[i][0], max(4, H[i]), p[i][1])], (-p[i][0], 0, -p[i][1]))
 
 
 def towers(K, B):
@@ -524,7 +547,7 @@ def _masts(K, lattice):
     for x, z, b, h, c in ((-255, -478, -5, 48, ("ar_mast_red", "ar_mast_white")), (205, -330, 6, 42, ("ar_steel",)), (-418, 120, -2, 38, ("ar_steel",)), (60, 330, 7, 40, ("ar_mast_red", "ar_mast_white"))): mast(x, z, b, h, 3.0, 1.0, 7, c, 0.08, "mast_phone")
 
 
-for _n, _f, _c, _o in (("ar_pole", "castcrete", "#8f8b84", {}), ("ar_wire", "plain", "#1c1c1e", {}), ("ar_yard", "slab", "#8f8a80", dict(dirt=1.0, m=4.0)), ("ar_earth", "soil", "#85796a", {}), ("ar_lane", "roadconc", "#948f86", dict(joint=4.5, joint2=3.5, dirt=0.9)), ("ar_canopy", "lawn", "#363f21", dict(m=9.0, relief=300.0)), ("ar_canopy_b", "lawn", "#414a27", dict(m=9.0, relief=300.0)), ("ar_canopy_c", "lawn", "#2c351c", dict(m=9.0, relief=300.0)), ("ar_canopy_dark", "plain", "#1d2614", {}), ("ar_wall_pale", "castcrete", "#c3c4c2", dict(dirt=0.7, streak=0.8)), ("ar_far_cream", "smooth", "#ddd5bf", {}), ("ar_navy_paint", "metal", "#27417f", {}), ("ar_red_paint", "metal", "#b03a33", {}), ("ar_far_wall", "smooth", "#e7e5df", {}), ("ar_far_roof", "bitumen", "#8b8a86", {}), ("ar_mast_red", "metal", "#a8402f", {}), ("ar_mast_white", "metal", "#dcd9d2", {})): look.define(_n, _f, _c, **_o)
+for _n, _f, _c, _o in (("ar_pole", "castcrete", "#8f8b84", {}), ("ar_far_rust", "plain", "#7d5746", {}), ("ar_far_grey", "plain", "#86827a", {}), ("ar_far_red", "plain", "#8c5148", {}), ("ar_mountain", "plain", "#8497ab", {}), ("ar_wire", "plain", "#1c1c1e", {}), ("ar_yard", "slab", "#8f8a80", dict(dirt=1.0, m=4.0)), ("ar_earth", "soil", "#85796a", {}), ("ar_lane", "roadconc", "#948f86", dict(joint=4.5, joint2=3.5, dirt=0.9)), ("ar_canopy", "lawn", "#363f21", dict(m=9.0, relief=300.0)), ("ar_canopy_b", "lawn", "#414a27", dict(m=9.0, relief=300.0)), ("ar_canopy_c", "lawn", "#2c351c", dict(m=9.0, relief=300.0)), ("ar_canopy_dark", "plain", "#1d2614", {}), ("ar_wall_pale", "castcrete", "#c3c4c2", dict(dirt=0.7, streak=0.8)), ("ar_far_cream", "smooth", "#ddd5bf", {}), ("ar_navy_paint", "metal", "#27417f", {}), ("ar_red_paint", "metal", "#b03a33", {}), ("ar_far_wall", "smooth", "#e7e5df", {}), ("ar_far_roof", "bitumen", "#8b8a86", {}), ("ar_mast_red", "metal", "#a8402f", {}), ("ar_mast_white", "metal", "#dcd9d2", {})): look.define(_n, _f, _c, **_o)
 
 
 def build(K, D):

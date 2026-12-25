@@ -22,8 +22,8 @@ R = random.Random(2024)
 for _n, _f, _c, _o in (
     ("lib_panel", "metal", "#b4b5bb", dict(dirt=0.35, streak=0.5)), ("lib_panel_b", "metal", "#adaeb5", dict(dirt=0.45, streak=0.5)), ("lib_panel_c", "metal", "#babbc0", dict(dirt=0.3, streak=0.4)), ("lib_spot", "light", "#d9d6cc", dict(power=0.35)), ("lib_navy", "metal", "#423f71", dict(dirt=0.6, streak=1.0)), ("lib_soffit", "metal", "#10173a", dict(dirt=0.15, streak=0.0)), ("lib_plinth", "smooth", "#404457", dict(dirt=0.6, streak=0.3)),
     ("lib_joint", "metal", "#7d7f86", dict(dirt=0.2)), ("lib_navy_joint", "metal", "#2b2a4e", dict(dirt=0.2)), ("lib_beige", "metal", "#b4ada5", dict(dirt=0.3, streak=0.3)), ("lib_mirror", "mirror", "#97a5a8", {}), ("lib_glass", "glass", "#0c1516", {}), ("lib_glass2", "glass", "#15262a", {}),
-    ("lib_frame", "metal", "#c4c7ca", dict(dirt=0.2)), ("lib_dark", "metal", "#1a1c20", {}), ("lib_green", "plastic", "#176560", dict(dirt=0.2)), ("lib_white", "plastic", "#c9d0d8", dict(dirt=0.2)), ("lib_red", "plastic", "#ac1c25", dict(dirt=0.2)),
-    ("lib_frost", "plastic", "#dfe2e3", dict(dirt=0.15)), ("lib_letter", "metal", "#e4e4e4", dict(dirt=0.25, streak=0.3)), ("lib_roof", "seam", "#50836f", dict(pitch=0.32, dirt=0.35)), ("lib_teal", "metal", "#2c8784", dict(dirt=0.4)), ("lib_step", "slab", "#aaa59b", dict(dirt=0.5)), ("lib_floor", "tile", "#b3ada4", dict(dirt=0.3)),
+    ("lib_frame", "metal", "#c4c7ca", dict(dirt=0.2)), ("lib_dark", "metal", "#1a1c20", {}), ("lib_green", "plastic", "#176560", dict(dirt=0.2)), ("lib_white", "plastic", "#c9d0d8", dict(dirt=0.2)), ("lib_red", "plastic", "#c8202a", dict(dirt=0.2)),
+    ("lib_clear", "clear", "#dfe9e8", {}), ("lib_frost", "plastic", "#dfe2e3", dict(dirt=0.15)), ("lib_letter", "metal", "#e4e4e4", dict(dirt=0.25, streak=0.3)), ("lib_roof", "seam", "#50836f", dict(pitch=0.32, dirt=0.35)), ("lib_teal", "metal", "#2c8784", dict(dirt=0.4)), ("lib_step", "slab", "#aaa59b", dict(dirt=0.5)), ("lib_floor", "tile", "#b3ada4", dict(dirt=0.3)),
     ("lib_rail", "steel", "#c6c9cb", {}), ("lib_cream", "smooth", "#cdbf9f", dict(dirt=0.45, streak=0.4)), ("lib_inside", "smooth", "#d6d0c0", dict(dirt=0.2, streak=0.0)), ("lib_yellow", "plastic", "#d9b21c", dict(dirt=0.4)), ("lib_brass", "metal", "#4b2a22", dict(dirt=0.4)),
 ): look.define(_n, _f, _c, **_o)
 
@@ -32,14 +32,6 @@ SOFFIT, BAND, TOP, OUT = 8.76, (8.95, 10.75), 14.55, 0.62      # navy band all r
 FLOOR, SILL, HEAD, LEDGE, UPPER = 1.42, 1.85, 3.70, (5.08, 5.50), (5.72, 7.67)
 RECESS, FRONT, RISE = 0.78, 0.15, 1.6 / 32.3                   # windows and columns behind the face, slope of the pavement
 SLOTS = ((1.30, 2.20, 6.33, "lib_green"), (3.70, 4.55, 5.17, "lib_white"), (6.05, 6.88, 3.97, "lib_red"))
-
-
-def _lobby():
-    """Entrance hall behind the doors: dark by day, a few warm lights, an ochre panel in the middle."""
-    r = random.Random(11); w, h = 1536, 400; im = Image.new("RGB", (w, h), (20, 19, 17)); d = ImageDraw.Draw(im); d.rectangle([0, 70, w, 310], fill=(38, 34, 28)); d.rectangle([0, 310, w, h], fill=(52, 48, 42))
-    for i in range(12): x = 60 + i * 126 + r.uniform(-20, 20); y = r.uniform(24, 62); d.ellipse([x, y, x + 26, y + 9], fill=(214, 186, 132))
-    for i in range(16): x = r.uniform(0, w); l = r.uniform(30, 110); g = r.randint(20, 58); d.rectangle([x, r.uniform(140, 220), x + l, 326], fill=(g + 8, g + 3, g - 4))
-    d.rectangle([700, 60, 840, 330], fill=(122, 90, 36)); return picture("lib_lobby", im.filter(ImageFilter.GaussianBlur(3)))
 
 
 def _zone():
@@ -71,7 +63,7 @@ def _band():
 
 def surfaces():
     look.define("lib_band", "image", image=_band(), roughness=0.45)
-    look.define("lib_board", "image", image=_board(), roughness=0.35); look.define("lib_lobby", "image", image=_lobby(), roughness=0.05); look.define("lib_zone", "image", image=_zone(), roughness=0.4)
+    look.define("lib_board", "image", image=_board(), roughness=0.35); look.define("lib_zone", "image", image=_zone(), roughness=0.4)
 
 
 def joints(K, F, shape, us, vs, mat="lib_joint", w=0.005, d=0.003):
@@ -166,13 +158,19 @@ def entrance(K, F, ground):
     K.poly("lib_soffit", [q(11.58, LEDGE[0], -RECESS), q(20.72, LEDGE[0], -RECESS), q(20.72, lo, f), q(11.58, lo, f)], (0, -1, 0))
     for i in range(5): u = 12.2 + i * 1.98; c = 1.05; v = lo + (hi - lo) * (c - f) / (d - f) - 0.006; K.poly("lib_spot", [q(u + 0.09 * math.cos(t), v, c + 0.09 * math.sin(t)) for t in [math.pi * k / 6 for k in range(12)]], (0, -1, 0))
     # doors: dark frames, a translucent panel between the two groups (white by day, lit from inside in the evening), a notice board
-    u0, u1, e = 11.58, 20.72, -RECESS - 0.10; F.quad("lib_panel", u0, u1, -0.25, FLOOR, -RECESS); us = [u0 + (15.35 - u0) * i / 4 for i in range(5)], [16.95 + (u1 - 16.95) * i / 4 for i in range(5)]; F.quad("lib_frost", 15.35, 16.95, FLOOR, HEAD, -RECESS); t = lambda u: (u - u0) / (u1 - u0); bar(K, F, "lib_frame", 17.60, 19.15, 1.52, 2.36, -RECESS + 0.10, -RECESS + 0.125, "fudlr"); F.quad("lib_board", 17.63, 19.12, 1.55, 2.33, -RECESS + 0.127, UV)
-    for g in us:
-        for x, y in zip(g, g[1:]):
-            for v0, v1 in ((FLOOR, 3.12), (3.12, HEAD)): K.poly("lib_lobby", [q(x, v0, e), q(y, v0, e), q(y, v1, e), q(x, v1, e)], (F.n[0], 0, F.n[1]), [(t(x), (v0 - FLOOR) / 2.3), (t(y), (v0 - FLOOR) / 2.3), (t(y), (v1 - FLOOR) / 2.3), (t(x), (v1 - FLOOR) / 2.3)])
-        for x in g: bar(K, F, "lib_dark", max(g[0], x - 0.035), min(g[-1], x + 0.035), FLOOR, HEAD, e, -RECESS + 0.02)
-        for v in (FLOOR + 0.05, 3.12, HEAD - 0.04): bar(K, F, "lib_dark", g[0], g[-1], v - 0.04, v + 0.04, e, -RECESS + 0.014, "fud")
-        for s in (-0.10, 0.10): K.tube("lib_rail", q(g[2] + s, 2.1, -RECESS + 0.08), q(g[2] + s, 2.9, -RECESS + 0.08), 0.016)
+    u0, u1, e = 11.58, 20.72, -RECESS - 0.10; F.quad("lib_panel", u0, u1, -0.25, FLOOR, -RECESS); us = [u0 + (15.35 - u0) * i / 4 for i in range(5)], [16.95 + (u1 - 16.95) * i / 4 for i in range(5)]; F.quad("lib_frost", 15.35, 16.95, FLOOR, HEAD, -RECESS); bar(K, F, "lib_frame", 12.45, 14.0, 1.52, 2.36, -RECESS + 0.10, -RECESS + 0.125, "fudlr"); F.quad("lib_board", 12.48, 13.97, 1.55, 2.33, -RECESS + 0.127, UV)
+    for i, g in enumerate(us):                         # clear panes; the middle pair straight ahead of the steps stands open, the notice board leans on the other one
+        for k, (x, y) in enumerate(zip(g, g[1:])):
+            for v0, v1 in ((FLOOR, 3.12), (3.12, HEAD)):
+                if (i, k) in ((1, 1), (1, 2)) and v0 == FLOOR: continue
+                F.quad("lib_clear", x, y, v0, v1, e)
+    for x, s in ((us[1][1], 1), (us[1][3], -1)):       # open leaves, swung into the hall
+        w = 0.90; K.poly("lib_clear", [q(x + s * 0.03, FLOOR + 0.02, e - 0.05), q(x + s * 0.03, FLOOR + 0.02, e - w), q(x + s * 0.03, 3.08, e - w), q(x + s * 0.03, 3.08, e - 0.05)], (s * F.u[0], 0, s * F.u[1]))
+        for d0, d1, v0, v1 in ((e - 0.10, e - 0.04, FLOOR + 0.02, 3.08), (e - w, e - w + 0.06, FLOOR + 0.02, 3.08), (e - w + 0.06, e - 0.10, FLOOR + 0.02, FLOOR + 0.12), (e - w + 0.06, e - 0.10, 3.02, 3.08)): bar(K, F, "lib_dark", x + s * 0.03 - 0.02, x + s * 0.03 + 0.02, v0, v1, d0, d1, "fbudlr")
+        K.tube("lib_rail", q(x + s * 0.08, 2.1, e - w + 0.12), q(x + s * 0.08, 2.9, e - w + 0.12), 0.016)
+        for x in g: bar(K, F, "lib_dark", max(g[0], x - 0.035), min(g[-1], x + 0.035), 3.12 if x == us[1][2] else FLOOR, HEAD, e, -RECESS + 0.02, "fblr")
+        for v in (FLOOR + 0.05, 3.12, HEAD - 0.04): [bar(K, F, "lib_dark", p0, p1, v - 0.04, v + 0.04, e, -RECESS + 0.014, "fbud") for p0, p1 in (((g[0], g[1]), (g[3], g[4])) if g is us[1] and v < 2 else ((g[0], g[-1]),))]
+        for s in (-0.10, 0.10) if g is us[0] else (): K.tube("lib_rail", q(g[2] + s, 2.1, -RECESS + 0.08), q(g[2] + s, 2.9, -RECESS + 0.08), 0.016)
     # landing and steps down to the pavement, ramp along the wall
     r0, s0, s1 = 10.6, 15.2, 21.6; w = 0.80; K.poly("lib_floor", [q(s0, FLOOR, -RECESS), q(20.72, FLOOR, -RECESS), q(20.72, FLOOR, f), q(s0, FLOOR, f)], (0, 1, 0)); K.poly("lib_floor", [q(s0, FLOOR, f), q(s1, FLOOR, f), q(s1, FLOOR, w), q(s0, FLOOR, w)], (0, 1, 0))
     for i in range(3):
@@ -181,7 +179,7 @@ def entrance(K, F, ground):
     for u, s in ((s0, -1), (s1, 1)):
         for i in range(3): v, g = FLOOR - 0.16 * i, (f if i == 0 else w + 0.32 * (i - 1)); K.poly("lib_plinth", [q(u, -0.2, g), q(u, v, g), q(u, v, w + 0.32 * i), q(u, -0.2, w + 0.32 * i)], (s * F.u[0], 0, s * F.u[1]))
     y0 = ground(r0); K.poly("lib_step", [q(r0, y0, f), q(s0, FLOOR, f), q(s0, FLOOR, w), q(r0, y0, w)], (0, 1, 0)); K.poly("lib_plinth", [q(r0, -0.2, w), q(s0, -0.2, w), q(s0, FLOOR, w), q(r0, y0, w)], (F.n[0], 0, F.n[1])); K.poly("lib_step", [q(11.58, FLOOR, -RECESS), q(s0, FLOOR, -RECESS), q(s0, FLOOR, f), q(11.58, FLOOR, f)], (0, 1, 0)); K.poly("lib_plinth", [q(11.58, -0.2, f), q(s0, -0.2, f), q(s0, FLOOR, f), q(11.58, FLOOR, f)], (F.n[0], 0, F.n[1]))
-    grp, K.group = K.group, "COL"; flat = lambda *p: K.poly("none", [q(*c) for c in p], (0, 1, 0)); flat((11.58, FLOOR, -RECESS), (s1, FLOOR, -RECESS), (s1, FLOOR, f), (11.58, FLOOR, f)); flat((s0, FLOOR, f), (s1, FLOOR, f), (s1, FLOOR, w), (s0, FLOOR, w)); flat((r0, y0, f), (s0, FLOOR, f), (s0, FLOOR, w), (r0, y0, w)); flat((s0, FLOOR, w), (s1, FLOOR, w), (s1, ground(s1), w + 0.98), (s0, ground(s0), w + 0.98)); K.group = "library_d"
+    grp, K.group = K.group, "COL"; flat = lambda *p: K.poly("none", [q(*c) for c in p], (0, 1, 0)); flat((11.58, FLOOR, -1.2), (20.72, FLOOR, -1.2), (20.72, FLOOR, -RECESS), (11.58, FLOOR, -RECESS)); flat((11.58, FLOOR, -RECESS), (s1, FLOOR, -RECESS), (s1, FLOOR, f), (11.58, FLOOR, f)); flat((s0, FLOOR, f), (s1, FLOOR, f), (s1, FLOOR, w), (s0, FLOOR, w)); flat((r0, y0, f), (s0, FLOOR, f), (s0, FLOOR, w), (r0, y0, w)); flat((s0, FLOOR, w), (s1, FLOOR, w), (s1, ground(s1), w + 0.98), (s0, ground(s0), w + 0.98)); K.group = "library_d"
     p = lambda u, v, c: tuple(q(u, v, c)); rail(K, "lib_rail", [p(r0 + 0.1, y0, w - 0.06), p(s0, FLOOR, w - 0.06)], 0.95, 0.022, 2, 1.2); rail(K, "lib_rail", [p(11.7, FLOOR, f + 0.05), p(s0 - 0.1, FLOOR, f + 0.05)], 0.95, 0.022, 2, 1.2); rail(K, "lib_rail", [p(s0 + 0.06, FLOOR, w), p(s0 + 0.06, ground(s0), w + 0.95)], 0.92, 0.022, 1, 1.0); rail(K, "lib_rail", [p(s1 - 0.06, FLOOR, f), p(s1 - 0.06, FLOOR, w), p(s1 - 0.06, ground(s1), w + 0.95)], 0.92, 0.022, 1, 1.0); K.group = "library"
 
 
@@ -228,6 +226,7 @@ def _solid(u0, u1, v0, v1, holes):
 
 
 def build(K, D):
+    import b_library_in                 # the hall behind the doors; it brings its own walls for people
     surfaces(); base = P.BUILDINGS["library"].get("base", P.LOW); L, M = ZS - ZN, XE - XW; up = lambda u: RISE * u
     grid = (92.4, 100.3, 108.1, 115.9); south = lambda u: float(np.interp(u, (0, 13, 20, 30, 41), (1.6, 2.1, 2.1, 2.35, 3.0)))     # column lines; pavement in the drone photo
     with K.transform(lambda x, y, z: (x, y + base, z)):
@@ -238,5 +237,6 @@ def build(K, D):
         # the rear is hidden in every photograph: columns as in front, windows above, a plain wall with a steel door below
         side(K, E, L, 9.25, 4.95, (11.0, 21.3), 1.16, lambda u: 3.0 - 2.7 * u / L, masses=(False, False), blank={0: (False, True), 1: (False, True), 2: (False, True)})
         E.box("lib_plinth", 23.4, 25.3, -0.2, 3.25, -RECESS, -RECESS + 0.05, "yz"); E.quad("lib_navy", 23.5, 24.33, 0.9, 3.15, -RECESS + 0.055); E.quad("lib_navy", 24.37, 25.2, 0.9, 3.15, -RECESS + 0.055)
-        roof(K); small_things(K); col(K, XW + 0.8, XE - 0.8, 0, 6, ZN + 0.8, ZS - 0.8)
+        roof(K); small_things(K)
         for x0, x1, z0, z1 in ((XW, XW + 0.9, ZN, ZN + 8.6), (XW, XW + 0.9, ZS - 8.6, ZS), (XW, XW + 6.4, ZN, ZN + 0.9), (XW, XW + 6.4, ZS - 0.9, ZS)): col(K, x0, x1, 0, 6, z0, z1)
+    b_library_in.rooms(K, base)

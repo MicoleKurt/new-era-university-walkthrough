@@ -89,6 +89,9 @@ def utc_inside():
             stop("utc-cafe", "Embrace Cafe", "UNLAD Trade Center", "The cafe opens onto the food yard. Only its front half appears in public photographs, so the rest of the room is an interpretation.", put(c["at"]), 5, put(c["camera"]), put(c["target"]), web)]
 
 
+def room_file(): return json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "hall.json")))
+
+
 def hall():
     h = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "hall.json"))); put = lambda q: [round(a + b, 3) for a, b in zip(q, HALL)]
     room = dict(name="University Hall", min=put(h["min"]), max=put(h["max"]), exposure=h["exposure"], envIntensity=h["envIntensity"], lights=[{**l, "position": put(l["position"])} for l in h["lights"]])
@@ -124,7 +127,7 @@ def walkers():
         loop(M, 1.3, 0.25, [(-26, 12.3), (30, 12.3), (88, 12.3)], 0.5), loop(F, 1.2, 0.75, [(80, 20.4), (20, 20.4)], 0.5),
         loop(F, 1.25, 0.5, [(-100.2, 8), (-100.2, -20), (-100.2, -47)], 0.8), loop(M, 1.3, 0.85, [(-108, -90), (-108, -40), (-108, 4)], 1.2),
         loop(M, 1.3, 0.4, [(-120, 14.5), (-160, 13.5), (-205, 12.5)], 1.0), loop(F, 1.2, 0.2, [(-118, -97.5), (-180, -97.5), (-221, -97.5)], 1.2),
-        loop(F, 1.25, 0.9, [(-300, -121), (-287, -108)], 1.0), loop(M, 1.3, 0.55, [(-178, 155.7), (-150, 155.7), (-130, 155.7)], 0.8),
+        loop(F, 1.25, 0.9, [(-300, -121), (-287, -108)], 1.0), loop(M, 1.3, 0.55, [(-60, 185.2), (-30, 185.0), (-15, 184.8)], 0.8),
         loop(F, 1.2, 0.65, [(79.6, 41), (79.6, 66)], 0.9), loop(M, 1.25, 0.15, [(-206, 87.4), (-150, 87.4)], 1.0),
     ]
     return out
@@ -168,14 +171,14 @@ def data(D):
     here = [c for c in CROWD if os.path.exists(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", c))]
     import events
     return dict(
-        crowd=here, events=events.everything(), spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[dict(url="models/hall.glb", position=list(HALL), yaw=0)],
+        crowd=here, events=events.everything(), traffic=__import__("traffic").data(), spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[dict(url="models/hall.glb", position=list(HALL), yaw=0)],
         interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[]), room,
                    dict(name="UNLAD shops", min=[-128.76, 4.87, 160.42], max=[-109.18, 7.63, 164.44], exposure=1.05, envIntensity=0.55, lights=[]),
                    dict(name="Embrace Cafe", min=[-147.05, 4.82, 171.2], max=[-140.85, 7.76, 181.25], exposure=1.05, envIntensity=0.55, lights=[])],
         portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym", to=dict(position=on(-67.3, 9.45, -9.6), yaw=-2.61)),
                  dict(position=on(-67.3, 9.45, -7.7), radius=1.3, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),
-                 dict(position=on(x, y, z + 1.3), radius=1.7, label="Enter University Hall", to=dict(position=put([0, 0, -2.6]), yaw=math.pi)),
-                 dict(position=put([0, 0, -0.8]), radius=1.3, label="Back to the lobby", to=dict(position=on(x, y, z + 4.0), yaw=0.0))])
+                 dict(position=on(x, y, z + 1.3), radius=1.7, label="Enter University Hall", to=dict(position=put(room_file().get("arrive", [0, 0, -2.6, math.pi])[:3]), yaw=room_file().get("arrive", [0, 0, 0, math.pi])[3])),
+                 dict(position=put(room_file().get("leave", [0, 0, -0.8])), radius=1.3, label="Back to the lobby", to=dict(position=on(x, y, z + 4.0), yaw=0.0))])
 
 
 def check():
