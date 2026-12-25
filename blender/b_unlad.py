@@ -27,7 +27,7 @@ U = P.BUILDINGS["unlad"]
 for n, f, c, o in (
     ("unlad_roof", "seam", "#b9c0dc", dict(pitch=0.5, dirt=0.45)), ("unlad_wall", "stucco", "#ede5d2", dict(dirt=0.35, streak=0.22)), ("unlad_grey", "smooth", "#8f8a86", {}), ("unlad_blue", "metal", "#2f6c9c", dict(dirt=0.5, streak=0.6)),
     ("unlad_sign", "metal", "#2b429b", dict(dirt=0.25, streak=0.35)), ("unlad_white", "plastic", "#f3f3f0", dict(dirt=0.2)), ("unlad_soffit", "smooth", "#cfccc4", dict(dirt=0.35)),
-    ("unlad_glass", "glass", "#121a1c", {}), ("unlad_frost", "plastic", "#a9b1b0", {}),
+    ("unlad_glass", "glass", "#121a1c", {}), ("unlad_frost", "plastic", "#9ca39f", {}),
     ("unlad_floor", "tile", "#c9c4ba", {}), ("unlad_kerb", "concrete", "#b5b1a8", {}), ("unlad_shutter", "shutter", "#b9bcbb", {}), ("unlad_box", "metal", "#6f757a", {}), ("unlad_back", "metal", "#9aa0a6", dict(rust=0.15)),
     ("utc_white", "metal", "#e9e9e4", dict(dirt=0.6, streak=0.6, rust=0.06)), ("utc_green", "metal", "#0f5f49", dict(dirt=0.4)), ("utc_blue", "metal", "#2350b4", dict(dirt=0.5, streak=0.4)),
     ("tent_top", "fabric", "#f8f3e7", dict(dirt=0.25, streak=0.3)), ("tent_peach", "fabric", "#f6e6d2", dict(dirt=0.25)), ("tent_blue", "fabric", "#1c3f9c", dict(dirt=0.3)), ("tent_pole", "metal", "#c9ccc8", dict(rust=0.15, dirt=0.6)),
@@ -160,7 +160,7 @@ def lightbox(kind):
         for s in (-1, 1): d.ellipse([132 + s * 34 - 22, 214, 132 + s * 34 + 22, 262], outline="#6f8f86", width=8); d.line([(132 + s * 29, 219), (150 - s * 54, 92)], fill="#6f8f86", width=9)
     elif kind == "goodwill":
         f = _f(62, F_SERIF); e = spaced(d, (62, 122), "UNLAD", f, g, 7); b = spaced(d, (e + 74, 122), "GOODWILL", f, g, 7); c = e + 36; d.ellipse([c - 9, 62, c + 9, 80], fill="#d2453a"); d.polygon([(c - 5, 82), (c + 6, 82), (c + 26, 54), (c + 9, 96), (c + 15, 124), (c + 3, 106), (c - 12, 124), (c - 6, 96)], fill="#d2453a")
-        f = _f(112, "/usr/share/fonts/opentype/inter/Inter-Medium.otf"); t = Image.new("L", (1400, 200), 0); ImageDraw.Draw(t).text((20, 140), "Preloved Goods", font=f, fill=255, anchor="ls"); t = t.crop(t.getbbox()); put(im, t, 60, 272, g, b - 62)
+        f = _f(112, "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf"); t = Image.new("L", (1400, 200), 0); ImageDraw.Draw(t).text((20, 140), "Preloved Goods", font=f, fill=255, anchor="ls"); t = t.crop(t.getbbox()); put(im, t, 60, 272, g, b - 62)
     elif kind == "officially":
         badge(d, (196, 158), 119); d.text((398, 92), "OFFICIALLY", font=_f(58, F_SERIF), fill="#2c7a55", anchor="ls"); t = Image.new("L", (900, 260), 0); ImageDraw.Draw(t).text((20, 200), "UNLAD", font=_f(170, F_SERIF), fill=255, anchor="ls"); t = t.crop(t.getbbox()).resize((560, 124), Image.LANCZOS); put(im, t, 396, 276, "#cf2e33")
     elif kind == "embrace":                  # colours of the word on the LED wall and on the pizza box; cup and heart are the brand's mark
