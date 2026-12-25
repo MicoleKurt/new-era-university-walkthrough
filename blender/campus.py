@@ -127,10 +127,13 @@ def close_gaps(o, by=0.002):
     order = np.argsort(there, kind="stable"); lo, hi = np.searchsorted(there[order], back, "left"), np.searchsorted(there[order], back, "right"); free = np.ones(nl, bool)
     for k in range(int((hi - lo).max(initial=0))): i = np.nonzero(lo + k < hi)[0]; q = order[lo[i] + k]; free[i[(n[face[i]] * n[face[q]]).sum(1) > 0.7]] = False
     e = v[b] - v[a]; L = np.linalg.norm(e, axis=1); free &= (L > 1e-6) & (same[a] != same[b]); out = np.cross(e, n[face]) / np.maximum(L, 1e-9)[:, None]
-    i = np.nonzero(free)[0]; vert = np.concatenate([a[i], b[i]]); d = np.concatenate([out[i], out[i]]); u = np.unique(np.column_stack([vert, np.round(d * 50)]).astype(np.int64), axis=0, return_index=True)[1]; vert, d = vert[u], d[u]
+    # faces keep corners of their own; all copies of a corner in one plane move together, or a joint inside the surface would open
+    turn = np.unique(np.concatenate([np.round(n * 20).astype(np.int64), np.zeros((1, 3), np.int64)]), axis=0, return_inverse=True)[1].ravel()[:-1]
+    home = np.zeros(nv, np.int64); home[li] = turn[face]; group = np.unique(same * (int(turn.max()) + 1) + home, return_inverse=True)[1].ravel(); ng = int(group.max()) + 1
+    i = np.nonzero(free)[0]; vert = np.concatenate([group[a[i]], group[b[i]]]); d = np.concatenate([out[i], out[i]]); u = np.unique(np.column_stack([vert, np.round(d * 50)]).astype(np.int64), axis=0, return_index=True)[1]; vert, d = vert[u], d[u]
     # where two edges meet, the corner moves so far that both of them move by the same distance
-    push = np.zeros_like(v); np.add.at(push, vert, d); size = (push ** 2).sum(1); reach = np.zeros(nv); count = np.bincount(vert, minlength=nv); np.add.at(reach, vert, (push[vert] * d).sum(1)); k = np.clip(count / np.maximum(reach, 1e-9), 0, 2.0)
-    move = push * k[:, None]; far = np.linalg.norm(move, axis=1); move *= np.minimum(1, 2.0 / np.maximum(far, 1e-9))[:, None]; me.vertices.foreach_set("co", (v + move * by).astype(np.float32).ravel()); me.update()
+    push = np.zeros((ng, 3)); np.add.at(push, vert, d); reach = np.zeros(ng); count = np.bincount(vert, minlength=ng); np.add.at(reach, vert, (push[vert] * d).sum(1)); k = np.clip(count / np.maximum(reach, 1e-9), 0, 2.0)
+    move = push * k[:, None]; far = np.linalg.norm(move, axis=1); move *= np.minimum(1, 2.0 / np.maximum(far, 1e-9))[:, None]; move = move[group]; me.vertices.foreach_set("co", (v + move * by).astype(np.float32).ravel()); me.update()
 
 
 def recentre(o):
