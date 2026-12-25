@@ -320,6 +320,7 @@ def hall_lokal(K, D):
         for f, x, z, u1, holes in (("x", sx0, sz0, L, from_west), ("Z", sx0, sz1, w, south), ("X", sx1, sz1, L, []), ("z", sx1, sz0, w, [])):
             W = Wall(K, x, 0, z, f); parts.wall_with_openings(K, W, "ar_render", 0, u1, 0.3, H, [(p, q, max(0.3, c), d) for p, q, c, d in holes], 0.10)
             for p, q in zip([0.0] + [h[1] for h in holes if h[2] == 0], [h[0] for h in holes if h[2] == 0] + [u1]): W.quad("ar_render_foot", p, q, -0.6, 0.3)
+            [(W.quad("ar_render_foot", p, q, -0.6, 0.02), W.box("ar_concrete", p - 0.12, q + 0.12, -0.5, 0.09, 0.0, 0.40, "y")) for p, q, c, _ in holes if c == 0]          # sill and doorstep
             for p, q, c, d in holes:
                 if c: grilled(K, W, p, q, c, d); continue
                 W.quad("ar_door_dark", p, q, 0.02, d, -0.10); [K.poly("ar_render", [W.p(o, 0, 0), W.p(o, 0.3, 0), W.p(o, 0.3, -0.10), W.p(o, 0, -0.10)], (t * W.u[0], 0, t * W.u[1])) for o, t in ((p, 1), (q, -1))]; g = K.group; fine(K); [W.box("ar_frame", *o, -0.10, 0.025, "yz") for o in ((p, p + 0.06, 0, d), (q - 0.06, q, 0, d), (p, q, d - 0.06, d))]; W.box("ar_steel", q - 0.20, q - 0.10, 0.98, 1.02, -0.10, -0.03); K.group = g

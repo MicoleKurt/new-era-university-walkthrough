@@ -512,7 +512,7 @@ FLOOR, GLASS, TOP = 0.17, 2.46, 3.90                                     # shop 
 EDGE, RISE = (3.83, 4.40), 1.18                                          # lower and upper edge of the blue eave above the yard; how much the roof gains from the back wall to the edge of the western part
 # glass front of each shop and the opening of its door, as u = x + 128
 UNITS = dict(officially=(-0.26, 8.53, 2.95, 4.65), goodwill=(8.71, 14.73, 8.77, 10.37), haircuts=(14.95, 18.55, 15.00, 16.84))
-CAFE = dict(floor=0.12, top=2.42, door=(5.13, 6.93), panes=((3.35, 5.08), (6.98, 8.71)), z=(171.2, 181.15), x=-146.25)      # Embrace Cafe: along the east wall from its south end; extent of its room
+CAFE = dict(floor=0.12, top=2.42, door=(5.13, 6.93), panes=((3.35, 5.08), (6.98, 8.71)), z=(171.2, 181.26), x=-147.05)      # Embrace Cafe: along the east wall from its south end; extent of its room
 
 
 def link(K, y):
@@ -777,10 +777,9 @@ def yard(K, D, y):
     for (x0, z0), (x1, z1) in (((-120.35, 181.4), (-121.15, 184.2)), ((-121.2, 184.33), (-118.85, 184.7)), ((-118.75, 184.75), (-116.4, 184.95)), ((-116.3, 184.95), (-113.95, 184.95))):
         barricade(K, (x0 + x1) / 2, (z0 + z1) / 2, math.degrees(math.atan2(z1 - z0, x1 - x0)), y, math.dist((x0, z0), (x1, z1)) - 0.04)
     # stalls under and beside the front tents: x, z, turn, poster, rack
-    for x, z, d, p, k in ((-131.0, 170.6, 0, 0, 1), (-128.4, 170.7, 0, 0, 1), (-125.7, 170.6, 0, 1, 1), (-122.9, 170.7, 0, 0, 1), (-120.0, 170.6, 0, 1, 1), (-117.2, 170.7, 0, 0, 1),
+    for x, z, d, p, k in ((-131.0, 170.6, 0, 0, 1), (-128.4, 170.7, 0, 0, 1), (-125.7, 170.6, 0, 1, 1), (-122.9, 170.7, 0, 0, 1), (-120.0, 170.6, 0, 1, 1),
             (-121.4, 178.0, -6, 1, 1), (-119.45, 177.9, -6, 0, 1), (-117.6, 177.7, -6, 0, 0), (-115.7, 177.4, -6, 1, 1)): stall(K, x, z, d, y, rng, poster=bool(p), rack=bool(k))
     heap(K, -119.45, 177.9, y + 1.015, 1.1, 0.62, 0.42, "tent_blue", 3); heap(K, -122.9, 170.7, y + 1.015, 0.95, 0.55, 0.36, "tarp_green", 8)
-    for x, z, d in ((-129.6, 173.0, 4), (-126.9, 172.8, -3), (-124.0, 173.1, 2), (-119.2, 173.0, 0), (-128.3, 177.6, 78), (-126.0, 176.9, 80), (-119.6, 179.8, 6)): table(K, D, x, z, d, y, rng)
     barbecue(K, y, rng); boundary(K, D, y); court(K, D, y, rng)
 
 
@@ -935,6 +934,8 @@ def strand(K, a, b, h, sag=0.28, n=11):
 
 
 def build(K, D):
+    import b_unlad_in                   # shops, cafe and food yard; it takes helpers from here, so it is loaded late
     pictures(); y = P.ground(-122.0, 172.0)
     building(K, y); guardhouse(K, y)
-    if os.environ.get("NEU_UTC") != "bare": tents(K, D, y); yard(K, D, y)          # "bare" leaves the yard empty, to compare the shops with the pictures of the opening
+    if os.environ.get("NEU_UTC") != "bare": tents(K, D, y); yard(K, D, y); b_unlad_in.yard(K, y)          # "bare" leaves the yard empty, to compare the shops with the pictures of the opening
+    b_unlad_in.rooms(K, y)

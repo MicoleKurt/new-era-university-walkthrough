@@ -658,6 +658,13 @@ def pots(K, D, line, rng):
 
 
 # ------------------------------------------------------------------ block at the west end of the lawn
+def low_wall(K):
+    """Parapet between the lawn and the passage in front of the west block, seen as a pale band below the windows in chosen_hdr.jpg; its shadow in the satellite view is 0.45 m wide."""
+    x, z0, z1, h = -217.58, -59.4, -41.4, 0.92
+    K.box("is_wall", x - 0.09, x + 0.09, BASE - 0.3, BASE + h - 0.08, z0, z1, "yY"); K.box("is_trim", x - 0.14, x + 0.14, BASE + h - 0.08, BASE + h, z0 - 0.04, z1 + 0.04); col(K, x - 0.14, x + 0.14, BASE, BASE + h + 0.3, z0, z1)
+    for i in range(7): z = z0 + 0.12 + (z1 - z0 - 0.24) * i / 6; K.box("is_pier", x - 0.15, x + 0.15, BASE - 0.3, BASE + h - 0.08, z - 0.15, z + 0.15, "yY")
+
+
 def west_block(K):
     """Four storeys with a hipped roof. The side towards the lawn has open galleries over a closed floor and a deep canopy above the ground
     floor (chosen_hdr.jpg); the other sides repeat the window walls of the school."""
@@ -715,7 +722,7 @@ def west_block(K):
     eaves(K, q, w, BASE + S + BOARD[0], y1, BASE + soffit); r = (R[1] - R[0]) / 2; xc = (R[0] + R[1]) / 2; Y = y1 + SLOPE * r; P0, P1 = (xc, Y, R[2] + r), (xc, Y, R[3] - r); c = [(x, y1, z) for x, z in q]
     for f in ([c[0], c[1], P0], [c[1], c[2], P1, P0], [c[2], c[3], P1], [c[3], c[0], P0, P1]): slope(K, "roof_white", f)
     for g in ([c[0], P0, P1, c[3]], [c[1], P0], [c[2], P1]): ribbon(K, g)
-    p = OUT_PIER; col(K, x0 - p, x1 + p, BASE, BASE + 6, z0 - p, z1 + p); col(K, x1, x1 + 0.98, BASE, BASE + 1, z0 + us[1], z0 + us[-2]); K.box("is_cement_pale", -217.7, -217.45, BASE - 0.05, BASE + 0.26, -58.6, -38.2, "y")
+    p = OUT_PIER; col(K, x0 - p, x1 + p, BASE, BASE + 6, z0 - p, z1 + p); col(K, x1, x1 + 0.98, BASE, BASE + 1, z0 + us[1], z0 + us[-2]); low_wall(K)
 
 
 # ------------------------------------------------------------------ covered walks
@@ -987,6 +994,21 @@ def wicket(K, a, b, h, foot):
         col(K, 0, L, y(-0.2), y(1.75), -0.07, 0.07)
 
 
+def lane_fence(K):
+    """East side of the lane: pipe posts with a rail at the top and one close to the plants, woven wire between them. Seen in 2022-09_school_road_fence_trees.jpg; its height,
+    2.3 m, is measured in the photograph of 22 November 2025. Open where people cross: under the link to the Main Building and at both ends."""
+    x = -103.42; g0, K.group = K.group, "ground_lane_d"                  # a group that follows the ground, not the level of the school
+    for z0, z1 in ((-50.2, -26.2), (-18.2, 8.6)):
+        g = lambda z: float(level(x, z)) - BASE; n = round((z1 - z0) / 3.0); zs = [z0 + (z1 - z0) * i / n for i in range(n + 1)]
+        for z in zs: K.cyl("is_pipe_rail", (x, z), 0.030, BASE + g(z) - 0.25, BASE + g(z) + 2.33, 8); K.cyl("is_cement", (x, z), 0.12, BASE + g(z) - 0.10, BASE + g(z) + 0.05, 8, 0.10)
+        y = BASE + g((z0 + z1) / 2)
+        for h, r in ((2.28, 0.024), (0.30, 0.024)): K.tube("is_pipe_rail", (x, y + h, z0), (x, y + h, z1), r, 7)
+        for z in zs[:-1]: K.box("is_strut", x - 0.10, x - 0.02, y + 0.02, y + 0.30, z + 1.45, z + 1.49)
+        with K.transform(lambda a, b, c: (x - c, b, z0 + a)): mesh(K, 0.0, z1 - z0, y + 0.31, y + 2.26, 0.115)
+        hang(K, (x + 0.03, y + 2.24, z0 + 2.0), (x + 0.03, y + 2.27, z1 - 2.0), 0.14, 0.006, 9); col(K, x - 0.06, x + 0.06, y - 0.5, y + 2.6, z0, z1)
+    K.group = g0
+
+
 KERB_N = -96.8                                                          # edge of the grass strip towards the lane north of B, see "school north strip" in ground.json
 
 
@@ -998,9 +1020,9 @@ def north_strip(K, D):
     for i in range(22):
         c = x0 + PIER / 2 + b * (i + 0.5)
         for j in (-1, 0, 1): D.put("hedge_low", c + j * 1.27 + rng.uniform(-0.02, 0.02), z - 0.47 + rng.uniform(-0.02, 0.02), rng.choice((0.0, math.pi)), rng.uniform(1.26, 1.33), y)
-    seen = {-209.2: 1.05, -206.25: 1.0, -197.4: 0.99, -194.45: 0.90, -170.85: 0.80, -167.9: 0.70}                       # heights of those that show in the photographs
+    seen = {-209.2: 0.85, -206.25: 0.80, -197.4: 0.86, -194.45: 0.80, -170.85: 0.68, -167.9: 0.60}                       # heights of those that show in the photographs
     for k in range(-1, 31):
-        x = -209.2 + 2.95 * k; s = next((v for q, v in seen.items() if abs(q - x) < 0.2), rng.uniform(0.74, 1.0)); u, w = x + rng.uniform(-0.08, 0.08), -94.65 + rng.uniform(-0.10, 0.10)
+        x = -209.2 + 2.95 * k; s = next((v for q, v in seen.items() if abs(q - x) < 0.2), rng.uniform(0.62, 0.88)); u, w = x + rng.uniform(-0.08, 0.08), -94.65 + rng.uniform(-0.10, 0.10)
         D.put("mast_tree", u, w, rng.uniform(0, 6.28), s, y); col(K, u - 0.12, u + 0.12, y, y + 2.4, w - 0.12, w + 0.12)
     zk, zw, a, e = KERB_N + 0.20, z - OUT_PIER - 0.08, x0 - 0.22, x1 + 0.22; h = 1.46; m = zk + 1.35
     fence_line(K, [(a, zw), (a, m + 1.1)], h, g); wicket(K, (a, m + 1.1), (a, m), h, g); fence_line(K, [(a, m), (a, zk), (e, zk), (e, m)], h, g); wicket(K, (e, m), (e, m + 1.1), h, g); fence_line(K, [(e, m + 1.1), (e, zw)], h, g)
@@ -1020,5 +1042,5 @@ def build(K, D):
     block(K, -21.7, 5, 100); block(K, -75.3, 4, 200)
     # flat sheet roof along the north side of B's east court, lit in the satellite view
     K.box("is_roofgrey", -153.0, -140.4, BASE + 2.95, BASE + 3.03, -81.6, -77.5); [K.box("is_strut", x - 0.04, x + 0.04, BASE + 0.06, BASE + 2.95, -77.7, -77.62, "yY") for x in (-152.8, -146.7, -140.6)]
-    pots(K, D, tower(K), rng); west_block(K); walks(K); stalls(K); north_strip(K, D)
+    pots(K, D, tower(K), rng); west_block(K); walks(K); stalls(K); north_strip(K, D); lane_fence(K)
     with fine(K): boards(K); lawn_things(K)

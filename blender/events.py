@@ -105,7 +105,7 @@ def volleyball():
     ref = part("b_sports", "REFEREE", None); s.add(s.who("shirt"), ("=", *on(-L / 2 - 0.6, 0.0)) if ref is None else ref, yaw(-L / 2 - 0.6, 0, 0, 0), "Idle", acts=[(13.9, "Wave")], tint="#23272e")
     chairs = part("b_sports", "CHAIRS", [(cx + a * 1.15 + r.uniform(-.12, .12), cz + d * (L / 2 + 5.2 + 0.95 * row), 0 if d < 0 else math.pi) for d in (-1, 1) for row in (0, 1) for a in range(-6, 7)])
     for x, z, w, *_ in chairs:
-        if r.random() < 0.86: t = 13.6 + r.uniform(0, 0.9); s.add(s.who("uniform", "uniform", "shirt"), (x, F, z), w, "Sit", "SitTalk", acts=[(t, "SitClap"), (5.0 + r.uniform(0, .5), "SitTalk")] if r.random() < 0.8 else [], tint=r.choice(SHIRTS))
+        if r.random() < 0.86: t = 13.6 + r.uniform(0, 0.9); s.add(s.who("uniform", "shirt"), (x, F, z), w, "Sit", "SitTalk", acts=[(t, "SitClap"), (5.0 + r.uniform(0, .5), "SitTalk")] if r.random() < 0.8 else [], tint=r.choice(SHIRTS))
     for x, z, w in part("b_sports", "TABLE", []): s.add(s.who("shirt"), (x, F, z), w, "Sit", "SitTalk", tint="#ffffff")
     for x, z, w in part("b_sports", "STAND", []): s.add(s.who("uniform", "shirt"), (x, 0.0, z), w, "Idle", "Clap", "Phone", "Talk", acts=[(13.8 + r.uniform(0, .8), "Cheer")], tint=r.choice(SHIRTS))
     return s
@@ -119,7 +119,7 @@ def program():
     area = part("b_field", "CROWD", None)
     if area:
         area = Polygon(area); front = part("b_field", "FRONT", None) or area.centroid.coords[0]
-        for x, z in spread(r, area, 84, 0.72): d = [["Clap", "Cheer", "Idle"], ["Idle", "Clap", "Phone"], ["Cheer", "Clap"], ["Talk", "Clap"]][r.choices(range(4), (4, 3, 2, 1))[0]]; s.add(s.who("uniform", "shirt", "shirt"), (x, 0.0, z), math.atan2(front[0] - x, front[1] - z) + r.uniform(-.2, .2), *d, tint=r.choice(SHIRTS))
+        for x, z in spread(r, area, 84, 0.72): d = [["Clap", "Cheer", "Idle"], ["Idle", "Clap", "Phone"], ["Cheer", "Clap"], ["Talk", "Clap"]][r.choices(range(4), (4, 3, 2, 1))[0]]; s.add(s.who("uniform", "shirt"), (x, 0.0, z), math.atan2(front[0] - x, front[1] - z) + r.uniform(-.2, .2), *d, tint=r.choice(SHIRTS))
     for x, z, w in part("b_field", "SIT", []): s.add(s.who("uniform"), (x, 0.0, z), w, "Idle", "Phone")
     return s
 
