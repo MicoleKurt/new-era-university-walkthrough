@@ -77,7 +77,7 @@ OUT = [(-7.0, 54.6), (-5.4, 60.0), (-5.1, 66), (-5.1, 100), (-5.1, 140), (-5.1, 
 # past the Main Building: the lower road eastwards, up at its end and back on the road at the steps
 FRONT = [(11.6, 28.9), (17, 26.6), (24, 25.6), (34, 25.4), (60, 25.4), (100, 25.3), (140, 25.2), (150, 24.9), (155.6, 22.3), (156.3, 18.6), (152, 16.4), (140, 16.7), (100, 16.7), (60, 16.7), (30, 16.7), (0, 16.9), (-22, 16.7), (-31, 17.0), (-35.0, 20.4), (-33.4, 25.8), (-26.0, 29.4), (-17.8, 34.2), (-13.6, 40.2), (-11.8, 46.6), (-9.3, 51.2)]
 SCHOOL = [(-6, 28.8), (-14, 28.2), (-23, 28.2), (-30.0, 26.6), (-32.6, 22.4), (-35.8, 18.6), (-42, 17.0), (-60, 16.9), (-100, 16.9), (-150, 16.6), (-196, 14.8), (-206.6, 14.8), (-211.4, 19.6), (-208.0, 28.5), (-207.2, 36), (-208.4, 46), (-212.0, 60), (-214.6, 74), (-216.0, 88), (-217.0, 104), (-217.0, 150), (-216.4, 170), (-214.4, 180), (-214.3, 185.8), (-216.4, 189.8), (-223, 190.6), (-234, 190.4), *stretch(-250, WEST, -OUTER)]
-MANAGEMENT = [*stretch(EAST, -140, -OUTER), (-155, 189.8), (-164.0, 189.6), (-167.3, 186.6), (-166.4, 180.6), (-161.0, 174.6), (-159.1, 168), (-159.2, 163), (-161.4, 158.4), (-166.5, 156.5), (-176, 156.1), (-196, 156.1), (-205.5, 155.6), (-210.0, 151), (-210.9, 144), (-210.9, 126), (-209.2, 121.8), (-203.5, 119.0), (-190, 118.9), (-150, 119.0), (-131, 119.0), (-124.8, 121.4), (-122.6, 127), (-122.6, 148), (-123.6, 154.2), (-129, 157.0), (-140, 157.0), (-155, 157.0), (-160.4, 159.0), (-162.7, 164), (-163.0, 171), (-165.6, 176.6), (-168.9, 181), (-169.8, 186.6), (-172.0, 190.2), (-179, 190.3), *stretch(-196, WEST, -OUTER)]
+MANAGEMENT = [*stretch(EAST, -140, -OUTER), (-157, 189.9), (-165.6, 189.9), (-167.2, 187.2), (-166.2, 180.6), (-161.0, 174.6), (-159.1, 168), (-159.2, 163), (-161.4, 158.4), (-166.5, 156.5), (-176, 156.1), (-196, 156.1), (-205.5, 155.6), (-210.0, 151), (-210.9, 144), (-210.9, 126), (-209.2, 121.8), (-203.5, 119.0), (-190, 118.9), (-150, 119.0), (-131, 119.0), (-124.8, 121.4), (-122.6, 127), (-122.6, 148), (-123.6, 154.2), (-129, 157.0), (-140, 157.0), (-155, 157.0), (-160.4, 159.0), (-162.7, 164), (-163.0, 171), (-165.6, 176.6), (-168.3, 181), (-169.2, 186.6), (-171.6, 190.2), (-179, 190.3), *stretch(-196, WEST, -OUTER)]
 JEEPNEYS = ("jeepney",)
 
 
@@ -91,7 +91,7 @@ def journeys():
         "visit": dict(p=[*inn, *home], every=70, who=GUESTS, stops=[guard, steps]), "visit_across": dict(p=[*ACROSS, *ring(48, 172), *home], every=115, who=GUESTS, stops=[guard, steps]),
         "front": dict(p=[*IN, *ring(48, 138), *FRONT, *OUT], every=120, who=GUESTS, stops=[guard, dict(at=(-1.0, 16.9), share=0.4, wait=(6, 12), who=None, aside=0.0)]),
         "school": dict(p=[*inn, *SCHOOL], every=150, who=GUESTS, stops=[guard]),
-        "management": dict(p=MANAGEMENT, every=95, who=GUESTS, stops=[dict(at=(-166.4, 180.6), share=0.8, wait=(2, 5), who=None, aside=0.0), dict(at=(-176, 156.1), share=0.6, wait=(8, 16), who=None, aside=0.0)]),
+        "management": dict(p=MANAGEMENT, every=95, who=GUESTS, stops=[dict(at=(-166.2, 180.6), share=0.8, wait=(2, 5), who=None, aside=0.0), dict(at=(-176, 156.1), share=0.6, wait=(8, 16), who=None, aside=0.0)]),
     }
 
 
@@ -242,7 +242,16 @@ class Traffic:
             if any(o.route is o_ and y["span"][0] - max(o.v, 1.0) * clear - o.L / 2 - 2 < o.at < y["span"][1] + o.L / 2 + 0.5 and not (o.v < 0.2 and o.at < y["span"][0] - 6) for o in self.cars if o is not c): a = min(a, self.pull(c, max(left, 0.05) + GAP - 0.4, 0.0, want))
         c.calm -= RATE
         if r["beside"] and c.calm < 0 and not c.stops and c.v < want * 0.75 and gap < 30 and 30 < c.at < len(r["p"]) - 60: self.change(c, a, want)
-        c.side_to = aside; c.a += (max(a, -7.0) - c.a) * 0.55
+        c.side_to = c.side if self.beside(c, aside) else aside; c.a += (max(a, -7.0) - c.a) * 0.55
+
+    def beside(self, c, aside):
+        """Is somebody next to a vehicle on the side it wants to move to?"""
+        if abs(aside - c.side) < 0.05: return False
+        for o in self.cars:
+            if o is c or abs(o.x - c.x) > 12 or abs(o.z - c.z) > 12: continue
+            q = place(c.route, o.x, o.z, c.at - 14, c.at + 14)
+            if q and abs(q[0] - c.at) < (c.L + o.L) / 2 + 0.6 and 0 < (q[1] - c.side) * (1 if aside > c.side else -1) < (c.W + o.W) / 2 + 0.35 + abs(aside - c.side): return True
+        return False
 
     def change(self, c, now, want):
         """Moves over to the other lane when that is quicker and leaves the one behind enough room."""

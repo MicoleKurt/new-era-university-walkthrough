@@ -196,6 +196,9 @@ def main():
         light = bake.Baker(seen, maps, (flat, max(1024, int(4096 * k))), places.BOUNDS, ROOT, os.path.abspath(arg("--raw", os.path.join(ROOT, "renders/light"))), lambda: bake.occluders(D), arg("--quality", 1.0))
         if arg("--trace", ""): return light.trace(arg("--trace", ""))
         data["light"] = light.apply(); data["light"]["maps"] = {"ground": "ground", **K.maps}; data["light"] = places.with_hall(data["light"])
+    for o in seen:          # panes stay when the small parts of a building are left out in the distance, or its windows would be holes
+        g, *tile = o["group"].split("@")
+        if g.endswith("_d") and look.SPEC.get(o["surface"], {}).get("family") in ("glass", "mirror"): o["group"] = "@".join([g[:-2] + "_pane", *tile]); K.owner.setdefault(g[:-2] + "_pane", K.owner[g])
     data["detail"] = {g: DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
     solid = [o for o in objs if o["group"] == "COL"]; t = time.time(); seen = merge(seen); print("merged in", round(time.time() - t), "s into", len(seen), "meshes", flush=True); data["later"] = []
     for o in seen + solid: recentre(o)
