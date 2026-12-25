@@ -171,7 +171,7 @@ def tex_travertine(n=1024):
             x0, x1 = max(0, (q * n // 2) - (r % 2) * n // 4), min(n, ((q + 1) * n // 2) - (r % 2) * n // 4)
             if x1 <= x0: continue
             sh = rng.random(); at = np.s_[r * k:(r + 1) * k, x0:x1]; idx = (((yy + warp + sh) % 1) * 4096).astype(int)[at] % 4096
-            t = .50 + .17 * p1[idx] + .10 * p2[idx] + .05 * fnoise(n, n, .7, 7)[at]; s = mix(S("#756352"), S("#cbbba6"), t)
+            t = .50 + .17 * p1[idx] + .10 * p2[idx] + .05 * fnoise(n, n, .7, 7)[at]; s = mix(S("#6c5e54"), S("#c4b8aa"), t)
             line = np.exp(-(np.abs(p3[idx]) / .13) ** 2) * np.clip(.5 + .6 * fnoise(n, n, 5, 60)[at], 0, 1) * np.clip(.35 + .7 * p2[idx], 0, 1); s = mix(s, S("#3d2c20"), .85 * line)
             s[:1] *= .7; s[:, :1] *= .7; c[at] = s
     return c
@@ -417,7 +417,7 @@ def letters(mat, s, width, height, depth, c, tint=WHITE, res=2):
 
 
 # ------------------------------------------------------------------ lamps
-WARM, COOL, VIOLET, BLUE_L, PEACH, DAY = (1., .77, .52), (.93, .96, 1.), (.24, .10, 1.), (.24, .10, 1.), (1., .52, .30), (.95, .98, 1.)
+WARM, COOL, VIOLET, BLUE_L, PEACH, DAY = (1., .77, .52), (.93, .96, 1.), (.17, .09, 1.), (.20, .09, 1.), (1., .52, .30), (.95, .98, 1.)
 
 
 def lamp(p, d, w, color=COOL, size=.15, size_y=None, spread=170):
@@ -959,14 +959,14 @@ def lobby():
         for o, f in ((.006, 1), (-.006, -1)): quad("GLASS_front", (x + o, G - .02, Z(.02)), (x + o, G - .90, Z(.02)), (x + o, G - .90, Z(2.06)), (x + o, G - .02, Z(2.06)), (f, 0, 0))
         with fine(): [box("steel", x - .02, x + .02, G - .90, G - .02, Z(h), Z(h) + .07, tint=STEEL) for h in (.01, 2.0)]; [tube("chrome", [(x + o, G - .80, Z(.45)), (x + o, G - .80, Z(1.75))], .019, 8, STEEL) for o in (-.07, .07)]; [tube("chrome", [(x - .07, G - .80, Z(h)), (x + .07, G - .80, Z(h))], .010, 6, STEEL) for h in (.60, 1.60)]
     # outside: a shallow porch that ends in daylight
-    quad("LAMP_day", (-4.2, -22.98, F), (4.2, -22.98, F), (4.2, -22.98, Z(3.0)), (-4.2, -22.98, Z(3.0)), (0, 1, 0)); LAMPS.append(((-.4, -22.9, Z(1.6)), (0, 1, 0), 330.0, DAY, 7.6, 2.8, 180, (1, 0, 0))); quad("paint", (-4.2, -23, Z(2.95)), (4.2, -23, Z(2.95)), (4.2, G, Z(2.95)), (-4.2, G, Z(2.95)), (0, 0, -1), tint=CEILING, dens=.4); [quad("paint", (s * 4.2, -23, F), (s * 4.2, G, F), (s * 4.2, G, Z(3)), (s * 4.2, -23, Z(3)), (-s, 0, 0), tint=CREAM, dens=.4) for s in (-1, 1)]; quad("paint", (-4.2, G - .06, top - .02), (4.2, G - .06, top - .02), (4.2, G - .06, Z(3)), (-4.2, G - .06, Z(3)), (0, -1, 0), tint=CREAM, dens=.4); quad("gloss", (-.1, G - .06, F), (4.2, G - .06, F), (4.2, G - .06, top), (-.1, G - .06, top), (0, -1, 0), tint=lin("#1d1715"), dens=.4)
+    quad("LAMP_day", (-4.2, -22.98, F), (4.2, -22.98, F), (4.2, -22.98, Z(3.0)), (-4.2, -22.98, Z(3.0)), (0, 1, 0)); LAMPS.append(((-.4, -22.9, Z(1.6)), (0, 1, 0), 210.0, DAY, 7.6, 2.8, 180, (1, 0, 0))); quad("paint", (-4.2, -23, Z(2.95)), (4.2, -23, Z(2.95)), (4.2, G, Z(2.95)), (-4.2, G, Z(2.95)), (0, 0, -1), tint=CEILING, dens=.4); [quad("paint", (s * 4.2, -23, F), (s * 4.2, G, F), (s * 4.2, G, Z(3)), (s * 4.2, -23, Z(3)), (-s, 0, 0), tint=CREAM, dens=.4) for s in (-1, 1)]; quad("paint", (-4.2, G - .06, top - .02), (4.2, G - .06, top - .02), (4.2, G - .06, Z(3)), (-4.2, G - .06, Z(3)), (0, -1, 0), tint=CREAM, dens=.4); quad("gloss", (-.1, G - .06, F), (4.2, G - .06, F), (4.2, G - .06, top), (-.1, G - .06, top), (0, -1, 0), tint=lin("#1d1715"), dens=.4)
     # ceiling with two coffers, their perforated middle and a chandelier in each
     cy0, cy1 = L - 1.92, L - .34; C = [(-3.35, -.45), (.45, 3.35)]; xs = [-X, C[0][0], C[0][1], C[1][0], C[1][1], X]
     for a, b in ((G, cy0), (cy1, L)): quad("paint", (-X, a, top), (X, a, top), (X, b, top), (-X, b, top), (0, 0, -1), tint=CEILING)
     for a, b in zip(xs[::2], xs[1::2]): quad("paint", (a, cy0, top), (b, cy0, top), (b, cy1, top), (a, cy1, top), (0, 0, -1), tint=CEILING)
     for a, b in C:
         u, v = top + .16, top + .34; e = .42
-        for p, q, f in (((a, cy0), (b, cy0), (0, 1, 0)), ((b, cy0), (b, cy1), (-1, 0, 0)), ((b, cy1), (a, cy1), (0, -1, 0)), ((a, cy1), (a, cy0), (1, 0, 0))): quad("paint", (*p, top), (*q, top), (*q, u), (*p, u), f, tint=CEILING); n = Vector(f); strip(Vector((*p, u - .03)) - n * -.02, Vector((*q, u - .03)) - n * -.02, n * .4 + Vector((0, 0, .6)), 3.5, (1., .72, .62), .02)
+        for p, q, f in (((a, cy0), (b, cy0), (0, 1, 0)), ((b, cy0), (b, cy1), (-1, 0, 0)), ((b, cy1), (a, cy1), (0, -1, 0)), ((a, cy1), (a, cy0), (1, 0, 0))): quad("paint", (*p, top), (*q, top), (*q, u), (*p, u), f, tint=CEILING); n = Vector(f); strip(Vector((*p, u - .03)) - n * -.02, Vector((*q, u - .03)) - n * -.02, n * .4 + Vector((0, 0, .6)), 2.2, (1., .72, .62), .02)
         for p0, p1, q0, q1 in ((a - .06, b + .06, cy0 - .06, cy0 + e), (a - .06, b + .06, cy1 - e, cy1 + .06), (a - .06, a + e, cy0 + e, cy1 - e), (b - e, b + .06, cy0 + e, cy1 - e)): quad("paint", (p0, q0, u), (p1, q0, u), (p1, q1, u), (p0, q1, u), (0, 0, -1), tint=CEILING)
         for p, q, f in (((a + e, cy0 + e), (b - e, cy0 + e), (0, 1, 0)), ((b - e, cy0 + e), (b - e, cy1 - e), (-1, 0, 0)), ((b - e, cy1 - e), (a + e, cy1 - e), (0, -1, 0)), ((a + e, cy1 - e), (a + e, cy0 + e), (1, 0, 0))): quad("paint", (*p, u), (*q, u), (*q, v), (*p, v), f, tint=CEILING)
         quad("mesh", (a + e, cy0 + e, v), (b - e, cy0 + e, v), (b - e, cy1 - e, v), (a + e, cy1 - e, v), (0, 0, -1), uv=lambda q, s, t: (q.x / .32, q.y / .32)); chandelier((a + b) / 2, (cy0 + cy1) / 2, v)

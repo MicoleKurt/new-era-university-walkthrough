@@ -116,8 +116,8 @@ def plant(K, x, z, y, seed):
 def lobby(K):
     y = F1; K.group = "management_in"; W, E, S = Face(K, (LW, 0, ZS), "X"), Face(K, (LE, 0, CS), "x"), Face(K, (LE, 0, ZS), "z"); D, L = ZS - CS, LE - LW
     level(K, "somin_ceiling", LW, LE, CS, ZS, LOBBY, -1); K.poly("somin_ceiling", [(LW, C1, CS), (LE, C1, CS), (LE, LOBBY, CS), (LW, LOBBY, CS)], (0, 0, 1)); E.quad("somin_wall", 0, D, y, LOBBY)
-    wall_with_openings(K, W, "somin_wall", 0, D, y, LOBBY, [(ZS - 147.08, ZS - 146.00, y, y + 2.12)], 0.17, "somin_taupe"); wall_with_openings(K, S, "somin_wall", 0, L, y, LOBBY, [(LE - b, LE - a, y, 3.15) for a, b in ((-171.42, -165.47), (-164.55, -158.60))], 0.23, "somin_wall")
-    tiles(K); K.group = "management_in_d"
+    wall_with_openings(K, W, "somin_wall", 0, D, y - 0.03, LOBBY, [(ZS - 147.08, ZS - 146.00, y - 0.03, y + 2.12)], 0.17, "somin_taupe"); wall_with_openings(K, S, "somin_wall", 0, L, y - 0.03, LOBBY, [(LE - b, LE - a, y - 0.03, 3.15) for a, b in ((-171.42, -165.47), (-164.55, -158.60))], 0.23, "somin_wall")
+    tiles(K); K.group = "management_in_d"          # openings down to the floor start 3 cm below it, so that their sill does not lie in the floor
     # beige door in the west wall, strips of light over the ceiling and down that wall
     a, b = ZS - 147.08, ZS - 146.00; W.quad("somin_beige", a + 0.16, b, y, y + 2.03, -0.165); W.quad("somin_taupe", a, a + 0.16, y, y + 2.12, -0.166); W.quad("somin_taupe", a + 0.16, b, y + 2.03, y + 2.12, -0.166); bar(K, W, "somin_steel", b - 0.18, b - 0.07, y + 0.98, y + 1.0, -0.165, -0.11, "fudlr")
     for v0, v1 in ((0.15, 0.95), (1.10, 1.90)): bar(K, W, "somin_beige", a + 0.32, b - 0.14, y + v0, y + v1, -0.165, -0.158, "fudlr")
@@ -171,7 +171,7 @@ def corridor(K, x0, x1, y, top, north, south, open_=()):
     K.group = "management_in"; N, S = Face(K, (x0, 0, CN), "Z"), Face(K, (x1, 0, CS), "z"); a, b, zl = LIFT; d = CN - zl; u, w = (lambda x: x - x0), (lambda x: x1 - x)
     for q in ((x0, x1, CN, CS), (a, b, zl, CN)): level(K, "somin_floor", *q, y + 0.002); level(K, "somin_ceiling", *q, top, -1); walk(K, *q, y)
     solid = [(0, w(open_[1])), (w(open_[0]), x1 - x0)] if open_ else [(0, x1 - x0)]; N.quad("somin_wall", 0, u(a), y, top); N.quad("somin_wall", u(b), u(x1), y, top); [S.quad("somin_wall", p, q, y, top) for p, q in solid]
-    W, E, B = Face(K, (a, 0, zl), "x"), Face(K, (b, 0, CN), "X"), Face(K, (a, 0, zl), "Z"); W.quad("somin_wall", 0, d, y, top); E.quad("somin_wall", 0, d, y, top); B.quad("somin_wall", 0, b - a, y, top)
+    W, E, B = Face(K, (a, 0, CN), "X"), Face(K, (b, 0, zl), "x"), Face(K, (a, 0, zl), "Z"); W.quad("somin_wall", 0, d, y, top); E.quad("somin_wall", 0, d, y, top); B.quad("somin_wall", 0, b - a, y, top)
     p = u(EYE + 6.76); N.box("somin_wall", p, u(a), y, top, 0, 0.125, "yYz"); K.group = "management_in_d"          # shallow pier beside the recess
     dn, ds = [(u(EYE + s), u(EYE + e), h) for s, e, h in north], [(w(EYE + e), w(EYE + s), h) for s, e, h in south]
 
@@ -188,7 +188,7 @@ def corridor(K, x0, x1, y, top, north, south, open_=()):
         else: panel(K, x, HZ, top); K.cyl("somin_steel", (x + 1.0, HZ), 0.025, top - 0.05, top, 8)
         x += 2.4
     cassette(K, (a + b) / 2, (zl + CN) / 2 + 0.3, top); shot_of(N, "loiter", u(EYE + 3.85), u(EYE + 4.11), y + 1.40, y + 1.73, 0.006)
-    E.box("somin_sign", 0.30, 0.62, y + 1.42, y + 1.88, 0, 0.012, ""); bar(K, S, "somin_red", w(EYE + 9.0), w(EYE + 9.0) + 0.13, y + 1.45, y + 1.62, 0, 0.05, "fudlr")
+    E.box("somin_sign", d - 0.62, d - 0.30, y + 1.42, y + 1.88, 0, 0.012, ""); bar(K, S, "somin_red", w(EYE + 9.0), w(EYE + 9.0) + 0.13, y + 1.45, y + 1.62, 0, 0.05, "fudlr")
     if x1 > EYE + 16: bar(K, N, "somin_black", u(EYE + 14.95), u(EYE + 15.77), y + 1.15, y + 1.75, 0, 0.04, "fudlr")
     K.group = "COL"
     for q in ((x0, a, CN - 0.3, CN), (EYE + 6.76, a, CN, CN + 0.125), (b, x1, CN - 0.3, CN), (a - 0.3, a, zl, CN), (b, b + 0.3, zl, CN), (a, b, zl - 0.3, zl), (x0 - 0.3, x0, CN, CS), (x1, x1 + 0.3, CN, CS), *([(x0, open_[0], CS, CS + 0.3), (open_[1], x1, CS, CS + 0.3)] if open_ else [(x0, x1, CS, CS + 0.3)])): K.box("none", q[0], q[1], y - 0.5, y + 3, q[2], q[3])
@@ -209,8 +209,8 @@ def ends(K):
     K.group = "management_in"; y, m, r = F1, 137.83, EYE + 25.7
     for z0, z1, n in ((CN, m - 0.98, 1), (m + 0.98, CS, -1)):          # the last two metres in the east are narrower, 1.96 m
         q = z1 if n > 0 else z0; K.poly("somin_wall", [(r, y, z0), (r, y, z1), (r, C1, z1), (r, C1, z0)], (-1, 0, 0)); K.poly("somin_wall", [(r, y, q), (XE, y, q), (XE, C1, q), (r, C1, q)], (0, 0, n)); col(K, r, XE, y - 0.2, y + 3, z0, z1)
-    E, W = Face(K, (XE, 0, CS), "X"), Face(K, (XW, 0, CN), "x"); L = CS - CN; doors = ((E, CS - 138.58, CS - 137.08, 2.45, 2), (W, 0.30, 2.68, 2.75, 4))
-    for F, a, b, t, _ in doors: wall_with_openings(K, F, "somin_wall", 0, L, y, C1, [(a, b, y, t)], 0.09, "somin_white")
+    E, W = Face(K, (XE, 0, CN), "x"), Face(K, (XW, 0, CS), "X"); L = CS - CN; doors = ((E, 137.08 - CN, 138.58 - CN, 2.45, 2), (W, 0.30, 2.68, 2.75, 4))
+    for F, a, b, t, _ in doors: wall_with_openings(K, F, "somin_wall", 0, L, y - 0.03, C1, [(a, b, y - 0.03, t)], 0.09, "somin_white")
     K.group = "management_in_d"; [K.box("somin_beige", XW + 0.02, XW + 1.12, y + 0.01, 2.72, z, z + 0.04, "y") for z in (CN + 0.26, CS - 0.30)]
     for F, a, b, t, n in doors:
         for i in range(n + 1): c = a + (b - a) * i / n; bar(K, F, "somin_white", c - 0.03, c + 0.03, y, t, -0.09, -0.04, "flr")
@@ -219,7 +219,7 @@ def ends(K):
 
 # ------------------------------------------------------------------ hall on the fifth floor
 def hall(K):
-    y, t = F5, H5; K.group = "management_in"; W, E, S, N = Face(K, (HW, 0, HN), "x"), Face(K, (HE, 0, HS), "X"), Face(K, (HE, 0, HS), "z"), Face(K, (HW, 0, HN), "Z"); D, L, m = HS - HN, HE - HW, HZ - HN; fronts = ((S, lambda x: HE - x), (N, lambda x: x - HW))
+    y, t = F5, H5; K.group = "management_in"; W, E, S, N = Face(K, (HW, 0, HS), "X"), Face(K, (HE, 0, HN), "x"), Face(K, (HE, 0, HS), "z"), Face(K, (HW, 0, HN), "Z"); D, L, m = HS - HN, HE - HW, HS - HZ; fronts = ((S, lambda x: HE - x), (N, lambda x: x - HW))
     level(K, "somin_carpet", HW, HE, HN, HS, y); level(K, "somin_tile", HW, HE, HN, HS, t, -1); walk(K, HW, HE, HN, HS, y); W.quad("somin_hall", 0, D, y, t); E.quad("somin_hall", 0, D, y, t)
     for F, u in fronts: wall_with_openings(K, F, "somin_hall", 0, L, y, t, [(*sorted((u(a), u(b))), 15.38, 16.75) for a, b in BAYS], 0.05, "somin_white"); c = u(HC); F.box("somin_hall", c - 0.32, c + 0.32, y, t, 0, 0.16, "yYz" if F is S else "yYZ")
     r = 0.305
@@ -238,7 +238,7 @@ def hall(K):
     for z in np.arange(HZ + 0.3 - 0.6 * 18, HS, 0.6): level(K, "somin_grid", HW, HE, z - 0.012, z + 0.012, t - 0.005, -1)
     for i in range(-3, 4): [panel(K, HC + 1.8 * i, HZ + z, t) for z in (-8.4, -6.6, -4.8, -1.8, 0, 1.8, 4.8, 6.6, 8.4)]
     for i in (-2.5, -0.5, 1.5, 3.2): [K.cyl("somin_steel", (HC + 1.8 * i, HZ + z), 0.03, t - 0.06, t, 8) for z in (-7.5, -3.6, 0.9, 5.7)]
-    for z in (-8.6, -5.2, -1.9, 1.9, 5.2, 8.6): split(K, W, m + z, t - 0.05); split(K, E, D - m - z, t - 0.05)
+    for z in (-8.6, -5.2, -1.9, 1.9, 5.2, 8.6): split(K, W, m - z, t - 0.05); split(K, E, D - m + z, t - 0.05)
     for s in (-1, 1): door(K, W, *sorted((m, m + s * 0.86)), y, -s)          # grey double door to the corridor
     for F, spans in ((W, ((0, m - 0.86), (m + 0.86, D))), (E, ((0, D),)), (S, ((0, L),)), (N, ((0, L),))): skirt(K, F, spans, y, 0.20, "somin_brown")
     # the low black stage before the east wall, in the pictures of November and December 2026, with its screen, lectern and loudspeakers
@@ -254,17 +254,21 @@ CHAIRS = [(x, HZ + s * (0.62 + 0.62 * i), 90.0) for x in (-134.3, -135.35, -137.
 CHAIRS += [(x + o, z + s * 0.72, 0.0 if s < 0 else 180.0) for x, z in TABLES for o in (-0.5, 0.5) for s in (-1, 1)]
 
 
+BACK = ((-0.235, 0.20, 0.60, 0.64), (-0.245, -0.02, 0.62, 0.665), (-0.20, -0.20, 0.68, 0.76), (-0.08, -0.275, 0.735, 0.835), (0.08, -0.275, 0.735, 0.835), (0.20, -0.20, 0.68, 0.76), (0.245, -0.02, 0.62, 0.665), (0.235, 0.20, 0.60, 0.64))          # arms and back in one curve: x, z, lower and upper edge
+
+
 def chair(K, x, z, deg, y):
-    """White plastic chair with arms, front towards +z before it is turned."""
+    """White stacking chair of plastic: the arms run round into the back, straps below it; front towards +z before it is turned."""
     m = "somin_chair"
+
+    def both(p, n): K.poly(m, p, n); K.poly(m, p, tuple(-v for v in n))
     with K.transform(turned(x, z, deg)):
         K.box(m, -0.21, 0.21, y + 0.41, y + 0.44, -0.20, 0.22, "")
+        for (a, c, l0, h0), (b, d, l1, h1) in zip(BACK, BACK[1:]): both([(a, y + l0, c), (b, y + l1, d), (b, y + h1, d), (a, y + h0, c)], (d - c, 0, a - b))
+        for u in (-0.17, -0.085, 0.0, 0.085, 0.17): w = -0.275 + 1.9 * max(0, abs(u) - 0.08) * abs(u); both([(u - 0.022, y + 0.43, -0.195), (u + 0.022, y + 0.43, -0.195), (u + 0.022, y + 0.74 - 0.4 * abs(u) * abs(u) / 0.17, w), (u - 0.022, y + 0.74 - 0.4 * abs(u) * abs(u) / 0.17, w)], (0, 0, 1))
         for s in (-1, 1):
-            K.box(m, s * 0.215 - 0.02, s * 0.215 + 0.02, y, y + 0.63, 0.17, 0.22, "yY"); K.box(m, s * 0.215 - 0.03, s * 0.215 + 0.03, y + 0.63, y + 0.65, -0.23, 0.22, "")
-            for o in (-0.022, 0.022): K.poly(m, [(s * 0.215 + o, y, -0.27), (s * 0.215 + o, y, -0.21), (s * 0.215 + o, y + 0.63, -0.17), (s * 0.215 + o, y + 0.63, -0.23)], (o, 0, 0))
-        for a, b in ((-0.21, -0.15), (-0.08, -0.03), (0.03, 0.08), (0.15, 0.21)):
-            for n in (1, -1): K.poly(m, [(a, y + 0.44, -0.20), (b, y + 0.44, -0.20), (b, y + 0.80, -0.27), (a, y + 0.80, -0.27)], (0, 0.2 * n, n))
-        K.box(m, -0.21, 0.21, y + 0.74, y + 0.82, -0.285, -0.255, ""); col(K, -0.23, 0.23, y, y + 0.8, -0.27, 0.22)
+            for c, e, h in ((0.21, 0.19, 0.62), (-0.26, -0.17, 0.66)): both([(s * 0.25, y, c - 0.03), (s * 0.25, y, c + 0.03), (s * 0.235, y + h, e + 0.035), (s * 0.235, y + h, e - 0.035)], (1, 0, 0)); both([(s * 0.25, y, c), (s * 0.20, y, c), (s * 0.18, y + h - 0.2, e), (s * 0.235, y + h - 0.2, e)], (0, 0, 1))
+        col(K, -0.23, 0.23, y, y + 0.8, -0.27, 0.22)
 
 
 def table(K, x, z, y):
@@ -302,5 +306,5 @@ def rooms(K):
     """Everything inside; called by b_management.build within its own lift to the campus."""
     pictures(); owner = K.group; lobby(K); corridor(K, XW, XE, F1, C1, NORTH_W + NORTH, SOUTH_W + SOUTH, (LW, LE)); ends(K)
     x1, m = HW - 0.17, (CS - CN) / 2; corridor(K, EYE, x1, F5, C5, NORTH[:1], SOUTH[:3])
-    for F in (Face(K, (EYE, 0, CN), "x"), Face(K, (x1, 0, CS), "X")): K.group = "management_in"; F.quad("somin_wall", 0, 2 * m, F5, C5); K.group = "management_in_d"; [door(K, F, *sorted((m, m + s * 0.86)), F5, -s) for s in (-1, 1)]; skirt(K, F, ((0, m - 0.86), (m + 0.86, 2 * m)), F5)
+    for F in (Face(K, (EYE, 0, CS), "X"), Face(K, (x1, 0, CN), "x")): K.group = "management_in"; F.quad("somin_wall", 0, 2 * m, F5, C5); K.group = "management_in_d"; [door(K, F, *sorted((m, m + s * 0.86)), F5, -s) for s in (-1, 1)]; skirt(K, F, ((0, m - 0.86), (m + 0.86, 2 * m)), F5)
     hall(K); shut(K); K.group = owner
