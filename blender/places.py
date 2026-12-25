@@ -66,6 +66,7 @@ def stops():
              at(-163, 0, 156.5), 11, at(-162.6, 1.65, 175.8), at(-167, 8.4, 149), NEU),
         stop("unlad", "UNLAD Trade Center", "Central Avenue", "Shops and food stalls surround a tented courtyard next to the campus. UNLAD opened the centre in August 2023.",
              at(-121, 0, 173), 11, at(-127.0, 1.65, 187.9), at(-114.5, 2.8, 172.3), "https://www.facebook.com/UNLADInc/posts/a-new-chapter-delegates-have-witnessed-the-grand-opening-of-the-unlad-trade-cent/700710992101595/"),
+        *utc_inside(),
         stop("library", "NEU Library", "University library since 2024", "The building housed the Iglesia ni Cristo Library until it was turned over to New Era University in 2024.",
              at(79, 0, 47), 10, at(71.8, 1.75, 50), at(84, 7.5, 51), FB + "fact-45-in-2024-the-building-that-once-housed-the-iglesia-ni-cristo-library-was/747001731005685/"),
         stop("barn", "The Barn Studio", "East of the library", "The curved roof belongs to a studio on the edge of the campus, next to the radio station DZEM.",
@@ -77,6 +78,15 @@ def stops():
 # sight below the campus. Visitors enter through the door at the back of the lobby.
 HALL = (0.0, -90.0, 0.0)
 HALL_DOOR = (0.0, 2.5, -10.3)       # x, height, z of the double door at the back of the lobby
+
+
+def utc_inside():
+    """Stops in the shops and the cafe of UTC, where b_unlad_in.py has built them."""
+    try: from b_unlad_in import STOPS
+    except ImportError: return []
+    put = lambda q: at(q[0], q[2], q[1]); s, c = STOPS["shop"], STOPS["cafe"]; web = "https://www.facebook.com/UNLADInc/"
+    return [stop("utc-shops", "UTC shops", "UNLAD Trade Center", "UNLAD Goodwill sells preloved goods here, and Haircuts by UNLAD is next door. Fronts and signs follow photographs, parts of the rooms are an interpretation.", put(s["at"]), 5, put(s["camera"]), put(s["target"]), web),
+            stop("utc-cafe", "Embrace Cafe", "UNLAD Trade Center", "The cafe opens onto the food yard. Only its front half appears in public photographs, so the rest of the room is an interpretation.", put(c["at"]), 5, put(c["camera"]), put(c["target"]), web)]
 
 
 def hall():
@@ -159,7 +169,9 @@ def data(D):
     import events
     return dict(
         crowd=here, events=events.everything(), spawn=dict(position=at(4.6, 0, 57.5), yaw=math.pi), stops=S, instances=D.instances, npcs=walkers(), map=campus_map(), models=[dict(url="models/hall.glb", position=list(HALL), yaw=0)],
-        interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[]), room],
+        interiors=[dict(name="Gymnasium", min=on(-87.5, 9.0, -36.2), max=on(-58.1, 21.0, -7.0), exposure=1.1, envIntensity=0.5, lights=[]), room,
+                   dict(name="UNLAD shops", min=[-128.76, 4.87, 160.42], max=[-109.18, 7.63, 164.44], exposure=1.05, envIntensity=0.55, lights=[]),
+                   dict(name="Embrace Cafe", min=[-147.05, 4.82, 171.2], max=[-140.85, 7.76, 181.25], exposure=1.05, envIntensity=0.55, lights=[])],
         portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym", to=dict(position=on(-67.3, 9.45, -9.6), yaw=-2.61)),
                  dict(position=on(-67.3, 9.45, -7.7), radius=1.3, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),
                  dict(position=on(x, y, z + 1.3), radius=1.7, label="Enter University Hall", to=dict(position=put([0, 0, -2.6]), yaw=math.pi)),

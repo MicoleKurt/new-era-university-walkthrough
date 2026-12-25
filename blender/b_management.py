@@ -320,13 +320,27 @@ def low_edge(K, mat, pts, w, y0, y1):
         K.poly(mat, [(ax, -0.25, az), (bx, -0.25, bz), (bx, y1, bz), (ax, y1, az)], (n[0], 0, n[1])); K.poly(mat, [(ax, y1, az), (bx, y1, bz), (q[0], y1, q[1]), (p[0], y1, p[1])], (0, 1, 0)); K.poly(mat, [(p[0], y0, p[1]), (q[0], y0, q[1]), (q[0], y1, q[1]), (p[0], y1, p[1])], (-n[0], 0, -n[1]))
 
 
+def groove(K, x, z, w=0.155, y0=0.12, y1=2.12):
+    """Sunk frame on the street face of a post."""
+    a, t = w - 0.055, 0.012
+    for q in ((x - a, x - a + t, y0, y1), (x + a - t, x + a, y0, y1), (x - a + t, x + a - t, y0, y0 + t), (x - a + t, x + a - t, y1 - t, y1)): K.poly("som_groove", [(q[0], q[2], z), (q[1], q[2], z), (q[1], q[3], z), (q[0], q[3], z)], (0, 0, 1))
+
+
+def barrier(K, x0, x1, z, h=1.25):
+    """White steel barrier that stands beside the porch in the photograph."""
+    for y in (0.14, h): K.tube("som_frame", (x0, y, z), (x1, y, z), 0.021, 8)
+    for x in (x0, x1): K.tube("som_frame", (x, 0.14, z), (x, h, z), 0.021, 8); K.box("som_frame", x - 0.03, x + 0.03, 0.0, 0.03, z - 0.28, z + 0.28, "y"); K.tube("som_frame", (x, 0.02, z), (x, 0.14, z), 0.016, 6)
+    n = round((x1 - x0) / 0.13); [K.tube("som_frame", (x0 + (x1 - x0) * i / n, 0.14, z), (x0 + (x1 - x0) * i / n, h, z), 0.009, 5) for i in range(1, n)]; col(K, x0, x1, 0, h, z - 0.05, z + 0.05)
+
+
 def name_wall(K, D):
     """NEW ERA UNIVERSITY / SCHOOL OF MANAGEMENT. Drawn along x with the street on +z."""
     T = turned(*WALL_AT, WALL_TURN); L, top = WALL_L, WALL_TOP; K.group = "management"; gx, gz = POST2
     with K.transform(T):
         K.box("som_post", 0, L, -0.25, top, -0.22, 0.0, "yZ"); K.poly("som_tiles", [(0, 0, 0), (L, 0, 0), (L, top, 0), (0, top, 0)], (0, 0, 1), UV)
         for x, z in ((-0.20, -0.09), (L + 0.08, -0.09), (gx, gz)): post(K, x, z, 2.45, 0.31, True)
-        fitted(K, "SCHOOL OF MANAGEMENT", "som_letter", 0.93, 5.00, 1.575, 1.815, 0.002, 0.045, "sans"); fitted(K, "NEW ERA UNIVERSITY", "som_letter", 1.32, 4.63, 1.94, 2.155, 0.002, 0.045, "serif")
+        K.group = "management_d"; [groove(K, x, z + 0.157) for x, z in ((-0.20, -0.09), (L + 0.08, -0.09), (gx, gz))]
+        fitted(K, "SCHOOL OF MANAGEMENT", "som_letter", 0.93, 5.00, 1.575, 1.815, 0.002, 0.045, "sans"); fitted(K, "NEW ERA UNIVERSITY", "som_letter", 1.32, 4.63, 1.94, 2.155, 0.002, 0.045, "serif"); K.group = "management"
         panel(K, L + 0.24, -0.07, gx - 0.17, gz - 0.02, 0.45, 2.11, 1.49, 0.20, 0.021); K.box("som_post", L + 0.22, gx - 0.14, -0.25, 0.40, -0.02, 0.14, "xXy"); col(K, -0.4, gx + 0.15, -0.3, 2.4, -0.25, 0.02)
         # stone-clad planter in front of it, its near end swinging out to the street
         e = [(7.6, 0.30), (7.6, 1.72), (5.5, 1.07), (2.6, 1.24), (0.95, 1.20), (0.50, 1.42), (0.20, 1.92), (0.02, 2.45), (-0.17, 2.80), (-0.95, 2.80), (-0.95, 1.30)]; low_edge(K, "som_stone", e, 0.15, 0.30, 0.47)
@@ -394,7 +408,7 @@ def lane_wall(K):
 def build(K, D):
     surfaces(); base = P.ground((X0 + X1) / 2, (Z0 + Z1) / 2); T = turned(*WALL_AT, WALL_TURN)(-0.32, 0, 0.12)
     with K.transform(lambda x, y, z: (x, y + base, z)):
-        main_building(K); annexes(K); tents(K); name_wall(K, D); gate(K); lane_wall(K)
+        main_building(K); annexes(K); tents(K); K.group = "management_d"; barrier(K, -174.1, -171.9, 153.0); name_wall(K, D); gate(K); lane_wall(K)
         fence(K, [(-214.0, 185.0), (-214.0, 94.9)], 0); fence(K, [(-210.6, 94.7), (-181.9, 94.7)], 0, step=3.6); fence(K, [(-210.6, 185.0), (-177.95, 185.0)], 1); panel(K, -177.86, 184.80, T[0], T[2], 0.48, 2.12, 1.49, 0.20, 0.021)
         for (ax, az), (bx, bz) in (((-213.8, 94.7), (-210.8, 94.7)), ((-213.8, 185.0), (-210.8, 185.0))): panel(K, ax, az, bx, bz, 0.1, 2.15, 1.69)
         fence(K, [(-182.4, 115.4), (-137.0, 115.4)], 1, step=3.65); fence(K, [(-131.4, 115.4), (-111.6, 115.4)], 0, step=3.6)

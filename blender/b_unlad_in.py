@@ -28,7 +28,7 @@ for n, f, c, o in (
     ("utc_mirror", "mirror", "#e9eeee", {}), ("utc_lamp", "light", "#fff3df", dict(power=17.0)), ("utc_tube", "light", "#f3f7ff", dict(power=24.0)), ("utc_screen", "glass", "#0b0d10", {}), ("utc_leather", "plastic", "#1b1b1d", dict(dirt=0.15)), ("utc_skin", "plastic", "#cbb49c", {}),
     ("utc_laminate", "plastic", "#cdb796", dict(dirt=0.25)), ("utc_brown", "metal", "#3d2d2d", dict(dirt=0.4)), ("utc_panel", "metal", "#e8ebe4", dict(dirt=0.35, streak=0.3)), ("utc_brass", "metal", "#a8793f", {}), ("utc_paper", "plastic", "#f1efe8", {}), ("utc_kraft", "plastic", "#d3b182", {}),
     ("utc_rattan", "wood", "#b98a4e", dict(keep=0.35, dirt=0.3)), ("utc_plate", "plastic", "#edecea", {}), ("utc_cupclear", "plastic", "#cfd9dc", {}), ("utc_red", "plastic", "#b5282c", {}), ("utc_label", "plastic", "#3f9fc4", {}), ("utc_leafy", "plastic", "#4c7f35", {}), ("utc_soil", "soil", "#5a4636", {}),
-    ("food_rice", "plastic", "#f1eee3", {}), ("food_meat", "plastic", "#8a3a1c", {}), ("food_glaze", "plastic", "#b5602a", {}), ("food_char", "plastic", "#4a2317", {}), ("food_green", "plastic", "#5f8a35", {}), ("food_noodle", "plastic", "#d8a64a", {}), ("food_bread", "plastic", "#c98a45", {}), ("food_crust", "plastic", "#9a5f2a", {}),
+    ("food_rice", "plastic", "#f1eee3", {}), ("food_meat", "plastic", "#74300f", {}), ("food_glaze", "plastic", "#9a4a18", {}), ("food_char", "plastic", "#3d1c10", {}), ("food_green", "plastic", "#5f8a35", {}), ("food_noodle", "plastic", "#d8a64a", {}), ("food_bread", "plastic", "#c98a45", {}), ("food_crust", "plastic", "#9a5f2a", {}),
     ("food_cream", "plastic", "#f0e3c4", {}), ("food_berry", "plastic", "#8f1f3a", {}), ("food_tea", "plastic", "#a9581f", {}), ("food_coffee", "plastic", "#2c1b13", {}), ("toy_pink", "plastic", "#e069a8", {}), ("toy_yellow", "plastic", "#f0b83a", {}), ("toy_blue", "plastic", "#3f8fd0", {}), ("toy_green", "plastic", "#6bbf59", {}),
     *((f"cl_{k}", "fabric", c, dict(dirt=0.05, streak=0.0)) for k, c in CLOTH.items()),
 ): look.define(n, f, c, **o)
@@ -645,11 +645,12 @@ SEATED = [(X_(15.59), round(ZN + 0.12 + 1.12 - 0.27, 2), math.pi, FLOOR + 0.09)]
 STOPS = dict(shop=dict(at=(X_(13.0), 163.2, FLOOR), camera=(X_(9.30), 163.95, FLOOR + 1.60), target=(X_(13.6), 160.9, FLOOR + 1.25)), cafe=dict(at=(-143.2, 175.3, CAFE["floor"]), camera=(-141.35, 176.0, CAFE["floor"] + 1.60), target=(-146.4, 173.6, CAFE["floor"] + 1.25)))
 
 
-def skewer(K, a, b, mat, n=4, r=0.017):
-    """Stick from a to b with pieces of meat towards b."""
-    a, b = np.array(a, float), np.array(b, float); K.tube("utc_oak", a, b, 0.0022, 3); d = b - a; L = np.linalg.norm(d); d /= L; s_ = np.cross(d, (0, 1, 0)); s_ /= np.linalg.norm(s_); u = np.cross(s_, d)
+def skewer(K, a, b, mat, n=5, r=0.019):
+    """Stick from a to b, its last part covered with flat pieces of grilled meat that touch each other."""
+    a, b = np.array(a, float), np.array(b, float); K.tube("utc_oak", a, b, 0.0020, 3); d = b - a; L = np.linalg.norm(d); d /= L; s_ = np.cross(d, (0, 1, 0)); s_ /= np.linalg.norm(s_); u = np.cross(s_, d); k0 = int(abs(a[0]) * 997) % 7
+    def ring(t, g, tw): return [tuple(b - d * t + (s_ * math.cos(q + tw) * r + u * math.sin(q + tw) * r * 0.55) * g) for q in np.linspace(0, 2 * math.pi, 5, False)]
     for i in range(n):
-        c = b - d * (0.022 + i * 0.036); k = r * (1.1 - 0.08 * ((i * 7) % 3)); h = 0.0165; loft(K, mat if i % 3 else "food_char", [[tuple(c + d * t + (s_ * p + u * q) * k * g) for p, q in ((-1, -0.7), (1, -0.7), (0.9, 0.8), (-0.9, 0.8))] for t, g in ((-h, 0.8), (h, 0.9))], ends=(True, True), smooth=False)
+        k = (i * 5 + k0) % 7; tw = (k - 3) * 0.16; t = 0.012 + i * 0.034; g = 0.88 + 0.045 * k; loft(K, "food_char" if k == 2 else ("food_meat", "food_glaze")[(i + k0) % 2] if k % 3 == 0 else mat, [ring(t, 0.60, tw), ring(t + 0.017, g, tw), ring(t + 0.034, 0.60, tw)], ends=(i == 0, i == n - 1))
 
 
 def meal(K, x, z, y, deg, kind, rng):
@@ -687,6 +688,11 @@ def barbecue(K, y, rng):
             for u in range(6):
                 for v in range(5): K.poly(m, (a(u, v), a(u + 1, v), a(u + 1, v + 1)), (0, 1, 0), smooth=True); K.poly(m, (a(u, v), a(u + 1, v + 1), a(u, v + 1)), (0, 1, 0), smooth=True)
             K.tube("utc_steel", (x + 0.05, y + 1.02, -4.98), (x + 0.24, y + 1.12, -4.70), 0.006, 4)
+        # loudspeaker, extension lead and fan lamp on cables under the roof, a tube on the truss
+        K.box("utc_black", -1.60, -1.34, y + 2.52, y + 2.95, -4.40, -4.20); K.tube("iron_black", (-1.47, y + 2.95, -4.30), (-1.47, y + 3.55, -4.30), 0.006, 4); K.box("cl_grey", -1.50, -1.41, y + 2.10, y + 2.45, -4.28, -4.22)
+        for a, b in (((-1.60, y + 3.45, -4.3), (-1.66, y + 2.75, -4.28)), ((-1.66, y + 2.75, -4.28), (-1.52, y + 2.38, -4.25)), ((-1.36, y + 3.40, -4.3), (-1.40, y + 2.45, -4.25)), ((-1.45, y + 2.10, -4.25), (-1.38, y + 1.10, -4.4))): K.tube("iron_black", a, b, 0.005, 3)
+        for q in np.radians((20, 140, 260)): K.poly("utc_black", [(-3.05 + a * math.cos(q) - b * math.sin(q), y + 3.20 - 0.05 * a, -5.10 + a * math.sin(q) + b * math.cos(q)) for a, b in ((0.05, -0.05), (0.36, -0.075), (0.36, 0.075), (0.05, 0.05))], (0, -1, 0))
+        lathe(K, "utc_black", -3.05, -5.10, y + 3.17, ((0.0, 0.0), (0.07, 0.03), (0.05, 0.12), (0.0, 0.14)), 10); K.tube("iron_black", (-3.05, y + 3.30, -5.10), (-3.05, y + 4.2, -5.10), 0.006, 4); tube_lamp(K, (-4.9, -3.12), (-3.7, -3.12), y + 2.86)
         # little table: cups, water, a bowl, as on the photograph
         x, z, _ = SMALL; h = y + 0.735; K.box("utc_laminate", x - 0.40, x + 0.40, h - 0.03, h, z - 0.275, z + 0.275); [K.box("utc_black", x + a - 0.015, x + a + 0.015, y, h - 0.03, z + b - 0.015, z + b + 0.015, "yY") for a in (-0.35, 0.35) for b in (-0.22, 0.22)]
         for a, b in ((0.10, -0.14), (0.30, 0.10)): lathe(K, "utc_cupclear", x + a, z + b, h, ((0.032, 0), (0.034, 0.15), (0.013, 0.195), (0.013, 0.21)), 10); lathe(K, "utc_label", x + a, z + b, h, ((0.0345, 0.06), (0.0345, 0.13)), 10); lathe(K, "utc_board", x + a, z + b, h, ((0.017, 0.208), (0.017, 0.23), (0.0, 0.23)), 8)
@@ -695,30 +701,32 @@ def barbecue(K, y, rng):
 
 
 def coffee(K, y, rng):
-    """Coffee stall after g2.jpg: white panels, tubes under the ceiling, brown ribbed front below a white counter, three boards leaning side by side, pump, jars, grinder. Where it stands in the yard is not known."""
+    """Coffee stall after g2.jpg: white panels, tubes that run from front to back under a low ceiling, open hatch on the left, brown ribbed front below a white counter, three boards leaning side by side, pump, jars, airpot. Where it stands in the yard is not known."""
     K.group = "unlad_in"
     with K.transform(lambda x, yy, z: (x + STALL[0], yy, z + STALL[1])):
-        w, d0, d1, c, t = 1.25, -0.95, 0.90, y + 1.02, y + 2.32
-        for a, b in ((-w, -w + 0.05), (w - 0.05, w)): K.box("utc_panel", a, b, y + 0.05, t, d0, d1, "y")
-        K.box("utc_panel", -w + 0.05, w - 0.05, y + 0.05, t, d0, d0 + 0.05, "yxX"); K.box("utc_panel", -w - 0.04, w + 0.04, t, t + 0.10, d0 - 0.04, d1 + 0.22); K.poly("unlad_kerb", [(-w, y + 0.05, d0), (w, y + 0.05, d0), (w, y + 0.05, d1), (-w, y + 0.05, d1)], (0, 1, 0)); K.box("utc_panel", -w + 0.05, w - 0.05, t - 0.14, t, d1 - 0.05, d1, "xXY")
-        K.group = "unlad_in_d"; K.box("utc_board", -w - 0.02, w + 0.02, c - 0.09, c, d1 - 0.46, d1 + 0.05); n = 34
+        w, d0, d1, c, t = 1.25, -0.95, 0.90, y + 1.02, y + 2.18
+        K.box("utc_panel", w - 0.05, w, y + 0.05, t, d0, d1, "y"); K.box("utc_panel", -w, -w + 0.05, y + 0.05, c - 0.09, d0, d1, "y"); K.box("utc_panel", -w, -w + 0.05, c - 0.09, t, d0, d0 + 0.42, "yY")
+        K.box("utc_panel", -w + 0.05, w - 0.05, y + 0.05, t, d0, d0 + 0.05, "yxX"); K.box("utc_panel", -w - 0.04, w + 0.04, t, t + 0.10, d0 - 0.04, d1 + 0.22); K.poly("unlad_kerb", [(-w, y + 0.05, d0), (w, y + 0.05, d0), (w, y + 0.05, d1), (-w, y + 0.05, d1)], (0, 1, 0))
+        K.group = "unlad_in_d"; K.box("utc_board", -w - 0.02, w + 0.02, c - 0.055, c, d1 - 0.62, d1 + 0.05); n = 30
+        K.box("utc_steel", -w + 0.005, -w + 0.045, t - 0.09, t, d0 + 0.42, d1 - 0.05, "Y"); K.box("utc_panel", -w, -w + 0.05, c - 0.055, t, d1 - 0.05, d1, "yY"); K.box("utc_panel", -w + 0.05, w - 0.05, t - 0.10, t, d1 - 0.05, d1, "xXY")
         for i in range(n):                    # ribbed cladding of the front
-            a, b = -w + 2 * w * i / n, -w + 2 * w * (i + 1) / n; m = (a + b) / 2; K.poly("utc_brown", [(a, y + 0.06, d1), (m, y + 0.06, d1 + 0.018), (m, c - 0.09, d1 + 0.018), (a, c - 0.09, d1)], (-0.4, 0, 1)); K.poly("utc_brown", [(m, y + 0.06, d1 + 0.018), (b, y + 0.06, d1), (b, c - 0.09, d1), (m, c - 0.09, d1 + 0.018)], (0.4, 0, 1))
-        K.poly("utc_brown", [(-w, y + 0.06, d1 - 0.03), (w, y + 0.06, d1 - 0.03), (w, c - 0.09, d1 - 0.03), (-w, c - 0.09, d1 - 0.03)], (0, 0, -1)); K.box("utc_board", -w + 0.05, w - 0.05, y + 0.84, y + 0.88, d0 + 0.05, d0 + 0.50); K.box("utc_panel", -w + 0.05, w - 0.05, y + 0.05, y + 0.84, d0 + 0.46, d0 + 0.50, "yYxX")
-        for x in (-0.42, 0.42): K.box("utc_board", x - 0.025, x + 0.025, t - 0.05, t, d0 + 0.05, d1 - 0.05, "Yz")
-        K.box("utc_board", -w + 0.05, w - 0.05, t - 0.05, t, -0.05, 0.0, "Y"); tube_lamp(K, (-0.95, 0.42), (0.25, 0.42), t); tube_lamp(K, (0.05, -0.42), (1.15, -0.42), t)
-        for i, k in enumerate(("iced", "fusion", "hot")):     # boards lean back against each other
-            x, h = -0.49 + i * 0.49, 0.735; a, b, z, g = x - 0.24, x + 0.24, d1 - 0.05 + 0.012 * i, 0.13; q = lambda u, v, o=0.0: (u + 0.02 * v, c + 0.002 + v, z - g * v / h + o); m, uv = UVS[k]; K.poly(m, [q(a, 0), q(b, 0), q(b, h), q(a, h)], (0, 0.1, 1), uv); K.poly("utc_board", [q(a, 0, -.006), q(b, 0, -.006), q(b, h, -.006), q(a, h, -.006)], (0, 0, -1))
-        # behind them: box with a cap, brass pump, grinder, syrups, jars
-        K.box("utc_board", -0.72, -0.34, c, c + 0.76, d1 - 0.44, d1 - 0.24, "y"); lathe(K, "utc_board", -0.54, d1 - 0.33, c + 0.76, ((0.095, 0.0), (0.098, 0.05), (0.06, 0.11), (0.0, 0.12)), 14); K.poly("utc_board", [(-0.66, c + 0.765, d1 - 0.36), (-0.63, c + 0.765, d1 - 0.27), (-0.73, c + 0.755, d1 - 0.25), (-0.77, c + 0.755, d1 - 0.33)], (0, 1, 0))
-        x, z = 0.02, d1 - 0.32; lathe(K, "food_tea", x, z, c, ((0.045, 0), (0.045, 0.52), (0.02, 0.58)), 10); K.tube("utc_brass", (x, c + 0.56, z), (x, c + 0.80, z), 0.014, 8); lathe(K, "utc_brass", x, z, c + 0.78, ((0.018, 0.0), (0.045, 0.02), (0.045, 0.055), (0.0, 0.058)), 12); K.tube("utc_brass", (x + 0.02, c + 0.79, z), (x + 0.11, c + 0.73, z + 0.03), 0.012, 6)
-        x, z = 0.80, d1 - 0.34; K.box("utc_black", x - 0.13, x + 0.13, c, c + 0.42, z - 0.15, z + 0.12, "y"); lathe(K, "utc_leather", x, z, c + 0.42, ((0.13, 0.0), (0.155, 0.10), (0.15, 0.27), (0.11, 0.35), (0.04, 0.38), (0.0, 0.38)), 18); K.tube("utc_black", (x - 0.02, c + 0.79, z), (x - 0.16, c + 0.95, z), 0.022, 8)
-        for i, (m, h) in enumerate((("food_coffee", 0.30), ("food_noodle", 0.24), ("utc_red", 0.17), ("food_cream", 0.26))): x, z = -1.08 + (i % 2) * 0.13, d1 - 0.16 - (i // 2) * 0.15; lathe(K, m, x, z, c, ((0.052, 0), (0.055, h), (0.045, h + 0.02), (0.0, h + 0.02)), 12); lathe(K, "utc_red" if i == 2 else "utc_board", x, z, c, ((0.050, h + 0.015), (0.050, h + 0.055), (0.0, h + 0.055)), 12)
-        for i in range(6): bottle(K, 0.36 + i * 0.075, c, d1 - 0.36 + 0.05 * (i % 2), ("food_tea", "food_berry", "toy_green", "food_cream", "food_coffee", "cl_purple")[i], 0.27, 0.030, "utc_board")
+            a, b = -w + 2 * w * i / n, -w + 2 * w * (i + 1) / n; m = (a + b) / 2; K.poly("utc_brown", [(a, y + 0.06, d1), (m, y + 0.06, d1 + 0.016), (m, c - 0.055, d1 + 0.016), (a, c - 0.055, d1)], (-0.4, 0, 1)); K.poly("utc_brown", [(m, y + 0.06, d1 + 0.016), (b, y + 0.06, d1), (b, c - 0.055, d1), (m, c - 0.055, d1 + 0.016)], (0.4, 0, 1))
+        K.poly("utc_brown", [(-w, y + 0.06, d1 - 0.03), (w, y + 0.06, d1 - 0.03), (w, c - 0.055, d1 - 0.03), (-w, c - 0.055, d1 - 0.03)], (0, 0, -1)); K.box("utc_board", -w + 0.05, w - 0.05, y + 0.84, y + 0.88, d0 + 0.05, d0 + 0.50); K.box("utc_panel", -w + 0.05, w - 0.05, y + 0.05, y + 0.84, d0 + 0.46, d0 + 0.50, "yYxX")
+        for x in (-0.86, -0.02, 0.80): K.box("utc_board", x - 0.025, x + 0.025, t - 0.045, t, d0 + 0.05, d1 - 0.05, "Yz")
+        for z in (-0.28, 0.42): K.box("utc_board", -w + 0.05, w - 0.05, t - 0.044, t, z - 0.02, z + 0.02, "Y")
+        tube_lamp(K, (-0.42, 0.78), (-0.42, -0.12), t - 0.04); tube_lamp(K, (0.36, 0.78), (0.36, -0.12), t - 0.04)
+        for k, a, b in (("iced", -0.63, -0.285), ("fusion", -0.272, 0.148), ("hot", 0.154, 0.577)):     # boards lean back against what stands behind them
+            h, z, g = 0.588, d1 - 0.05, 0.235; q = lambda u, v, o=0.0: (u, c + 0.002 + v, z - g * v / h + o); m, uv = UVS[k]; K.poly(m, [q(a, 0), q(b, 0), q(b, h), q(a, h)], (0, 0.1, 1), uv); K.poly("utc_board", [q(a, 0, -.006), q(b, 0, -.006), q(b, h, -.006), q(a, h, -.006)], (0, 0, -1))
+        # white box with a cap on it, brass pump, airpot with its lever, syrups, jars
+        z = d1 - 0.05; K.box("utc_board", -0.68, -0.28, c, c + 0.68, z - 0.50, z - 0.30, "y"); lathe(K, "utc_board", -0.55, z - 0.40, c + 0.68, ((0.095, 0.0), (0.098, 0.045), (0.06, 0.10), (0.0, 0.11)), 14); K.poly("utc_board", [(-0.66, c + 0.688, z - 0.42), (-0.62, c + 0.688, z - 0.33), (-0.71, c + 0.683, z - 0.31), (-0.75, c + 0.683, z - 0.39)], (0, 1, 0))
+        lathe(K, "food_tea", -0.10, z - 0.31, c, ((0.045, 0), (0.045, 0.42), (0.02, 0.47)), 10); K.tube("utc_brass", (-0.10, c + 0.46, z - 0.31), (-0.10, c + 0.66, z - 0.31), 0.015, 8); lathe(K, "utc_brass", -0.10, z - 0.31, c + 0.645, ((0.018, 0.0), (0.040, 0.012), (0.040, 0.050), (0.0, 0.053)), 12); K.tube("utc_brass", (-0.08, c + 0.655, z - 0.31), (-0.03, c + 0.60, z - 0.28), 0.012, 6)
+        lathe(K, "utc_leather", 0.55, z - 0.42, c, ((0.12, 0.0), (0.15, 0.03), (0.165, 0.45), (0.162, 0.56), (0.13, 0.68), (0.05, 0.735), (0.0, 0.74)), 18); lathe(K, "utc_steel", 0.55, z - 0.42, c, ((0.167, 0.50), (0.167, 0.525)), 18); beam(K, "utc_black", (0.55, c + 0.735, z - 0.42), (0.43, c + 0.845, z - 0.38), 0.055, 0.022, True)
+        for (x, q), L in (((-0.76, z - 0.10), (("food_noodle", 0.0, 0.21), ("food_coffee", 0.21, 0.42), ("utc_red", 0.42, 0.60))), ((-0.93, z - 0.13), (("food_cream", 0.0, 0.24), ("food_tea", 0.24, 0.40)))):
+            for m, a, b in L: lathe(K, m, x, q, c, ((0.070, a), (0.075, b - 0.035), (0.066, b - 0.02)), 12); lathe(K, "utc_red" if m == "utc_red" else "utc_cupclear", x, q, c, ((0.069, b - 0.025), (0.069, b - 0.002), (0.0, b - 0.002)), 12)
+        for i in range(6): bottle(K, 0.02 + i * 0.075, c, z - 0.36 + 0.05 * (i % 2), ("food_tea", "food_berry", "toy_green", "food_cream", "food_coffee", "cl_purple")[i], 0.27, 0.030, "utc_board")
         for i in range(4): [lathe(K, "utc_cupclear", -0.95 + i * 0.12, d0 + 0.26, y + 0.88 + j * 0.055, ((0.028, 0.0), (0.042, 0.10), (0.040, 0.10)), 9) for j in range(4)]
-        K.box("utc_steel", 0.15, 0.62, y + 0.88, y + 1.26, d0 + 0.10, d0 + 0.45, "y"); K.box("utc_black", 0.18, 0.59, y + 0.96, y + 1.12, d0 + 0.45, d0 + 0.455, "z"); K.box("cl_grey", 0.75, 1.12, y + 0.88, y + 1.20, d0 + 0.10, d0 + 0.42, "y")
-        K.box("utc_steel", w - 0.62, w - 0.42, c, c + 0.012, d1 - 0.20, d1 + 0.0, "y"); lathe(K, "utc_kraft", w - 0.20, d1 - 0.12, c, ((0.05, 0), (0.065, 0.10), (0.06, 0.10), (0.0, 0.02)), 10)
-        for q in ((-w, w, d1 - 0.46, d1 + 0.05), (-w, w, d0, d0 + 0.50), (-w, -w + 0.05, d0, d1), (w - 0.05, w, d0, d1)): col(K, q[0], q[1], y, y + (1.9 if q[3] - q[2] > 1 else 1.1), q[2], q[3])
+        K.box("utc_steel", 0.15, 0.62, y + 0.88, y + 1.26, d0 + 0.10, d0 + 0.45, "y"); K.box("utc_black", 0.18, 0.59, y + 0.96, y + 1.12, d0 + 0.45, d0 + 0.455, "z")
+        for q in ((-w, w, d1 - 0.62, d1 + 0.05), (-w, w, d0, d0 + 0.50), (-w, -w + 0.05, d0, d1), (w - 0.05, w, d0, d1)): col(K, q[0], q[1], y, y + (1.9 if q[3] - q[2] > 1 else 1.1), q[2], q[3])
 
 
 def toys(K, y, rng):
