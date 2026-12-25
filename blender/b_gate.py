@@ -80,10 +80,10 @@ def block(K, pts, y0, y1, t=0.25):
     g, K.group = K.group, "COL"; K.prism("none", LineString(pts).buffer(t / 2, cap_style=2, join_style=2), y0, y1); K.group = g
 
 
-def bars(K, mat, a, b, y0, y1, pitch=0.115, r=0.010, rails=(), rail_mat=None, rr=0.018, foot=(0.0, 0.0)):
-    """Steel bars from a to b (x, z) with rails at the given heights. `foot` = ground level at both ends where the ground slopes."""
+def bars(K, mat, a, b, y0, y1, pitch=0.115, r=0.010, rails=(), rail_mat=None, rr=0.018, foot=(0.0, 0.0), ends=True):
+    """Steel bars from a to b (x, z) with rails at the given heights. `foot` = ground level at both ends where the ground slopes; no bars at the ends if posts stand there."""
     a, b = np.array(a, float), np.array(b, float); n = max(1, round(np.linalg.norm(b - a) / pitch)); f = lambda t: foot[0] + (foot[1] - foot[0]) * t
-    for i in range(n + 1): p = a + (b - a) * i / n; K.tube(mat, (p[0], f(i / n) + y0, p[1]), (p[0], f(i / n) + y1, p[1]), r, 4)
+    for i in range(n + 1) if ends else range(1, n): p = a + (b - a) * i / n; K.tube(mat, (p[0], f(i / n) + y0, p[1]), (p[0], f(i / n) + y1, p[1]), r, 4)
     for y in rails: beam(K, rail_mat or mat, (a[0], f(0) + y, a[1]), (b[0], f(1) + y, b[1]), rr * 2, rr * 2)
 
 
@@ -168,7 +168,8 @@ def cladding(w, h, nx, ny, seed, runs=1.0, px=400):
             q *= 1 - k * np.linspace(1, 0, L)[: q.shape[0], None, None]
     a = (np.roll(a, 1, 1) + 2 * a + np.roll(a, -1, 1)) / 4
     if h > 4 and w > 0.5:                                   # pale patch and run high on the side, as in fbgroup_sites.jpg
-        yy, xx = np.mgrid[0:H, 0:W]; yy, xx = yy / H, xx / W; patch = np.exp(-(((xx - 0.42) / 0.11) ** 4 + ((yy - 0.32) / 0.03) ** 4)); run = (abs(xx - 0.45) < 0.07) & (yy > 0.33) & (yy < 0.58)
+        yy, xx = np.mgrid[0:H, 0:W]; yy, xx = yy / H, xx / W; patch = np.exp(-(((xx - 0.42 - 0.03 * np.sin(yy * 90)) / 0.10) ** 2 + ((yy - 0.32) / 0.028) ** 2))
+        run = np.exp(-(((xx - 0.45) / 0.07) ** 2)) * np.clip((yy - 0.31) * 30, 0, 1) * np.clip((0.62 - yy) * 5, 0, 1)
         a *= 1 + 0.17 * patch[..., None] + 0.05 * run[..., None]
     for x in X[1:-1]: a[:, x - 1 : x + 1] *= 0.62; a[:, x + 1 : x + 3] *= 1.05
     for y in Y[1:-1]: a[y - 1 : y + 1] *= 0.62; a[y + 1 : y + 3] *= 1.05
@@ -249,7 +250,7 @@ def led(K, b):
         for u in (1.32, L - 1.32): K.box("led_post", u - 0.33, u + 0.33, b, y0 - 0.10, -t + 0.1, -0.12, "yY")
         K.group = "gate_d"
         # corner trims, head plates of the posts with their bolts, welded seams, a plywood box left on one post
-        for u in (0.0, L): K.box("alu", u - 0.012, u + 0.012, y0, y1, -0.012, 0.012)
+        for u in (0.0, L): K.box("alu", u - 0.012, u + 0.012, y0 - 0.004, y1 + 0.004, -0.012, 0.012)
         for u in (1.32, L - 1.32):
             K.box("led_post", u - 0.42, u + 0.42, y0 - 0.10, y0 - 0.055, -t + 0.02, -0.04); K.box("led_back", u - 0.36, u + 0.36, y0 - 0.055, y0, -t + 0.05, -0.08, "yY")
             K.box("gate_dark", u - 0.332, u + 0.332, b + 2.52, b + 2.535, -t + 0.098, -0.118, "yY")
@@ -374,7 +375,7 @@ def hall(K, D, b):
     K.poly("hall_edge", [(x0, top + 0.10, z0), (x0, top + 0.10, z1), (x0, ya + 0.02, z1), (x0, yb + 0.02, z0)], (-1, 0, 0))
     # walls: closed towards the block next door, wide doorway to the walk, panel above the stained wall
     K.box("hall_clad", 20.12, 20.30, f, top, 152.4, 169.3, "yYX"); K.box("hall_clad", 12.75, 20.12, f, top, 152.4, 152.6, "yYX"); K.box("hall_clad", 8.5, 9.15, f, top, 152.4, 152.6, "yYx")
-    K.box("hall_clad", 9.15, 12.75, f + 2.55, top, 152.4, 152.6, "YxX"); K.box("hall_clad", 7.62, 8.14, b + 2.5, top, 169.3, 169.42, "Y")
+    K.box("hall_clad", 9.15, 12.75, f + 2.55, top, 152.4, 152.6, "YxX"); K.box("hall_clad", 7.625, 8.14, b + 2.5, top, 169.3, 169.42, "Y")
     col(K, 20.1, 20.4, b, top, 152.4, 172.0); col(K, 12.75, 20.2, b, top, 152.35, 152.65); col(K, 8.2, 9.15, b, top, 152.35, 152.65)
     K.box("hall_clad", 8.24, 8.40, f, f + 0.85, 152.75, 164.4, "yzZ", "gate_cap"); K.box("hall_clad", 8.24, 8.40, f, f + 0.85, 166.6, 169.2, "yzZ", "gate_cap"); col(K, 8.2, 8.45, b, b + 2.9, 152.7, 164.4); col(K, 8.2, 8.45, b, b + 2.9, 166.6, 169.3)
     # bars, lights, benches and a guard's table
@@ -437,7 +438,7 @@ def east_block(K, b):
     K.box("gate_white", 17.92, 18.10, b + 0.1, b + 1.0, 172.05, 177.45, "y", "gate_cap"); col(K, 17.9, 18.12, b, b + 1.1, 172.05, 177.45); col(K, x0, x1, b, b + 4, z0, z1); col(K, 20.72, 25.35, b, b + 3, z1, 179.0)
     K.group = "gate_d"
     for F, ho in ((E, we), (S, ws), (A, [(2.6, 4.1, 1.05, 2.25)])):
-        for a, c, u, v in ho: window(K, F, a, c, u, v, 2, 1, "alu", "gate_glass", 0.09, 0.05, "gate_cap")
+        for a, c, u, v in ho: window(K, F, a, c, u, v, 2, 1, "alu", "gate_glass", 0.09, 0.05, None); F.box("gate_cap", a - 0.08, c + 0.08, u - 0.07, u + 0.006, -0.09, 0.07)
     window(K, A, 0.7, 2.0, 0.02, 2.25, 2, 1, "alu", "gate_glass", 0.09, 0.07, None)
 
 
@@ -555,7 +556,7 @@ def rail(K):
     """White steel fence on the kerb between the queue and the rotunda; it follows the fall of the road."""
     pts = [(17.25, 40.6), (16.55, 44.4), (14.6, 48.75), (11.7, 51.95), (9.0, 53.95), (7.75, 55.8), (7.15, 58.4), (6.95, 61.8)]; K.group = "walk_d"
     h = [float(level(*p)) for p in pts]
-    for i in range(len(pts) - 1): bars(K, "fence_white", pts[i], pts[i + 1], 0.12, 1.08, 0.125, 0.009, (0.12, 1.08), foot=(h[i], h[i + 1])); block(K, pts[i : i + 2], min(h[i : i + 2]) - 0.2, max(h[i : i + 2]) + 1.1, 0.1)
+    for i in range(len(pts) - 1): bars(K, "fence_white", pts[i], pts[i + 1], 0.12, 1.08, 0.125, 0.009, (0.12, 1.08), foot=(h[i], h[i + 1]), ends=False); block(K, pts[i : i + 2], min(h[i : i + 2]) - 0.2, max(h[i : i + 2]) + 1.1, 0.1)
     for p, y in zip(pts, h): K.tube("fence_white", (p[0], y - 0.05, p[1]), (p[0], y + 1.1, p[1]), 0.025, 6)
 
 

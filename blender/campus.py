@@ -46,7 +46,7 @@ def mapped(K):
     """group -> light map, for groups of large faces. Everything else keeps its light in the vertices."""
     size = {}; home = lambda g: HOST.get(K.owner[g], K.owner[g])
     for (g, _), (V, F, U, S) in K.parts.items():
-        if g in ("COL", "ground", "ground_base") or g.endswith("_d") or home(g) not in MAPS or not len(F): continue
+        if g in ("COL", "ground", "ground_base", "ground_far") or g.endswith("_d") or home(g) not in MAPS or not len(F): continue
         P = np.array(V); n = np.array([len(f) for f in F]); at = np.concatenate([[0], np.cumsum(n)[:-1]]); i = np.fromiter((v for f in F for v in f), np.int64); j = np.arange(len(i)) + 1; j[at + n - 1] = at
         a = size.setdefault(g, [0.0, 0]); a[0] += np.linalg.norm(np.add.reduceat(np.cross(P[i], P[i[j]]), at), axis=1).sum() / 2; a[1] += len(F)
     return {g: (g if g in MAPS else home(g)) for g, (area, faces) in size.items() if area > 60 and area / faces > 0.15}

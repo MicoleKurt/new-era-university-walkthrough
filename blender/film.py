@@ -32,15 +32,16 @@ def shots():
     """
     N, S, E, W = math.pi, 0.0, math.pi / 2, -math.pi / 2
     return {
-        "gate": dict(seconds=5, fov=72, keys=[(0, -11.5, 1.62, 188.5, 4, 3.0, 163), (1, -5.0, 1.62, 181.5, 6, 2.8, 158)], people=[("f1", "Walk", 0.1, 11.5, 182, N), ("m2", "Walk", 0.5, 13.0, 176, S), ("f3", "Talk", 0.0, 19.0, 178, W), ("m1", "Talk", 0.4, 18.0, 178.4, E)]),
-        "covered-walk": dict(seconds=5, fov=68, keys=[(0, 10.9, 1.62, 112, 10.4, 1.9, 90), (1, 10.9, 1.62, 105, 10.6, 2.0, 80)], people=[("f2", "Walk", 0.0, 10.1, 104, N), ("f4", "Walk", 0.45, 11.0, 103.6, N), ("m3", "Walk", 0.2, 11.7, 84, S), ("m1", "Walk", 0.7, 10.2, 74, S)]),
-        "rotunda": dict(seconds=6, fov=70, keys=[(0, -14.0, 1.62, 63, 14, 4.2, 38), (1, -10.5, 1.62, 58.5, 2, 6.5, 6)], people=[("m2", "Walk", 0.3, -3.5, 24.5, E), ("f1", "Walk", 0.6, 9.0, 24.0, W), ("f5", "Walk", 0.1, -11.0, 50, N)]),
-        "main": dict(seconds=6, fov=74, keys=[(0, -13.5, 1.62, 19.8, 0, 5.2, 0), (1, -7.0, 1.62, 17.6, 1.5, 8.6, -1)], people=[("f3", "Walk", 0.2, -3.0, 13.2, E), ("m4", "Walk", 0.55, 6.5, 12.6, W), ("f2", "Talk", 0.0, 4.6, 14.4, W), ("m1", "Talk", 0.5, 3.6, 14.2, E)]),
-        "school": dict(seconds=5, fov=72, keys=[(0, -124, 1.62, -49.5, -190, 6.0, -48.5), (1, -131, 1.62, -49.0, -196, 6.5, -48.5)], people=[("f4", "Talk", 0.1, -143, -47.2, E), ("f1", "Talk", 0.6, -144.2, -47.4, E), ("m2", "Walk", 0.3, -152, -55.5, E)]),
-        "professional": dict(seconds=5, fov=70, keys=[(0, -298, 1.62, -103, -276, 9.0, -150), (1, -293, 1.62, -108, -273, 10.5, -152)], people=[("m3", "Walk", 0.0, -292, -118, W), ("f2", "Walk", 0.4, -289, -121, W)]),
-        "lokal": dict(seconds=6, fov=62, keys=[(0, -170, 1.62, 92, -184, 6.0, 58), (1, -177, 1.62, 84, -184, 7.0, 56)], people=[("f5", "Walk", 0.25, -186, 81.5, E), ("m4", "Walk", 0.75, -188, 82.2, E)]),
-        "management": dict(seconds=5, fov=72, keys=[(0, -130, 1.62, 172, -172, 8.0, 140), (1, -137, 1.62, 168, -174, 8.6, 140)], people=[("f1", "Walk", 0.5, -156, 155.5, W), ("m2", "Talk", 0.0, -163, 156, E), ("f3", "Talk", 0.5, -161.8, 156.2, W)]),
-        "drone": dict(seconds=7, fov=66, absolute=True, keys=[(0, -22, 16, 150, 0, 2, 30), (1, -6, 34, 92, 0, 3, -10)], people=[]),
+        "gate": dict(seconds=4.5, fov=74, keys=[(0, 10.0, 1.62, 189.5, -2.0, 3.6, 170), (1, 8.0, 1.62, 183.5, 0.5, 3.2, 164)], people=[("f1", "Walk", 0.1, 13.6, 181.5, N), ("m2", "Walk", 0.5, 12.2, 172, S), ("f3", "Talk", 0.0, 17.6, 178, W), ("m1", "Talk", 0.4, 16.6, 178.4, E)]),
+        "covered-walk": dict(seconds=4, fov=70, keys=[(0, 10.9, 1.62, 112, 10.4, 1.9, 90), (1, 10.9, 1.62, 106.5, 10.6, 2.0, 80)], people=[("f2", "Walk", 0.0, 10.0, 105, N), ("f4", "Walk", 0.45, 11.0, 104.5, N), ("m3", "Walk", 0.2, 11.8, 88, S), ("m1", "Walk", 0.7, 10.2, 78, S)]),
+        "rotunda": dict(seconds=4.5, fov=72, keys=[(0, 8.6, 1.62, 61.5, -1.6, 4.6, 28), (1, 5.4, 1.62, 56.8, -1.6, 7.4, 12)], people=[("m2", "Walk", 0.3, -3.5, 24.5, E), ("f1", "Walk", 0.6, 9.0, 24.0, W), ("f5", "Walk", 0.1, -9.6, 52, N)]),
+        "main": dict(seconds=5, fov=74, keys=[(0, -13.5, 1.62, 19.8, 0, 5.2, 0), (1, -7.5, 1.62, 17.6, 1.5, 8.6, -1)], people=[("f3", "Walk", 0.2, -3.0, 13.6, E), ("m4", "Walk", 0.55, 6.5, 13.0, W), ("f2", "Talk", 0.0, 4.6, 14.6, W), ("m1", "Talk", 0.5, 3.6, 14.4, E)]),
+        "gym": dict(seconds=4, fov=80, absolute=True, keys=[(0, -83.2, 13.9, -28.6, -71, 10.2, -18), (1, -82.6, 13.7, -24.6, -69, 10.2, -20)], people=[]),
+        "school": dict(seconds=4.5, fov=74, keys=[(0, -212.0, 1.62, -48.2, -160, 5.6, -48.2), (1, -206.0, 1.62, -48.0, -150, 6.2, -48.2)], people=[("f4", "Talk", 0.1, -196, -46.4, E), ("f1", "Talk", 0.6, -195.0, -46.6, W), ("m2", "Walk", 0.3, -186, -52, W)]),
+        "professional": dict(seconds=4, fov=74, keys=[(0, -235.5, 1.62, -227, -257, 7.4, -190), (1, -238.5, 1.62, -221.5, -257, 8.6, -190)], people=[("m3", "Walk", 0.0, -238, -212, W), ("f2", "Walk", 0.4, -247, -210, E)]),
+        "lokal": dict(seconds=5, fov=60, keys=[(0, -200.5, 1.62, 90.5, -185, 5.0, 66), (1, -193.5, 1.62, 86.5, -184.4, 6.6, 64)], people=[("f5", "Walk", 0.25, -192, 80.8, E), ("m4", "Walk", 0.75, -193.2, 81.4, E)]),
+        "management": dict(seconds=4, fov=74, keys=[(0, -158.2, 1.62, 180, -171, 8.0, 147), (1, -159.4, 1.62, 174.5, -172, 9.4, 145)], people=[("f1", "Walk", 0.5, -156, 155.5, W), ("m2", "Talk", 0.0, -165, 157, E), ("f3", "Talk", 0.5, -163.9, 157.2, W)]),
+        "drone": dict(seconds=5.5, fov=66, absolute=True, keys=[(0, -14, 14, 152, -1, 3, 30), (1, -6, 33, 100, 0, 4, -8)], people=[]),
     }
 
 
@@ -91,15 +92,15 @@ def crowd(s, first, last):
 
 
 def main():
-    p = argparse.ArgumentParser(); A = p.add_argument; A("--shot"); A("--frames", default=""); A("--size", default="1920x1080"); A("--spp", type=int, default=28); A("--out", default=os.path.join(shot.ROOT, "renders/film")); A("--mods", default="all"); A("--list", action="store_true"); A("--no-people", action="store_true")
+    p = argparse.ArgumentParser(); A = p.add_argument; A("--shot"); A("--frames", default=""); A("--size", default="1600x900"); A("--spp", type=int, default=20); A("--out", default=os.path.join(shot.ROOT, "renders/film")); A("--mods", default="all"); A("--list", action="store_true"); A("--no-people", action="store_true")
     a = p.parse_args(); all_shots = shots()
     if a.list:
-        for n, s in all_shots.items(): print(n, s["seconds"] * FPS)
+        for n, s in all_shots.items(): print(n, int(s["seconds"] * FPS))
         return
-    s = all_shots[a.shot]; total = s["seconds"] * FPS; first, last = (int(v) for v in (a.frames or f"0:{total}").split(":")); seed = sum(map(ord, a.shot))
+    s = all_shots[a.shot]; total = int(s["seconds"] * FPS); first, last = (int(v) for v in (a.frames or f"0:{total}").split(":")); seed = sum(map(ord, a.shot))
     bpy.ops.wm.read_factory_settings(use_empty=True); K, D = shot.make([*shot.ORDER] if a.mods == "all" else a.mods.split(","), slopes=True); shot.emit(K); shot.scatter(D)
     w, h = map(int, a.size.split("x")); shot.engine(w, h, a.spp, int(os.environ.get("NEU_THREADS", 0))); shot.sky(152.0); shot.air(); S = bpy.context.scene; S.render.fps = FPS
-    S.render.use_motion_blur = True; S.render.motion_blur_shutter = SHUTTER; S.cycles.motion_blur_position = "CENTER"; S.frame_start, S.frame_end = first, last
+    S.render.use_motion_blur = True; S.render.motion_blur_shutter = SHUTTER; S.render.motion_blur_position = "CENTER"; S.frame_start, S.frame_end = first, last
     if not a.no_people: crowd(s, first, last)
     sway(first, last)
     cam = shot.camera(a.shot, 0, 2, 0, 0, 2, -10, s["fov"]); cam.rotation_mode = "XYZ"; S.camera = cam; os.makedirs(a.out, exist_ok=True)

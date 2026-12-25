@@ -35,6 +35,7 @@ def picture(path, w, h, spp):
     a = np.maximum(a.reshape(h, w, 4)[::-1, :, :3], 0); code = (1 - np.exp(-K * a)) ** (1 / 2.2)
     noise = np.random.default_rng(1).uniform(-0.5, 0.5, code.shape).astype(np.float32)          # hides banding in the sky
     Image.fromarray(np.clip(code * 255 + 0.5 + noise * 0.8, 0, 255).astype(np.uint8)).save(path + ".webp", quality=84, method=6)
+    if "--quick" in sys.argv: shown = code ** 2.2; shown = 1 - np.exp(1.55 * np.log(np.maximum(1 - shown, 1e-6)) / K); Image.fromarray(np.clip(shown ** (1 / 2.2) * 255, 0, 255).astype(np.uint8)).save(path + ".jpg", quality=88)      # to look at
     print(os.path.basename(path), f"{w}x{h} at {spp} samples in {time.time() - t:.0f} s,", round(os.path.getsize(path + ".webp") / 1e6, 2), "MB", flush=True)
 
 
@@ -47,7 +48,7 @@ def strew(eye, name):
 
 
 def main():
-    p = argparse.ArgumentParser(); A = p.add_argument; A("--stops"); A("--quick", action="store_true"); A("--spp", type=int, default=40); A("--mods", default="all"); A("--out", default=os.path.join(ROOT, "public/stills"))
+    p = argparse.ArgumentParser(); A = p.add_argument; A("--stops"); A("--quick", action="store_true"); A("--front", action="store_true", help="only the main view"); A("--spp", type=int, default=40); A("--mods", default="all"); A("--out", default=os.path.join(ROOT, "public/stills"))
     a = p.parse_args(); path = os.path.join(ROOT, "public/data/campus.json")
     bpy.ops.wm.read_factory_settings(use_empty=True); K_, D = shot.make([*shot.ORDER, "people"] if a.mods == "all" else a.mods.split(","), slopes=True)
     shot.emit(K_); shot.scatter(D); stops = [s for s in places.stops() if not a.stops or s["id"] in a.stops.split(",")]
@@ -56,6 +57,7 @@ def main():
     for s in stops:
         strew(s["camera"]["position"], s["id"])
         cam = shot.camera(s["id"], *s["camera"]["position"], *s["camera"]["target"], FOV); S.camera = cam; picture(os.path.join(a.out, s["id"] + "_front"), *big, spp)
+        if a.front: continue
         # an equirectangular camera looking north, level: its left edge is south, as the page expects
         cam.data.type = "PANO"; cam.data.panorama_type = "EQUIRECTANGULAR"; cam.rotation_euler = (math.pi / 2, 0, 0); picture(os.path.join(a.out, s["id"] + "_around"), *wide, spp)
         if os.path.exists(path) and a.out.endswith("public/stills"):
