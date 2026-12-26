@@ -39,3 +39,7 @@ The music, `music-1.mp3` to `music-3.mp3`, consists of three pieces composed for
 - **Edge-aware upscaling** (`src/render/upscale.ts`): after AMD FidelityFX Super Resolution 1.0, MIT License, © Advanced Micro Devices, Inc.
 - **meshoptimizer / gltfpack** (used to compress the models): MIT.
 - **Fonts:** Overpass and Source Serif 4, SIL Open Font License 1.1.
+
+## Microsoft Rocketbox avatars
+
+Heads, hair, and the folds and seams of the clothes of all people come from the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), changed here: skin, eyes and hair have new tones, the clothes are the uniforms of the university. Files `people_*.glb` and `student_*.glb`. Copyright (c) 2020 Microsoft, MIT License: [public/licenses/rocketbox.txt](public/licenses/rocketbox.txt).

@@ -301,7 +301,7 @@ export class EventCrowd {
     const source = materialsOf(part)[0];
     const material = source.clone();
     if (isHair(material)) dressHair(material);
-    followPoses(material, atlas, isHair(material) ? 'hair' : 'body');
+    followPoses(material, atlas, isHair(material) ? 'hair' : /^skin/i.test(material.name) ? 'skin' : 'body');
     const mesh = new InstancedMesh(geometry, material, capacity);
     mesh.name = part.name;
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);

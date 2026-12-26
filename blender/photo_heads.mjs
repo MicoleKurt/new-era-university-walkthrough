@@ -1,0 +1,35 @@
+// node photo_heads.mjs IN.glb OUT.glb HEADS : puts the heads from photo_heads.py on the people of a crowd file (Crowd_*, Far_*) or on the player (Student_Mesh, kind as 4th word).
+// Needs @gltf-transform/core, /extensions, /functions and meshoptimizer.
+import {NodeIO} from '@gltf-transform/core'; import {ALL_EXTENSIONS,EXTMeshoptCompression,EXTTextureWebP} from '@gltf-transform/extensions'; import {MeshoptDecoder,MeshoptEncoder,MeshoptSimplifier} from 'meshoptimizer'; import {prune,simplifyPrimitive,weldPrimitive} from '@gltf-transform/functions'; import fs from 'fs';
+const [,,from,to,H,player]=process.argv; await MeshoptDecoder.ready; await MeshoptEncoder.ready; await MeshoptSimplifier.ready;
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder,'meshopt.encoder':MeshoptEncoder}); const d=await io.read(from),r=d.getRoot(),buf=r.listBuffers()[0];
+const info=JSON.parse(fs.readFileSync(H+'/heads.json')); d.createExtension(EXTTextureWebP).setRequired(true);
+const F=f=>{const b=fs.readFileSync(f);return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}; const picture=(f)=>d.createTexture(f.split('/').pop()).setImage(new Uint8Array(F(f))).setMimeType('image/webp');
+const mats=new Map(),shapes=new Map();
+const material=(k,p)=>{const id=k+p;if(!mats.has(id)){const m=d.createMaterial((p==='hair'?'HAIR_':'SKIN_')+k).setBaseColorTexture(picture(`${H}/${k}_${p}.webp`)).setMetallicFactor(0).setRoughnessFactor(p==='hair'?0.7:0.5);if(p==='hair')m.setAlphaMode('MASK').setAlphaCutoff(0.35).setDoubleSided(true);else if(info[k].nor)m.setNormalTexture(picture(`${H}/${k}_nor.webp`)).setNormalScale(0.8);mats.set(id,m)}return mats.get(id)};
+const FLESH=JSON.parse(process.env.FLESH||'{"f":[0.4,0.25,0.16],"m":[0.4,0.25,0.16]}');            // mean colour of the player's old skin picture, linear
+const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+function shape(k,p,skin){const id=k+p;if(shapes.has(id))return shapes.get(id); const J=skin.listJoints(),at=n=>J.findIndex(j=>j.getName()===n),eye=J[at('eyelid_L')].getWorldTranslation(),I=info[k],E=[0,1,2].map(i=>(I.eyes[0][i]+I.eyes[1][i])/2),neck=J[at('neck')].getWorldTranslation(); const s=1.0,mv=[0,eye[1]-E[1],eye[2]-0.004-E[2]];
+ const v=new Float32Array(F(`${H}/${k}_${p}_v.f32`)),n=new Float32Array(F(`${H}/${k}_${p}_n.f32`)),uv=new Float32Array(F(`${H}/${k}_${p}_uv.f32`)),w=new Float32Array(F(`${H}/${k}_${p}_w.f32`)),t=new Uint32Array(F(`${H}/${k}_${p}_t.u32`)),c=v.length/3;
+ // the foot of the neck follows the shoulders of our body, the face stays as it is
+ const foot=[I.joints.Neck[0]+mv[0],I.joints.Neck[1]+mv[1],I.joints.Neck[2]+mv[2]],lean=neck[2]-foot[2],P=new Float32Array(c*3),N=new Int8Array(c*4),W=new Uint8Array(c*4),Q=new Uint8Array(c*4),B=['head','jaw','neck','chest'].map(at);
+ for(let i=0;i<c;i++){const y=v[i*3+1]+mv[1],low=1-smooth(neck[1]-0.02,neck[1]+0.10,y);P.set([v[i*3]*s,y,v[i*3+2]+mv[2]+lean*low*0.8],i*3);for(let q=0;q<3;q++)N[i*4+q]=Math.round(n[i*3+q]*127);let sum=0;for(let q=0;q<4;q++){W[i*4+q]=Math.round(w[i*4+q]*255);sum+=W[i*4+q];Q[i*4+q]=B[q]}W[i*4]+=255-sum}
+ const N3=new Int8Array(c*3);for(let i=0;i<c;i++)N3.set(N.subarray(i*4,i*4+3),i*3);
+ const acc=(type,a,norm=false)=>d.createAccessor().setType(type).setArray(a).setNormalized(norm).setBuffer(buf); const g={POSITION:acc('VEC3',P),NORMAL:acc('VEC3',N3,true),TEXCOORD_0:acc('VEC2',uv),JOINTS_0:acc('VEC4',Q),WEIGHTS_0:acc('VEC4',W,true),index:acc('SCALAR',c<65536?new Uint16Array(t):t)}; shapes.set(id,g); return g}
+// Slimmer arms: skin and sleeves move towards the bone.
+function slim(p,skin,by){const J=skin.listJoints(),W=p.getAttribute('WEIGHTS_0'),Q=p.getAttribute('JOINTS_0'),P=p.getAttribute('POSITION'),n=P.getCount(),out=new Float32Array(n*3),v=[],w=[],q=[]; const at=x=>J.find(j=>j.getName()===x).getWorldTranslation(),arm=new Map();
+ J.forEach((j,i)=>{const m=/^(upperArm|elbowBend|foreArm|foreArmTwist|armBend)_(L|R)$/.exec(j.getName());if(m){const up=/upperArm|armBend/.test(m[1]);arm.set(i,[at((up?'upperArm_':'foreArm_')+m[2]),at((up?'foreArm_':'hand_')+m[2])])}});
+ for(let i=0;i<n;i++){P.getElement(i,v);W.getElement(i,w);Q.getElement(i,q);const o=[v[0],v[1],v[2]];let mv=[0,0,0];for(let k=0;k<4;k++){const s=w[k]>0&&arm.get(q[k]);if(!s)continue;const [a,b]=s,d=[0,1,2].map(c=>b[c]-a[c]),l=d[0]**2+d[1]**2+d[2]**2,t=[0,1,2].reduce((r,c)=>r+(o[c]-a[c])*d[c],0)/l,f=Math.min(1,Math.max(0,t*3));for(let c=0;c<3;c++)mv[c]+=w[k]*f*by*(a[c]+d[c]*t-o[c])}out.set([o[0]+mv[0],o[1]+mv[1],o[2]+mv[2]],i*3)}
+ p.setAttribute('POSITION',d.createAccessor().setType('VEC3').setArray(out).setBuffer(buf))}
+const prim=(k,p,skin)=>{const g=shape(k,p,skin),q=d.createPrimitive().setIndices(g.index).setMaterial(material(k,p));for(const s in g)if(s!=='index')q.setAttribute(s,g[s]);return q};
+for(const n of r.listNodes()){const me=n.getMesh(),name=n.getName(); if(!me)continue; const who=player&&name==='Student_Mesh'?player:/^(Crowd|Far)_/.test(name)?name.split('_')[1]:null; if(!who||!info[who])continue;
+ let cut=0,left=0;
+ for(const p of me.listPrimitives()){const m=p.getMaterial().getName(); if(/^HAIR/.test(m)||(player&&/^SKIN$/.test(m))){me.removePrimitive(p);continue}
+  if(/^(BODY|SKIN_BODY|CLOTH)/.test(m))slim(p,n.getSkin(),who[0]==='f'?0.15:0.08);
+  if(player&&m==='CLOTH')p.getMaterial().setBaseColorFactor([.84,.84,.84,1]);
+  if(player&&/^SKIN_BODY/.test(m)){const c=info[who].skin,L=.2126*c[0]+.7152*c[1]+.0722*c[2];const o=player[0]==='f'?FLESH.f:FLESH.m;p.getMaterial().setBaseColorFactor([...c.map((x,i)=>Math.min(1,x/o[i])),1])}
+  if(/^BODY/.test(m)){const U=p.getAttribute('TEXCOORD_0'),I=p.getIndices().getArray(),keep=[],u=[];const head=i=>{U.getElement(i,u);return u[0]<0.4372&&u[1]<0.4372};for(let t=0;t<I.length;t+=3)if(head(I[t])&&head(I[t+1])&&head(I[t+2]))cut++;else keep.push(I[t],I[t+1],I[t+2]);left=keep.length/3;p.setIndices(d.createAccessor().setType('SCALAR').setArray(new Uint32Array(keep)).setBuffer(buf));
+   if(/^Crowd/.test(name)&&process.env.THIN){simplifyPrimitive(p,{simplifier:MeshoptSimplifier,ratio:+process.env.THIN,error:0.0006,lockBorder:true});left=p.getIndices().getCount()/3}}}
+ const skin=n.getSkin(); if(process.env.CLOTH&&fs.existsSync(`${process.env.CLOTH}/${who}_body.webp`))for(const p of me.listPrimitives()){const m=p.getMaterial();if(!/^BODY/.test(m.getName())||m.getExtras().photo)continue;m.setExtras({photo:1}).setBaseColorTexture(picture(`${process.env.CLOTH}/${who}_body.webp`)).setNormalTexture(picture(`${process.env.CLOTH}/${who}_bnor.webp`)).setNormalScale(1).setRoughnessFactor(0.82).setMetallicFactor(0)}
+ for(const part of ['head','hair'])if(info[who].parts[part]&&!(part==='hair'&&who==='m12'))me.addPrimitive(prim(who,part,skin)); console.log(name,info[who].avatar,'old head',cut,'body left',left)}
+await d.transform(prune({keepAttributes:true,keepLeaves:true,keepExtras:true})); d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({method:EXTMeshoptCompression.EncoderMethod.QUANTIZE}); await io.write(to,d); console.log(fs.statSync(from).size,'->',fs.statSync(to).size);

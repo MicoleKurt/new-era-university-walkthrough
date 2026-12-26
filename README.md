@@ -87,4 +87,4 @@ Full light, the tour pictures and the film need many hours on one computer. `.gi
 
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License. Building outlines and heights: Google Open Buildings, CC BY 4.0. Scanned surfaces and skies: [Poly Haven](https://polyhaven.com), CC0. The students derive from the MakeHuman project. See [NOTICE.md](NOTICE.md) for all third-party material.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License. Building outlines and heights: Google Open Buildings, CC BY 4.0. Scanned surfaces and skies: [Poly Haven](https://polyhaven.com), CC0. The students derive from the MakeHuman project and the Microsoft Rocketbox avatars (MIT License). See [NOTICE.md](NOTICE.md) for all third-party material.
