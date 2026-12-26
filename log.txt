@@ -1,0 +1,19 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+high 1280x720 started after 14050 ms
+complete after 20007 ms
+failed main TimeoutError: page.screenshot: Timeout 240000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+golden_high_management.png {"calls":1111,"triangles":4508724,"geometries":957,"textures":1496,"programs":85}
+golden_high_field.png {"calls":763,"triangles":4002874,"geometries":969,"textures":1517,"programs":86}
+failed lokal TimeoutError: page.screenshot: Timeout 240000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+golden_high_library-hall.png {"calls":686,"triangles":2170447,"geometries":1024,"textures":1548,"programs":86}
+golden_high_management-lobby.png {"calls":926,"triangles":3482337,"geometries":1032,"textures":1548,"programs":86}
