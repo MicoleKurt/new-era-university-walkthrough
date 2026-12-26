@@ -49,7 +49,7 @@ Main gate, rotunda, Main Building, University Hall, inner courtyard, NEU Gymnasi
 
 Not everything has been photographed in public. These parts are estimates or still in work:
 
-- University Hall: the left half of its lobby, and the backstage. A student named its floor, the fourth; its place along the corridor there is an estimate
+- University Hall: the left half of its lobby, and the backstage. A student named its place, the far end of the fourth floor. That this is the east end follows from the gym in the west and from a video of the gallery in front of it
 - UTC: the west side of the food hall, the rear of the shops, the counter of the cafe. That the cafe of 2019 is the one at UTC is likely, not proven
 - Most gates: their places come from the map, no photograph shows them for certain
 - The passage under the front stairs of the Main Building: that it is open and leads past a guard into the building was told by a student. Its length, paint, steps, the guard's table and the hall behind it are estimates
