@@ -63,6 +63,11 @@ def spread(r, area, n, gap):
     return out
 
 
+def seated(x, z, w, reach=0.22):
+    """Where somebody belongs who sits on a chair whose middle is at x, z: the seated clips have their root on the floor below the front edge of the seat."""
+    return x + reach * math.sin(w), z + reach * math.cos(w)
+
+
 def part(module, name, default):
     """A constant that the builder of a place has written into its module."""
     try: return getattr(__import__(module), name)
@@ -82,7 +87,8 @@ BALL = dict(
 def volleyball():
     """Six against six. The rally: serve, dig, set, spike, dig, set, over the net, dig, set, spike, out. Then somebody at the edge throws the ball back."""
     (xa, za), (xb, zb) = part("b_sports", "NET", ((-79.95, -65.7), (-79.95, -56.1))); cx, cz = (xa + xb) / 2, (za + zb) / 2; L = math.dist((xa, za), (xb, zb)); u = ((xb - xa) / L, (zb - za) / L); v = (-u[1], u[0]); F = part("b_sports", "COURT_FLOOR", 0.12)
-    on = lambda a, b, h=0.0: places.at(cx + u[0] * a + v[0] * b, F + h, cz + u[1] * a + v[1] * b); yaw = lambda a, b, a2, b2: math.atan2(u[0] * (a2 - a) + v[0] * (b2 - b), u[1] * (a2 - a) + v[1] * (b2 - b))
+    level = places.floor(cx, cz) + F          # the court is level, while the ground around it slopes
+    on = lambda a, b, h=0.0: [round(cx + u[0] * a + v[0] * b, 3), round(level + h, 3), round(cz + u[1] * a + v[1] * b, 3)]; yaw = lambda a, b, a2, b2: math.atan2(u[0] * (a2 - a) + v[0] * (b2 - b), u[1] * (a2 - a) + v[1] * (b2 - b))
     s = Scene("volleyball", 24.0); r = s.r; spot = {("A", 1): (3.0, 8.6), ("A", 2): (3.0, 2.3), ("A", 3): (0.3, 2.0), ("A", 4): (-3.0, 2.4), ("A", 5): (-2.9, 6.2), ("A", 6): (0.2, 6.9)}; spot |= {("B", k): (-a, -b if k != 1 else -6.3) for (_, k), (a, b) in list(spot.items())}; spot["C", 1] = (6.3, 11.6)
     who = {k: s.who("jersey") for k in spot}; face = {k: yaw(a, b, 0.0, b + (6 if k[0] == "B" else -6)) if k[0] != "C" else yaw(a, b, 3.0, 8.4) for k, (a, b) in spot.items()}
 
@@ -102,11 +108,11 @@ def volleyball():
     for k, (a, b) in spot.items():
         if k[0] == "C": s.add(who[k], ("=", *on(a, b)), face[k], "Idle", acts=acts[k] + [(15.9, "VolleyDig")], tint="#f2f2ee"); continue
         s.add(who[k], ("=", *on(a, b)), face[k], "VolleyReady", acts=acts[k] + [(14.0 + 0.13 * k[1], "Cheer" if k[0] == "B" else "Idle")], tint="#ffffff" if k[0] == "A" else "#2f62b5")
-    ref = part("b_sports", "REFEREE", None); s.add(s.who("shirt"), ("=", *on(-L / 2 - 0.6, 0.0)) if ref is None else ref, yaw(-L / 2 - 0.6, 0, 0, 0), "Idle", acts=[(13.9, "Wave")], tint="#23272e")
+    ref = part("b_sports", "REFEREE", None); s.add(s.who("shirt"), ("=", *on(-L / 2 - 0.6, 0.0)) if ref is None else ref, yaw(-L / 2 - 0.6, 0, 0, 0), "Idle", acts=[(13.9, "Wave")], tint="#23272e"); chair = lambda x, z, w: (lambda q: ("=", q[0], level, q[1]))(seated(x, z, w))
     chairs = part("b_sports", "CHAIRS", [(cx + a * 1.15 + r.uniform(-.12, .12), cz + d * (L / 2 + 5.2 + 0.95 * row), 0 if d < 0 else math.pi) for d in (-1, 1) for row in (0, 1) for a in range(-6, 7)])
     for x, z, w, *_ in chairs:
-        if r.random() < 0.86: t = 13.6 + r.uniform(0, 0.9); s.add(s.who("uniform", "shirt"), (x, F, z), w, "Sit", "SitTalk", acts=[(t, "SitClap"), (5.0 + r.uniform(0, .5), "SitTalk")] if r.random() < 0.8 else [], tint=r.choice(SHIRTS))
-    for x, z, w in part("b_sports", "TABLE", []): s.add(s.who("shirt"), (x, F, z), w, "Sit", "SitTalk", tint="#ffffff")
+        if r.random() < 0.86: t = 13.6 + r.uniform(0, 0.9); s.add(s.who("uniform", "shirt"), chair(x, z, w), w, "Sit", "SitTalk", acts=[(t, "SitClap"), (5.0 + r.uniform(0, .5), "SitTalk")] if r.random() < 0.8 else [], tint=r.choice(SHIRTS))
+    for x, z, w in part("b_sports", "TABLE", []): s.add(s.who("shirt"), chair(x, z, w), w, "Sit", "SitTalk", tint="#ffffff")
     for x, z, w in part("b_sports", "STAND", []): s.add(s.who("uniform", "shirt"), (x, 0.0, z), w, "Idle", "Clap", "Phone", "Talk", acts=[(13.8 + r.uniform(0, .8), "Cheer")], tint=r.choice(SHIRTS))
     return s
 
@@ -121,7 +127,7 @@ def program():
         area = Polygon(area); front = part("b_field", "FRONT", None) or area.centroid.coords[0]
         for x, z in spread(r, area, 84, 0.72): d = [["Clap", "Cheer", "Idle"], ["Idle", "Clap", "Phone"], ["Cheer", "Clap"], ["Talk", "Clap"]][r.choices(range(4), (4, 3, 2, 1))[0]]; s.add(s.who("uniform", "shirt"), (x, 0.0, z), math.atan2(front[0] - x, front[1] - z) + r.uniform(-.2, .2), *d, tint=r.choice(SHIRTS))
     for x, z, w, *_ in part("b_field", "CHAIRS", []):          # under the tents
-        if r.random() < 0.8: s.add(s.who("uniform", "shirt"), (x, 0.0, z), w, "Sit", "SitClap", "SitTalk", tint=r.choice(SHIRTS))
+        if r.random() < 0.8: a, b = seated(x, z, w); s.add(s.who("uniform", "shirt"), (a, 0.0, b), w, "Sit", "SitClap", "SitTalk", tint=r.choice(SHIRTS))
     for x, z, w in part("b_field", "SIT", []): s.add(s.who("uniform"), (x, 0.0, z), w, "Idle", "Phone")
     return s
 
@@ -150,6 +156,10 @@ def food():
     for x, z, w, *h in part(m, "VENDORS", []): s.add(s.who("vendor"), (x, h[0] if h else 0.0, z), w, "Serve", "Idle", tint=r.choice(SHIRTS))
     for x, z, w, *h in part(m, "QUEUE", []) + part(m, "INSIDE", []): s.add(s.who("uniform", "shirt"), (x, h[0] if h else 0.0, z), w, "Idle", "Phone", "Talk", tint=r.choice(SHIRTS))
     for x, z, w, *h in part(m, "SEATED", []): s.add(s.who("uniform"), (x, h[0] if h else 0.0, z), w, "Sit")
+    for p in s.people:                                   # one stands on the 5 cm base of the grill, one had the bag in the cloth of a tent
+        x, y, z = p["at"]
+        if math.dist((x, z), (-135.10, 170.65)) < 0.1: p["at"] = [x, round(y + 0.05, 3), z]
+        if math.dist((x, z), (-94.87, 133.30)) < 0.1: p["at"] = [round(x - 0.25, 3), y, z]
     return s
 
 
@@ -159,7 +169,7 @@ def library():
     if not b_library.OPEN: return s
     import relief; from b_library_in import SEATS, INSIDE; low = lambda x, z: places.P.LOW + float(relief.lift(x, z))
     for x, z, w, h in SEATS:
-        if r.random() < 0.6: s.add(s.who("uniform"), ("=", x, low(x, z) + h, z), w, "Sit", "SitTalk")
+        if r.random() < 0.6: a, b = seated(x, z, w); s.add(s.who("uniform"), ("=", a, low(x, z) + h, b), w, "Sit", "SitTalk")
     for x, z, w, h in INSIDE: s.add(s.who("uniform", "shirt"), ("=", x, low(x, z) + h, z), w, "Idle", "Phone", "Talk", tint=r.choice(SHIRTS))
     return s
 
@@ -167,9 +177,15 @@ def library():
 # ------------------------------------------------------------------ entrance, covered walk, gate
 def welcome():
     s = Scene("welcome", 60.0)
-    for x, z, n in ((6.0, 14.2, 3), (-9.8, 13.8, 4), (14.5, 58.5, 3), (15.8, 96.0, 2), (8.0, 45.5, 3), (-24.0, 13.0, 2), (-131.0, 11.6, 2), (-146.0, 11.4, 3), (-134.0, -47.0, 2), (-99.5, 157.0, 2), (8.6, 177.0, 2)): s.group(x, z, n)
-    for x, h, z, w in ((5.35, 1.48, 8.86, 0.1), (4.5, 1.48, 8.86, -0.2), (-5.2, 1.05, 9.62, 0.2), (-4.3, 1.05, 9.62, -0.1), (-3.5, 1.05, 9.62, 0.0)): s.add(s.who("uniform"), (x, h - 1.05 + 0.0 if h < 1.2 else h, z), w, "Sit", "SitTalk")
-    for x, z, w in ((9.2, 171.0, 2.6), (-3.4, 171.6, 0.3)): s.add(s.who("guard"), (x, 0.0, z), w, "Idle", "Wave")
+    # beside the lines of the walkers, clear of walls, kerbs and plants
+    for x, z, n in ((6.0, 17.5, 3), (18.0, 17.5, 4), (11.5, 59.5, 3), (15.8, 96.0, 2), (8.0, 45.5, 3), (-45.0, 17.5, 2), (-131.0, 8.6, 2), (-146.0, 8.6, 3), (-131.5, -48.0, 2), (-100.5, 157.0, 2), (8.6, 177.0, 2)): s.group(x, z, n)
+    # On the front steps: treads of 0.30 m and risers of 0.2175 m, so whoever sits on one tread has the feet two treads lower, and the root lies seven centimetres inside the tread between them.
+    top, band = part("b_main", "TERRACE", 1.92), part("b_main", "BAND", 1.05)
+    for x, h, z, w in ((5.35, top - 0.435, 9.13, 0.1), (4.5, top - 0.435, 9.13, -0.2), (-5.2, band, 9.73, 0.2), (-4.3, band, 9.73, -0.1), (-3.5, band, 9.73, 0.0)): s.add(s.who("uniform"), (x, h, z), w, "Sit", "SitTalk")
+    for x, h, z, w in ((9.2, 0.29, 171.0, 2.6), (-3.4, 0.0, 171.6, 0.3)): s.add(s.who("guard"), (x, h, z), w, "Idle", "Wave")
+    # bag check under the terrace, at the entrance below the front stairs: the guard at the table and the queue
+    for role, x, h, z, w, *do in (("guard", 2.3, -1.5, 3.95, -1.57, "Talk", "Idle"), ("uniform", 0.72, -1.5, 4.0, 1.57, "Talk", "Idle"), ("uniform", 0.7, -1.5, 5.05, 3.14, "Idle"),
+                                  ("uniform", 0.78, -1.5, 6.1, 3.14, "Phone", "Idle"), ("uniform", 0.7, -1.5, 7.2, 3.14, "Idle"), ("uniform", 0.85, -1.5, 8.35, 2.94, "Talk", "Idle"), ("uniform", 1.45, -1.5, 8.6, -1.87, "Talk", "Idle")): s.add(s.who(role), (x, h, z), w, *do)
     return s
 
 

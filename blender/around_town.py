@@ -206,7 +206,7 @@ class Town:
                 if d > 2.2:
                     n = (b - a) / d; [self.box(1, p[0] - 0.02, p[0] + 0.02, H, H + 1.7, p[1] - 0.02, p[1] + 0.02) for p in (a, b)]; u = 0.2
                     while u < d - 0.5: w = r.uniform(0.35, 0.7); p, q = a + n * u, a + n * (u + w); self.face("ar_openings", [(p[0], H + 0.8, p[1]), (q[0], H + 0.8, q[1]), (q[0], H + 1.65, q[1]), (p[0], H + 1.65, p[1])], self.plain(int(r.integers(8))), True, True); u += w + r.uniform(0.03, 0.25)
-        if r.random() < 0.26: x, z = spot(0.3); y = H + (rise * 0.6 + 0.25 if kind != "deck" else 0); self.tank(int(r.choice([0, 1, 1, 1])), x, y, z, r.uniform(0.42, 0.62), r.uniform(1.0, 1.5))
+        if r.random() < 0.26: x, z = spot(0.3); y = H + (rise * 0.6 + 0.25 if kind != "deck" else 0); kind != "deck" and self.box(1, x - 0.36, x + 0.36, H, y + 0.01, z - 0.36, z + 0.36); self.tank(int(r.choice([0, 1, 1, 1])), x, y, z, r.uniform(0.42, 0.62), r.uniform(1.0, 1.5))
         if r.random() < 0.22: x, z = spot(0.4); y = H + rise * 0.5; self.box(1, x - 0.018, x + 0.018, y, y + r.uniform(1.4, 2.8), z - 0.018, z + 0.018)
         if r.random() < 0.16:                                                              # small satellite dish
             x, z = spot(0.42); y = H + rise * 0.6 + 0.7; a = math.radians(r.uniform(200, 280)); d = np.array([math.sin(a) * 0.75, 0.66, -math.cos(a) * 0.75]); u = np.cross(d, (0, 1, 0)); u /= np.linalg.norm(u); v = np.cross(u, d); p = [np.array([x, y, z]) + (u * math.cos(t) + v * math.sin(t)) * 0.33 for t in np.linspace(0, 2 * math.pi, 9)[:-1]]; self.face("ar_openings", p, [self.plain(1)[0]] * 8, True, True); self.box(2, x - 0.015, x + 0.015, y - 0.8, y, z - 0.015, z + 0.015)

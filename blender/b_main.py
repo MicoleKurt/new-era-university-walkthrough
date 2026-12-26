@@ -15,24 +15,26 @@ from shapely.ops import unary_union
 
 import look
 from kit import Face, Kit
-from parts import FONTS, col, gable, hip, picture, rail, slope, text
+from parts import FONTS, UV, col, gable, hip, picture, rail, slope, text
 
 for _n, _f, _c, _o in (
-    ("main_wall", "stucco", "#ccb39c", dict(dirt=0.7, streak=0.85)), ("main_pil", "stucco", "#d2bba5", dict(dirt=0.6, streak=0.75)), ("main_stain", "stucco", "#bfa78f", dict(dirt=0.7, streak=0.8)), ("main_stain_b", "stucco", "#ae967e", dict(dirt=0.8, streak=0.9)), ("main_stain_c", "stucco", "#97806a", dict(dirt=0.9, streak=1.0)),
-    ("main_trim", "smooth", "#e8dfd0", dict(dirt=0.5, streak=0.5)), ("main_field", "stucco", "#c9b39e", dict(dirt=0.4, streak=0.4)), ("main_column", "smooth", "#d2bfab", dict(dirt=0.4, streak=0.4)), ("main_groove", "smooth", "#b0967e", dict(dirt=0.4, streak=0.4)), ("main_red", "tilebrick", "#95513e", dict(dirt=0.4, streak=0.35)), ("main_redpaint", "smooth", "#83392a", dict(dirt=0.5, streak=0.5)),
-    ("main_algae", "castcrete", "#423f38", dict(dirt=0.6, streak=0.6)), ("main_algae_b", "castcrete", "#4c4941", dict(dirt=0.6, streak=0.6)), ("main_soffit", "smooth", "#5b3428", dict(dirt=0.3)), ("main_joist", "smooth", "#7a5444", dict(dirt=0.3)), ("main_fascia", "castcrete", "#57534b", dict(dirt=1.0, streak=1.0)), ("main_ledge", "concrete", "#8d8073", dict(dirt=0.9, streak=0.6)), ("main_plinth", "castcrete", "#8b8074", dict(dirt=0.8, streak=0.6)),
-    ("main_roof", "seam", "#ebe9e2", dict(dirt=0.45)), ("main_roof_grey", "seam", "#c6c7c2", dict(dirt=0.55)), ("main_cap", "metal", "#c9c6bd", dict(dirt=0.8, streak=0.5)), ("main_corner", "stucco", "#c5bfb5", dict(dirt=0.6, streak=0.6)),
-    ("main_frame", "metal", "#e2dacc", dict(dirt=0.5, streak=0.4)), ("main_munt", "metal", "#7f796e", dict(dirt=0.5)), ("main_glass", "glass", "#141b1a", {}), ("main_pane", "plastic", "#c3beb2", dict(dirt=0.6, streak=0.5)), ("main_pane_b", "plastic", "#aeaea4", dict(dirt=0.6, streak=0.5)), ("main_pane_c", "plastic", "#7f857f", dict(dirt=0.5, streak=0.4)), ("main_pane_m", "plastic", "#a9bdb5", dict(dirt=0.5, streak=0.4)), ("main_pane_sky", "plastic", "#8f979a", dict(dirt=0.5, streak=0.4)), ("main_pane_tan", "plastic", "#968a7b", dict(dirt=0.5, streak=0.4)), ("main_void", "plain", "#11100e", dict(dirt=0.0)),
-    ("main_ac", "metal", "#d3cdbf", dict(dirt=0.8, streak=0.6, rust=0.08)), ("main_ac_dark", "metal", "#2b2c2a", {}), ("main_ac_blue", "metal", "#8db9c4", dict(dirt=0.5)), ("main_iron", "metal", "#4b3a30", dict(rust=0.5)), ("main_pipe", "plastic", "#6f665b", dict(dirt=0.5)), ("main_pvc", "plastic", "#cfc8ba", dict(dirt=0.7, streak=0.6)),
-    ("main_step", "smooth", "#8a8784", dict(dirt=0.85, streak=0.25, rough=(0.30, 0.55), var=0.7)), ("main_riser", "smooth", "#84817d", dict(dirt=0.5, streak=0.3, rough=(0.30, 0.55), var=0.35)), ("main_joint", "plain", "#55524e", {}), ("main_band", "slab", "#dcd8d0", dict(dirt=0.4)), ("main_tile", "tile", "#ddd6c8", dict(dirt=0.4)), ("main_tile_b", "tile", "#d3c8bf", dict(dirt=0.4)), ("main_tileband", "slab", "#978f84", dict(dirt=0.5)), ("main_floor", "granite", "#b3aa9d", {}),
+    ("main_wall", "stucco", "#cdbdae", dict(dirt=0.22, streak=0.18)), ("main_pil", "stucco", "#d2c1b0", dict(dirt=0.20, streak=0.15)), ("main_stain", "stucco", "#c4b4a4", dict(dirt=0.25, streak=0.25)), ("main_stain_b", "stucco", "#b9a999", dict(dirt=0.30, streak=0.30)), ("main_stain_c", "stucco", "#97806a", dict(dirt=0.9, streak=1.0)),
+    ("main_trim", "smooth", "#e9e2da", dict(dirt=0.18, streak=0.15)), ("main_field", "stucco", "#cbbdb0", dict(dirt=0.12, streak=0.10)), ("main_column", "smooth", "#d3c4b6", dict(dirt=0.12, streak=0.10)), ("main_groove", "smooth", "#b8a390", dict(dirt=0.20, streak=0.15)), ("main_red", "tilebrick", "#a64e3b", dict(dirt=0.12, streak=0.08)), ("main_redpaint", "smooth", "#a24630", dict(dirt=0.15, streak=0.12)),
+    ("main_algae", "castcrete", "#423f38", dict(dirt=0.6, streak=0.6)), ("main_algae_b", "castcrete", "#4c4941", dict(dirt=0.6, streak=0.6)), ("main_soffit", "smooth", "#6a3d2f", dict(dirt=0.20)), ("main_joist", "smooth", "#7a5444", dict(dirt=0.3)), ("main_fascia", "castcrete", "#57534b", dict(dirt=0.85, streak=0.85)), ("main_ledge", "concrete", "#b3a598", dict(dirt=0.50, streak=0.35)), ("main_plinth", "castcrete", "#a89c90", dict(dirt=0.45, streak=0.35)),
+    ("main_roof", "seam", "#ebe9e2", dict(dirt=0.45)), ("main_roof_grey", "seam", "#c6c7c2", dict(dirt=0.55)), ("main_cap", "metal", "#c9c6bd", dict(dirt=0.8, streak=0.5)), ("main_corner", "stucco", "#cfc6bb", dict(dirt=0.25, streak=0.20)),
+    ("main_frame", "metal", "#e6dfd3", dict(dirt=0.25, streak=0.20)), ("main_munt", "metal", "#7f796e", dict(dirt=0.5)), ("main_glass", "glass", "#141b1a", {}), ("main_pane", "plastic", "#c3beb2", dict(dirt=0.30, streak=0.20)), ("main_pane_b", "plastic", "#aeaea4", dict(dirt=0.30, streak=0.20)), ("main_pane_c", "plastic", "#7f857f", dict(dirt=0.30, streak=0.20)), ("main_pane_m", "plastic", "#a9bdb5", dict(dirt=0.5, streak=0.4)), ("main_pane_sky", "plastic", "#8f979a", dict(dirt=0.5, streak=0.4)), ("main_pane_tan", "plastic", "#968a7b", dict(dirt=0.5, streak=0.4)), ("main_void", "plain", "#11100e", dict(dirt=0.0)),
+    ("main_ac", "metal", "#d8d4c9", dict(dirt=0.40, streak=0.25, rust=0.03)), ("main_ac_dark", "metal", "#2b2c2a", {}), ("main_ac_blue", "metal", "#8db9c4", dict(dirt=0.5)), ("main_iron", "metal", "#4b3a30", dict(rust=0.5)), ("main_pipe", "plastic", "#6f665b", dict(dirt=0.5)), ("main_pvc", "plastic", "#cfc8ba", dict(dirt=0.7, streak=0.6)),
+    ("main_step", "smooth", "#98969a", dict(dirt=0.40, streak=0.15, rough=(0.30, 0.55), var=0.7)), ("main_riser", "smooth", "#908e90", dict(dirt=0.30, streak=0.15, rough=(0.30, 0.55), var=0.35)), ("main_joint", "plain", "#55524e", {}), ("main_band", "slab", "#dcd8d0", dict(dirt=0.4)), ("main_tile", "tile", "#ddd6c8", dict(dirt=0.4)), ("main_tile_b", "tile", "#d3c8bf", dict(dirt=0.4)), ("main_tileband", "slab", "#978f84", dict(dirt=0.5)), ("main_floor", "granite", "#b3aa9d", {}),
     ("main_gate", "steel", "#947a55", dict(dirt=0.5)), ("main_copper", "metal", "#c49080", dict(dirt=0.25)), ("main_gold", "light", "#86522a", dict(power=0.05)), ("main_spot", "light", "#ffe9cc", dict(power=1.2)), ("main_tube", "light", "#eef4ff", dict(power=3.0)), ("main_cove", "light", "#a87848", dict(power=0.05)), ("main_strip", "light", "#d8bf9c", dict(power=0.05)), ("main_halo", "light", "#5b56ff", dict(power=0.4)),
-    ("main_inner", "smooth", "#d6ccbb", dict(dirt=0.4, streak=0.25)), ("main_ceiling", "smooth", "#d9d2c5", dict(dirt=0.25)), ("main_maroon", "smooth", "#5d2620", dict(dirt=0.3)), ("main_door", "wood", "#5c3c2b", {}), ("main_rail", "metal", "#8f9193", dict(dirt=0.5)), ("main_lattice", "stucco", "#c6ae96", dict(dirt=0.6, streak=0.5)), ("main_slab", "slab", "#a8a297", {}),
+    ("main_inner", "smooth", "#d6ccbb", dict(dirt=0.25, streak=0.15)), ("main_ceiling", "smooth", "#d9d2c5", dict(dirt=0.25)), ("main_maroon", "smooth", "#5d2620", dict(dirt=0.3)), ("main_door", "wood", "#5c3c2b", {}), ("main_rail", "metal", "#8f9193", dict(dirt=0.5)), ("main_lattice", "stucco", "#d3c3b2", dict(dirt=0.25, streak=0.20)), ("main_slab", "slab", "#a8a297", {}),
     ("main_deck", "slab", "#7d8a80", dict(dirt=0.7)), ("main_dome", "plastic", "#d5d7d4", dict(dirt=0.5)), ("main_tank", "steel", "#c3c6c8", {}), ("main_white", "metal", "#e6e6e1", dict(dirt=0.6, streak=0.5)), ("main_black", "metal", "#1d1d1f", {}), ("main_blue", "metal", "#2d78b0", dict(dirt=0.4)), ("main_sign", "metal", "#11703f", {}),
-    ("main_cement", "castcrete", "#a39b8e", dict(dirt=0.6, streak=0.4)), ("main_panel", "stucco", "#cbb6a0", dict(dirt=0.5, streak=0.4)), ("main_woodframe", "metal", "#bb9a7a", dict(dirt=0.4)), ("main_milk", "glass", "#6f7f79", {}), ("main_mauve", "smooth", "#a58783", dict(dirt=0.3)), ("main_awning", "castcrete", "#726c62", dict(dirt=1.0, streak=1.0)),
+    ("main_cement", "castcrete", "#a39b8e", dict(dirt=0.6, streak=0.4)), ("main_panel", "stucco", "#cdbdae", dict(dirt=0.20, streak=0.15)), ("main_woodframe", "metal", "#bb9a7a", dict(dirt=0.4)), ("main_milk", "glass", "#6f7f79", {}), ("main_mauve", "smooth", "#a58783", dict(dirt=0.3)), ("main_awning", "castcrete", "#726c62", dict(dirt=1.0, streak=1.0)),
     ("main_duct", "steel", "#b4babb", dict(dirt=0.5)), ("main_galv", "metal", "#969b9c", dict(dirt=0.5, streak=0.3)), ("main_frp", "plastic", "#9db0b6", dict(dirt=0.5, streak=0.4)), ("main_conduit", "metal", "#b2502f", dict(dirt=0.3)), ("main_brownpost", "metal", "#5f4535", dict(dirt=0.4)), ("main_strip_walk", "asphalt", "#5e5f5b", dict(dirt=0.5)),
-    ("main_corr", "smooth", "#dfc3a5", dict(dirt=0.3, streak=0.25)), ("main_steeldoor", "metal", "#c5a283", dict(dirt=0.3)), ("main_jamb", "metal", "#85594a", dict(dirt=0.3)), ("main_green", "slab", "#66736c", dict(dirt=0.6)), ("main_terr", "concrete", "#cfc6b4", dict(dirt=0.4, relief=0.8)), ("main_navy", "smooth", "#3d444f", dict(dirt=0.5, streak=0.4)), ("main_greenroof", "smooth", "#1d5a41", dict(dirt=0.8, streak=0.3)), ("main_stagefloor", "slab", "#9a917f", dict(dirt=0.8)), ("main_yellow", "smooth", "#cfa62c", dict(dirt=0.6)), ("main_plum", "smooth", "#2c211e", dict(dirt=0.5)), ("main_redpipe", "metal", "#b8452f", dict(dirt=0.3)), ("main_bench", "wood", "#b59a72", {}),
+    ("main_corr", "smooth", "#dfc3a5", dict(dirt=0.25, streak=0.15)), ("main_steeldoor", "metal", "#c5a283", dict(dirt=0.3)), ("main_jamb", "metal", "#85594a", dict(dirt=0.3)), ("main_green", "slab", "#66736c", dict(dirt=0.6)), ("main_terr", "concrete", "#cfc6b4", dict(dirt=0.4, relief=0.8)), ("main_navy", "smooth", "#3d444f", dict(dirt=0.5, streak=0.4)), ("main_greenroof", "smooth", "#1d5a41", dict(dirt=0.8, streak=0.3)), ("main_stagefloor", "slab", "#9a917f", dict(dirt=0.8)), ("main_yellow", "smooth", "#cfa62c", dict(dirt=0.6)), ("main_plum", "smooth", "#2c211e", dict(dirt=0.5)), ("main_redpipe", "metal", "#b8452f", dict(dirt=0.3)), ("main_bench", "wood", "#b59a72", {}),
     ("main_peach", "smooth", "#d9b48e", dict(dirt=0.25, streak=0.1)), ("main_archwhite", "smooth", "#e9e6de", dict(dirt=0.2)), ("main_hexiron", "metal", "#d9d3c4", {}), ("main_string", "smooth", "#74271c", dict(dirt=0.25)), ("main_handrail", "wood", "#6a2417", {}), ("main_marblefloor", "smooth", "#dcc7ab", dict(rough=(0.10, 0.26), dirt=0.15, streak=0.0, var=0.5)), ("main_marblestrip", "smooth", "#a96f55", dict(rough=(0.10, 0.26), dirt=0.15, streak=0.0, var=0.5)), ("main_nosing", "smooth", "#c99a2c", dict(dirt=0.5)),
-    ("main_court_a", "slab", "#a59c86", dict(dirt=0.8)), ("main_court_b", "slab", "#8f957c", dict(dirt=0.8)), ("main_stageroof", "seam", "#84918f", dict(dirt=0.7)), ("main_marble", "terrazzo", "#a8957d", {}), ("main_paper", "plain", "#e4e0d4", {}), ("main_cork", "plain", "#8d6b47", {}),
+    ("main_drain", "concrete", "#5f5e5a", dict(dirt=0.5)), ("main_stageroof", "seam", "#84918f", dict(dirt=0.7)), ("main_marble", "terrazzo", "#a8957d", {}), ("main_paper", "plain", "#e4e0d4", {}), ("main_cork", "plain", "#8d6b47", {}),
+    ("entr_wall", "smooth", "#e9dcc4", dict(dirt=0.12, streak=0.0)), ("entr_white", "smooth", "#f0ece2", dict(dirt=0.08)), ("entr_skirt", "smooth", "#74271c", dict(dirt=0.3)), ("entr_floor", "tile", "#d6cebf", dict(dirt=0.18)), ("entr_step", "granite", "#b9b0a2", {}), ("entrance_tube", "light", "#fff6e6", dict(power=30.0)),
+    ("main_board", "smooth", "#a9b8b8", dict(dirt=0.3)), ("main_brownleaf", "metal", "#65463a", dict(dirt=0.3)),
 ):
     look.define(_n, _f, _c, **_o)
 
@@ -48,7 +50,7 @@ PIL_W, PIL_D = 0.48, 0.40
 X0, BAY_W, BAY_E = 10.05, 4.47, 4.50                    # first pilaster and bays of the west and east wing
 N_FRONT, N_WEST, N_EAST = -10.1, -33.2, -30.3           # wall lines towards the courts: front wing, back wing west, back wing east
 B_WEST, B_EAST = -43.3, -40.0                           # rear walls
-GAL = 2.4                                               # depth of the galleries
+GAL = 3.25                                              # depth of the galleries: 2.9 m clear between post and room wall in 2023_main_corridor_inctv.jpg (835 px where the eye, 1.53 m up, is 440 px above the floor)
 HALL_W, HALL_E = -9.6, 10.05
 WEST_X, C1_E, C2_W, C2_E = -54.5, 24.1, 41.8, 55.5      # west side of the large court; east side of the first, west and east side of the second small court
 COURTS = ((-52.9, -31.6, -11.1, -11.7), (11.6, -28.7, 22.5, -11.7), (43.4, -28.7, 53.9, -11.7))     # roof openings
@@ -69,6 +71,14 @@ _X = str.maketrans("xX", "Xx")
 def fine(K):
     """Detail that may vanish in the distance."""
     g, K.group = K.group, "main_d"
+    try: yield
+    finally: K.group = g
+
+
+@contextmanager
+def entrance(K, small=False):
+    """The way in under the terrace has a light map of its own and lamps that stay on, like a room (see bake.py)."""
+    g, K.group = K.group, "entrance_in_d" if small else "entrance_in"
     try: yield
     finally: K.group = g
 
@@ -200,11 +210,12 @@ def aircon(F, u, v, rng, face="main_ac_dark"):
 
 def drip(F, u, v0, v1, rng, w=0.5):
     """Runs of dirty water below v1: slim tongues side by side, longest in the middle."""
+    if rng.random() > 0.17: return                                             # the walls of April 2026 are clean, a few windows excepted
     x = u - w / 2
     with fine(F.k):
         while x < u + w / 2:
             a = rng.uniform(0.022, 0.075); m = x + a / 2; L = (v1 - v0) * rng.uniform(0.35, 1.0) * (1 - 0.75 * abs(m - u) / (w / 2 + 0.05)); q = rng.uniform(-0.2, 0.2) * a
-            F.poly(rng.choice(("main_stain", "main_stain", "main_stain_b", "main_stain_b", "main_stain_c")), [(x, v1), (x + a, v1), (x + a * 0.86 + q, v1 - L * 0.6), (m + q, v1 - L), (x + a * 0.12 + q, v1 - L * 0.55)], 0.008); x += a + rng.uniform(0.0, 0.03)
+            F.poly(rng.choice(("main_stain", "main_stain", "main_stain_b", "main_stain_b")), [(x, v1), (x + a, v1), (x + a * 0.86 + q, v1 - L * 0.6), (m + q, v1 - L), (x + a * 0.12 + q, v1 - L * 0.55)], 0.008); x += a + rng.uniform(0.0, 0.03)
 
 
 def gabled(F, a, b, mat="main_wall", d0=-0.12, d1=0.0, spring=SPRING, apex=APEX):
@@ -316,9 +327,9 @@ def corridor_pictures():
     im = Image.new("RGB", (200, 84), "#1b1a18"); ImageDraw.Draw(im).text((100, 42), "M301", "#e9e3d2", font=f(62), anchor="mm"); look.define("main_m301", "image", image=picture("main_m301", im), roughness=0.5)
 
 
-def steel_door(F, u, y, d, s=1, w=0.86, h=2.10):
-    """Peach door with a narrow glass slit, knob and overhead closer. s: side of the knob."""
-    v = u + w; k = v - 0.17 if s > 0 else u + 0.17; F.quad("main_steeldoor", u, v, y, y + h, d + 0.022)
+def steel_door(F, u, y, d, s=1, w=0.86, h=2.10, leaf="main_steeldoor"):
+    """Door with a narrow glass slit, knob and overhead closer. s: side of the knob."""
+    v = u + w; k = v - 0.17 if s > 0 else u + 0.17; F.quad(leaf, u, v, y, y + h, d + 0.022)
     for a, b in ((u - 0.045, u), (v, v + 0.045)): F.bar("main_jamb", a, b, y, y + h + 0.045, d, d + 0.05, "yY")
     F.bar("main_jamb", u, v, y + h, y + h + 0.045, d, d + 0.05, "eY"); F.quad("main_jamb", k - 0.075, k + 0.075, y + 1.17, y + 1.73, d + 0.027); F.quad("main_milk", k - 0.05, k + 0.05, y + 1.20, y + 1.70, d + 0.032)
     n = v - 0.07 if s > 0 else u + 0.07; F.bar("alu", n - 0.03, n + 0.03, y + 0.96, y + 1.02, d + 0.022, d + 0.085); c = u + w / 2 + s * 0.1; F.bar("main_rail", c - 0.11, c + 0.11, y + h - 0.09, y + h - 0.02, d + 0.022, d + 0.09, "Y"); F.bar("main_rail", c - s * 0.35 - 0.16, c - s * 0.35 + 0.16, y + h - 0.02, y + h, d + 0.10, d + 0.12, "eY")
@@ -338,21 +349,26 @@ def noticeboard(F, u, y, d, w=1.55):
 
 def rooms(F, a, b, y, top, d, i, l, rng, counters=False, windows=False):
     """Inner wall of a gallery bay: plain apricot wall over a brown-red skirting, cast vents high up, and either a pair of doors or what hangs and stands on the wall."""
-    m = (a + b) / 2; F.quad("main_corr", a, b, y, top, d); hi = min(top - 0.20, y + 3.05); v0, v1 = a + 0.20, b - 0.20; n = (v1 - v0) / 1.04; F.quad("main_slits", v0, v1, y + 2.46, hi, d + 0.006, [(0, 0), (n, 0), (n, 1), (0, 1)])
-    door = (i + l) % 2 == 1
+    m = (a + b) / 2; F.quad("main_corr", a, b, y, top, d); hi = min(top - 0.20, y + 3.05); v0, v1 = a + 0.20, b - 0.20; w = v1 - v0
+    for p, q in ([(v0, v0 + 0.37 * w), (v1 - 0.37 * w, v1)] if l == 3 and w > 2.5 else [(v0, v1)]):          # two groups in every bay of the top floor (NEU Fair 2026)
+        n = max(1, round((q - p) / 1.04 * 4) / 4); F.quad("main_slits", p, q, y + 2.46, hi, d + 0.006, [(0, 0), (n, 0), (n, 1), (0, 1)])
+    window = counters and l == 1 and i < 3; door = (i + l) % 2 == 1 and not window; m301 = counters and (i, l) == (1, 2)
     with fine(F.k):
         F.bar("main_maroon", a, b, y, y + 0.14, d, d + 0.018, "ey")
+        if l == 3: F.bar("main_black", a, b, y + 2.33, y + 2.375, d, d + 0.03, "e")
         if windows:                                                            # west side of the large court: louvre window beside a door in nearly every bay (d79Td4TBNj0)
             s = 1 if (i + l) % 3 else -1; x0, x1 = (a + 0.45, a + 2.55) if s > 0 else (b - 2.55, b - 0.45); steel_door(F, b - 1.55 if s > 0 else a + 0.69, y, d, s)
             F.quad("main_glass", x0, x1, y + 1.02, y + 2.20, d + 0.012); F.bar("main_frame", x0 - 0.05, x1 + 0.05, y + 0.96, y + 1.02, d, d + 0.06); F.bar("main_frame", x0 - 0.05, x1 + 0.05, y + 2.20, y + 2.26, d, d + 0.045)
             for k in range(5): u = x0 + (x1 - x0) * k / 4; F.bar("main_frame", u - 0.025, u + 0.025, y + 1.02, y + 2.20, d, d + 0.04, "yY")
         elif door:
-            u = m - 1.10 + rng.uniform(-0.4, 0.4); steel_door(F, u, y, d, 1); steel_door(F, u + 1.32, y, d, -1)
-            if counters and (i, l) == (1, 2): F.bar("main_black", u + 0.29, u + 0.57, y + 2.20, y + 2.32, d, d + 0.05); F.quad("main_m301", u + 0.30, u + 0.56, y + 2.205, y + 2.315, d + 0.055, SLIT)     # the one number seen in a photo; which door carries it is not known
-        elif counters and l == 1:                                                         # service windows with a wooden counter, INCTV film
+            u = m - 1.10 + rng.uniform(-0.4, 0.4); steel_door(F, u, y, d, 1, leaf="main_brownleaf" if m301 else "main_steeldoor"); steel_door(F, u + 1.32, y, d, -1)
+            if m301: F.bar("main_door", u - 0.56, u - 0.21, y + 1.35, y + 1.85, d, d + 0.02); F.quad("main_paper", u - 0.53, u - 0.24, y + 1.38, y + 1.82, d + 0.023); F.bar("main_black", u + 0.29, u + 0.57, y + 2.20, y + 2.32, d, d + 0.05); F.quad("main_m301", u + 0.30, u + 0.56, y + 2.205, y + 2.315, d + 0.055, SLIT)     # the one number seen in a photo; which door carries it is not known
+        elif window:                                                                      # service windows with a wooden counter in the three bays next to the arch of the lobby, small plates above, one long board (INCTV film; its words cannot be read)
             x0, x1 = a + 0.25, b - 0.25; F.quad("main_milk", x0, x1, y + 1.08, y + 2.02, d + 0.012); F.bar("main_door", x0 - 0.05, x1 + 0.05, y + 1.02, y + 1.08, d, d + 0.24)
             for k in range(6): u = x0 + (x1 - x0) * k / 5; F.bar("main_frame", u - 0.03, u + 0.03, y + 1.08, y + 2.02, d, d + 0.045, "yY")
             F.bar("main_frame", x0 - 0.03, x1 + 0.03, y + 2.02, y + 2.07, d, d + 0.045)
+            for u in (x0 + (x1 - x0) * q for q in (0.1, 0.5, 0.9)): F.bar("main_black", u - 0.13, u + 0.13, y + 2.12, y + 2.22, d, d + 0.03)
+            if i == 1: F.bar("main_frame", m - 1.03, m + 1.03, y + 2.40, y + 2.88, d, d + 0.05); F.quad("main_board", m - 1.0, m + 1.0, y + 2.43, y + 2.85, d + 0.055)
         elif l == 0:                                                           # row of framed pictures, or a cabinet
             if i % 4: noticeboard(F, m, y, d, 2.2)
             else:
@@ -380,8 +396,14 @@ def gallery(F, us, seed, depth=GAL, low=(), solid=True, end=1.50, pipes=(2,)):
     for u in us:
         F.box("main_pil", u - pw, u + pw, -0.99, SOF, -0.36, 0.0, "yY"); F.box("main_plinth", u - pw - 0.01, u + pw + 0.01, FOOT, -0.985, -0.37, 0.012, "y"); bracket(F, u, end); F.stop(u - pw, u + pw, FOOT, SOF, -0.36, 0.0)
     for l in pipes: red_pipes(F, us[0], us[-1], FL[l], -depth)
+    if seed == 101: red_pipes(F, us[5], us[-1], FL[1], -depth)                    # fair_2.jpg (2026) shows them on the second floor too, away from the corner block
+    for i, u in enumerate(us[1:-1]):                                             # blue bins at every fourth post of the upper floors
+        for l in (1, 2, 3):
+            if (i + 2 * l) % 4 == 1:
+                with fine(K): F.box("main_blue", u - 0.21, u + 0.21, FL[l], FL[l] + 0.90, -0.80, -0.38, "y"); F.box("main_blue", u - 0.225, u + 0.225, FL[l] + 0.90, FL[l] + 1.0, -0.815, -0.365)
+                F.stop(u - 0.225, u + 0.225, FL[l], FL[l] + 1.0, -0.815, -0.36)
     for i, u in enumerate(us[1:-1]):                                             # house rules on the posts, facing whoever keeps to the right
-        for l in range(3):
+        for l in range(4 if seed == 110 else 3):
             v = FL[l] + 1.75; s = -1 if (i + l) % 2 else 1; e = u + s * (pw + 0.006); w = [F.p(e, v, -0.34), F.p(e, v, -0.02), F.p(e, v + 0.22, -0.02), F.p(e, v + 0.22, -0.34)]
             with fine(K): K.poly("main_walk", w, (s * F.u[0], 0, s * F.u[1]), SLIT if s < 0 else [SLIT[k] for k in (1, 0, 3, 2)])
     for i, (p, q) in enumerate(zip(us, us[1:])):
@@ -405,11 +427,12 @@ def gallery(F, us, seed, depth=GAL, low=(), solid=True, end=1.50, pipes=(2,)):
             if l == 3:
                 gabled(F, a, b, d0=-0.32, d1=-0.10, spring=12.12, apex=12.62)
                 for s, t in (((a, 12.12), (m, 12.62)), ((m, 12.62), (b, 12.12))): K.poly("main_ceiling", [F.p(*s, -0.32), F.p(*t, -0.32), F.p(t[0], top, -0.32), F.p(s[0], top, -0.32)], (-F.n[0], 0, -F.n[1]))
+            if seed == 110 and l == 3: continue                                  # University Hall, see hall_front()
             rooms(F, p, q, y, top, -depth, i, l, rng, seed == 101, seed == 103)
-            if (i + l) % 2 == 0:
+            if l == 3 or (i + l) % 2 == 0:                                       # tubes lie across the corridor (fair_2.jpg, "Hallway 1"), on the top floor in every bay
                 with fine(K):
-                    F.box("main_white", m - 0.62, m + 0.62, top - 0.09, top, -depth / 2 - 0.09, -depth / 2 + 0.09, "Y")
-                    for o in (-0.045, 0.045): F.box("main_tube", m - 0.60, m + 0.60, top - 0.125, top - 0.095, -depth / 2 + o - 0.016, -depth / 2 + o + 0.016, "Y")
+                    F.box("main_white", m - 0.09, m + 0.09, top - 0.09, top, -depth / 2 - 0.62 - 0.17, -depth / 2 + 0.62 - 0.17, "Y")
+                    for o in (-0.045, 0.045): F.box("main_tube", m + o - 0.016, m + o + 0.016, top - 0.125, top - 0.095, -depth / 2 - 0.77, -depth / 2 + 0.43, "Y")
 
 
 def corridors(K):
@@ -417,7 +440,7 @@ def corridors(K):
     K.group = "main"; g, e = GAL, 0.32; zi, zw, ze = N_FRONT + g, N_WEST - g, N_EAST - g; a, b, c, d = -58.1, 58.6, C1_E + g, C2_W - g
     S = unary_union([rect(a, N_FRONT + e, -TO, zi), rect(a, zw, WEST_X - e, zi), rect(a, zw, HALL_W, N_WEST - e), rect(TO, N_FRONT + e, b, zi), rect(HALL_E, ze, c, N_EAST - e), rect(C1_E + e, ze, c, zi), rect(C1_E + e, N_FRONT, C2_W - e, zi), rect(d, ze, C2_W - e, zi), rect(d, ze, b, N_EAST - e), rect(C2_E + e, ze, b, zi), rect(BLOCK[0], N_FRONT, -TO, zi), rect(TO, N_FRONT, HALL_E, zi)])
     walls = [("z", zi, ((a, -54.27), (-14.53, 0.06 - TO), (TO - 0.06, HALL_E + 0.23), (C1_E - 0.23, C2_W + 0.23), (C2_E - 0.23, b))), ("X", a, ((-zi, -N_FRONT + 0.23), (-N_WEST - 0.23, -zw))), ("Z", zw, ((a, -54.27), (-9.83, HALL_W))), ("x", HALL_W, ((zw, N_WEST),)),
-             ("x", c, ((ze, N_EAST + 0.23), (N_FRONT - 0.23, N_FRONT))), ("Z", ze, ((HALL_E, HALL_E + 0.23), (C1_E - 0.23, c), (d, C2_W + 0.23), (C2_E - 0.23, b))), ("X", HALL_E, ((-N_EAST, -ze),)), ("X", d, ((-N_FRONT, -N_FRONT + 0.23), (-N_EAST - 0.23, -ze))), ("x", b, ((ze, N_EAST + 0.23), (N_FRONT - 0.23, zi))), ("Z", N_FRONT, ((c, d), (TO, HALL_E))), ("X", -TO, ((-N_FRONT, 10.30),)), ("x", TO, ((-10.30, N_FRONT),))]
+             ("x", c, ((ze, N_EAST + 0.23), (N_FRONT - 0.23, N_FRONT))), ("Z", ze, ((HALL_E, HALL_E + 0.23), (C1_E - 0.23, c), (d, C2_W + 0.23), (C2_E - 0.23, b))), ("X", HALL_E, ((-N_EAST, -ze),)), ("X", d, ((-N_FRONT, -N_FRONT + 0.23), (-N_EAST - 0.23, -ze))), ("x", b, ((ze, N_EAST + 0.23), (N_FRONT - 0.23, zi))), ("Z", N_FRONT, ((c, d), (TO, HALL_E))), ("X", -TO, ((-N_FRONT, 10.30),)), ("x", TO, ((-10.30, N_FRONT),)), ("x", -TO, ((-7.71, zi),)), ("X", TO, ((-zi, 7.71),))]          # the passage behind the lobby is narrower than the galleries, because of the stairs
     for y, t in zip(FL, TOPS):
         T = unary_union([q for l, q in PANELS if FL[l] == y] + [rect(x, N_FRONT + 0.45, x + 3.9, zi - 0.45) for x in (24.6, 29.0, 33.4, 37.8)]); K.flat("main_deck" if y == FL[1] else "main_terr", T, y); K.flat("main_green", S.difference(T), y); K.flat("main_ceiling", S, t, -1); deck(K, S.buffer(0.2, join_style=2), y)
         for f, at, L in walls:
@@ -426,7 +449,7 @@ def corridors(K):
                 p, q = sorted((-p, -q)) if f == "z" else (p, q); F.quad("main_corr", p, q, y, t)
                 with fine(K): F.bar("main_maroon", p, q, y, y + 0.14, 0.0, 0.02, "ey")
         with fine(K):
-            for x in (28.4, 33.0, 37.6): steel_door(Wall(K, N_FRONT, "Z"), x - 0.43, y, 0.0); K.box("main_tube", x - 0.6, x + 0.6, t - 0.06, t - 0.02, N_FRONT + 1.1, N_FRONT + 1.2, "Y")
+            for x in (28.4, 33.0, 37.6): steel_door(Wall(K, N_FRONT, "Z"), x - 0.43, y, 0.0); K.box("main_tube", x - 0.95, x - 0.85, t - 0.06, t - 0.02, (N_FRONT + zi) / 2 - 0.6, (N_FRONT + zi) / 2 + 0.6, "Y")
     PANELS.clear()
     for x0, z0, x1, z1 in ((HALL_W, zw, HALL_W + 0.3, N_WEST), (HALL_E - 0.3, ze, HALL_E, N_EAST), (c, ze, d, N_FRONT), (a - 0.3, zw, a, zi), (b, ze, b + 0.3, zi)): col(K, x0, x1, FOOT, 13.0, z0, z1)
 
@@ -513,7 +536,7 @@ def front(K):
         F.bar("main_pil", us[-1] - PIL_W / 2, us[-1] + PIL_W / 2, -0.98, SOF, -0.12, PIL_D, "yY"); F.bar("main_plinth", us[-1] - PIL_W / 2, us[-1] + PIL_W / 2, FOOT, -0.98, -0.12, PIL_D + 0.015, "y")
         with fine(K):
             for z, r in ((1.0, 0.045), (1.25, 0.022)): K.tube("main_pvc", (s * (TO + 0.10), FOOT, z), (s * (TO + 0.10), FA0, z), r, 7)
-        col(K, s * TO, us[-1], FOOT, 13.0, N_FRONT + GAL + 0.02, 0.42)
+        col(K, s * TO, us[-1], FOOT, 13.0, N_FRONT + GAL + 0.02, 0.42); col(K, s * 58.6, us[-1], FOOT, 13.0, -7.68, 0.42)
 
 
 def balcony(F, a, b, r, low, rng):
@@ -571,9 +594,9 @@ def courts(K):
             for v in (s, s + 0.32, s + 0.63, s + 0.95): F.bar("main_frame", -11.47, -10.13, v - 0.02, v + 0.02, 0.0, 0.045, "e")
     for i, (x0, x1, z0, z1) in enumerate(((WEST_X, HALL_W, w, n), (HALL_E, C1_E, e, n), (C2_W, C2_E, e, n))):
         S = rect(x0, z0, x1, z1).buffer(0.12, join_style=2)
-        if i == 0:
-            brown, green = rect(-47.0, z0 - 0.12, -31.4, z1 + 0.12).difference(stage_plan()[2]), rect(-27.6, z0 - 0.12, -16.0, z1 + 0.12); K.flat("main_court_a", brown, -1.25); K.flat("main_court_b", green, -1.25); S = S.difference(unary_union([brown, green, stage_plan()[2], rect(*BLOCK[:4])]))
-        K.flat("main_slab", S, -1.25); deck(K, rect(x0, z0, x1, z1), -1.25)
+        if i == 0:          # lawn: the client says real grass (December 2026)
+            S = S.difference(unary_union([stage_plan()[2], rect(*BLOCK[:4])] + [rect(a, z - (0.42 if z < -20 else 0.80), b, z + (0.80 if z < -20 else 0.42)) for a, b, z in COURT_BEDS]))
+        K.flat("main_slab" if i else "grass", S, -1.25); deck(K, rect(x0, z0, x1, z1), -1.25)
     court_things(K)
 
 
@@ -778,6 +801,7 @@ def west_stair(K):
         for a, b in ((xw - 0.32, xw - 0.02), (xt + 0.02, xt + 0.32)): K.box("main_pil", a, b, FOOT, (ym if a > x0 else y1) - 0.24, za + 0.02, za + 0.32, "yY"); col(K, a, b, FOOT, ym - 0.3, za, za + 0.34)
         level_(xw - 0.09, "X", -zc, -za - 0.02, ym); level_(za + 0.09, "z", -xw + 0.18, -x1, ym); level_(xt + 0.09, "x", za + 0.02, -87.82, y1); level_(za + 0.09, "z", -x0, -xt - 0.18, y1)
         col(K, x0 + 0.1, x1 - 0.9, FOOT, 0.35, za + 0.05, zb - 0.1)                                                            # nobody walks into the wedge below the upper flight
+        col(K, x0, x0 + 0.1, y1, y1 + 1.16, zb - 0.1, -87.8)                                                                   # nor off the platform onto the lower flight
 
 
 def west_yard(K):
@@ -957,7 +981,7 @@ def flight(H, x0, x1, za, ya, zb, yb, n=NS, show=False):
 
 def stairwell(K, H):
     """Two flights per storey, open to the lobby: the inner one climbs towards the front, the outer one back. Edge of the landing z -3.15 and foot of the flights z -5.55 follow from the solved camera of 2019_mexico_lobby_court.jpg."""
-    i0, i1, o0, o1 = TI + 0.03, 7.88, 8.03, TO - 0.06; zf, zb, zl, zr = -3.15, -5.55, -2.05, -7.50; x = o1; zi = N_FRONT + GAL
+    i0, i1, o0, o1 = TI + 0.03, 7.88, 8.03, TO - 0.06; zf, zb, zl, zr = -3.15, -5.55, -2.05, -7.50; x = o1; zi = -7.70
     for l in range(3):
         ym = (FL[l] + FL[l + 1]) / 2; flight(H, i0, i1, zb, FL[l], zf, ym, show=l > 0); flight(H, o0, o1, zf, ym, zb, FL[l + 1], show=l > 0)
         H.box("main_trim", TI, TO, ym - 0.42, ym - 0.28, zl, zf, "xXZyY" if l == 0 else "XZY"); H.box("main_string", TI, TO, ym - 0.28, ym, zl, zf, "xXZyY" if l == 0 else "XZyY"); H.poly("main_floor", [(TI, ym, zl), (TO, ym, zl), (TO, ym, zf), (TI, ym, zf)], (0, 1, 0)); deck(K, H.area(TI, zf - 0.02, TO, zl), ym)
@@ -967,12 +991,12 @@ def stairwell(K, H):
         t = FL[l + 1] if l < 3 else TOPS[3]; H.box("main_floor", TI, TO, y - (0.35 if l else 0.18), y, zr, zb, "XyYz" if l in (1, 2) else "xXyYz"); H.poly("main_floor", [(TI, y, zr), (TO, y, zr), (TO, y, zb), (TI, y, zb)], (0, 1, 0)); deck(K, H.area(TI, zr, TO, zb), y)
         if l: H.poly("main_ceiling", [(TI, y - 0.35, zr), (TO, y - 0.35, zr), (TO, y - 0.35, zb), (TI, y - 0.35, zb)], (0, -1, 0))
         H.poly("main_peach" if l in (1, 2) else "main_inner", [(x, y, zl), (x, y, zi), (x, t, zi), (x, t, zl)], (-1, 0, 0))
-        if l in (0, 3): H.poly("main_inner", [(TI + 0.02, y, zl), (TI + 0.02, y, zi), (TI + 0.02, t, zi), (TI + 0.02, t, zl)], (1, 0, 0))
+        for a, b, lo in ((zl, zi, y),) if l == 3 else ((zl, SIDE[1], y), (SIDE[1], SIDE[0], SIDE[2]), (SIDE[0], zi, y)) if l == 0 else (): H.poly("main_inner", [(TI + 0.02, lo, a), (TI + 0.02, lo, b), (TI + 0.02, t, b), (TI + 0.02, t, a)], (1, 0, 0))
     H.poly("main_ceiling", [(TI, TOPS[3], zl), (TO, TOPS[3], zl), (TO, TOPS[3], zr), (TI, TOPS[3], zr)], (0, -1, 0)); H.poly("main_peach", [(TI, FL[0], zl), (TO, FL[0], zl), (TO, TOPS[3], zl), (TI, TOPS[3], zl)], (0, 0, -1)); H.box("main_wall", TI + 0.02, o0 - 0.1, FL[3], FL[3] + 1.05, zb, zb + 0.10, "y"); H.poly("main_slab", [(i0, FL[0], zl), (o1, FL[0], zl), (o1, FL[0], zb), (i0, FL[0], zb)], (0, 1, 0))
     H.box("main_ceiling", TI, TI + 0.16, CEIL - 0.30, FL[3], zr + 0.2, zl, "zZY")                                                # beam that closes the lobby's ceiling towards the stairs
     ornament(K, (H.s * (TI + 0.06), LOBBY, zf - 0.35), (H.s * (TI + 0.06), LOBBY, zl)); H.poly("main_trim", [(TI + 0.01, LOBBY, zb), (TI + 0.01, LOBBY, zf - 0.35), (TI + 0.01, FL[1] + 1.25, zf - 0.35)], (-1, 0, 0)); H.poly("main_trim", [(TI + 0.015, LOBBY, zb), (TI + 0.015, LOBBY, zf - 0.35), (TI + 0.015, FL[1] + 1.25, zf - 0.35)], (1, 0, 0))     # guard round the way down
     ornament(K, (H.s * (TI + 0.06), FL[2], BAL_Z), (H.s * (TI + 0.06), FL[2], zb)); H.col(TI, TI + 0.12, FL[2] - 0.1, FL[2] + 1.1, BAL_Z, zb)
-    H.col(x, TO, FOOT, 13.0, zi, zl); H.col(TI - 0.1, TI + 0.1, FOOT, LOBBY - 0.3, zr, zl); H.col(TI - 0.02, TI + 0.12, LOBBY - 0.3, LOBBY + 1.2, zb, zl); H.col(TI - 0.1, TI + 0.1, CEIL + 0.2, 13.0, zb + 0.05, zl); H.col(TI, o0 - 0.1, FL[3], FL[3] + 1.1, zb, zb + 0.1); H.col(o0 - 0.15, o1, FL[0] - 0.2, FL[0] + 1.2, zb + 0.9, zb + 1.0)
+    H.col(x, TO, FOOT, 13.0, zi, zl); [H.col(TI - 0.1, TI + 0.1, lo, LOBBY - 0.3, a, b) for a, b, lo in ((-7.6, SIDE[0], FOOT), (SIDE[0], SIDE[1], SIDE[2]), (SIDE[1], zl, FOOT))]; H.col(TI - 0.02, TI + 0.12, LOBBY - 0.3, LOBBY + 1.2, zb, zl); H.col(TI - 0.1, TI + 0.1, CEIL + 0.2, 13.0, zb + 0.05, zl); H.col(TI - 0.1, TI + 0.1, FL[3] - 0.24, 13.0, zr - 0.05, zb + 0.05); H.col(TI, o0 - 0.1, FL[3], FL[3] + 1.1, zb, zb + 0.1); H.col(o0 - 0.15, o1, FL[0] - 0.2, FL[0] + 1.2, zb + 0.9, zb + 1.0)
 
 
 # ------------------------------------------------------------------ entrance front
@@ -1126,38 +1150,148 @@ def steps(K):
     with fine(K): words(K, "MAIN BUILDING", 6.78, 7.66, 3.54, 3.67, z + 0.06, "main_white", 0.008, 1.05)
 
 
+WAY = (-2.12, 2.12, -2.55)                              # x of both walls and floor of the way under the upper road
+DOOR = (1.40, 1.35)                                     # half width and head of the entrance in the wall under the terrace
+REAR = (2.20, 1.50)                                     # the same for the opening between the hall and the cross corridor
+SIDE = (-7.35, -5.75, 1.25)                             # z and head of the openings from the hall to the feet of both stairs
+HALL_TOP = 2.12                                         # ceiling of the entrance hall; the lobby's floor lies 0.28 m higher
+
+
+def tubes(K, x, y, z, along="z", l=1.2):
+    """Ceiling fitting with two bare tubes. y: ceiling."""
+    def bar(m, a, b, y0, y1, w0, w1, skip=""): K.box(m, *((w0, w1, y0, y1, a, b) if along == "z" else (a, b, y0, y1, w0, w1)), skip)
+    c, o = (z, x) if along == "z" else (x, z)
+    with entrance(K, True):
+        bar("main_white", c - l / 2 - 0.03, c + l / 2 + 0.03, y - 0.05, y, o - 0.09, o + 0.09, "Y")
+        for q in (o - 0.05, o + 0.05): bar("entrance_tube", c - l / 2, c + l / 2, y - 0.085, y - 0.055, q - 0.016, q + 0.016)
+
+
+def pinboard(F, u, y, d, w=2.0):
+    """Cork board in a pale metal frame with plain sheets of paper; nothing on them can be read."""
+    q = random.Random(round(u * 10) + ord(F.f)); v0, v1 = y + 1.05, y + 2.05; F.box("main_frame", u - w / 2, u + w / 2, v0, v1, d + 0.001, d + 0.035, F.back); F.quad("main_cork", u - w / 2 + 0.04, u + w / 2 - 0.04, v0 + 0.04, v1 - 0.04, d + 0.037)
+    for i in range(7):
+        for r in range(2):
+            if q.random() < 0.2: continue
+            c = u - w / 2 + 0.17 + (w - 0.34) * i / 6 + q.uniform(-0.02, 0.02); b = v0 + 0.08 + 0.46 * r + q.uniform(0, 0.05); m = q.choice(("main_paper", "main_paper", "main_paper", "main_board", "main_steeldoor")); F.quad(m, c - 0.105, c + 0.105, b, b + 0.297, d + 0.040)
+            for k in range(4): F.quad("main_pipe", c - 0.08, c + q.uniform(0.02, 0.08), b + 0.20 - 0.045 * k, b + 0.206 - 0.045 * k, d + 0.042)
+
+
 def under_terrace(K):
-    """Open passage under the terrace, from one side stair to the other. ESTIMATE: no photograph shows this place; only the plain parts that carry the terrace are built (slab, beams, columns, the building's wall, the
-    back of the steps). The client confirmed that no wall closes it at the side (December 2026)."""
-    K.group = "main"; W, X, S, zs = 6.20, 6.45, 1.62, 8.60; m = "main_cement"
-    K.box("main_slab", -X, X, FOOT, -1.49, TZ, 9.80, "zZy"); deck(K, rect(-X - 0.2, TZ - 0.1, X + 0.2, 9.85), -1.5)
-    K.flat(m, rect(-W, TZ, W, zs), S, -1); K.poly(m, [(-W, S, zs), (W, S, zs), (W, 0.72, 9.80), (-W, 0.72, 9.80)], (0, -1, -1))
-    F, B = Wall(K, TZ, "Z"), Wall(K, 9.80, "z"); F.quad("main_wall", -TI, TI, -1.0, 1.92); F.bar("main_plinth", -TI, TI, FOOT, -1.0, 0.0, 0.03, "ey"); x0, x1 = WAY[:2]; [B.quad("main_plinth", -b, -a, lo, BAND) for a, b, lo in ((-X, x0, FOOT), (x0, x1, 0.62), (x1, X, FOOT))]; col(K, -TI, TI, FOOT, 1.9, TZ - 0.3, TZ); col(K, -X, x0, FOOT, 1.0, 9.80, 10.1); col(K, x1, X, FOOT, 1.0, 9.80, 10.1)
-    for x in (-6.33, -2.1, 2.1, 6.33): w = 0.17 if abs(x) > 6 else 0.14; K.box("main_pil", x - 0.17, x + 0.17, -1.49, 1.12, 5.43, 5.77, "yY"); K.box(m, x - w, x + w, 1.14, 1.67 if abs(x) > 6 else S, TZ, 9.80 if abs(x) > 6 else 9.18, "zZ" if abs(x) > 6 else "zY"); col(K, x - 0.17, x + 0.17, FOOT, 1.6, 5.43, 5.77)
-    for x in (-6.33, 6.33): K.box("main_pil", x - 0.165, x + 0.165, -1.49, 1.14, 9.30, 9.80, "yYZ"); K.box("main_pil", x - 0.165, x + 0.165, -1.49, 1.14, TZ, TZ + 0.34, "yYz"); [col(K, x - 0.17, x + 0.17, FOOT, 1.6, a, b) for a, b in ((9.30, 9.80), (TZ, TZ + 0.34))]
-    K.box(m, -6.16, 6.16, 1.12, S, 5.45, 5.75, "xXY"); [K.box(m, -6.16, 6.16, 1.27, S, z - 0.11, z + 0.11, "xXY") for z in (3.65, 7.45)]
-
-
-WAY = (0.70, 2.05, -2.35)                               # x of both walls and floor of the way under the upper road
+    """Open space under the terrace, from one side stair to the other, where visitors and students enter. That students queue here with their bags is seen in bar2025.jpg, that it is open to the front, to the side and into the
+    building the client confirmed (December 2026). ESTIMATE: no photograph shows the place itself, so paint, tiles, lamps, the width of the entrance and its steps are plain guesses in the colours of the building."""
+    K.group = "main"; W, X, S, zs = 6.20, 6.45, 1.62, 8.60; m = "entr_white"; x0, x1 = WAY[:2]; d, h = DOOR
+    K.box("main_slab", -X, X, FOOT, -1.49, TZ, 9.80, "zZyY"); deck(K, rect(-X - 0.2, TZ - 0.1, X + 0.2, 9.85), -1.5)
+    for x in (-6.33, 6.33):
+        K.box(m, x - 0.17, x + 0.17, 1.14, 1.67, TZ, 9.80, "zZ"); [K.box("main_pil", x - 0.165, x + 0.165, -1.49, 1.14, a, b, "yY" + c) for a, b, c in ((9.30, 9.80, "Z"), (5.43, 5.77, ""), (TZ, TZ + 0.34, "z"))]; [col(K, x - 0.17, x + 0.17, FOOT, 1.6, a, b) for a, b in ((9.30, 9.80), (5.43, 5.77), (TZ, TZ + 0.34))]
+    F, B = Wall(K, TZ, "Z"), Wall(K, 9.80, "z")
+    with entrance(K):
+        K.flat("entr_floor", rect(-X, TZ, X, 9.80), -1.49); K.flat(m, rect(-W, TZ, W, zs), S, -1); K.poly(m, [(-W, S, zs), (W, S, zs), (W, 0.72, 9.80), (-W, 0.72, 9.80)], (0, -1, -1))
+        for a, b, lo in ((-TI, -d, -1.5), (-d, d, h), (d, TI, -1.5)): F.quad("entr_wall", a, b, lo, 1.70)
+        for a, b in ((-X, x0), (x1, X)): B.quad("entr_wall", -b, -a, -1.5, BAND)
+        B.quad("entr_wall", x0, x1, 0.72, BAND)
+        for x in (-2.1, 2.1): K.box("entr_wall", x - 0.17, x + 0.17, -1.49, 1.12, 5.43, 5.77, "yY"); K.box(m, x - 0.14, x + 0.14, 1.14, S, TZ, 9.18, "zY"); col(K, x - 0.17, x + 0.17, FOOT, 1.6, 5.43, 5.77)
+        K.box(m, -6.16, 6.16, 1.12, S, 5.45, 5.75, "xXY"); [K.box(m, -6.16, 6.16, 1.27, S, z - 0.11, z + 0.11, "xXY") for z in (3.65, 7.45)]
+    with entrance(K, True):
+        for a, b in ((-TI, -2.02), (2.02, TI)): F.bar("entr_skirt", a, b, -1.49, -1.35, 0.0, 0.015, "ey")
+        for a, b in ((-X, x0), (x1, X)): B.bar("entr_skirt", -b, -a, -1.49, -1.35, 0.0, 0.015, "ey")
+        for x in (-2.1, 2.1): K.box("entr_skirt", x - 0.182, x + 0.182, -1.49, -1.35, 5.418, 5.782, "y")
+        for x in (-4.0, 4.0): pinboard(F, x, -1.5, 0.0)
+        K.box("main_sign", -0.72, 0.72, 1.385, 1.595, TZ, TZ + 0.03, "z"); words(K, "ENTRANCE", -0.60, 0.60, 1.425, 1.555, TZ + 0.03, "main_white", 0.008, 1.05)
+    for x in (-4.2, 0.0, 4.2): [tubes(K, x, S, z) for z in (2.75, 4.55, 6.60, 8.05)]
+    col(K, -TI, -d, FOOT, 1.9, TZ - 0.3, TZ); col(K, d, TI, FOOT, 1.9, TZ - 0.3, TZ); col(K, -d, d, h, 1.9, TZ - 0.3, TZ); col(K, -X, x0, FOOT, 1.0, 9.80, 10.1); col(K, x1, X, FOOT, 1.0, 9.80, 10.1); col(K, x0, x1, 0.75, 1.0, 9.80, 10.1)
+    # four low steps up to the floor of the building between two cheeks with a rail
+    n, t, r = 4, 0.36, (FL[0] + 1.5) / 4; e = 1.90; za = TZ + (n - 1) * t
+    with entrance(K):
+        for i in range(n):
+            y, z = -1.5 + i * r, za - i * t; w = e if i < n - 1 else d; K.poly("entr_step", [(-w, y, z), (w, y, z), (w, y + r, z), (-w, y + r, z)], (0, 0, 1))        # the last one lies in the wall
+            if i < n - 1: K.poly("entr_step", [(-e, y + r, z - t), (e, y + r, z - t), (e, y + r, z), (-e, y + r, z)], (0, 1, 0))
+        for s in (-1, 1): K.box("entr_wall", s * e, s * (e + 0.12), -1.49, FL[0] + 0.12, TZ, za + 0.12, "yz")
+    with entrance(K, True):
+        for i in range(n): w = e if i < n - 1 else d; K.box("main_nosing", -w, w, -1.5 + (i + 1) * r, -1.5 + (i + 1) * r + 0.003, za - i * t - 0.045, za - i * t, "yxX")
+        for s in (-1, 1):
+            x = s * (e + 0.06); K.tube("main_tank", (x, FL[0] + 0.85, TZ + 0.05), (x, FL[0] + 0.85, za + 0.06), 0.022, 7); [K.tube("main_tank", (x, FL[0] + 0.12, z), (x, FL[0] + 0.85, z), 0.018, 6) for z in (TZ + 0.06, za + 0.06)]
+    for s in (-1, 1): col(K, *sorted((s * e, s * (e + 0.12))), FOOT, FL[0] + 0.9, TZ, za + 0.12)
+    ramp(K, (-e, -1.5, za + 0.05), (e, -1.5, za + 0.05), (e, FL[0], TZ), (-e, FL[0], TZ))
 
 
 def underpass(K):
-    """Way from the door in the box between the lower stairs, under the upper road and the front steps, to the passage under the terrace. Photographs show the door only (2019_front_1946.jpg, bar2025.jpg);
-    everything north of z 21.4 is an ESTIMATE that joins the measured levels: floor of the door -2.35, passage -1.5."""
-    K.group = "main"; x0, x1, y = WAY; zs, n = 21.42, 5; r = (-1.5 - y) / n; m = "main_wall"; top = [(zs, -0.31), (11.9, -0.31), (10.9, 0.46), (9.80, 0.62)]; foot = [(zs, y - 0.05), (9.80, y - 0.05)]
-    for x, s in ((x0, 1), (x1, -1)):
-        for (za, ya), (zb, yb) in zip(top, top[1:]): lo = lambda z: float(np.interp(-z, [-p for p, _ in foot], [q for _, q in foot])); Z = [za] + [z for z, _ in foot if zb < z < za] + [zb]; hi = lambda z: ya + (yb - ya) * (z - za) / (zb - za); [K.poly(m, [(x, lo(p), p), (x, lo(q), q), (x, hi(q), q), (x, hi(p), p)], (s, 0, 0)) for p, q in zip(Z, Z[1:])]
-        with fine(K): K.box("main_maroon", *sorted((x, x + s * 0.015)), y, y + 0.12, 11.45, zs - 0.4, "y")
-        col(K, *sorted((x, x - s * 0.2)), y - 0.2, -0.05, 9.85, zs + 0.02)
-    [K.poly("main_ceiling", [(x0, ya, za), (x1, ya, za), (x1, yb, zb), (x0, yb, zb)], (0, -1, 0)) for (za, ya), (zb, yb) in zip(top, top[1:])]; K.flat("main_slab", rect(x0, 11.40, x1, zs), y); K.flat("main_slab", rect(x0, 9.80, x1, 10.20), -1.495)
-    for i in range(n):
-        z = 11.40 - 0.30 * i; K.poly("main_riser", [(x0, y + i * r, z), (x1, y + i * r, z), (x1, y + (i + 1) * r, z), (x0, y + (i + 1) * r, z)], (0, 0, 1))
-        if i < n - 1: K.poly("main_step", [(x0, y + (i + 1) * r, z - 0.30), (x1, y + (i + 1) * r, z - 0.30), (x1, y + (i + 1) * r, z), (x0, y + (i + 1) * r, z)], (0, 1, 0))
-    deck(K, rect(x0 - 0.1, 11.45, x1 + 0.1, zs + 0.15), y); ramp(K, (x0 - 0.1, y, 11.45), (x1 + 0.1, y, 11.45), (x1 + 0.1, -1.5, 10.15), (x0 - 0.1, -1.5, 10.15)); deck(K, rect(x0 - 0.1, 9.7, x1 + 0.1, 10.15), -1.5)
-    # door frame side: the wall is 0.7 m wider than the door on the west, the leaf stands open against the east wall
-    F = Wall(K, zs, "z"); [F.quad(m, -b, -a, y, -0.31) for a, b in ((x0, 1.02), (1.80, x1))]; K.box("main_door", x1 - 0.06, x1 - 0.02, y + 0.01, -0.36, zs - 0.84, zs - 0.06, "y")
-    with fine(K):
-        for z in (19.3, 16.1, 12.9): c = (x0 + x1) / 2; K.box("main_white", c - 0.05, c + 0.05, -0.36, -0.31, z - 0.62, z + 0.62, "Y"); K.box("main_tube", c - 0.025, c + 0.025, -0.39, -0.36, z - 0.6, z + 0.6, "Y")
+    """Way from the opening between the lower stairs, under the upper road and the front steps, to the space under the terrace: as wide as the opening, which bar2025.jpg shows with a queue of students walking in.
+    ESTIMATE: everything north of z 21.4 (length, floor, seven low steps, paint, rails, lamps); it joins the measured levels of the road, the steps and the passage. Head room 2.2 m or more."""
+    x0, x1, y = WAY; zs, n, t, za = 21.42, 7, 0.32, 11.72; r = (-1.5 - y) / n; zt = za - t * (n - 1); top = [(zs, -0.25), (11.9, -0.25), (10.75, 0.72), (9.80, 0.72)]
+    K.group = "main"
+    with entrance(K):
+        for x, s in ((x0, 1), (x1, -1)):
+            for (a, ya), (b, yb) in zip(top, top[1:]): K.poly("entr_wall", [(x, y - 0.02, a), (x, y - 0.02, b), (x, yb, b), (x, ya, a)], (s, 0, 0))
+        for (a, ya), (b, yb) in zip(top, top[1:]): K.poly("entr_white", [(x0, ya, a), (x1, ya, a), (x1, yb, b), (x0, yb, b)], (0, -1, 0))
+        K.flat("entr_floor", rect(x0, za, x1, zs), y)
+        for i in range(n):
+            z = za - t * i; q = y + (i + 1) * r; K.poly("entr_step", [(x0, q - r, z), (x1, q - r, z), (x1, q, z), (x0, q, z)], (0, 0, 1))
+            if i < n - 1: K.poly("entr_step", [(x0, q, z - t), (x1, q, z - t), (x1, q, z), (x0, q, z)], (0, 1, 0))
+    with entrance(K, True):
+        for i in range(n): z = za - t * i; q = y + (i + 1) * r; K.box("main_nosing", x0, x1, q, q + 0.003, z - 0.045, z, "yxX")
+        for x, s in ((x0, 1), (x1, -1)):
+            K.box("entr_skirt", *sorted((x, x + s * 0.015)), y, y + 0.14, za + 0.05, zs, "y"); e = x + s * 0.015; K.poly("entr_skirt", [(e, y, za + 0.05), (e, -1.5, zt), (e, -1.36, zt), (e, y + 0.32, za), (e, y + 0.14, za + 0.05)], (s, 0, 0))
+            h = x + s * 0.07; P = [(h, y + 0.90, zs - 0.35), (h, y + 0.90, za + 0.15), (h, -0.60, 9.92)]
+            for a, b in zip(P, P[1:]): K.tube("main_tank", a, b, 0.021, 7)
+            for k in range(8): z = zs - 0.6 - k * 1.3; K.tube("main_tank", (h, y + 0.88, z), (x, y + 0.82, z), 0.010, 4)
+            for k in (0.25, 0.95): v, z = P[1][1] + (P[2][1] - P[1][1]) * k, P[1][2] + (P[2][2] - P[1][2]) * k; K.tube("main_tank", (h, v, z), (x, v - 0.06, z), 0.010, 4)
+    for z in (20.2, 17.8, 15.4, 13.0): tubes(K, 0.0, -0.25, z)
+    tubes(K, 0.0, 0.72, 10.25, "x")
+    for x, s in ((x0, 1), (x1, -1)): col(K, *sorted((x, x - s * 0.2)), y - 0.2, 0.0, 9.85, zs + 0.02)
+    deck(K, rect(x0 - 0.1, za + 0.05, x1 + 0.1, zs + 0.15), y); ramp(K, (x0 - 0.1, y, za + 0.05), (x1 + 0.1, y, za + 0.05), (x1 + 0.1, -1.5, zt), (x0 - 0.1, -1.5, zt))
+
+
+def guard_post(K):
+    """Where the guard looks into the bags: a table with a logbook, a tray and a pen, a chair, and a belt that leads the queue past it. ESTIMATE: a guard at the entrance is the client's word; table and belt are what such a post usually has."""
+    K.group = "main"; y = -1.5; a, b, z0, z1 = 1.20, 1.88, 3.10, 4.80; t = y + 0.75; xb = 0.20; P = [3.0, 4.8, 6.6, 8.4]
+    with entrance(K, True):
+        K.box("main_bench", a, b, t - 0.04, t, z0, z1); [K.box("main_white", x - 0.02, x + 0.02, y, t - 0.04, z - 0.02, z + 0.02, "yY") for x in (a + 0.06, b - 0.06) for z in (z0 + 0.06, z1 - 0.06)]; [K.box("main_white", x - 0.012, x + 0.012, t - 0.09, t - 0.04, z0 + 0.08, z1 - 0.08, "Y") for x in (a + 0.06, b - 0.06)]
+        K.box("main_navy", 1.44, 1.78, t, t + 0.018, 3.32, 3.78, "y"); [K.box("main_paper", 1.455, 1.765, t + 0.018, t + 0.032, u, v, "y") for u, v in ((3.335, 3.545), (3.555, 3.765))]                    # open logbook with ruled pages and a pen
+        for x in (1.49 + 0.03 * i for i in range(9)): [K.poly("main_pipe", [(x, t + 0.033, u), (x + 0.003, t + 0.033, u), (x + 0.003, t + 0.033, v), (x, t + 0.033, v)], (0, 1, 0)) for u, v in ((3.35, 3.53), (3.57, 3.75))]
+        K.tube("main_blue", (1.60, t + 0.040, 3.40), (1.70, t + 0.040, 3.51), 0.005, 5)
+        K.box("main_galv", 1.28, 1.80, t, t + 0.012, 4.02, 4.66, "y"); [K.box("main_galv", *q, t, t + 0.09, *w, "y") for q, w in (((1.28, 1.292), (4.02, 4.66)), ((1.788, 1.80), (4.02, 4.66)), ((1.28, 1.80), (4.02, 4.032)), ((1.28, 1.80), (4.648, 4.66)))]
+        x, z = 2.72, 4.55; K.box("main_navy", x - 0.21, x + 0.21, y + 0.43, y + 0.47, z - 0.21, z + 0.21); K.box("main_navy", x + 0.19, x + 0.22, y + 0.60, y + 0.90, z - 0.20, z + 0.20)     # chair, looks west over the table
+        for i in (-1, 1): K.tube("main_black", (x - 0.19, y, z + i * 0.19), (x - 0.19, y + 0.43, z + i * 0.19), 0.011, 6); K.tube("main_black", (x + 0.21, y, z + i * 0.19), (x + 0.21, y + 0.88, z + i * 0.19), 0.011, 6)
+        for z in P: K.cyl("main_black", (xb, z), 0.16, y + 0.01, y + 0.03, 16, r1=0.13); K.tube("main_tank", (xb, y + 0.03, z), (xb, y + 0.95, z), 0.025, 8); K.cyl("main_black", (xb, z), 0.034, y + 0.86, y + 0.97, 10)
+        for u, v in zip(P, P[1:]): K.box("main_string", xb - 0.002, xb + 0.002, y + 0.88, y + 0.93, u + 0.03, v - 0.03, "zZ")
+    col(K, a, b, y - 0.1, y + 0.9, z0, z1); col(K, 2.50, 2.95, y - 0.1, y + 0.9, 4.33, 4.77); col(K, xb - 0.05, xb + 0.05, y - 0.1, y + 1.0, P[0], P[-1])
+
+
+def door_leaf(K, x0, x1, z, y, h):
+    """Leaf of the steel gate, folded back flat against the wall: sheet below, upright bars above."""
+    g = "main_steeldoor"; m = 0.95
+    for a, b in ((x0, x0 + 0.05), (x1 - 0.05, x1)): K.box(g, a, b, y + 0.02, y + h, z - 0.02, z + 0.02)
+    for v in (0.02, m, h - 0.05): K.box(g, x0 + 0.05, x1 - 0.05, y + v, y + v + 0.05, z - 0.02, z + 0.02, "xX")
+    K.box(g, x0 + 0.05, x1 - 0.05, y + 0.07, y + m, z - 0.006, z + 0.006, "xXyY"); n = 10
+    for i in range(1, n): x = x0 + (x1 - x0) * i / n; K.tube(g, (x, y + m + 0.05, z), (x, y + h - 0.05, z), 0.008, 5)
+
+
+def entrance_hall(K):
+    """Hall under the lobby. It joins the entrance under the terrace to the cross corridor of the ground floor, and so to the galleries, the courts and the feet of both stairs. ESTIMATE: that one enters the building here is
+    the client's word (December 2026); no photograph shows the room. Size and columns follow the lobby above, doors, skirting and boards the corridors."""
+    K.group = "main"; y, t, zc, zf = FL[0], HALL_TOP, -7.60, TZ - 0.30; X = TI - 0.10; d, h = DOOR; q, k = REAR; m = "entr_wall"; F, B = Wall(K, zc + 0.30, "Z"), Wall(K, zf, "z"); gaps = ((q, zc, zc + 0.30, k), (d, zf, TZ, h))
+    sides = [(s, Wall(K, s * X, "x" if s > 0 else "X")) for s in (-1, 1)]                    # u of a side wall is s * z
+    with entrance(K):
+        K.flat("entr_floor", rect(-TI - 0.02, zc, TI + 0.02, zf).union(rect(-d, zf, d, TZ)), y); K.flat("entr_white", rect(-X, zc + 0.30, X, zf), t, -1); K.box("entr_white", -X, X, t - 0.26, t, -3.05, -2.75, "xXY")
+        for a, b, lo in ((-X, -q, y), (-q, q, k), (q, X, y)): F.quad(m, a, b, lo, t)
+        for a, b, lo in ((-X, -d, y), (-d, d, h), (d, X, y)): B.quad(m, a, b, lo, t)
+        for s, S in sides:
+            for a, b, lo in ((SIDE[0], SIDE[1], SIDE[2]), (SIDE[1], zf, y)): S.quad(m, *sorted((s * a, s * b)), lo, t)
+            for z, n in ((SIDE[0], 1), (SIDE[1], -1)): K.poly("entr_white", [(s * X, y, z), (s * (TI + 0.02), y, z), (s * (TI + 0.02), SIDE[2], z), (s * X, SIDE[2], z)], (0, 0, n))
+            K.poly("entr_white", [(s * X, SIDE[2], SIDE[0]), (s * (TI + 0.02), SIDE[2], SIDE[0]), (s * (TI + 0.02), SIDE[2], SIDE[1]), (s * X, SIDE[2], SIDE[1])], (0, -1, 0))
+            for w, z0, z1, v in gaps: K.poly("entr_white", [(s * w, y, z0), (s * w, y, z1), (s * w, v, z1), (s * w, v, z0)], (-s, 0, 0))
+            K.box(m, s * 3.2 - 0.20, s * 3.2 + 0.20, y, t - 0.26, -3.10, -2.70, "yY"); col(K, s * 3.2 - 0.20, s * 3.2 + 0.20, y - 0.1, t, -3.10, -2.70); col(K, *sorted((s * X, s * TI)), FOOT, t, -2.05, TZ - 0.05)
+        for w, z0, z1, v in gaps: K.poly("entr_white", [(-w, v, z0), (w, v, z0), (w, v, z1), (-w, v, z1)], (0, -1, 0))
+    with entrance(K, True):
+        for W, L in ((F, ((-X, -q), (q, X))), (B, ((-X, -d), (d, X)))): [W.bar("entr_skirt", a, b, y, y + 0.14, 0.0, 0.015, "ey") for a, b in L]
+        for s, S in sides:
+            K.box("entr_skirt", *sorted((s * X, s * (X - 0.015))), y, y + 0.14, SIDE[1], zf, "y"); K.box("entr_skirt", s * 3.2 - 0.212, s * 3.2 + 0.212, y, y + 0.14, -3.112, -2.688, "y")
+            pinboard(S, s * -3.6, y, 0.0); bench(S, s * -0.6, y, 0.0); pinboard(F, s * 4.2, y, 0.0); door_leaf(K, *sorted((s * (d + 0.04), s * (2 * d + 0.02))), zf - 0.07, y, h - y - 0.04); col(K, *sorted((s * d, s * (2 * d + 0.04))), y, h, zf - 0.12, zf)
+        for a in (-d - 0.05, d): K.box("main_jamb", a, a + 0.05, y, h + 0.05, TZ, TZ + 0.03, "yz")
+        K.box("main_jamb", -d, d, h, h + 0.03, TZ, TZ + 0.03, "xXz"); pinboard(Wall(K, -10.30, "Z"), 0.0, y, 0.0)
+    for x in (-4.2, -1.4, 1.4, 4.2): tubes(K, x, TOPS[0], -8.9, "x")
+    for x in (-4.6, 0.0, 4.6): [tubes(K, x, t, z) for z in (0.1, -1.8, -4.2, -6.1)]
+    deck(K, rect(-TI - 0.1, zc - 0.1, TI + 0.1, TZ + 0.02), y)
 
 
 def side_stairs(K, H, W):
@@ -1178,10 +1312,11 @@ def side_stairs(K, H, W):
                 for q in (-0.09, 0.09): H.tube(m, (x + q, y, z), (x + q, y + 0.40, z), 0.008, 3); H.tube(m, (x + q, y + 0.40, z), (x, y + 0.52, z), 0.008, 3)
             for x, y in ((c - 0.1, BAND), (b + 0.1, -1.5)): H.tube("main_blue", (x, y, z), (x, y + 0.92, z), 0.03, 6)
     H.col(c, b, FOOT, BAND + 0.9, z0 - 0.05, z0 + 0.02)
+    H.col(c, b, FOOT, BAND + 0.9, z1 - 0.02, z1 + 0.05)
     p0, p1, w0, w1 = W, 8.00, 2.40, 9.75; red = "main_redpaint"; H.box(red, p0, p1, 1.66, 2.42, w0, w1, "Yx"); quad(red, p0, p0, TERRACE, 2.42, w0, 8.90, (-1, 0, 0)); quad(red, p0, p0, BAND + 0.15, 2.42, 8.90, w1, (-1, 0, 0))
     for u0, u1, v0, v1 in ((p0 - 0.03, p1 + 0.05, w1 - 0.16, w1 + 0.05), (p0 - 0.03, p1 + 0.05, w0, w0 + 0.16), (p0 - 0.03, p0 + 0.16, w0 + 0.16, w1 - 0.16), (p1 - 0.16, p1 + 0.05, w0 + 0.16, w1 - 0.16)): H.box(m, u0, u1, 2.42, 2.73, v0, v1)
     K.flat("soil", H.area(p0 + 0.1, w0 + 0.1, p1 - 0.1, w1 - 0.1), 2.56); H.box("main_plinth", 7.5, 7.95, FOOT, 1.66, 2.4, 2.9, "yY"); H.col(7.5, 7.95, FOOT, 1.66, 2.4, 2.9)
-    H.col(p0, p1, 1.4, 2.75, w0, w1)
+    H.col(p0, p1, 1.4, 2.75, w0, w1); H.col(W, W + 0.15, 1.5, LOBBY + 1.2, TZ, w0 + 0.02)          # and the slot between the planter and the tower
     with fine(K):
         for z in (3.9, 5.65, 7.40, 9.12): H.box("main_black", p0 - 0.02, p0, 2.02, 2.17, z - 0.16, z + 0.16, "X"); quad("main_paper", p0 - 0.024, p0 - 0.024, 2.045, 2.145, z - 0.13, z + 0.13, (-1, 0, 0))       # step lights
 
@@ -1255,26 +1390,72 @@ def lobby(K):
 
 
 def cross_corridor(K, zc):
-    """Passage behind the lobby that joins the galleries of both wings on all four floors, with the front of University Hall."""
+    """Passage behind the lobby that joins the galleries of both wings on all four floors."""
     K.group = "main"; ze = -10.30; F, B = Wall(K, ze, "Z"), Wall(K, zc, "z"); m = "main_inner"
     for l, (y, top) in enumerate(zip(FL, TOPS)):
         K.flat("main_floor", rect(-TO, ze, TO, zc).union(rect(-TO, ze, -TI, -7.5)).union(rect(TI, ze, TO, -7.5)), y); K.flat("main_ceiling", rect(-TO, ze, TO, zc if l in (1, 2) else -7.5), top, -1); deck(K, rect(-TO, ze, TO, zc).union(rect(-TO, ze, -TI, -7.4)).union(rect(TI, ze, TO, -7.4)), y)
-        if l != 1: F.quad(m, -TO, TO, y, top)
-        if l in (0, 3): B.quad(m, -TI, TI, y, top)
+        F.quad(m, -TO, TO, y, top)
+        if l == 3: B.quad(m, -TI, TI, y, top)
+        elif l == 0: B.quad(m, -TI, -REAR[0], y, top); B.quad(m, REAR[0], TI, y, top); B.quad(m, -REAR[0], REAR[0], REAR[1], top)
         elif l == 2: B.quad(m, -TI, TI, CEIL, top)
         for x in (-7.5, 7.5) if l == 1 else (-7.5, 0.0, 7.5):
             with fine(K): K.box("main_white", x - 0.62, x + 0.62, top - 0.09, top, -8.99, -8.81, "Y"); K.box("main_tube", x - 0.6, x + 0.6, top - 0.12, top - 0.09, -8.95, -8.85, "Y")
-    K.poly("main_trim", [(-TI, LOBBY, zc), (TI, LOBBY, zc), (TI, FL[1], zc), (-TI, FL[1], zc)], (0, 0, 1)); ramp(K, (-TI, LOBBY, zc + 0.35), (TI, LOBBY, zc + 0.35), (TI, FL[1], zc), (-TI, FL[1], zc)); col(K, -TO, TO, FOOT, 13.0, ze - 0.4, ze); [col(K, -TI, TI, FL[l], FL[l] + 2.6, zc - 0.05, zc + 0.3) for l in (0, 3)]
+    K.poly("main_trim", [(-TI, LOBBY, zc), (TI, LOBBY, zc), (TI, FL[1], zc), (-TI, FL[1], zc)], (0, 0, 1)); ramp(K, (-TI, LOBBY, zc + 0.35), (TI, LOBBY, zc + 0.35), (TI, FL[1], zc), (-TI, FL[1], zc)); col(K, -TO, TO, FOOT, 13.0, ze - 0.4, ze); col(K, -TI, TI, FL[3], FL[3] + 2.6, zc - 0.05, zc + 0.3); [col(K, a, b, lo, FL[0] + 2.6, zc, zc + 0.3) for a, b, lo in ((-TI, -REAR[0], FL[0]), (REAR[0], TI, FL[0]), (-REAR[0], REAR[0], REAR[1]))]
     for s in (-1, 1): F2 = Wall(K, s * TO, "x" if s < 0 else "X"); u0, u1 = (-10.29, -7.71) if s < 0 else (7.71, 10.29); openings(F2, m, u0, u1, FL[1], TOPS[1], [(u0 + 0.22, u1 - 0.22, FL[1], FL[1] + 2.20, FL[1] + 2.62)], 0.2)      # pointed arches seen in the corridor film
-    # front of University Hall: marble wall, dark glazed double door, polished letters with a blue glow
-    y, top, dw, dh = FL[1], TOPS[1], 1.35, 2.05
-    for a, b, lo, mat in ((-TO, -4.2, y, m), (-4.2, -dw - 0.10, y, "main_marble"), (-dw - 0.10, dw + 0.10, y + dh + 0.10, "main_marble"), (dw + 0.10, 4.2, y, "main_marble"), (4.2, TO, y, m)): F.quad(mat, a, b, lo, top)
-    F.quad("main_glass", -dw, dw, y, y + dh, -0.04); F.bar("main_black", -dw, dw, y + dh, y + dh + 0.1, -0.05, 0.03, "e"); F.bar("main_black", -dw, dw, y, y + 0.09, -0.04, 0.02, "ey"); [F.bar("main_black", u - 0.05, u + 0.05, y, y + dh + 0.1, -0.05, 0.034, "y") for u in (-dw - 0.05, 0.0, dw + 0.05)]
     with fine(K):
-        for s in (-1, 1): K.tube("alu", (s * 0.14, y + 0.55, ze + 0.07), (s * 0.14, y + 1.85, ze + 0.07), 0.021, 8); [K.tube("alu", (s * 0.14, y + q, ze - 0.03), (s * 0.14, y + q, ze + 0.07), 0.012, 5) for q in (0.75, 1.65)]
-        words(K, "UNIVERSITY HALL", -1.27, 1.27, y + dh + 0.155, y + dh + 0.425, ze + 0.008, "main_halo", 0.006); words(K, "UNIVERSITY HALL", -1.25, 1.25, y + dh + 0.165, y + dh + 0.415, ze + 0.04, "main_tank", 0.05)
         for r, a, b in ((0.30, 7.72, 7.78), (0.22, 7.60, 7.66), (0.12, 7.49, 7.55)): K.cyl("main_spot", (0, -8.9), r, a, b, 14, r1=r * 0.94)          # chandelier over the middle of the upper floor
         K.tube("gold", (0, 7.78, -8.9), (0, TOPS[2], -8.9), 0.02, 5); K.cyl("gold", (0, -8.9), 0.10, 7.78, 8.1, 8, r1=0.02)
+
+
+def hall_pictures():
+    """Window picture and ceiling slats in front of University Hall, drawn anew after a video of about 2024."""
+    f = lambda n: ImageFont.truetype(FONTS["sans"], n); W, H = 1400, 660; im = Image.new("RGB", (W, H), "#1d2b63"); d = ImageDraw.Draw(im); hexa = lambda x, y, r: [(x + r * math.cos(math.pi * k / 3), y + r * math.sin(math.pi * k / 3)) for k in range(6)]
+    for i in range(34):
+        for j in range(5): d.polygon(hexa(20 + 42 * i, 470 + 44 * j + 22 * (i % 2), 9), outline="#3a4c92")
+    for x, y, r in ((250, 330, 190), (640, 250, 150), (930, 440, 170), (1210, 230, 150)):
+        d.polygon(hexa(x, y, r + 12), fill="#d8604c"); d.polygon(hexa(x, y, r), fill="#a9cfe6"); a = r * 0.62; d.rectangle([x - a, y - 0.05 * r, x + a, y + 0.55 * r], fill="#e9e4da"); [d.rectangle([x + s * a * 0.62 - 0.11 * r, y - 0.38 * r, x + s * a * 0.62 + 0.11 * r, y + 0.55 * r], fill="#b8452f") for s in (-1, 1)]; [d.rectangle([x + q * 0.12 * r - 3, y + 0.10 * r, x + q * 0.12 * r + 3, y + 0.55 * r], fill="#8f8a80") for q in (-2, -1, 0, 1, 2)]
+    d.text((W / 2, 52), "NEW ERA UNIVERSITY", "#f2f2ee", font=f(58), anchor="mm"); look.define("main_hallpic", "image", image=picture("main_hallpic", im), roughness=0.12)
+    im = Image.new("RGB", (256, 256), "#17130f"); d = ImageDraw.Draw(im); [d.rectangle([32 * k + 4, 0, 32 * k + 17, 255], fill="#5b4e40") for k in range(8)]; look.define("main_slats", "image", image=picture("main_slats", im), roughness=0.7)
+    look.define("main_greydoor", "metal", "#7e7570", dirt=0.2); look.define("main_stone", "plastic", "#171311", dirt=0.15, rough=(0.12, 0.30)); look.define("main_shop", "metal", "#b9c3b8", dirt=0.2); look.define("main_shopblue", "smooth", "#a9cbd0", dirt=0.2); look.define("main_tan", "smooth", "#b38c55", dirt=0.15); look.define("main_wave", "smooth", "#e2d2b4", dirt=0.12)
+
+
+def hall_front(K):
+    """Front of University Hall at the far east end of the fourth floor, opposite the gym in the west: floor and end of the building were named by a student, the front follows
+    a video of about 2024. The gallery with the open court on one side and the closed wall with a grey door at its end fits only this place."""
+    hall_pictures(); K.group = "main"; F = Wall(K, 58.6, "x"); y, top = FL[3], TOPS[3]; A = even(N_EAST + 0.23, N_FRONT - 0.23, 5); lo, hi = y + 2.82, y + 3.14; w = 0.28
+    F.quad("main_corr", A[0], A[-1], hi - 0.05, top); F.quad("main_corr", A[4], A[5], y, hi)
+    edge = []                                                                    # cream soffit that swings out over every bay
+    for a, b in zip(A[:4], A[1:5]): edge += [(a + (b - a) * k / 14, 0.62 + 0.88 * math.sin(math.pi * k / 14) ** 0.8) for k in range(15 if b == A[4] else 14)]
+    for (u0, d0), (u1, d1) in zip(edge, edge[1:]):
+        F.k.poly("main_wave", [F.p(u0, lo, 0), F.p(u1, lo, 0), F.p(u1, lo, d1), F.p(u0, lo, d0)], (0, -1, 0)); F.k.poly("main_wave", [F.p(u0, hi, 0), F.p(u1, hi, 0), F.p(u1, hi, d1), F.p(u0, hi, d0)], (0, 1, 0))
+        F.k.poly("main_wave", [F.p(u0, lo, d0), F.p(u1, lo, d1), F.p(u1, hi, d1), F.p(u0, hi, d0)], (F.n[0], 0, F.n[1]))
+    F.side("main_wave", A[0], lo, hi, 0, 0.62, -1); F.side("main_wave", A[4], lo, hi, 0, 0.62, 1)
+    for u in A[1:-1]:                                                            # pillars of black stone with pale joints and a cream cap
+        F.bar("main_stone", u - w, u + w, y, lo - 0.10, 0, 0.40, "yY"); F.bar("main_wave", u - w - 0.02, u + w + 0.02, lo - 0.10, lo, 0, 0.42, "Y"); F.stop(u - w, u + w, y, lo, 0, 0.40)
+        with fine(K): [F.bar("main_band", u - w - 0.002, u + w + 0.002, y + v, y + v + 0.014, 0, 0.403, "") for v in (0.68, 1.36, 2.04)]
+    F.quad("main_corr", A[0], A[0] + 0.3, y, hi)
+    def frames(a, b, pic):                                                       # shop window in a pale frame over a light blue base, tan panels above
+        m = (a + b) / 2; F.quad("main_shopblue", a, b, y, y + 0.55, 0.06); F.quad("main_tan", a, b, y + 2.12, lo, 0.06)
+        if pic: F.quad("main_hallpic", a, b, y + 0.60, y + 2.06, 0.05, UV)
+        else: F.quad("main_glass", a, b, y + 0.60, y + 2.06, 0.05)
+        for v, t in ((y + 0.53, 0.08), (y + 2.04, 0.10), (lo - 0.07, 0.07)): F.bar("main_shop", a, b, v, v + t, 0, 0.14, "e")
+        for u in (a, b - 0.12): F.bar("main_shop", u, u + 0.12, y, lo, 0, 0.15, "yY")
+        with fine(K): F.bar("main_black", m - 0.012, m + 0.012, y + 0.62, lo - 0.07, 0.04, 0.075, "yY")
+    frames(A[1] + w, A[2] - w, True); frames(A[0] + 0.3, A[1] - w, False)
+    for i in (2, 3):                                                             # dark glazed front, the doors in the second bay
+        a, b = A[i] + w, A[i + 1] - w; m = (a + b) / 2; F.quad("main_glass", a, b, y, lo, 0.05); cuts = [a, m - 1.0, m, m + 1.0, b] if i == 2 else [a, (2 * a + b) / 3, (a + 2 * b) / 3, b]
+        F.bar("main_black", a, b, y + 2.16, y + 2.24, 0, 0.12, "e"); F.bar("main_black", a, b, lo - 0.06, lo, 0, 0.12, "eY"); F.bar("main_black", a, b, y, y + 0.07, 0, 0.10, "ey")
+        for u in cuts: F.bar("main_black", max(a, u - 0.035), min(b, u + 0.035), y, lo, 0, 0.13, "yY")
+        if i == 2:
+            with fine(K):
+                for s in (-1, 1):
+                    for q in (0.11, 0.19, 0.27): K.tube("alu", F.p(m + s * q, y + 0.62, 0.19), F.p(m + s * q, y + 1.72, 0.19), 0.014, 8)
+                    for v in (0.72, 1.62): K.tube("alu", F.p(m + s * 0.09, y + v, 0.19), F.p(m + s * 0.29, y + v, 0.19), 0.010, 5); K.tube("alu", F.p(m + s * 0.19, y + v, 0.05), F.p(m + s * 0.19, y + v, 0.19), 0.010, 5)
+    for i, (a, b) in enumerate(zip(A, A[1:])):                                   # plain gallery floor (the pattern in the video is sun through the pierced balustrade), slatted fields with a round lamp between the beams
+        p, q = a + 0.38, b - 0.38; n = (q - p) / 0.5; F.k.poly("main_slats", [F.p(p, top - 0.03, 0.55), F.p(q, top - 0.03, 0.55), F.p(q, top - 0.03, 2.55), F.p(p, top - 0.03, 2.55)], (0, -1, 0), [(0, 0), (n, 0), (n, 4), (0, 4)])
+        c = F.p((a + b) / 2, 0, 1.95); K.cyl("main_white", (c[0], c[2]), 0.20, top - 0.10, top - 0.03, 20); K.cyl("main_spot", (c[0], c[2]), 0.175, top - 0.115, top - 0.10, 20)
+    with fine(K): F.bar("main_maroon", A[4] + w, A[5], y, y + 0.14, 0, 0.02, "ey")
+    steel_door(Wall(K, N_FRONT + GAL, "z"), -57.65, y, 0.0, leaf="main_greydoor")
 
 
 def terrace_roof(K):
@@ -1322,7 +1503,20 @@ def planting(D):
     for i in range(17): D.put("bush_green", -5.7 + 0.71 * i + R.uniform(-0.12, 0.12), 1.35 + R.uniform(-0.2, 0.25), R.uniform(0, 6.28), R.uniform(0.30, 0.46), 10.10)
 
 
+COURT_BEDS = [(a, b, z) for z in (N_WEST + 0.85, N_FRONT - 0.85) for a, b in ((-41.5, -33.2), (-26.9, -17.2))]          # strips along both long galleries, open where steps lead up
+
+
+def court_shrubs(K, D):
+    """Low shrubs along the foot of both long galleries of the large court with a dark strip in front, as in a picture of the NEU Fair 2026. Sizes and gaps are read off the rail of the gallery, about 0.3 m."""
+    q = random.Random(12); K.group = "main"
+    for a, b, z in COURT_BEDS:
+        s = 1 if z < -20 else -1; K.flat("soil", rect(a, z - 0.42, b, z + 0.42), -1.235); K.flat("main_drain", rect(a, min(z + s * 0.42, z + s * 0.80), b, max(z + s * 0.42, z + s * 0.80)), -1.238); x = a + 0.35; col(K, a, b, -1.5, -0.55, z - 0.35, z + 0.35)
+        while x < b - 0.2:
+            if q.random() > 0.08: D.put("bush_green", x, z + q.uniform(-0.12, 0.12), q.uniform(0, 6.28), q.uniform(0.55, 0.85), -1.24)
+            x += q.uniform(0.52, 0.78)
+
+
 def build(K, D):
     corridor_pictures(); PANELS.clear()
     rng = random.Random(3); curtain("main_curtain", "#c9bda2", rng, 0.0); curtain("main_curtain_b", "#8fa58f", rng, 0.12); curtain("main_curtain_c", "#a58f80", rng, 0.28)
-    front(K); rear(K); courts(K); corridors(K); roofs(K); pavilions(K); west_stair(K); west_yard(K); end_towers(K); towers(K); parapet(K); sign_box(K); tulips(K); gates(K); steps(K); under_terrace(K); underpass(K); lobby(K); terrace_roof(K); outbuildings(K); planting(D); wing_beds(K, D)
+    front(K); rear(K); courts(K); corridors(K); roofs(K); pavilions(K); west_stair(K); west_yard(K); end_towers(K); towers(K); parapet(K); sign_box(K); tulips(K); gates(K); steps(K); under_terrace(K); underpass(K); guard_post(K); entrance_hall(K); lobby(K); terrace_roof(K); hall_front(K); outbuildings(K); planting(D); court_shrubs(K, D); wing_beds(K, D)

@@ -667,7 +667,9 @@ SOLID = {"ball_green": 0.42, "dome_green": 0.30, "dome_pale": 0.12, "palm_triang
 def build(K, D):
     import parts
     from shapely.geometry import Point, Polygon, box
-    P, S = plan(), Site(); blocks = _walls(True); rng = np.random.default_rng(1975); lost = []; gone = np.array(P.get("gone") or [[1e6, 1e6]]); free = lambda x, z: S.free.contains(Point(x, z)) or ((gone - (x, z)) ** 2).sum(1).min() < 0.09      # `gone`: spots found to run into walls
+    P, S = plan(), Site(); blocks = _walls(True); rng = np.random.default_rng(1975); lost = []; gone = np.array(P.get("gone") or [[1e6, 1e6]]); import traffic; from shapely import LineString, prepare, union_all
+    lanes = union_all([LineString(r["p"]).buffer(1.7) for r in traffic.routes().values()]); prepare(lanes)          # a car is 0.9 m wide to each side of its line
+    free = lambda x, z: S.free.contains(Point(x, z)) or lanes.contains(Point(x, z)) or ((gone - (x, z)) ** 2).sum(1).min() < 0.09      # `gone`: spots found to run into walls
     try: from b_ground import level
     except ImportError: from site_plan import ground as level
     turn = lambda: rng.uniform(-math.pi, math.pi)
@@ -703,11 +705,14 @@ def build(K, D):
         D.put(kind, x, z, math.radians(a), s, level(x, z) + up[0] if up and up[0] else None)
         if kind in SOLID: trunk(x, z, SOLID[kind] * s, 1.6)
     for kind, x0, z0, x1, z1, step, s, scatter in P["rows"]:
-        L = math.hypot(x1 - x0, z1 - z0); n = max(1, round(L / (step * s))); a = math.atan2(-(z1 - z0), x1 - x0)
+        L = math.hypot(x1 - x0, z1 - z0); n = max(1, round(L / (step * s))); a = math.atan2(-(z1 - z0), x1 - x0); last = None
         for i in range(n):
             t = (i + 0.5) / n; x, z = x0 + (x1 - x0) * t + rng.normal(0, scatter), z0 + (z1 - z0) * t + rng.normal(0, scatter)
             b, q = a + (math.pi if rng.random() < 0.5 else 0), s * rng.uniform(0.95, 1.06)
-            if not free(x, z): D.put(kind, x, z, b, q); trunk(x, z, 0.24 * s, 1.0)
+            if not free(x, z): D.put(kind, x, z, b, q); trunk(x, z, 0.24 * s, 1.0); w = 0.16 * s
+            else: last = None; continue
+            if last and 0.3 < math.hypot(x - last[0], z - last[1]) - 0.48 * s < 0.62: parts.col(K, min(x, last[0]) - w, max(x, last[0]) + w, min(level(x, z), level(*last)), level(x, z) + 1.0, min(z, last[1]) - w, max(z, last[1]) + w)          # too narrow to walk through, wide enough to get caught
+            last = (x, z)
     for kind, area, per, s, spread in P["beds"]:
         shape = (S.names.get(area) if isinstance(area, str) else Polygon(area)) or Point(-0.4, 41.9).buffer(7.33)
         if area == "rotunda": shape = Point(-0.4, 41.9).buffer(6.85)       # half a patch inside the ring wall

@@ -67,6 +67,7 @@ def make(mods, slopes=False):
         K.owner.update({g: m for g, _ in set(K.parts) - before if g != "COL"})
         for key in [k for k in K.parts if k[0] == "COL" and k not in before]:        # colliders remember their module
             V, F, U, S = K.parts.pop(key); v, f, u, s = K.parts.setdefault(("COL", m), ([], [], [], [])); n = len(v); v.extend(V); f.extend(tuple(i + n for i in q) for q in F); u.extend(U); s.extend(S)
+    if "main" in mods: import b_directory; b_directory.build(K)
     if slopes: import terrain; terrain.shape(K, D)
     return K, D
 

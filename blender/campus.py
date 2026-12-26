@@ -29,7 +29,7 @@ import shot
 
 ROOT = shot.ROOT
 # light maps and their size in pixels; every module has one, the gym has its own because its light does not follow the day
-MAPS = dict(main=4096, integrated=4096, professional=2048, management=2048, library=3072, lokal=2048, sports=3072, gym=2048, gate=2048, unlad=3072)
+MAPS = dict(main=4096, integrated=4096, professional=2048, management=3072, library=3072, lokal=2048, sports=3072, gym=2048, gate=2048, unlad=3072, entrance_in=2048)
 HOST = dict(ground="gate", field="sports")      # walls, fences and the rotunda of the ground module share the gate's light map, the stage that of the sports buildings
 TILE = 64.0            # metres; parts are cut into tiles so that the browser can skip what is out of view
 DETAIL = 130.0         # fine parts disappear beyond this distance
@@ -111,6 +111,29 @@ def merge(objs):
         o = bpy.data.objects.new(me.name, me); o["group"] = group; bpy.context.scene.collection.objects.link(o); out.append(o)
     for o in objs: old = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(old)
     return out
+
+
+def close_gaps(o, by=0.002):
+    """Moves the free edges of a surface outwards in its own plane by two millimetres, so that neighbours overlap. Every mesh is stored on a
+    16-bit grid of its own and surfaces often meet without a common corner, so single samples would see the bright sky between them as white
+    dots. Runs after the light is traced; light and pictures keep their coordinates."""
+    me = o.data; nv, nl, np_ = len(me.vertices), len(me.loops), len(me.polygons)
+    if not np_: return
+    v = np.empty(nv * 3, np.float32); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3).astype(np.float64); li = np.empty(nl, np.int32); me.loops.foreach_get("vertex_index", li)
+    start, total, n = np.empty(np_, np.int32), np.empty(np_, np.int32), np.empty(np_ * 3, np.float32); me.polygons.foreach_get("loop_start", start); me.polygons.foreach_get("loop_total", total); me.polygons.foreach_get("normal", n); n = n.reshape(-1, 3).astype(np.float64)
+    face = np.repeat(np.arange(np_), total); first = np.repeat(start, total); at = np.arange(nl); after = np.where(at + 1 < first + np.repeat(total, total), at + 1, first); a, b = li[at], li[after]
+    _, same = np.unique(np.round(v * 2000).astype(np.int64), axis=0, return_inverse=True); same = same.ravel().astype(np.int64); there, back = same[a] * nv + same[b], same[b] * nv + same[a]
+    # an edge is free unless the same surface, or a rounded one, goes on behind it
+    order = np.argsort(there, kind="stable"); lo, hi = np.searchsorted(there[order], back, "left"), np.searchsorted(there[order], back, "right"); free = np.ones(nl, bool)
+    for k in range(int((hi - lo).max(initial=0))): i = np.nonzero(lo + k < hi)[0]; q = order[lo[i] + k]; free[i[(n[face[i]] * n[face[q]]).sum(1) > 0.7]] = False
+    e = v[b] - v[a]; L = np.linalg.norm(e, axis=1); free &= (L > 1e-6) & (same[a] != same[b]); out = np.cross(e, n[face]) / np.maximum(L, 1e-9)[:, None]
+    # faces keep corners of their own; all copies of a corner in one plane move together, or a joint inside the surface would open
+    turn = np.unique(np.concatenate([np.round(n * 20).astype(np.int64), np.zeros((1, 3), np.int64)]), axis=0, return_inverse=True)[1].ravel()[:-1]
+    home = np.zeros(nv, np.int64); home[li] = turn[face]; group = np.unique(same * (int(turn.max()) + 1) + home, return_inverse=True)[1].ravel(); ng = int(group.max()) + 1
+    i = np.nonzero(free)[0]; vert = np.concatenate([group[a[i]], group[b[i]]]); d = np.concatenate([out[i], out[i]]); u = np.unique(np.column_stack([vert, np.round(d * 50)]).astype(np.int64), axis=0, return_index=True)[1]; vert, d = vert[u], d[u]
+    # where two edges meet, the corner moves so far that both of them move by the same distance
+    push = np.zeros((ng, 3)); np.add.at(push, vert, d); reach = np.zeros(ng); count = np.bincount(vert, minlength=ng); np.add.at(reach, vert, (push[vert] * d).sum(1)); k = np.clip(count / np.maximum(reach, 1e-9), 0, 2.0)
+    move = push * k[:, None]; far = np.linalg.norm(move, axis=1); move *= np.minimum(1, 2.0 / np.maximum(far, 1e-9))[:, None]; move = move[group]; me.vertices.foreach_set("co", (v + move * by).astype(np.float32).ravel()); me.update()
 
 
 def recentre(o):
@@ -199,8 +222,11 @@ def main():
     for o in seen:          # panes stay when the small parts of a building are left out in the distance, or its windows would be holes
         g, *tile = o["group"].split("@")
         if g.endswith("_d") and look.SPEC.get(o["surface"], {}).get("family") in ("glass", "mirror"): o["group"] = "@".join([g[:-2] + "_pane", *tile]); K.owner.setdefault(g[:-2] + "_pane", K.owner[g])
-    data["detail"] = {g: 45.0 if g in ("unlad_in_d", "library_in_d", "management_in_d", "rec_in_d") else DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
+    data["detail"] = {g: 45.0 if g in ("unlad_in_d", "library_in_d", "management_in_d", "rec_in_d", "entrance_in_d") else DETAIL for g in sorted({o["group"].split("@")[0] for o in seen}) if g.endswith("_d")}
     solid = [o for o in objs if o["group"] == "COL"]; t = time.time(); seen = merge(seen); print("merged in", round(time.time() - t), "s into", len(seen), "meshes", flush=True); data["later"] = []
+    for o in seen:          # walls and roofs that could show the sky behind them
+        g = o["group"].split("@")[0]
+        if (o["group"] in K.maps or g.endswith("_in")) and not o.data.materials[0].name.startswith(("paint", "LEAF_", "GLASS_clear")): close_gaps(o)
     for o in seen + solid: recentre(o)
     export(solid, "collision", exact=True); data["models"].append(dict(url="models/collision.glb", position=[0, 0, 0], yaw=0))
     home = lambda o: "skyline" if o["group"].startswith("around_far") else K.owner["ground" if o["group"].startswith("ground@") else o["group"].split("@")[0].replace("ground_d", "ground")]; known = data.get("light", {}).get("maps", {})

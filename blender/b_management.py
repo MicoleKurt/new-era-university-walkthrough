@@ -18,11 +18,11 @@ from shapely.geometry import Polygon
 
 R = random.Random(2019)
 for _n, _f, _c, _o in (
-    ("som_wall", "smooth", "#eae4d6", dict(dirt=0.3, streak=0.3)), ("som_green", "smooth", "#0f6b4a", dict(dirt=0.2, streak=0.15)), ("som_eave", "smooth", "#079d6c", dict(dirt=0.25, streak=0.2)), ("som_soffit", "smooth", "#0c5c42", dict(dirt=0.2, streak=0.0)),
+    ("som_wall", "smooth", "#eae5da", dict(dirt=0.18, streak=0.15)), ("som_green", "smooth", "#0f6b4a", dict(dirt=0.2, streak=0.15)), ("som_eave", "smooth", "#079d6c", dict(dirt=0.25, streak=0.2)), ("som_soffit", "smooth", "#0c5c42", dict(dirt=0.2, streak=0.0)),
     ("som_roof", "seam", "#58705f", dict(pitch=0.26, dirt=0.35)), ("som_ridge", "metal", "#657d6e", dict(dirt=0.4)), ("som_groove", "smooth", "#aeaba4", dict(dirt=0.3)), ("som_mirror", "mirror", "#93b0b8", {}), ("som_mull", "metal", "#23474a", dict(dirt=0.1)),
-    ("som_frame", "metal", "#eceae4", dict(dirt=0.25)), ("som_glass", "glass", "#0b1114", {}), ("som_glass2", "glass", "#141f24", {}), ("som_blind", "glass", "#8a9092", {}), ("som_slab", "concrete", "#8d7a57", dict(dirt=0.9)), ("som_cream", "smooth", "#d9cda9", dict(dirt=0.4, streak=0.35)),
+    ("som_frame", "metal", "#eceae4", dict(dirt=0.25)), ("som_glass", "glass", "#0b1114", {}), ("som_glass2", "glass", "#141f24", {}), ("som_blind", "glass", "#8a9092", {}), ("som_slab", "concrete", "#8d7a57", dict(dirt=0.9)), ("som_cream", "smooth", "#d9cda9", dict(dirt=0.25, streak=0.20)),
     ("som_floor", "tile", "#b5ada0", dict(dirt=0.4)), ("som_step", "slab", "#c3b9a8", dict(dirt=0.5)), ("som_rail", "steel", "#b4b8ba", {}), ("som_dark", "metal", "#1f2322", {}), ("som_door", "metal", "#1c4a39", {}), ("som_unit", "metal", "#d3cec3", dict(dirt=0.5)), ("som_cage", "metal", "#cbb594", dict(dirt=0.5)),
-    ("som_post", "smooth", "#e4dccb", dict(dirt=0.4, streak=0.35)), ("som_bars", "metal", "#b7a68a", dict(dirt=0.4)), ("som_lantern", "light", "#efe9da", dict(power=0.30)), ("som_letter", "plastic", "#ecebf0", {}), ("som_stone", "smooth", "#cdc5bb", dict(dirt=0.3, streak=0.25)),
+    ("som_post", "smooth", "#e4dccb", dict(dirt=0.4, streak=0.35)), ("som_bars", "metal", "#b7a68a", dict(dirt=0.4)), ("som_lantern", "light", "#efe9da", dict(power=0.30)), ("som_letter", "plastic", "#ecebf0", {}), ("som_stone", "smooth", "#b9b1ab", dict(dirt=0.20, streak=0.18)),
     ("som_curtain", "glass", "#4a5468", {}), ("som_taupe", "smooth", "#a0958d", dict(dirt=0.4, streak=0.5)), ("som_shade", "smooth", "#cfc1a2", dict(dirt=0.35, streak=0.3)), ("som_roof2", "concrete", "#cdc6bd", dict(dirt=0.8)), ("som_tent", "fabric", "#f1efe8", dict(dirt=0.2)), ("som_soil", "soil", "#6b5842", {}), ("som_lamp", "metal", "#9b9d9b", dict(dirt=0.3)), ("som_gravel", "slab", "#d8d2c8", {}),
 ): look.define(_n, _f, _c, **_o)
 
@@ -31,7 +31,7 @@ SOFFIT, LIP, EAVE, RIDGE, OUT = 17.58, 17.74, 18.33, 21.1, 1.2
 SILL, HEAD = (1.70, 5.18, 8.58, 11.95, 15.38), (3.10, 6.50, 9.92, 13.33, 16.75)
 PIERS, PIER_W, PIER_D = (-199.77, -193.01, -186.14, -179.20, -150.95, -143.75, -136.85), 0.86, 0.07      # flat piers of the south front
 GLASS = ["som_glass", "som_glass", "som_glass2", "som_glass2"]
-OPEN = False                                            # True lets visitors in: b_management_in.py brings lobby, corridor and hall
+OPEN = True                                            # True lets visitors in: b_management_in.py brings lobby, corridor and hall
 WALL_AT, WALL_TURN = (-177.4, 184.1), -17.5             # left end of the name wall, turned to splay towards the gate
 WALL_L, WALL_TOP, POST2 = 5.9, 2.46, (8.8, 0.24)        # its size; second lantern post, along and in front of it
 

@@ -76,6 +76,43 @@ def slope(x, z):
     g = np.stack([top(x + r, z) - top(x - r, z), top(x, z + r) - top(x, z - r)], 1) / (2 * r); return np.where(np.abs(g) < 0.13, g, 0.0)
 
 
+def rest(hold, x, y, z, yaw, axles, track):
+    """Puts a parked vehicle down on its wheels. `hold(x, z, y)` is the ground at a point near the height y, or None. Returns the height and the
+    slopes along x and z, or None where a wheel finds no ground. One wheel on a kerb tilts the vehicle; its springs take the rest."""
+    s, c = np.sin(yaw), np.cos(yaw); at = [(u, v) for u in axles for v in ((track, -track) if track else (0.0,))]; h = [hold(x + u * s + v * c, z + u * c - v * s, y) for u, v in at]
+    if any(q is None for q in h): return None
+    A = np.array([[1.0, u, v] for u, v in at]); h = np.array(h); k = np.linalg.lstsq(A if track else A[:, :2], h, rcond=None)[0]; along, across = float(k[1]), float(k[2]) if track else 0.0
+    up = float(k[0]) + max(0.0, float((h - A[:, : len(k)] @ k).max()) - 0.012)          # tyres give a little
+    return up, along * s + across * c, along * c - across * s
+
+
+def settle(K, D):
+    """Vehicles rest on the finished ground, kerbs included, instead of on the plan's level, so that no wheel sinks in."""
+    import traffic
+    size = traffic.shapes(); size["bus"] = (9.0, 2.4, 3.0, 2.6, -2.6, 0.95, 0.45); rows = [(r, size[k.split("-")[0].split("_")[0]]) for k, q in D.instances.items() if k.startswith(ON_WHEELS) and k.split("-")[0].split("_")[0] in size for r in q if len(r) > 5]
+    if not rows: return
+    near = shapely.STRtree([shapely.Point(r[0], r[2]).buffer(7) for r, _ in rows]); faces, planes = [], []
+    for (g, m), (V, F, U, _) in K.parts.items():
+        if not g.startswith(("ground", "street", "gate", "walk")) or m.startswith("paint"): continue
+        for f in F:
+            p = np.array([V[i] for i in f]); c = p[:, [0, 2]]; n = np.zeros(3)
+            for i in range(1, len(p) - 1): n += np.cross(p[i] - p[0], p[i + 1] - p[0])
+            if n[1] < 0.5 * np.linalg.norm(n) or n[1] < 1e-6 or not len(near.query(shapely.box(*c.min(0), *c.max(0)))): continue
+            faces.append(Polygon(c)); planes.append((p.mean(0), n))
+    tree = shapely.STRtree(faces)
+
+    def hold(x, z, y):
+        best = None
+        for i in tree.query(shapely.Point(x, z), predicate="intersects"):
+            o, n = planes[i]; h = o[1] - (n[0] * (x - o[0]) + n[2] * (z - o[2])) / n[1]
+            if abs(h - y) < 0.5 and (best is None or h > best): best = float(h)
+        return best
+
+    for r, q in rows:
+        got = rest(hold, r[0], r[1], r[2], r[3], q[3:5], q[5])
+        if got: r[1] = round(got[0], 3); r[5:] = [round(got[1], 3), round(got[2], 3)] if q[5] else [round(got[1] + (r[5] - (r[5] * np.sin(r[3]) + r[6] * np.cos(r[3])) * np.sin(r[3])), 3), round(got[2] + (r[6] - (r[5] * np.sin(r[3]) + r[6] * np.cos(r[3])) * np.cos(r[3])), 3)]          # a motorcycle leans as before
+
+
 def _split(p, u, axis, at):
     """Cuts a convex polygon at a grid line. Corners are rows of p, texture coordinates rows of u."""
     d = p[:, axis] - at; low, high = ([], []), ([], [])
@@ -128,3 +165,4 @@ def shape(K, D):
     for kind, rows in D.instances.items():
         a = np.array(rows, float); y = np.round(a[:, 1] + ground(a[:, 0], a[:, 2]), 3); wheels = kind.startswith(ON_WHEELS)
         for r, h, g in zip(rows, y, slope(a[:, 0], a[:, 2]) if wheels else a): r[1] = float(h); r[5:] = [round(float(v), 3) for v in g] if wheels else []
+    settle(K, D)
