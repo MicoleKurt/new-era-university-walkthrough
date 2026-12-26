@@ -1,0 +1,21 @@
+name: Page pictures
+on:
+  push:
+    branches: [farm-page]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium-headless-shell || npx playwright install --with-deps chromium
+      - run: npx vite build --outDir dist --emptyOutDir && (npx vite preview --outDir dist --port 4190 > /dev/null 2>&1 &) && sleep 3 && node page_shots.cjs
+      - if: always()
+        run: |
+          ID=$(node -p "require('./page_request.json').id"); cd shots && git init -q -b "page-$ID" && git add -A
+          git -c user.name=pictures -c user.email=pictures@localhost commit -q --allow-empty -m "$ID"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "page-$ID"
