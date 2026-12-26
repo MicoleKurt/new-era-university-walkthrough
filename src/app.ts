@@ -18,7 +18,7 @@ import { Traffic } from './world/traffic';
 import { graphicsChip, Pipeline } from './render/pipeline';
 import { StillDome } from './render/still-dome';
 import { Tour } from './tour/tour';
-import type { CharacterId, Mode, Portal, QualityChoice, Stop, TimeOfDay, Vec3 } from './types';
+import type { CharacterId, Ground, Mode, Portal, QualityChoice, Stop, TimeOfDay, Vec3 } from './types';
 import type { MapState } from './ui/map-view';
 import { Ui } from './ui/ui';
 import { Campus, type CampusAssets } from './world/campus';
@@ -68,6 +68,7 @@ export class App {
   private disposed = false;
   private characterId: CharacterId;
   private quality: QualityChoice;
+  private ground: Ground = PARAMS.ground ?? load('ground', 'dry', isOneOf('dry', 'wet'));
   private traffic: Traffic | null = null;
   private readonly sound: Soundscape;
   private soundOn = load('sound', true, isBoolean);
@@ -297,6 +298,12 @@ export class App {
   draw(): void {
     const { interiors } = this.campus;
     const { state } = this.environment;
+    const indoors = interiors.blend;
+    this.pipeline.air = {
+      sun: this.environment.sun, mist: state.fogColor, ground: this.focus.y,
+      density: state.mist * (this.ground === 'wet' ? 1.8 : 1) * (1 - 0.75 * indoors),
+    };
+    this.pipeline.moving = { player: this.mode === 'walk' ? this.mover.position : null, vehicles: this.traffic?.drivers.vehicles ?? [] };
     this.scene.environmentIntensity = lerp(state.envIntensity, interiors.envIntensity, interiors.blend);
     this.pipeline.render(lerp(state.exposure, interiors.exposure, interiors.blend), state.night, this.still.opacity);
   }
@@ -307,6 +314,14 @@ export class App {
     save('time', time);
     this.ui.hud.setTime(time);
     this.auto.hold();
+    this.showStill();
+  }
+
+  /** Dry, or as it looks after rain. */
+  setGround(ground: Ground): void {
+    this.ground = ground;
+    save('ground', ground);
+    this.campus.materials.setWet(ground === 'wet' ? 1 : 0);
     this.showStill();
   }
 
@@ -746,7 +761,7 @@ export class App {
   private showStill(): void {
     if (this.mode !== 'tour' || this.tour.travelling) return;
     const { render, camera } = this.tour.stop;
-    if (render && this.stills && this.environment.time === 'morning') this.still.show(render, viewFrom(camera).rotation);
+    if (render && this.stills && this.environment.time === 'morning' && this.ground === 'dry') this.still.show(render, viewFrom(camera).rotation);
     else this.still.hide();
   }
 
@@ -827,6 +842,7 @@ export class App {
     this.campus.lights.setCount(settings.lampLights);
     this.campus.grass.configure(settings.grassDensity, settings.grassRadius);
     this.campus.materials.setQuality(level);
+    this.campus.materials.setWet(this.ground === 'wet' ? 1 : 0);
     this.campus.props.detail = settings.propDetail;
     this.campus.parts.detail = 0.3 + 0.7 * settings.propDetail;
     this.npcs.setRange(settings.crowdRange, settings.crowdShadows);
@@ -840,7 +856,7 @@ export class App {
 
   private syncSettings(): void {
     this.ui.settings.set(
-      { time: this.environment.time, quality: this.quality, alwaysRun: this.input.runToggle, pointerLock: this.input.pointerLock, sound: this.soundOn, volume: this.volume, music: this.musicOn, musicVolume: this.musicVolume },
+      { time: this.environment.time, ground: this.ground, quality: this.quality, alwaysRun: this.input.runToggle, pointerLock: this.input.pointerLock, sound: this.soundOn, volume: this.volume, music: this.musicOn, musicVolume: this.musicVolume },
       this.tuning.level,
     );
   }
@@ -859,6 +875,7 @@ export class App {
       onStills: () => this.setStills(!this.stills),
       onTime: () => this.cycleTime(),
       onSetTime: (time) => this.setTime(time),
+      onGround: (ground) => this.setGround(ground),
       onQuality: (quality) => this.setQuality(quality),
       onSound: (on) => {
         this.soundOn = on;

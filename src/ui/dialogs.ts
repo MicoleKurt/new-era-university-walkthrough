@@ -1,4 +1,4 @@
-import type { CampusData, QualityChoice, Stop, TimeOfDay } from '../types';
+import type { CampusData, Ground, QualityChoice, Stop, TimeOfDay } from '../types';
 import { h, icon, iconButton, radioGroup } from './dom';
 import { type MapState, MapView } from './map-view';
 
@@ -122,6 +122,7 @@ export class MapDialog extends Sheet {
 
 export interface SettingsValues {
   time: TimeOfDay;
+  ground?: Ground;
   quality: QualityChoice;
   alwaysRun: boolean;
   pointerLock: boolean;
@@ -162,6 +163,7 @@ function levelField(name: string, sliderName: string, onToggle?: (on: boolean) =
 
 export class SettingsDialog extends Sheet {
   private readonly time: ReturnType<typeof radioGroup<TimeOfDay>>;
+  private readonly ground: ReturnType<typeof radioGroup<Ground>>;
   private readonly quality: ReturnType<typeof radioGroup<QualityChoice>>;
   private readonly run: HTMLInputElement;
   private readonly lock: HTMLInputElement;
@@ -172,6 +174,7 @@ export class SettingsDialog extends Sheet {
   constructor(
     actions: {
       onTime: (v: TimeOfDay) => void;
+      onGround?: (v: Ground) => void;
       onQuality: (v: QualityChoice) => void;
       onAlwaysRun: (v: boolean) => void;
       onPointerLock: (v: boolean) => void;
@@ -189,6 +192,10 @@ export class SettingsDialog extends Sheet {
       { value: 'golden', label: 'Golden hour' },
       { value: 'night', label: 'Night' },
     ], actions.onTime);
+    this.ground = radioGroup<Ground>('ground', 'Ground', [
+      { value: 'dry', label: 'Dry' },
+      { value: 'wet', label: 'After rain' },
+    ], (v) => actions.onGround?.(v));
     this.quality = radioGroup<QualityChoice>('quality', 'Picture quality', [
       { value: 'auto', label: 'Automatic' },
       { value: 'low', label: 'Low' },
@@ -204,6 +211,7 @@ export class SettingsDialog extends Sheet {
         'div',
         { class: 'sheet-body' },
         this.time.element,
+        actions.onGround !== undefined && this.ground.element,
         this.quality.element,
         this.qualityNote,
         actions.onSound !== undefined && this.sound.element,
@@ -217,6 +225,7 @@ export class SettingsDialog extends Sheet {
 
   set(values: SettingsValues, activeQuality: string): void {
     this.time.set(values.time);
+    this.ground.set(values.ground ?? 'dry');
     this.quality.set(values.quality);
     this.run.checked = values.alwaysRun;
     this.lock.checked = values.pointerLock;

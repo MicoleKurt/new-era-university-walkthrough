@@ -8,6 +8,7 @@ import {
   type Scene,
   UnsignedByteType,
   UnsignedIntType,
+  type Vector3,
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
@@ -17,7 +18,9 @@ import { Finish } from './finish';
 import { Glare } from './glare';
 import { Grade } from './grade';
 import { Occlusion } from './gtao';
+import { type Air, Layers } from './layers';
 import { LightMeter } from './meter';
+import { Motion, type Moving } from './motion';
 import { buffer } from './screen';
 import { Temporal } from './temporal';
 
@@ -44,6 +47,10 @@ export class Pipeline {
   private width = 1;
   private height = 1;
   private last = 0;
+  /** Haze and sun of the place, set before each frame. Without it the air is clear. */
+  air: Air | null = null;
+  /** Who walks with the camera, and what drives by. */
+  moving: { player: Vector3 | null; vehicles: readonly Moving[] } = { player: null, vehicles: [] };
 
   constructor(
     readonly renderer: WebGLRenderer,
@@ -89,27 +96,38 @@ export class Pipeline {
     renderer.render(this.scene, camera);
     const contact = p.occlusion && p.view.depthTexture && still < 0.5 ? p.occlusion : null;
     if (contact) contact.render(renderer, p.view.depthTexture!, camera);
-    p.glare.render(renderer, p.view.texture, p.view.width, p.view.height);
+    let scene = p.view.texture;
+    if (p.layers && p.view.depthTexture && this.air && still < 0.99) {
+      p.layers.render(renderer, scene, p.view.depthTexture, camera, this.air, 1 - still);
+      scene = p.layers.target.texture;
+    }
+    p.glare.render(renderer, scene, p.view.width, p.view.height);
     p.areas.render(renderer, p.glare.small);
     p.meter.measure(renderer, p.glare.small, dt);
     p.grade.render(
-      renderer, p.picture, { scene: p.view.texture, meter: p.meter.texture, glare: p.glare.texture, areas: p.areas.texture }, exposure, night,
+      renderer, p.picture, { scene, meter: p.meter.texture, glare: p.glare.texture, areas: p.areas.texture }, exposure, night,
       contact && { texture: contact.texture, depth: p.view.depthTexture!, size: contact.size, range: [camera.near, camera.far], strength: 0.8 },
     );
     if (p.temporal && p.view.depthTexture) {
       p.temporal.steady(camera);
       p.temporal.render(renderer, p.picture, p.view.depthTexture, camera, still >= 0.5);
     }
-    p.finish.render(renderer, p.temporal?.target ?? p.picture, p.large, dt, p.temporal !== null);
+    let shown = p.temporal?.target ?? p.picture;
+    if (p.motion && p.view.depthTexture) {
+      if (still > 0 || this.stillGrain) p.motion.cut();
+      else shown = p.motion.render(renderer, shown, p.view.depthTexture, camera, dt, this.moving.player, this.moving.vehicles);
+    }
+    p.finish.render(renderer, shown, p.large, dt, p.temporal !== null);
   }
 
   /** Sets the exposure for a new place at once instead of easing to it. */
   cut(): void {
     this.parts?.meter.snap();
     this.parts?.temporal?.cut();
+    this.parts?.motion?.cut();
   }
 
-  /** Stops the film grain from moving, for people who ask for less motion. */
+  /** Stops the film grain from moving and the picture from smearing, for people who ask for less motion. */
   calm(still: boolean): void {
     this.stillGrain = still;
     if (this.parts) this.parts.finish.still = still;
@@ -143,6 +161,8 @@ export class Pipeline {
       meter: new LightMeter(),
       grade: new Grade(),
       temporal,
+      layers: settings.layers ? new Layers() : null,
+      motion: temporal ? new Motion() : null,
       finish: new Finish(),
     };
   }
@@ -162,6 +182,8 @@ export class Pipeline {
     p.picture.setSize(w, h);
     p.large.setSize(width, height);
     p.temporal?.setSize(width, height);
+    p.motion?.setSize(width, height);
+    p.layers?.setSize(w, h);
     p.occlusion?.setSize(w, h);
     p.glare.setSize(w, h);
     p.areas.setSize(w, h);

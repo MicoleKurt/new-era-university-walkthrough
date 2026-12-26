@@ -1,4 +1,4 @@
-import type { CampusData, CharacterId, QualityChoice, Stop, TimeOfDay } from '../types';
+import type { CampusData, CharacterId, Ground, QualityChoice, Stop, TimeOfDay } from '../types';
 import { tourMinutes } from '../tour/tour';
 import { Curtain } from './curtain';
 import { FilmDialog, HelpDialog, MapDialog, SettingsDialog } from './dialogs';
@@ -21,6 +21,7 @@ export interface UiActions extends Pick<HudActions, 'onTime' | 'onPrompt' | 'onR
   onPause: () => void;
   onStills: () => void;
   onSetTime: (time: TimeOfDay) => void;
+  onGround: (ground: Ground) => void;
   onQuality: (quality: QualityChoice) => void;
   onSound: (on: boolean) => void;
   onVolume: (volume: number) => void;

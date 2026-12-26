@@ -39,6 +39,8 @@ interface Look {
   exposure: number;
   fogColor: Color;
   fogDensity: number;
+  /** Share of the light that a metre of the haze at the ground takes. See render/layers.ts. */
+  mist: number;
   /** Light that the ground sends back up. */
   groundColor: Color;
   /** Multiplies the light that was baked for the morning. */
@@ -70,15 +72,15 @@ function looks(skies: SkySet): Record<TimeOfDay, Look> {
   return {
     morning: {
       lightElevation: day.elevation, lightAzimuth: DAY_AZIMUTH, light: c(day.sun), gain: 1, envIntensity: 1, exposure: 1,
-      fogColor: air(day.haze), fogDensity: 0.00007, groundColor: new Color(0.44, 0.4, 0.33), tint: new Color(1, 1, 1), night: 0,
+      fogColor: air(day.haze), fogDensity: 0.00007, mist: 0.0002, groundColor: new Color(0.44, 0.4, 0.33), tint: new Color(1, 1, 1), night: 0,
     },
     golden: {
       lightElevation: 13, lightAzimuth: 248, light: new Color('#ffae6a').multiplyScalar(3.1), gain: GOLD, envIntensity: 1, exposure: 1.25,
-      fogColor: air(golden.info.haze, GOLD), fogDensity: 0.00013, groundColor: new Color(0.24, 0.19, 0.14), tint: share(golden.info, GOLD, [1.05, 0.96, 0.8]), night: 0,
+      fogColor: air(golden.info.haze, GOLD), fogDensity: 0.00013, mist: 0.0009, groundColor: new Color(0.24, 0.19, 0.14), tint: share(golden.info, GOLD, [1.05, 0.96, 0.8]), night: 0,
     },
     night: {
       lightElevation: 42, lightAzimuth: 128, light: c(night.info.sun, 0.012), gain: DARK, envIntensity: 1, exposure: 3.4,
-      fogColor: air(night.info.haze, DARK), fogDensity: 0.00015, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK), night: 1,
+      fogColor: air(night.info.haze, DARK), fogDensity: 0.00015, mist: 0.0005, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK), night: 1,
     },
   };
 }
@@ -285,7 +287,7 @@ function direction(elevation: number, azimuth: number, out: Vector3): Vector3 {
 }
 
 const COLORS = ['fogColor', 'groundColor', 'tint'] as const;
-const NUMBERS = ['gain', 'envIntensity', 'exposure', 'fogDensity', 'night'] as const;
+const NUMBERS = ['gain', 'envIntensity', 'exposure', 'fogDensity', 'mist', 'night'] as const;
 
 function cloneLook(l: Look): Look {
   return { ...l, light: l.light.clone(), fogColor: l.fogColor.clone(), groundColor: l.groundColor.clone(), tint: l.tint.clone() };

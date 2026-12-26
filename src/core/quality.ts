@@ -7,6 +7,8 @@ export interface QualitySettings {
   shadowRange: number;
   ao: boolean;
   bloom: boolean;
+  /** Mirror images in smooth floors, and shafts of light in the haze. */
+  layers: boolean;
   lampLights: number;
   /** Tufts of real grass per square metre, and how far from the player they reach. */
   grassDensity: number;
@@ -21,9 +23,9 @@ export interface QualitySettings {
 }
 
 export const QUALITY: Record<QualityLevel, QualitySettings> = {
-  low: { pixelRatio: 1.25, shadowSize: 1024, shadowRange: 40, ao: false, bloom: false, lampLights: 2, grassDensity: 0, grassRadius: 0, crowdRange: 45, crowdShadows: 0, crowdFull: 6, propDetail: 0.35 },
-  medium: { pixelRatio: 1.5, shadowSize: 2048, shadowRange: 60, ao: false, bloom: true, lampLights: 4, grassDensity: 13, grassRadius: 13, crowdRange: 80, crowdShadows: 14, crowdFull: 11, propDetail: 0.65 },
-  high: { pixelRatio: 2, shadowSize: 4096, shadowRange: 80, ao: true, bloom: true, lampLights: 6, grassDensity: 22, grassRadius: 18, crowdRange: 130, crowdShadows: 28, crowdFull: 17, propDetail: 1 },
+  low: { pixelRatio: 1.25, shadowSize: 1024, shadowRange: 40, ao: false, bloom: false, layers: false, lampLights: 2, grassDensity: 0, grassRadius: 0, crowdRange: 45, crowdShadows: 0, crowdFull: 6, propDetail: 0.35 },
+  medium: { pixelRatio: 1.5, shadowSize: 2048, shadowRange: 60, ao: false, bloom: true, layers: false, lampLights: 4, grassDensity: 13, grassRadius: 13, crowdRange: 80, crowdShadows: 14, crowdFull: 11, propDetail: 0.65 },
+  high: { pixelRatio: 2, shadowSize: 4096, shadowRange: 80, ao: true, bloom: true, layers: true, lampLights: 6, grassDensity: 22, grassRadius: 18, crowdRange: 130, crowdShadows: 28, crowdFull: 17, propDetail: 1 },
 };
 
 export interface Tuning {

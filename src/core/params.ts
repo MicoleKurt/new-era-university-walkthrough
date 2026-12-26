@@ -1,4 +1,4 @@
-import type { QualityLevel, TimeOfDay } from '../types';
+import type { Ground, QualityLevel, TimeOfDay } from '../types';
 
 const params = new URLSearchParams(location.search);
 const pick = <T extends string>(name: string, options: readonly T[]): T | null => {
@@ -13,4 +13,5 @@ export const PARAMS = {
   assetBase: fixturesAllowed && params.get('fixture') === '1' ? './__fixtures__/' : './',
   quality: pick<QualityLevel>('quality', ['low', 'medium', 'high']),
   time: pick<TimeOfDay>('time', ['morning', 'golden', 'night']),
+  ground: pick<Ground>('ground', ['dry', 'wet']),
 };

@@ -147,6 +147,18 @@ test('settings change the time of day and the quality', async ({ page }) => {
   expect(await state(page)).toMatchObject({ time: 'night', quality: { level: 'medium' } });
 });
 
+test('settings show the ground after rain, and remember it', async ({ page }) => {
+  await startWalking(page, 'fixture=1&quality=high');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const wet = page.getByRole('radio', { name: 'After rain' });
+  await expect(wet).not.toBeChecked();
+  await wet.click();
+  await page.evaluate(() => window.__walk?.draw());
+  await startWalking(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(wet).toBeChecked();
+});
+
 test('settings turn the music down and off, and remember it', async ({ page }) => {
   await startWalking(page);
   const music = page.getByRole('checkbox', { name: 'Music' });
@@ -165,7 +177,7 @@ test('settings turn the music down and off, and remember it', async ({ page }) =
   await expect(volume).toHaveValue('25');
 });
 
-test('high quality draws with ambient occlusion', async ({ page }) => {
+test('high quality draws with ambient occlusion, reflections and haze', async ({ page }) => {
   await open(page, 'fixture=1&quality=high');
   await page.evaluate(() => window.__walk?.draw());
   expect((await state(page)).quality.level).toBe('high');

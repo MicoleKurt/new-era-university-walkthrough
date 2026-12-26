@@ -2,7 +2,7 @@ import { Color, FrontSide, type Material, type Mesh, type MeshDepthMaterial, typ
 import { isMesh, isStandard, materialsOf } from './scene-utils';
 import { createFoliageDepthMaterial, dressFoliage, isFoliage } from './foliage';
 import type { QualityLevel } from '../types';
-import { SurfaceDetail } from './surface-detail';
+import { polish, SurfaceDetail } from './surface-detail';
 
 const LAMP_GAIN = 2.4;
 const WARM = new Color('#ffcf94');
@@ -57,6 +57,11 @@ export class MaterialLibrary {
     this.detail.setQuality(quality);
   }
 
+  /** 0 dry, 1 after rain. */
+  setWet(share: number): void {
+    this.detail.setWet(share);
+  }
+
   /** `level`: 0 by day, 1 at night. */
   setNight(level: number): void {
     for (const [m, base] of this.lamps) m.emissiveIntensity = base * level;
@@ -74,6 +79,7 @@ export class MaterialLibrary {
     if (isFoliage(m)) dressFoliage(m);
     if (!isStandard(m)) return;
     this.detail.apply(m);
+    polish(m);
     if (m.name.startsWith('paint')) {
       // Lines on the road lie 3 mm above it, which is less than the depth buffer tells apart from far away.
       m.polygonOffset = true;

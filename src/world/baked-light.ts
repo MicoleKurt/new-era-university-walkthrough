@@ -108,7 +108,8 @@ const LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin
         directLight.color *= mix( 1.0, bakeLight.a, uBakeSun * smoothstep( 0.86, 0.99, max( bakeEdge.x, bakeEdge.y ) ) );
         #ifdef BAKE_SUN_MAP
           // Real-time shadows leak at the foot of a wall. Where the traced map knows no sun at all, there is none.
-          directLight.color *= mix( 1.0, smoothstep( 0.004, 0.05, bakeLight.a ), uBakeSun );
+          // In rooms it takes more than the trace that creeps in along the joint of wall and ceiling.
+          directLight.color *= mix( 1.0, smoothstep( mix( 0.12, 0.004, uBakeSky ), mix( 0.35, 0.05, uBakeSky ), bakeLight.a ), uBakeSun );
         #elif defined( BAKE_FIXED )
           // Small parts know it only at their corners, which is enough in rooms: without this the sun draws a saw-tooth line under the ceiling.
           directLight.color *= mix( 1.0, smoothstep( 0.004, 0.05, bakeLight.a ), uBakeSun * ( 1.0 - uBakeSky ) );

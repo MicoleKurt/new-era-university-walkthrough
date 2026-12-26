@@ -25,18 +25,20 @@ interface Recipe {
   waves: number;
   /** Mixes the scan with a turned copy of itself. Not for tiles, ribs and boards. */
   untile: boolean;
+  /** After rain water stands here in puddles. Lawns and tiles only get damp. */
+  puddles: boolean;
 }
 
-const make = (tone: [number, number], gloss: number, waves: number, untile = false): Recipe => ({ tone, gloss, waves, untile });
+const make = (tone: [number, number], gloss: number, waves: number, untile = false, puddles = false): Recipe => ({ tone, gloss, waves, untile, puddles });
 /** Names of shared materials begin with their family in blender/look.py. The first match counts. */
 const RECIPES: [RegExp, Recipe][] = [
   [/^GLASS_mirror/, make([0.1, 0], 0.05, 0.014)],
   [/^GLASS_/, make([0.45, 0.1], 0.1, 0.022)],
   [/^pane/, make([0.2, 0.1], 0.18, 0.02)],
   [/^(stucco|smooth)/, make([0.03, 0], 0.18, 0.010, true)],
-  [/^(concrete|castcrete|slab|roadconc)/, make([0.05, 0], 0.2, 0.012, true)],
-  [/^asphalt/, make([0.06, 0], 0.18, 0.012, true)],
-  [/^(pavers|brickpave|crazy)/, make([0.06, 0], 0.18, 0.02)],
+  [/^(concrete|castcrete|slab|roadconc)/, make([0.05, 0], 0.2, 0.012, true, true)],
+  [/^asphalt/, make([0.06, 0], 0.18, 0.012, true, true)],
+  [/^(pavers|brickpave|crazy)/, make([0.06, 0], 0.18, 0.02, false, true)],
   [/^(tile|granite|terrazzo|tilebrick)/, make([0.03, 0], 0.15, 0.008)],
   [/^(seam|corrugated|shutter|rusted)/, make([0.04, 0], 0.18, 0.02)],
   [/^(metal|steel|plastic|plain)/, make([0.03, 0], 0.15, 0.012)],
@@ -107,6 +109,8 @@ varying vec3 vDetailNormal;
 uniform sampler2D uDetailNoise;
 uniform vec3 uDetailTone; // slow tone, fine tone, gloss
 uniform float uDetailWaves;
+uniform float uDetailWet; // 0 dry, 1 after rain
+uniform float uDetailPuddles;
 uniform float uDetailLevel; // 0 off, 1 noises, 2 also the second look at each scan
 `;
 const PLANE = /* glsl */ `
@@ -115,6 +119,7 @@ bool detailFloor = detailSide.y > 0.6;
 vec2 detailUv = detailFloor ? vDetailPos.xz : ( detailSide.x > detailSide.z ? vDetailPos.zy : vDetailPos.xy );
 vec4 detailSlow = vec4( 0.0 );
 vec4 detailFine = vec4( 0.0 );
+float detailPuddle = 0.0;
 if ( uDetailLevel > 0.5 ) {
   detailSlow = texture2D( uDetailNoise, detailUv * 0.117 ) - 0.5;
   detailFine = texture2D( uDetailNoise, mat2( 0.86, 0.51, -0.51, 0.86 ) * detailUv * 0.71 + 0.31 ) - 0.5;
@@ -141,19 +146,58 @@ roughnessFactor += ( detailSlow.g + detailFine.b ) * uDetailTone.z;
 #ifdef BAKE_SUN_MAP
   roughnessFactor += 0.22 * ( 1.0 - clamp( bakeWear, 0.0, 1.0 ) );
 #endif
+#ifdef BAKE_FIXED
+  if ( uDetailWet > 0.0 && detailFloor && uBakeSky > 0.5 ) {
+    // Rain falls where the traced light knows an open sky. Under a roof the ground stays dry.
+    float detailSky = dot( bakedLight().rgb, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) );
+    float detailWet = uDetailWet * smoothstep( 0.22, 0.42, detailSky + detailSlow.a * 0.12 );
+    vec4 detailLow = texture2D( uDetailNoise, vDetailPos.xz * 0.043 + 0.13 ) - 0.5;
+    detailPuddle = detailWet * uDetailPuddles * smoothstep( 0.13, 0.19, detailLow.r + detailSlow.b * 0.35 + detailFine.g * 0.06 );
+    // Water fills the pores: the surface turns darker and smoother.
+    diffuseColor.rgb *= 1.0 - detailWet * mix( 0.16, 0.38, uDetailPuddles ) - detailPuddle * 0.12;
+    roughnessFactor = mix( roughnessFactor, mix( 0.62, 0.36 + detailFine.b * 0.25, uDetailPuddles ), detailWet );
+    roughnessFactor = mix( roughnessFactor, 0.03, detailPuddle );
+  }
+#endif
 roughnessFactor = clamp( roughnessFactor, 0.03, 1.0 );`;
 const WAVES = /* glsl */ `#include <normal_fragment_maps>
 {
   vec2 detailSlope = ( detailSlow.ba + detailFine.ra * 0.35 ) * uDetailWaves * 2.0;
   vec3 detailLean = detailFloor ? vec3( detailSlope.x, 0.0, detailSlope.y ) : ( detailSide.x > detailSide.z ? vec3( 0.0, detailSlope.y, detailSlope.x ) : vec3( detailSlope, 0.0 ) );
   normal = normalize( normal + ( viewMatrix * vec4( detailLean, 0.0 ) ).xyz );
+  normal = normalize( mix( normal, nonPerturbedNormal, detailPuddle ) );
 }`;
+// Level floors tell the mirror pass in render/layers.ts how smooth they are. Everything else writes one.
+const MIRROR = /* glsl */ `#include <dithering_fragment>
+#ifdef OPAQUE
+  if ( normalize( vDetailNormal ).y > 0.97 ) gl_FragColor.a = smoothstep( 0.06, 0.46, roughnessFactor );
+#endif`;
+
+/** Floors with a picture or paint of their own, which the recipes above do not know. */
+const POLISHED = /^(hunters_floor|court_floor|ri_court|floorwood|stagewood|maple|marble|tiles|travertine)$/;
+
+/** Lets such a floor tell the mirror pass how smooth it is. */
+export function polish(material: Material & MeshStandardMaterial): void {
+  if (!POLISHED.test(material.name) || material.userData.polished === true) return;
+  material.userData.polished = true;
+  const before = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
+    before.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <dithering_fragment>',
+      '#include <dithering_fragment>\n#ifdef OPAQUE\nif ( inverseTransformDirection( normal, viewMatrix ).y > 0.97 ) gl_FragColor.a = smoothstep( 0.06, 0.46, roughnessFactor );\n#endif',
+    );
+  };
+  material.customProgramCacheKey = () => `${key}|polished`;
+}
 
 const LEVEL: Record<QualityLevel, number> = { low: 0, medium: 1, high: 2 };
 
 export class SurfaceDetail {
   private readonly noise: DataTexture;
   private readonly level = { value: LEVEL.high };
+  private readonly wet = { value: 0 };
   /** Phones skip the second look at each scan. */
   private readonly simple = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
 
@@ -175,6 +219,10 @@ export class SurfaceDetail {
     this.level.value = LEVEL[quality];
   }
 
+  setWet(share: number): void {
+    this.wet.value = share;
+  }
+
   /** Adds detail to a material from surfaces.glb. Others stay as they are. */
   apply(material: Material & MeshStandardMaterial): void {
     const recipe = recipeFor(material.name);
@@ -188,6 +236,8 @@ export class SurfaceDetail {
       uDetailTone: { value: [...recipe.tone, recipe.gloss] },
       uDetailWaves: { value: recipe.waves },
       uDetailLevel: this.level,
+      uDetailWet: this.wet,
+      uDetailPuddles: { value: recipe.puddles ? 1 : 0 },
     };
     material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
       before.call(material, shader, renderer);
@@ -197,7 +247,8 @@ export class SurfaceDetail {
       shader.fragmentShader = (defines + FRAGMENT_PARS + shader.fragmentShader)
         .replace('#include <map_fragment>', PLANE + MAP + TONE)
         .replace('#include <roughnessmap_fragment>', GLOSS)
-        .replace('#include <normal_fragment_maps>', WAVES);
+        .replace('#include <normal_fragment_maps>', WAVES)
+        .replace('#include <dithering_fragment>', MIRROR);
     };
     material.customProgramCacheKey = () => `${key}|detail-${untile}`;
     material.needsUpdate = true;
