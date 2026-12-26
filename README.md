@@ -15,7 +15,7 @@ A 3D walk through the main campus of New Era University in Quezon City, Philippi
 ## What you can do
 
 - Walk freely as a student in uniform, or take a guided tour with 26 stops
-- Go up the main steps into the lobby, University Hall and the gym of the NEU Hunters, and into the School of Management, the library, the recreation center, and the shops, the cafe and the food hall of UTC
+- Go up the main steps into the lobby, up to University Hall and the gym of the NEU Hunters on the 4th floor, and into the School of Management, the library, the recreation center, and the shops, the cafe and the food hall of UTC
 - Walk in through the open passage under the front stairs, past the guard, to the corridors of all four floors
 - Watch a volleyball game in the covered court, a program on the field stage, a forum in University Hall, and people eating at UTC
 - Switch between morning, golden hour and night, and jump to any stop on the map
@@ -49,7 +49,7 @@ Main gate, rotunda, Main Building, University Hall, inner courtyard, NEU Gymnasi
 
 Not everything has been photographed in public. These parts are estimates or still in work:
 
-- University Hall: the left half of its lobby, the backstage and the floor on which it lies. Old visitor entries name the fourth floor
+- University Hall: the left half of its lobby, and the backstage. A student named its floor, the fourth; its place along the corridor there is an estimate
 - UTC: the west side of the food hall, the rear of the shops, the counter of the cafe. That the cafe of 2019 is the one at UTC is likely, not proven
 - Most gates: their places come from the map, no photograph shows them for certain
 - The passage under the front stairs of the Main Building: that it is open and leads past a guard into the building was told by a student. Its length, paint, steps, the guard's table and the hall behind it are estimates

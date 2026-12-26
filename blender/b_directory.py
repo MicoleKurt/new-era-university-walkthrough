@@ -23,7 +23,7 @@ W, H, LOW = 0.90, 1.20, 1.10                            # size and lower edge ab
 MAIN = {1: [("M106", "Admission Office")],
         2: [("M201 - M202", "Cashier"), ("M210", "Guidance and Counseling Center"), ("M217", "Admission, Scholarship, Financial Assistance and Marketing Office"), ("M235", "College Clinic")],
         3: [("M303", "Alternative Learning System"), ("M325", "College of Arts and Sciences")],
-        4: [("M410", "Office of Student Discipline"), ("M415", "College of Informatics and Computing Studies"), ("M418", "College of Criminology"), ("M434", "Office of Student Affairs and Services"), ("M434", "Central Student Council")]}
+        4: [("", "University Hall"), ("M410", "Office of Student Discipline"), ("M415", "College of Informatics and Computing Studies"), ("M418", "College of Criminology"), ("M434", "Office of Student Affairs and Services"), ("M434", "Central Student Council")]}
 SOM = {1: [("S101", "College of Business Administration")], 5: [("", "ETEEAP Office")]}
 PSB = {2: [("P211", "College of Law"), ("P215", "College of Physical Therapy")]}
 NTH = {1: "1ST FLOOR", 2: "2ND FLOOR", 3: "3RD FLOOR", 4: "4TH FLOOR", 5: "5TH FLOOR"}

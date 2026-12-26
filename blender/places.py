@@ -78,9 +78,9 @@ def stops():
 
 
 # University Hall is larger than the block that holds it would suggest from outside, so its model stands on its own, out of
-# sight below the campus. Visitors enter through the door at the back of the lobby.
+# sight below the campus. Visitors enter through the double door in the corridor of the fourth floor.
 HALL = (0.0, -90.0, 0.0)
-HALL_DOOR = (0.0, 2.5, -10.3)       # x, height, z of the double door at the back of the lobby
+HALL_DOOR = (0.0, 9.44, -10.3)      # x, height, z of the double door; a student of the university named the floor
 
 
 def library_inside():
@@ -166,7 +166,7 @@ def room_file(): return json.load(open(os.path.join(os.path.dirname(os.path.dirn
 def hall():
     h = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "hall.json"))); put = lambda q: [round(a + b, 3) for a, b in zip(q, HALL)]
     room = dict(name="University Hall", min=put(h["min"]), max=put(h["max"]), exposure=h["exposure"], envIntensity=h["envIntensity"], lights=[{**l, "position": put(l["position"])} for l in h["lights"]])
-    view = stop("hall", "University Hall", "Auditorium", "Raked seats in crimson face a wide timber stage, with a balcony above. The interior follows the university's own photographs.",
+    view = stop("hall", "University Hall", "Main Building, 4th floor", "Raked seats in crimson face a wide timber stage, with a balcony above. The interior follows the university's own photographs.",
                 put(h.get("stop", [0, 0, -3.0])), 7, put(h["camera"]["position"]), put(h["camera"]["target"]), NEU)
     return room, view, put
 
@@ -267,8 +267,8 @@ def data(D):
                    *library_room(), *recreation_room(), *management_rooms(), dict(name="Embrace Cafe", min=[-147.05, 4.82, 171.2], max=[-140.85, 7.76, 181.25], exposure=1.05, envIntensity=0.55, lights=[dict(position=[-144.0, 7.4, z], color="#ffe6c2", intensity=7.0, distance=9.0) for z in (173.6, 176.4, 179.2)])],
         portals=[dict(position=on(-71, -1.35, -2.1), radius=1.8, label="Go up to the gym, 4th floor", to=dict(position=on(-67.3, 9.45, -9.6), yaw=-2.61)),
                  dict(position=on(-67.3, 9.45, -7.7), radius=1.3, label="Go back down", to=dict(position=on(-71, -1.35, 0.6), yaw=0.0)),
-                 dict(position=on(x, y, z + 1.3), radius=1.7, label="Enter University Hall", to=dict(position=put(room_file().get("arrive", [0, 0, -2.6, math.pi])[:3]), yaw=room_file().get("arrive", [0, 0, 0, math.pi])[3])),
-                 dict(position=put(room_file().get("leave", [0, 0, -0.8])), radius=1.3, label="Back to the lobby", to=dict(position=on(x, y, z + 4.0), yaw=0.0)),
+                 dict(position=on(x, y, z + 1.0), radius=1.5, label="Enter University Hall", to=dict(position=put(room_file().get("arrive", [0, 0, -2.6, math.pi])[:3]), yaw=room_file().get("arrive", [0, 0, 0, math.pi])[3])),
+                 dict(position=put(room_file().get("leave", [0, 0, -0.8])), radius=1.3, label="Back to the 4th floor", to=dict(position=on(x + 2.2, y, z + 1.4), yaw=math.pi / 2)),
                  # The corridor of the 4th floor ends at the wall of the gym. Its last door and the lit passage beside the seats lie 4 m apart, with the back of the stand between them.
                  dict(position=on(-57.2, 9.44, -11.4), radius=1.2, label="Enter the gym", to=dict(position=on(-64.0, 9.45, -9.1), yaw=-math.pi / 2)),
                  dict(position=on(-62.6, 9.45, -9.1), radius=0.9, label="4th-floor corridor", to=dict(position=on(-55.9, 9.44, -11.4), yaw=math.pi / 2)),

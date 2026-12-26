@@ -1389,11 +1389,11 @@ def lobby(K):
 
 
 def cross_corridor(K, zc):
-    """Passage behind the lobby that joins the galleries of both wings on all four floors, with the front of University Hall."""
+    """Passage behind the lobby that joins the galleries of both wings on all four floors, with the front of University Hall on the fourth."""
     K.group = "main"; ze = -10.30; F, B = Wall(K, ze, "Z"), Wall(K, zc, "z"); m = "main_inner"
     for l, (y, top) in enumerate(zip(FL, TOPS)):
         K.flat("main_floor", rect(-TO, ze, TO, zc).union(rect(-TO, ze, -TI, -7.5)).union(rect(TI, ze, TO, -7.5)), y); K.flat("main_ceiling", rect(-TO, ze, TO, zc if l in (1, 2) else -7.5), top, -1); deck(K, rect(-TO, ze, TO, zc).union(rect(-TO, ze, -TI, -7.4)).union(rect(TI, ze, TO, -7.4)), y)
-        if l != 1: F.quad(m, -TO, TO, y, top)
+        if l != 3: F.quad(m, -TO, TO, y, top)
         if l == 3: B.quad(m, -TI, TI, y, top)
         elif l == 0: B.quad(m, -TI, -REAR[0], y, top); B.quad(m, REAR[0], TI, y, top); B.quad(m, -REAR[0], REAR[0], REAR[1], top)
         elif l == 2: B.quad(m, -TI, TI, CEIL, top)
@@ -1402,7 +1402,7 @@ def cross_corridor(K, zc):
     K.poly("main_trim", [(-TI, LOBBY, zc), (TI, LOBBY, zc), (TI, FL[1], zc), (-TI, FL[1], zc)], (0, 0, 1)); ramp(K, (-TI, LOBBY, zc + 0.35), (TI, LOBBY, zc + 0.35), (TI, FL[1], zc), (-TI, FL[1], zc)); col(K, -TO, TO, FOOT, 13.0, ze - 0.4, ze); col(K, -TI, TI, FL[3], FL[3] + 2.6, zc - 0.05, zc + 0.3); [col(K, a, b, lo, FL[0] + 2.6, zc, zc + 0.3) for a, b, lo in ((-TI, -REAR[0], FL[0]), (REAR[0], TI, FL[0]), (-REAR[0], REAR[0], REAR[1]))]
     for s in (-1, 1): F2 = Wall(K, s * TO, "x" if s < 0 else "X"); u0, u1 = (-10.29, -7.71) if s < 0 else (7.71, 10.29); openings(F2, m, u0, u1, FL[1], TOPS[1], [(u0 + 0.22, u1 - 0.22, FL[1], FL[1] + 2.20, FL[1] + 2.62)], 0.2)      # pointed arches seen in the corridor film
     # front of University Hall: marble wall, dark glazed double door, polished letters with a blue glow
-    y, top, dw, dh = FL[1], TOPS[1], 1.35, 2.05
+    y, top, dw, dh = FL[3], TOPS[3], 1.35, 2.05
     for a, b, lo, mat in ((-TO, -4.2, y, m), (-4.2, -dw - 0.10, y, "main_marble"), (-dw - 0.10, dw + 0.10, y + dh + 0.10, "main_marble"), (dw + 0.10, 4.2, y, "main_marble"), (4.2, TO, y, m)): F.quad(mat, a, b, lo, top)
     F.quad("main_glass", -dw, dw, y, y + dh, -0.04); F.bar("main_black", -dw, dw, y + dh, y + dh + 0.1, -0.05, 0.03, "e"); F.bar("main_black", -dw, dw, y, y + 0.09, -0.04, 0.02, "ey"); [F.bar("main_black", u - 0.05, u + 0.05, y, y + dh + 0.1, -0.05, 0.034, "y") for u in (-dw - 0.05, 0.0, dw + 0.05)]
     with fine(K):
