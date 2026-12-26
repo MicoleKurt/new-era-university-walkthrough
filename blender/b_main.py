@@ -1408,7 +1408,7 @@ def cross_corridor(K, zc):
 
 
 def hall_pictures():
-    """Window picture, ceiling slats and floor mat in front of University Hall, drawn anew after a video of about 2024."""
+    """Window picture and ceiling slats in front of University Hall, drawn anew after a video of about 2024."""
     f = lambda n: ImageFont.truetype(FONTS["sans"], n); W, H = 1400, 660; im = Image.new("RGB", (W, H), "#1d2b63"); d = ImageDraw.Draw(im); hexa = lambda x, y, r: [(x + r * math.cos(math.pi * k / 3), y + r * math.sin(math.pi * k / 3)) for k in range(6)]
     for i in range(34):
         for j in range(5): d.polygon(hexa(20 + 42 * i, 470 + 44 * j + 22 * (i % 2), 9), outline="#3a4c92")
@@ -1416,10 +1416,6 @@ def hall_pictures():
         d.polygon(hexa(x, y, r + 12), fill="#d8604c"); d.polygon(hexa(x, y, r), fill="#a9cfe6"); a = r * 0.62; d.rectangle([x - a, y - 0.05 * r, x + a, y + 0.55 * r], fill="#e9e4da"); [d.rectangle([x + s * a * 0.62 - 0.11 * r, y - 0.38 * r, x + s * a * 0.62 + 0.11 * r, y + 0.55 * r], fill="#b8452f") for s in (-1, 1)]; [d.rectangle([x + q * 0.12 * r - 3, y + 0.10 * r, x + q * 0.12 * r + 3, y + 0.55 * r], fill="#8f8a80") for q in (-2, -1, 0, 1, 2)]
     d.text((W / 2, 52), "NEW ERA UNIVERSITY", "#f2f2ee", font=f(58), anchor="mm"); look.define("main_hallpic", "image", image=picture("main_hallpic", im), roughness=0.12)
     im = Image.new("RGB", (256, 256), "#17130f"); d = ImageDraw.Draw(im); [d.rectangle([32 * k + 4, 0, 32 * k + 17, 255], fill="#5b4e40") for k in range(8)]; look.define("main_slats", "image", image=picture("main_slats", im), roughness=0.7)
-    im = Image.new("RGB", (256, 256), "#25231f"); d = ImageDraw.Draw(im)
-    for i in range(4):
-        for j in range(8): d.rounded_rectangle([64 * i + (10 if j % 2 else 42), 32 * j + 12, 64 * i + (32 if j % 2 else 64), 32 * j + 19], 3, fill="#a58f52" if (i + j) % 3 == 0 else "#4c473c")
-    look.define("main_mat", "image", image=picture("main_mat", im), roughness=0.75)
     look.define("main_greydoor", "metal", "#7e7570", dirt=0.2); look.define("main_stone", "plastic", "#171311", dirt=0.15, rough=(0.12, 0.30)); look.define("main_shop", "metal", "#b9c3b8", dirt=0.2); look.define("main_shopblue", "smooth", "#a9cbd0", dirt=0.2); look.define("main_tan", "smooth", "#b38c55", dirt=0.15); look.define("main_wave", "smooth", "#e2d2b4", dirt=0.12)
 
 
@@ -1455,9 +1451,7 @@ def hall_front(K):
                 for s in (-1, 1):
                     for q in (0.11, 0.19, 0.27): K.tube("alu", F.p(m + s * q, y + 0.62, 0.19), F.p(m + s * q, y + 1.72, 0.19), 0.014, 8)
                     for v in (0.72, 1.62): K.tube("alu", F.p(m + s * 0.09, y + v, 0.19), F.p(m + s * 0.29, y + v, 0.19), 0.010, 5); K.tube("alu", F.p(m + s * 0.19, y + v, 0.05), F.p(m + s * 0.19, y + v, 0.19), 0.010, 5)
-    for i, (a, b) in enumerate(zip(A, A[1:])):                                   # floor, mat, slatted fields with a round lamp between the beams
-        F.lay("main_marblefloor", a, b, 0.0, 2.85, y + 0.012); n = (b - a) / 0.9
-        F.k.poly("main_mat", [F.p(a, y + 0.024, 1.05), F.p(b, y + 0.024, 1.05), F.p(b, y + 0.024, 2.45), F.p(a, y + 0.024, 2.45)], (0, 1, 0), [(0, 0), (n, 0), (n, 1.55), (0, 1.55)])
+    for i, (a, b) in enumerate(zip(A, A[1:])):                                   # plain gallery floor (the pattern in the video is sun through the pierced balustrade), slatted fields with a round lamp between the beams
         p, q = a + 0.38, b - 0.38; n = (q - p) / 0.5; F.k.poly("main_slats", [F.p(p, top - 0.03, 0.55), F.p(q, top - 0.03, 0.55), F.p(q, top - 0.03, 2.55), F.p(p, top - 0.03, 2.55)], (0, -1, 0), [(0, 0), (n, 0), (n, 4), (0, 4)])
         c = F.p((a + b) / 2, 0, 1.95); K.cyl("main_white", (c[0], c[2]), 0.20, top - 0.10, top - 0.03, 20); K.cyl("main_spot", (c[0], c[2]), 0.175, top - 0.115, top - 0.10, 20)
     with fine(K): F.bar("main_maroon", A[4] + w, A[5], y, y + 0.14, 0, 0.02, "ey")
