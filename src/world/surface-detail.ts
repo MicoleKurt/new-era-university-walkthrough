@@ -11,9 +11,9 @@ import {
 import type { QualityLevel } from '../types';
 
 /*
- * No surface of a real campus is even. A small picture of four noises, made here instead of downloaded, varies tone, gloss
- * and relief of every wall, floor and window at two scales, and breaks the repeat of the scans. The traced maps bring the
- * dirt itself; where they are dark, the gloss goes as well.
+ * A small picture of four noises, made here instead of downloaded, varies the gloss and relief of walls, floors and windows
+ * and breaks the repeat of the scans. It hardly touches the tone: clouds of light and dark are what gives a drawn surface
+ * away. Colour comes from the scans, dirt from the traced maps; where they are dark, the gloss goes as well.
  */
 
 interface Recipe {
@@ -25,26 +25,24 @@ interface Recipe {
   waves: number;
   /** Mixes the scan with a turned copy of itself. Not for tiles, ribs and boards. */
   untile: boolean;
-  /** Pale scuffs of a floor that is walked and driven on. */
-  scuffs: number;
 }
 
-const make = (tone: [number, number], gloss: number, waves: number, untile = false, scuffs = 0): Recipe => ({ tone, gloss, waves, untile, scuffs });
+const make = (tone: [number, number], gloss: number, waves: number, untile = false): Recipe => ({ tone, gloss, waves, untile });
 /** Names of shared materials begin with their family in blender/look.py. The first match counts. */
 const RECIPES: [RegExp, Recipe][] = [
   [/^GLASS_mirror/, make([0.1, 0], 0.05, 0.014)],
   [/^GLASS_/, make([0.45, 0.1], 0.1, 0.022)],
   [/^pane/, make([0.2, 0.1], 0.18, 0.02)],
-  [/^(stucco|smooth)/, make([0.1, 0.07], 0.22, 0.016, true)],
-  [/^(concrete|castcrete|slab|roadconc)/, make([0.22, 0.16], 0.25, 0.02, true, 0.22)],
-  [/^asphalt/, make([0.2, 0.18], 0.2, 0.02, true, 0.5)],
-  [/^(pavers|brickpave|crazy)/, make([0.26, 0.2], 0.2, 0.03)],
-  [/^(tile|granite|terrazzo|tilebrick)/, make([0.1, 0.06], 0.22, 0.01)],
-  [/^(seam|corrugated|shutter|rusted)/, make([0.12, 0.1], 0.22, 0.02)],
-  [/^(metal|steel|plastic|plain)/, make([0.07, 0.08], 0.2, 0.012)],
-  [/^fabric/, make([0.1, 0.04], 0.1, 0.05)],
-  [/^(soil|wildgrass|lawn)/, make([0.22, 0.14], 0.1, 0, true)],
-  [/^(wood|bitumen|paint)/, make([0.12, 0.1], 0.2, 0.01)],
+  [/^(stucco|smooth)/, make([0.03, 0], 0.18, 0.010, true)],
+  [/^(concrete|castcrete|slab|roadconc)/, make([0.05, 0], 0.2, 0.012, true)],
+  [/^asphalt/, make([0.06, 0], 0.18, 0.012, true)],
+  [/^(pavers|brickpave|crazy)/, make([0.06, 0], 0.18, 0.02)],
+  [/^(tile|granite|terrazzo|tilebrick)/, make([0.03, 0], 0.15, 0.008)],
+  [/^(seam|corrugated|shutter|rusted)/, make([0.04, 0], 0.18, 0.02)],
+  [/^(metal|steel|plastic|plain)/, make([0.03, 0], 0.15, 0.012)],
+  [/^fabric/, make([0.03, 0], 0.1, 0.05)],
+  [/^(soil|wildgrass|lawn)/, make([0.12, 0.06], 0.1, 0, true)],
+  [/^(wood|bitumen|paint)/, make([0.04, 0], 0.18, 0.01)],
 ];
 
 export const recipeFor = (name: string): Recipe | null => RECIPES.find(([pattern]) => pattern.test(name))?.[1] ?? null;
@@ -107,7 +105,7 @@ const FRAGMENT_PARS = /* glsl */ `
 varying vec3 vDetailPos;
 varying vec3 vDetailNormal;
 uniform sampler2D uDetailNoise;
-uniform vec4 uDetailTone; // slow tone, fine tone, gloss, scuffs
+uniform vec3 uDetailTone; // slow tone, fine tone, gloss
 uniform float uDetailWaves;
 uniform float uDetailLevel; // 0 off, 1 noises, 2 also the second look at each scan
 `;
@@ -137,9 +135,6 @@ const MAP = /* glsl */ `
 `;
 const TONE = /* glsl */ `
 diffuseColor.rgb *= max( 0.2, 1.0 + detailSlow.r * uDetailTone.x + detailFine.g * uDetailTone.y );
-#ifdef DETAIL_SCUFFS
-  if ( detailFloor ) diffuseColor.rgb *= 1.0 + uDetailTone.w * smoothstep( 0.08, 0.30, detailFine.r * 0.7 + detailSlow.a * 0.5 );
-#endif
 `;
 const GLOSS = /* glsl */ `#include <roughnessmap_fragment>
 roughnessFactor += ( detailSlow.g + detailFine.b ) * uDetailTone.z;
@@ -190,7 +185,7 @@ export class SurfaceDetail {
     const key = material.customProgramCacheKey();
     const uniforms = {
       uDetailNoise: { value: this.noise },
-      uDetailTone: { value: [...recipe.tone, recipe.gloss, recipe.scuffs] },
+      uDetailTone: { value: [...recipe.tone, recipe.gloss] },
       uDetailWaves: { value: recipe.waves },
       uDetailLevel: this.level,
     };
@@ -198,13 +193,13 @@ export class SurfaceDetail {
       before.call(material, shader, renderer);
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <project_vertex>', VERTEX);
-      const defines = `${untile ? '#define DETAIL_UNTILE\n' : ''}${recipe.scuffs > 0 ? '#define DETAIL_SCUFFS\n' : ''}`;
+      const defines = untile ? '#define DETAIL_UNTILE\n' : '';
       shader.fragmentShader = (defines + FRAGMENT_PARS + shader.fragmentShader)
         .replace('#include <map_fragment>', PLANE + MAP + TONE)
         .replace('#include <roughnessmap_fragment>', GLOSS)
         .replace('#include <normal_fragment_maps>', WAVES);
     };
-    material.customProgramCacheKey = () => `${key}|detail-${untile}-${recipe.scuffs > 0}`;
+    material.customProgramCacheKey = () => `${key}|detail-${untile}`;
     material.needsUpdate = true;
   }
 

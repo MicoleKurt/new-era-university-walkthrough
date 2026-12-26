@@ -21,7 +21,7 @@ describe('surface detail', () => {
   });
 
   it('knows surfaces by the name of their family', () => {
-    expect(recipeFor('concrete-keep01')?.scuffs).toBeGreaterThan(0);
+    for (const name of ['concrete-keep01', 'stucco', 'asphalt', 'smooth']) expect(recipeFor(name)?.tone[0]).toBeLessThan(0.1); // no clouds
     expect(recipeFor('pavers-keep012')?.untile).toBe(false);
     expect(recipeFor('LEAF_mango')).toBeNull();
   });

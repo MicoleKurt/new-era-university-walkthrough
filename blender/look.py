@@ -280,7 +280,7 @@ def cycles(name):
     s = SPEC[name]; fam = s["family"]; F = {**FAMILY[fam], **{k: v for k, v in s.items() if k in ("tex", "m", "keep", "var", "rough", "relief", "metallic")}}
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; n = N(nt)
     b = nt.nodes["Principled BSDF"]; out = nt.nodes["Material Output"]
-    base = lin(s["color"]); dirt, streak = (min(1.0, 1.25 * v ** 1.5) for v in (s.get("dirt", 0.5), s.get("streak", 0.0 if name.startswith(INDOOR) else 0.45))); lo, hi = F["rough"]
+    base = lin(s["color"]); dirt, streak = (min(1.0, 1.25 * v ** 1.5) for v in (s.get("dirt", 0.5), s.get("streak", 0.0 if name.startswith(INDOOR) else 0.45))); lo, hi = F["rough"]; inside_ = name.startswith(INDOOR)
     if fam == "image":
         t = n.image(s["image"], nt.nodes.new("ShaderNodeUVMap").outputs[0], box=False)
         n.put(b.inputs["Base Color"], n.mix(1.0, t, base, "MULTIPLY")); g = s.get("roughness", 0.5)
@@ -328,7 +328,7 @@ def cycles(name):
         if loose: lifts.append(n.math("MULTIPLY", n.ramp(one, 0.93, 0.95), -0.005)); gap = n.math("MULTIPLY", joint, n.ramp(mid, 0.30, 0.62, 0.35, 0.95)); col = n.mix(gap, col, n.mix(n.ramp(fine, 0.4, 0.62), (0.022, 0.020, 0.017, 1), n.mix(n.ramp(big, 0.5, 0.62), (0.03, 0.028, 0.022, 1), (0.05, 0.062, 0.022, 1))))
         else: col = n.mix(n.math("MULTIPLY", joint, n.ramp(mid, 0.3, 0.7, 0.15, 0.75 * min(1, dirt + 0.2))), col, (0.07, 0.06, 0.048, 1))
     # ---------------------------------------------- slow drift in tone, as on any large painted or poured surface
-    k = 0.90 if fam in ("concrete", "roadconc") else 1.0; col = times(col, (0.87 * k, 0.86 * k, 0.85 * k, 1), (1.10 * k, 1.10 * k, 1.09 * k, 1), big)
+    k = 0.90 if fam in ("concrete", "roadconc") else 1.0; d_ = 0.012 if inside_ else 0.035; col = times(col, ((1 - d_) * k,) * 3 + (1,), ((1 + d_) * k,) * 3 + (1,), big)
     if fam == "lawn": bare = n.ramp(n.math("ADD", n.math("MULTIPLY", fine, 0.6), n.math("MULTIPLY", mid, 0.4)), 0.38, 0.58); col = n.mix(n.math("MULTIPLY", bare, 0.65), col, n.mix(fine, (0.060, 0.046, 0.032, 1), (0.135, 0.105, 0.072, 1)))          # earth between the tufts; an even green reads as painted cloth in the shade
     if fam == "seam":      # folded sheets, each a little different, with laps, screws and what the rain washes down
         pitch = s.get("pitch", 0.42); U = p.split(uv); ph = n.math("PINGPONG", n.math("DIVIDE", U[0], pitch), 0.5); lifts.append(n.math("MULTIPLY", n.ramp(ph, 0.0, 0.075, 1.0, 0.0), 0.03)); wide = pitch * max(2, round(0.9 / pitch))
@@ -347,11 +347,11 @@ def cycles(name):
     if poured and fam != "tile":
         k = min(1.0, 0.35 + dirt) * {"asphalt": 0.40, "paint": 0.35, "slab": 0.8, "pavers": 0.6, "brickpave": 0.6, "castcrete": 0.5, "crazy": 0.5}.get(fam, 1.0); on = p.top; hard = fam in ("concrete", "roadconc", "slab")
         if fam in ("asphalt", "roadconc", "slab", "paint", "concrete"):    # seen on a large aerial scan
-            marks = _soft(assets.texture("aerial_asphalt_01")["diff"]); a = n.image(marks, n.scale(pos, 1 / 30.0)); am = _mean(marks); au = n.mix(1.0, a, tuple(1.0 / c for c in am) + (1,), "MULTIPLY"); col = n.mix(n.math("MULTIPLY", on, {"asphalt": 0.8, "roadconc": 0.7, "concrete": 0.6}.get(fam, 0.35)), col, n.mix(1.0, col, au, "MULTIPLY"))
+            marks = _soft(assets.texture("aerial_asphalt_01")["diff"]); a = n.image(marks, n.scale(pos, 1 / 30.0)); am = _mean(marks); au = n.mix(1.0, a, tuple(1.0 / c for c in am) + (1,), "MULTIPLY"); col = n.mix(n.math("MULTIPLY", on, {"asphalt": 0.5, "roadconc": 0.35, "concrete": 0.3}.get(fam, 0.15)), col, n.mix(1.0, col, au, "MULTIPLY"))
         rag = n.math("MULTIPLY", n.math("SUBTRACT", fine, 0.5), 0.30); patch = n.math("ADD", n.noise(pos, 0.42, 5.0, 0.58, 0.6), rag); spread = n.math("ADD", n.noise(p.vec("ADD", pos, (31.0, 17.0, 5.0)), 0.30, 5.0, 0.6, 0.9), rag)
-        mould = n.math("MULTIPLY", n.math("MULTIPLY", n.ramp(patch, 0.44, 0.63), on), 0.72 * k); dust = n.math("MULTIPLY", n.math("MULTIPLY", n.ramp(spread, 0.50, 0.66), on), 0.75 * k)
+        mould = n.math("MULTIPLY", n.math("MULTIPLY", n.ramp(patch, 0.52, 0.72), on), 0.26 * k); dust = n.math("MULTIPLY", n.math("MULTIPLY", n.ramp(spread, 0.50, 0.72), on), 0.28 * k)
         col = n.mix(dust, col, n.mix(1.0, col, (1.06, 0.89, 0.66, 1) if hard else (1.10, 0.97, 0.80, 1), "MULTIPLY")); col = n.mix(mould, col, n.mix(0.82, col, (0.075, 0.068, 0.054, 1)))
-        pale = n.math("MULTIPLY", n.math("MULTIPLY", n.ramp(n.noise(p.vec("ADD", pos, (7.0, 3.0, 0.0)), 1.7, 8.0, 0.72, 1.4), 0.47 if fam == "asphalt" else 0.55, 0.72), on), 0.75 if fam == "asphalt" else 0.30); col = n.mix(pale, col, n.mix(1.0, col, (1.55, 1.52, 1.45, 1) if fam == "asphalt" else (1.22, 1.21, 1.18, 1), "MULTIPLY"))          # scuffed and dusty
+        pale = n.math("MULTIPLY", n.math("MULTIPLY", n.ramp(n.noise(p.vec("ADD", pos, (7.0, 3.0, 0.0)), 1.7, 8.0, 0.72, 1.4), 0.47 if fam == "asphalt" else 0.55, 0.72), on), 0.22 if fam == "asphalt" else 0.08); col = n.mix(pale, col, n.mix(1.0, col, (1.55, 1.52, 1.45, 1) if fam == "asphalt" else (1.22, 1.21, 1.18, 1), "MULTIPLY"))          # scuffed and dusty
         q = nt.nodes.new("ShaderNodeTexVoronoi"); n.put(q.inputs["Vector"], p.vec("ADD", pos, p.vec("SCALE", p.join(fine, mid, 0.0), 0.12))); q.inputs["Scale"].default_value = 0.9; rnd = p.split(q.outputs["Color"]); drop = n.math("MULTIPLY", n.ramp(n.math("DIVIDE", q.outputs["Distance"], n.math("MULTIPLY_ADD", n.math("POWER", rnd[0], 3.0), 0.16, 0.012)), 1.0, 0.55), n.ramp(rnd[1], 0.62, 0.66)); col = n.mix(n.math("MULTIPLY", n.math("MULTIPLY", drop, on), 0.62 * k), col, (0.030, 0.028, 0.025, 1))
         rough = n.math("SUBTRACT", rough, n.math("MULTIPLY", n.math("ADD", mould, n.math("MULTIPLY", n.math("MULTIPLY", drop, on), 0.6)), 0.18))
         if hard or fam == "asphalt": cr = n.math("MULTIPLY", n.math("MULTIPLY", _cracks(n, p, 3.8, 0.0045), n.ramp(n.noise(pos, 0.17, 2.0), 0.53, 0.58)), on); col = n.mix(n.math("MULTIPLY", cr, 0.8), col, (0.030, 0.029, 0.022, 1)); lifts.append(n.math("MULTIPLY", cr, -0.004))
@@ -363,10 +363,10 @@ def cycles(name):
     if dirt > 0 and fam in WEATHER:
         sky = n.math("SUBTRACT", 1.0, p.ray(p.off(0.40), p.vec("NORMALIZE", p.vec("ADD", (0.0, 0.0, 1.0), p.vec("SCALE", p.nrm, 0.65))), 14.0)[0]); wet = n.math("MULTIPLY_ADD", sky, 0.85, 0.15)
         ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.samples = 2; ao.inputs["Distance"].default_value = 0.30; crev = n.math("MULTIPLY", n.ramp(ao.outputs["AO"], 0.80, 0.25), n.ramp(mid, 0.25, 0.7, 0.35, 1.0)); col = n.mix(n.math("MULTIPLY", crev, 0.70 * dirt), col, n.mix(0.8, col, (0.055, 0.048, 0.038, 1)))
-        if fam in MASONRY:    # patches that were painted again later
+        if fam in MASONRY and not inside_:    # patches that were painted again later
             u = p.vec("DOT_PRODUCT", pos, (0.93, 0.37, 0.0)); iu = n.math("FLOOR", n.math("DIVIDE", u, 3.1)); iz = n.math("FLOOR", n.math("ADD", n.math("DIVIDE", P[2], 2.3), n.math("MULTIPLY", iu, 0.37))); one, many = p.chance(p.join(iu, iz, 11.0)); r = p.split(many)
             fu, fz = n.math("FRACT", n.math("DIVIDE", u, 3.1)), n.math("FRACT", n.math("ADD", n.math("DIVIDE", P[2], 2.3), n.math("MULTIPLY", iu, 0.37))); wob = n.math("MULTIPLY", n.math("SUBTRACT", fine, 0.5), 0.05); inside = n.ramp(n.math("SUBTRACT", n.math("ABSOLUTE", n.math("SUBTRACT", fu, 0.5)), n.math("ADD", n.math("MULTIPLY_ADD", r[0], 0.3, 0.12), wob)), 0.008, 0.0); inside = n.math("MULTIPLY", inside, n.ramp(n.math("SUBTRACT", n.math("ABSOLUTE", n.math("SUBTRACT", fz, 0.5)), n.math("ADD", n.math("MULTIPLY_ADD", r[1], 0.3, 0.12), wob)), 0.012, 0.0))
-            col = n.mix(n.math("MULTIPLY", n.math("MULTIPLY", n.math("MULTIPLY", inside, n.ramp(one, 0.80, 0.81)), p.wall), 0.9), col, n.mix(1.0, col, n.mix(r[2], (0.84, 0.845, 0.86, 1), (1.12, 1.11, 1.08, 1)), "MULTIPLY"))
+            col = n.mix(n.math("MULTIPLY", n.math("MULTIPLY", n.math("MULTIPLY", inside, n.ramp(one, 0.88, 0.89)), p.wall), 0.9), col, n.mix(1.0, col, n.mix(r[2], (0.93, 0.932, 0.94, 1), (1.05, 1.05, 1.04, 1)), "MULTIPLY"))
         over, gap, _ = p.ray(p.off(0.03), (0.0, 0.0, 1.0), 3.2); under, low, _ = p.ray(p.off(0.03), (0.0, 0.0, -1.0), 0.9); inner, rise, _ = p.ray(p.off(-0.012), (0.0, 0.0, 1.0), 1.4)
         def runs(source, reach, a, z, seed):        # streaks that all start at the height `source`; `reach` is how far below it this spot lies
             v = p.join(n.math("ADD", P[0], seed), P[1], n.math("MULTIPLY", source, 3.0)); wide, thin, long = n.noise(v, 2.6, 3.0), n.noise(v, 15.0, 4.0, 0.65), n.noise(v, 6.5, 2.0); L = n.ramp(long, 0.30, 0.74, a, z)
@@ -437,7 +437,7 @@ def _web_maps(fam, F, cache={}):
         T = assets.texture(F["tex"]); size = (1024, 1024)
         a = np.asarray(Image.open(T["diff"]).convert("RGB").resize(size, Image.LANCZOS), np.float32) / 255
         from scipy.ndimage import gaussian_filter
-        g = a / a.mean((0, 1)); broad = gaussian_filter(g.mean(2), 70, mode="wrap")[..., None]; g = g / broad ** 0.85; l = g.mean(2, keepdims=True)      # large stains would show the repeat; the baked wear brings its own
+        g = a / a.mean((0, 1)); broad = gaussian_filter(g.mean(2), 42, mode="wrap")[..., None]; g = g / broad ** 0.95; l = g.mean(2, keepdims=True)      # large stains would show the repeat; the baked wear brings its own
         d = 1 + (l * (1 - keep) + g * keep - 1) * F["var"]
         d = np.clip(d * np.clip(1 / np.percentile(d, 98), 0.55, 0.96), 0, 1)           # as bright as the scan's contrast allows
         tag = f"{F['tex']}_{int(keep * 100)}"
