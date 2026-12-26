@@ -1,0 +1,27 @@
+warning THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+high 1280x720 started after 14805 ms
+complete after 21623 ms
+failed gate TimeoutError: page.screenshot: Timeout 240000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+failed rotunda TimeoutError: page.screenshot: Timeout 240000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+morning_high_main.png {"calls":921,"triangles":4105351,"geometries":956,"textures":1514,"programs":85}
+failed courtyard TimeoutError: page.screenshot: Timeout 240000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+failed gym TimeoutError: page.screenshot: Timeout 240000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
