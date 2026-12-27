@@ -21,7 +21,7 @@ import { disposeSkies, SkyDome, type SkyInfo, type SkySet } from './sky';
 
 // Humid air takes the same share of the light on every metre. three.js offers only a fog that is too clear nearby and too thick far away.
 // Where the camera's view ends, at 1600 metres, it closes and takes the colour of the sky at the horizon, so that no edge is left there.
-/** Colour of the air in front of distant things, against the haze at the horizon. Same colour and density as air() in blender/shot.py. */
+/** Colour of the air in front of distant things, against the haze at the horizon. Same colour as air() in blender/shot.py. */
 const AIR = [0.55, 0.75, 1] as const;
 ShaderChunk.fog_fragment = ShaderChunk.fog_fragment
   .replace('exp( - fogDensity * fogDensity * vFogDepth * vFogDepth )', 'exp( - fogDensity * vFogDepth - pow( vFogDepth / 1450.0, 8.0 ) )')
@@ -39,6 +39,8 @@ interface Look {
   exposure: number;
   fogColor: Color;
   fogDensity: number;
+  /** Share of the haze's colour in the open sky. */
+  veil: number;
   /** Share of the light that a metre of the haze at the ground takes. See render/layers.ts. */
   mist: number;
   /** Light that the ground sends back up. */
@@ -72,18 +74,23 @@ function looks(skies: SkySet): Record<TimeOfDay, Look> {
   return {
     morning: {
       lightElevation: day.elevation, lightAzimuth: DAY_AZIMUTH, light: c(day.sun), gain: 1, envIntensity: 1, exposure: 1,
-      fogColor: air(day.haze), fogDensity: 0.00007, mist: 0.0002, groundColor: new Color(0.44, 0.4, 0.33), tint: new Color(1, 1, 1), night: 0,
+      fogColor: air(day.haze), fogDensity: 0.00012, veil: 0.1, mist: 0.0002, groundColor: new Color(0.44, 0.4, 0.33), tint: new Color(1, 1, 1), night: 0,
     },
     golden: {
       lightElevation: 13, lightAzimuth: 248, light: new Color('#ffae6a').multiplyScalar(3.1), gain: GOLD, envIntensity: 1, exposure: 1.25,
-      fogColor: air(golden.info.haze, GOLD), fogDensity: 0.00013, mist: 0.0009, groundColor: new Color(0.24, 0.19, 0.14), tint: share(golden.info, GOLD, [1.05, 0.96, 0.8]), night: 0,
+      fogColor: air(golden.info.haze, GOLD), fogDensity: 0.00016, veil: 0.04, mist: 0.0009, groundColor: new Color(0.24, 0.19, 0.14), tint: share(golden.info, GOLD, [1.05, 0.96, 0.8]), night: 0,
     },
     night: {
       lightElevation: 42, lightAzimuth: 128, light: c(night.info.sun, 0.012), gain: DARK, envIntensity: 1, exposure: 3.4,
-      fogColor: air(night.info.haze, DARK), fogDensity: 0.00015, mist: 0.0005, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK), night: 1,
+      fogColor: air(night.info.haze, DARK * NIGHT_SKY), fogDensity: 0.00015, veil: 0, mist: 0.0005, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK), night: 1,
     },
   };
 }
+
+/** The scan of the night was exposed for so long that its sky looks like early morning. What the camera sees of it is this much darker; the light it gives stays. */
+const NIGHT_SKY = 0.32;
+/** Where the moon of the scan is put. */
+const MOON_AZIMUTH = 96;
 
 const TRANSITION_SECONDS = 3.2;
 const ENV_INTERVAL = 0.22;
@@ -132,9 +139,10 @@ export class Environment implements ShadowBox {
     this.state = cloneLook(this.looks.morning);
     // Turns each picture so that its own sun stands where the light comes from.
     const turn = (t: TimeOfDay, azimuth: number): number => ((azimuth - skies[t].info.azimuthInPicture) * Math.PI) / 180;
-    this.turn = { morning: turn('morning', DAY_AZIMUTH), golden: turn('golden', this.looks.golden.lightAzimuth), night: turn('night', 96) };
+    this.turn = { morning: turn('morning', DAY_AZIMUTH), golden: turn('golden', this.looks.golden.lightAzimuth), night: turn('night', MOON_AZIMUTH) };
     this.pmrem = new PMREMGenerator(renderer);
     this.sky = new SkyDome(skies, 'picture', SKY_SIZE);
+    direction(skies.night.info.elevation, MOON_AZIMUTH, this.sky.mesh.material.uniforms.uMoon.value as Vector3);
     this.envSky = new SkyDome(skies, 'light', 60);
     const ground = new Mesh(new CircleGeometry(40, 24).rotateX(-Math.PI / 2).translate(0, -3, 0), this.envGround);
     this.envScene.add(this.envSky.mesh, ground);
@@ -266,12 +274,13 @@ export class Environment implements ShadowBox {
     const a = this.progress < 1 ? this.fromTime : this.time;
     const gain = { morning: this.looks.morning.gain, golden: this.looks.golden.gain, night: this.looks.night.gain };
     direction(s.lightElevation, s.lightAzimuth, this.lightDirection);
-    for (const sky of [this.sky, this.envSky]) {
-      sky.set(a, this.time, mix, this.turn, gain);
-      sky.mesh.material.uniforms.uVeil.value.w = 0;
-    }
+    this.envSky.set(a, this.time, mix, this.turn, gain);
+    this.sky.set(a, this.time, mix, this.turn, { ...gain, night: gain.night * NIGHT_SKY });
+    this.sky.mesh.material.uniforms.uDim.value = s.night;
+    for (const { mesh } of [this.sky, this.envSky]) mesh.material.uniforms.uStorm.value.w = 0;
     const u = this.sky.mesh.material.uniforms;
     (u.uHaze.value as Color).setRGB(s.fogColor.r / AIR[0], s.fogColor.g / AIR[1], s.fogColor.b / AIR[2]);
+    u.uVeil.value = s.veil;
     (u.uSunDirection.value as Vector3).copy(this.lightDirection);
     // Only the day picture had its sun taken out. The evening and night skies still show their sun and moon.
     (u.uSunGlow.value as Color).copy(s.light).multiplyScalar(this.time === 'morning' ? (a === 'morning' ? 1 : mix) : 0);
@@ -297,7 +306,7 @@ export class Environment implements ShadowBox {
     tint.set(tint.r * (1 - 0.60 * c), tint.g * (1 - 0.55 * c), tint.b * (1 - 0.48 * c)).multiplyScalar(lit);
     for (const { mesh } of [this.sky, this.envSky]) {
       const u = mesh.material.uniforms;
-      u.uVeil.value.set(grey * 0.50 * lit, grey * 0.53 * lit, grey * 0.58 * lit, c);
+      u.uStorm.value.set(grey * 0.50 * lit, grey * 0.53 * lit, grey * 0.58 * lit, c);
       (u.uHaze.value as Color).copy(this.fog.color);
     }
     (this.sky.mesh.material.uniforms.uSunGlow.value as Color).multiplyScalar(1 - c);
@@ -327,7 +336,7 @@ function direction(elevation: number, azimuth: number, out: Vector3): Vector3 {
 }
 
 const COLORS = ['fogColor', 'groundColor', 'tint'] as const;
-const NUMBERS = ['gain', 'envIntensity', 'exposure', 'fogDensity', 'mist', 'night'] as const;
+const NUMBERS = ['gain', 'envIntensity', 'exposure', 'fogDensity', 'veil', 'mist', 'night'] as const;
 
 function cloneLook(l: Look): Look {
   return { ...l, light: l.light.clone(), fogColor: l.fogColor.clone(), groundColor: l.groundColor.clone(), tint: l.tint.clone() };

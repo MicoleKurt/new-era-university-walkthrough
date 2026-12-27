@@ -62,9 +62,12 @@ uniform vec2 uTurn;
 uniform vec2 uGain;
 uniform vec3 uHaze;
 uniform float uHazeTop;
+uniform float uVeil;
+uniform float uDim;
+uniform vec3 uMoon;
 uniform vec3 uSunDirection;
 uniform vec3 uSunGlow;
-uniform vec4 uVeil; // colour of rain clouds, and how much of the sky they cover
+uniform vec4 uStorm; // colour of rain clouds, and how much of the sky they cover
 varying vec3 vDirection;
 
 float veilCell( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
@@ -78,7 +81,7 @@ vec3 veil( vec3 d ) {
   vec2 at = d.xz / ( max( d.y, 0.0 ) + 0.16 );
   float n = 0.0, size = 0.5;
   for ( int i = 0; i < 5; i ++ ) { n += veilNoise( at ) * size; at = mat2( 1.6, 1.2, -1.2, 1.6 ) * at + 3.1; size *= 0.5; }
-  return uVeil.rgb * mix( 0.72, 1.28, smoothstep( 0.25, 0.75, n ) ) * mix( 1.12, 0.92, smoothstep( 0.0, 0.7, d.y ) );
+  return uStorm.rgb * mix( 0.72, 1.28, smoothstep( 0.25, 0.75, n ) ) * mix( 1.12, 0.92, smoothstep( 0.0, 0.7, d.y ) );
 }
 
 vec3 radiance( sampler2D map, vec3 d, float turn, float k ) {
@@ -101,11 +104,20 @@ void main() {
   vec3 d = normalize( vDirection );
   vec3 color = radiance( uA, d, uTurn.x, uK.x ) * uGain.x;
   if ( uMix > 0.0 ) color = mix( color, radiance( uB, d, uTurn.y, uK.y ) * uGain.y, uMix );
-  if ( uVeil.w > 0.0 ) color = mix( color, veil( d ), uVeil.w );
   #ifdef PICTURE
+    if ( uDim > 0.0 ) {
+      // The scan's moon is a wide burnt-out spot. It is pressed down to the sky around it, and a moon of the right size with a soft glow takes its place.
+      color /= 1.0 + uDim * 32.0 * dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
+      float off = acos( clamp( dot( d, uMoon ), -1.0, 1.0 ) );
+      color += uDim * vec3( 1.0, 0.94, 0.84 ) * ( 0.8 * ( 1.0 - smoothstep( 0.0046, 0.0058, off ) ) + 0.05 * exp( - off / 0.03 ) + 0.012 * exp( - off / 0.12 ) );
+    }
     float toSun = dot( d, uSunDirection );
-    color += uSunGlow * ( smoothstep( 0.99996, 0.999985, toSun ) * 40.0 + pow( max( toSun, 0.0 ), 900.0 ) * 0.9 );
-    color = mix( uHaze, color, smoothstep( -0.012, uHazeTop, d.y ) );
+    color += uSunGlow * ( smoothstep( 0.99996, 0.999985, toSun ) * 40.0 + pow( max( toSun, 0.0 ), 900.0 ) * 0.9 + pow( max( toSun, 0.0 ), 90.0 ) * 0.16 );
+    if ( uStorm.w > 0.0 ) color = mix( color, veil( d ), uStorm.w );
+    // Humid air pales the blue up to the zenith, and closes at the horizon.
+    color = mix( uHaze, color, smoothstep( -0.012, uHazeTop, d.y ) * ( 1.0 - uVeil ) );
+  #else
+    if ( uStorm.w > 0.0 ) color = mix( color, veil( d ), uStorm.w );
   #endif
   gl_FragColor = vec4( color, 1.0 );
   #include <tonemapping_fragment>
@@ -130,7 +142,7 @@ export class SkyDome {
       defines: { COVER: COVER.toFixed(2), ...(kind === 'picture' ? { PICTURE: '' } : {}) },
       uniforms: {
         uA: { value: null }, uB: { value: null }, uMix: { value: 0 }, uK: { value: [1, 1] }, uTurn: { value: [0, 0] }, uGain: { value: [1, 1] },
-        uHaze: { value: new Color() }, uHazeTop: { value: 0.24 }, uSunDirection: { value: new Vector3(0, 1, 0) }, uSunGlow: { value: new Color(0) }, uVeil: { value: new Vector4(0, 0, 0, 0) },
+        uHaze: { value: new Color() }, uHazeTop: { value: 0.24 }, uVeil: { value: 0 }, uDim: { value: 0 }, uMoon: { value: new Vector3(0, 1, 0) }, uSunDirection: { value: new Vector3(0, 1, 0) }, uSunGlow: { value: new Color(0) }, uStorm: { value: new Vector4(0, 0, 0, 0) },
       },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,

@@ -69,8 +69,12 @@ void main() {
         vec2 offset = omega * direction * max( t * t * reach, texel.y * float( i + 1 ) );
         vec3 delta = viewPosition( vUv + vec2( offset.x * aspect, offset.y ) ) - p;
         float len = length( delta );
+        // Paint on a road and the steps of the depth buffer do not rise far enough to shade anything.
+        if ( dot( delta, n ) < 0.012 - 0.0012 * p.z ) continue;
         float weight = clamp( 1.0 - ( len * len ) / ( radius * radius ), 0.0, 1.0 );
-        best = max( best, mix( lowest, dot( delta, v ) / max( len, 1e-4 ), weight ) );
+        float found = mix( lowest, dot( delta, v ) / max( len, 1e-4 ), weight );
+        // Behind a blade of grass or a wire it is open again, so what follows takes back a part of what the blade hid.
+        best = found > best ? found : mix( best, found, 0.15 );
       }
       horizon[ side ] = direction * acos( clamp( best, -1.0, 1.0 ) );
     }
@@ -80,7 +84,9 @@ void main() {
               + ( cosGamma + 2.0 * h1 * sin( gamma ) - cos( 2.0 * h1 - gamma ) );
     visibility += projectedLength * arc * 0.25;
   }
-  outColor.r = clamp( visibility / float( SLICES ), 0.0, 1.0 );
+  // Light that bounces between the surfaces of a corner brightens it again (Jimenez et al. 2016, for a grey of one half). Only tight gaps stay dark.
+  float open = clamp( visibility / float( SLICES ), 0.0, 1.0 );
+  outColor.r = max( open, ( ( open * 0.688 - 1.756 ) * open + 2.068 ) * open );
 }`;
 
 const SMOOTH = /* glsl */ `
