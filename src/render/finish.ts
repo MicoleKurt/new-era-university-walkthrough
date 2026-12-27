@@ -8,7 +8,7 @@ uniform vec2 uFrom;
 ${UPSCALE}
 void main() { outColor = vec4( upscale( vUv ), 1.0 ); }`;
 
-/** Sharpens without halos (RCAS, from the same source as upscale.ts), then adds what is left of a phone's noise. */
+/** Sharpens without halos (RCAS, from the same source as upscale.ts), less so towards the corners, where a phone's lens is softer, then adds what is left of its noise. */
 const FINISH = /* glsl */ `
 uniform sampler2D tFrom;
 uniform float uSharp, uTime;
@@ -28,12 +28,21 @@ void main() {
   vec3 room = max( - min( low, e ) / max( 4.0 * high, 1e-4 ), ( 1.0 - max( high, e ) ) / min( 4.0 * low - 4.0, -1e-4 ) );
   float lobe = clamp( max( room.r, max( room.g, room.b ) ), -0.1875, 0.0 ) * uSharp;
   vec3 c = ( e + ( b + d + f + h ) * lobe ) / ( 4.0 * lobe + 1.0 );
+  // 0 up to two thirds of the way out, 1 in the corners. There the lens is soft, and red and blue lie a fraction of a pixel apart.
+  vec2 out_ = vUv * 2.0 - 1.0;
+  float corner = smoothstep( 0.9, 2.0, dot( out_, out_ ) );
+  c = mix( c, e * 0.5 + ( b + d + f + h ) * 0.125, 0.75 * corner );
+  vec2 fringe = 0.3 * corner * abs( out_ );
+  vec3 across = out_.x > 0.0 ? f - d : d - f, along = out_.y > 0.0 ? b - h : h - b;
+  c.r -= 0.5 * ( across.r * fringe.x + along.r * fringe.y );
+  c.b += 0.5 * ( across.b * fringe.x + along.b * fringe.y );
 
   // Phones smooth their noise, so it comes in soft spots, not in single pixels.
   vec2 p = gl_FragCoord.xy / 1.8 + floor( fract( uTime ) * 24.0 ) * vec2( 37.0, 17.0 ), cell = floor( p ), t = p - cell;
   float spots = mix( mix( hash( cell ), hash( cell + vec2( 1.0, 0.0 ) ), t.x ), mix( hash( cell + vec2( 0.0, 1.0 ) ), hash( cell + 1.0 ), t.x ), t.y ) - 0.5;
   float fine = hash( gl_FragCoord.xy + 91.0 ) - 0.5;
-  c += spots * 0.011 * ( 1.0 - 0.6 * c.g ) + fine / 255.0;
+  // More of it in the shade.
+  c += spots * mix( 0.017, 0.005, smoothstep( 0.05, 0.85, c.g ) ) + fine / 255.0;
   outColor = vec4( c, 1.0 );
 }`;
 
@@ -55,7 +64,7 @@ export class Finish {
     }
     const u = this.finish.uniforms;
     u.tFrom.value = (grown ? large : from).texture;
-    u.uSharp.value = gathered ? 0.45 : grown ? 0.8 : 0.35;
+    u.uSharp.value = gathered ? 0.35 : grown ? 0.8 : 0.35;
     if (!this.still) u.uTime.value = (u.uTime.value + dt) % 1;
     this.finish.draw(renderer, null);
   }

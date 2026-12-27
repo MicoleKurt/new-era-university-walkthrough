@@ -13,6 +13,16 @@ const PROBE_SPREAD = 0.22;
 /** Closer than this, the character would fill the view, so it is hidden. */
 export const HIDE_CHARACTER_DISTANCE = 0.75;
 
+/** Pitch, yaw and roll in radians after a number of steps. The stabiliser of a phone takes out most of a step and leaves the slow drift. */
+export function swayAt(steps: number, amount: number): [number, number, number] {
+  const a = steps * Math.PI;
+  return [
+    amount * (0.0007 * Math.sin(2 * a) + 0.0012 * Math.sin(0.37 * a + 1)),
+    amount * (0.0009 * Math.sin(a) + 0.0016 * Math.sin(0.29 * a)),
+    amount * (0.0008 * Math.sin(a + 0.6) + 0.0009 * Math.sin(0.23 * a + 2)),
+  ];
+}
+
 /** Third-person camera on a spring arm. Walls push it toward the character, and it eases back out. */
 export class FollowCamera {
   yaw = 0;
@@ -27,6 +37,10 @@ export class FollowCamera {
   private readonly probe = new Vector3();
   private pivotReady = false;
   private sinceLook = 10;
+  /** How fast the character walks, told by `trail`. Without that the camera stays still. */
+  private pace = 0;
+  private sway = 0;
+  private steps = 0;
 
   constructor(
     private readonly camera: PerspectiveCamera,
@@ -55,6 +69,7 @@ export class FollowCamera {
   /** Swings gently behind a walking character once the visitor stops steering the view. */
   trail(dt: number, moveYaw: number, speed: number): void {
     this.sinceLook += dt;
+    this.pace = speed;
     if (this.sinceLook < 1.6 || speed < 0.5) return;
     const delta = angleDelta(this.yaw, moveYaw);
     // No pull when walking sideways or toward the camera: it would bend a straight line into a circle.
@@ -79,6 +94,22 @@ export class FollowCamera {
 
     this.camera.position.copy(this.pivot).addScaledVector(this.back, this.distance);
     this.camera.lookAt(this.pivot);
+    this.breathe(dt);
+  }
+
+  /**
+   * The hand that holds the phone: it dips a little with every step and wanders slowly. Only the direction moves, by less than half a
+   * degree, so walls and aiming do not notice. `trail` is not called for people who ask for less motion, and then nothing sways.
+   */
+  private breathe(dt: number): void {
+    this.sway += (Math.min(this.pace / 1.5, 1.5) - this.sway) * damp(3, dt);
+    this.steps += dt * (this.pace > 0.2 ? 1.25 + this.pace * 0.4 : 0);
+    this.pace = 0;
+    if (this.sway < 0.01) return;
+    const [x, y, z] = swayAt(this.steps, this.sway);
+    this.camera.rotateX(x);
+    this.camera.rotateY(y);
+    this.camera.rotateZ(z);
   }
 
   /** Thick ray: the centre and four offsets stand in for the corners of the near plane. */

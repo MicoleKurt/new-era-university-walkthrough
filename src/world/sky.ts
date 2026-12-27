@@ -62,6 +62,9 @@ uniform vec2 uTurn;
 uniform vec2 uGain;
 uniform vec3 uHaze;
 uniform float uHazeTop;
+uniform float uVeil;
+uniform float uDim;
+uniform vec3 uMoon;
 uniform vec3 uSunDirection;
 uniform vec3 uSunGlow;
 varying vec3 vDirection;
@@ -87,9 +90,16 @@ void main() {
   vec3 color = radiance( uA, d, uTurn.x, uK.x ) * uGain.x;
   if ( uMix > 0.0 ) color = mix( color, radiance( uB, d, uTurn.y, uK.y ) * uGain.y, uMix );
   #ifdef PICTURE
+    if ( uDim > 0.0 ) {
+      // The scan's moon is a wide burnt-out spot. It is pressed down to the sky around it, and a moon of the right size with a soft glow takes its place.
+      color /= 1.0 + uDim * 32.0 * dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
+      float off = acos( clamp( dot( d, uMoon ), -1.0, 1.0 ) );
+      color += uDim * vec3( 1.0, 0.94, 0.84 ) * ( 0.8 * ( 1.0 - smoothstep( 0.0046, 0.0058, off ) ) + 0.05 * exp( - off / 0.03 ) + 0.012 * exp( - off / 0.12 ) );
+    }
     float toSun = dot( d, uSunDirection );
-    color += uSunGlow * ( smoothstep( 0.99996, 0.999985, toSun ) * 40.0 + pow( max( toSun, 0.0 ), 900.0 ) * 0.9 );
-    color = mix( uHaze, color, smoothstep( -0.012, uHazeTop, d.y ) );
+    color += uSunGlow * ( smoothstep( 0.99996, 0.999985, toSun ) * 40.0 + pow( max( toSun, 0.0 ), 900.0 ) * 0.9 + pow( max( toSun, 0.0 ), 90.0 ) * 0.16 );
+    // Humid air pales the blue up to the zenith, and closes at the horizon.
+    color = mix( uHaze, color, smoothstep( -0.012, uHazeTop, d.y ) * ( 1.0 - uVeil ) );
   #endif
   gl_FragColor = vec4( color, 1.0 );
   #include <tonemapping_fragment>
@@ -114,7 +124,7 @@ export class SkyDome {
       defines: { COVER: COVER.toFixed(2), ...(kind === 'picture' ? { PICTURE: '' } : {}) },
       uniforms: {
         uA: { value: null }, uB: { value: null }, uMix: { value: 0 }, uK: { value: [1, 1] }, uTurn: { value: [0, 0] }, uGain: { value: [1, 1] },
-        uHaze: { value: new Color() }, uHazeTop: { value: 0.24 }, uSunDirection: { value: new Vector3(0, 1, 0) }, uSunGlow: { value: new Color(0) },
+        uHaze: { value: new Color() }, uHazeTop: { value: 0.24 }, uVeil: { value: 0 }, uDim: { value: 0 }, uMoon: { value: new Vector3(0, 1, 0) }, uSunDirection: { value: new Vector3(0, 1, 0) }, uSunGlow: { value: new Color(0) },
       },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
