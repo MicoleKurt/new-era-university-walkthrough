@@ -5,6 +5,7 @@ import {
   type MeshStandardMaterial,
   RepeatWrapping,
   RGBAFormat,
+  RGFormat,
   DataTexture,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
@@ -14,6 +15,8 @@ import type { QualityLevel } from '../types';
  * A small picture of four noises, made here instead of downloaded, varies the gloss and relief of walls, floors and windows
  * and breaks the repeat of the scans. It hardly touches the tone: clouds of light and dark are what gives a drawn surface
  * away. Colour comes from the scans, dirt from the traced maps; where they are dark, the gloss goes as well.
+ * Close to the eye the relief of each scan is read once more at a finer scale, poured ground has a few hairline cracks,
+ * and behind dark glazing hang curtains.
  */
 
 interface Recipe {
@@ -27,18 +30,26 @@ interface Recipe {
   untile: boolean;
   /** After rain water stands here in puddles. Lawns and tiles only get damp. */
   puddles: boolean;
+  /** Strength of the fine relief seen from close by. */
+  grain: number;
+  /** Width of the hairline cracks in metres. */
+  cracks: number;
+  /** Share of the scan's own patches, wider than a hand, that is taken out. They look like clouds and show the repeat. */
+  calm: number;
 }
 
-const make = (tone: [number, number], gloss: number, waves: number, untile = false, puddles = false): Recipe => ({ tone, gloss, waves, untile, puddles });
+const make = (tone: [number, number], gloss: number, waves: number, untile = false, puddles = false, grain = 0, cracks = 0, calm = 0): Recipe =>
+  ({ tone, gloss, waves, untile, puddles, grain, cracks, calm });
 /** Names of shared materials begin with their family in blender/look.py. The first match counts. */
 const RECIPES: [RegExp, Recipe][] = [
+  [/texasphalt_04/, make([0.04, 0], 0.18, 0.012, true, true, 1.1, 0.0022, 0.85)],
   [/^GLASS_mirror/, make([0.1, 0], 0.05, 0.014)],
   [/^GLASS_/, make([0.45, 0.1], 0.1, 0.022)],
   [/^pane/, make([0.2, 0.1], 0.18, 0.02)],
-  [/^(stucco|smooth)/, make([0.03, 0], 0.18, 0.010, true)],
-  [/^(concrete|castcrete|slab|roadconc)/, make([0.05, 0], 0.2, 0.012, true, true)],
-  [/^asphalt/, make([0.06, 0], 0.18, 0.012, true, true)],
-  [/^(pavers|brickpave|crazy)/, make([0.06, 0], 0.18, 0.02, false, true)],
+  [/^(stucco|smooth)/, make([0.03, 0], 0.18, 0.010, true, false, 0.7)],
+  [/^(concrete|castcrete|slab|roadconc)/, make([0.05, 0], 0.2, 0.012, true, true, 1.4, 0.0011, 0.75)],
+  [/^asphalt/, make([0.06, 0], 0.18, 0.012, true, true, 1.1, 0.0022, 0.8)],
+  [/^(pavers|brickpave|crazy)/, make([0.06, 0], 0.18, 0.02, false, true, 0.8)],
   [/^(tile|granite|terrazzo|tilebrick)/, make([0.03, 0], 0.15, 0.008)],
   [/^(seam|corrugated|shutter|rusted)/, make([0.04, 0], 0.18, 0.02)],
   [/^(metal|steel|plastic|plain)/, make([0.03, 0], 0.15, 0.012)],
@@ -85,6 +96,57 @@ export function noisePixels(side = SIDE): Uint8Array {
   return out;
 }
 
+/** Side of the crack picture in metres, and the distance from a crack at which it ends. */
+const CRACK_SPAN = 12;
+const CRACK_REACH = 0.08;
+
+/**
+ * A few cracks that wander over the ground and branch. Repeats without a seam. The first number is the distance to the nearest crack.
+ * The second one is the same with a sign for its side, around 128: it passes through the middle between two points of the picture, so the
+ * crack can be drawn far finer than those. Beyond the end of a crack the sign jumps as well, but there the first number is large.
+ */
+export function crackPixels(side = 512): Uint8Array {
+  const out = new Uint8Array(side * side * 2).fill(255);
+  let seed = 77;
+  const random = (): number => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const texel = CRACK_SPAN / side;
+  const reach = Math.ceil(CRACK_REACH / texel);
+  const mark = (ax: number, ay: number, bx: number, by: number): void => {
+    const [dx, dy] = [bx - ax, by - ay];
+    const [x0, y0] = [Math.floor(ax / texel), Math.floor(ay / texel)];
+    for (let y = y0 - reach - 2; y <= y0 + reach + 2; y++) {
+      for (let x = x0 - reach - 2; x <= x0 + reach + 2; x++) {
+        const [px, py] = [(x + 0.5) * texel - ax, (y + 0.5) * texel - ay];
+        const t = Math.min(1, Math.max(0, (px * dx + py * dy) / (dx * dx + dy * dy)));
+        const value = Math.min(255, Math.round((Math.hypot(px - dx * t, py - dy * t) / CRACK_REACH) * 255));
+        const i = (((y % side) + side) % side) * side + (((x % side) + side) % side);
+        if (value >= out[i * 2]) continue;
+        out[i * 2] = value;
+        out[i * 2 + 1] = Math.round(128 + (dx * py - dy * px < 0 ? -0.5 : 0.5) * value * 0.99);
+      }
+    }
+  };
+  const walk = (x: number, y: number, heading: number, length: number, branches: boolean): void => {
+    // The crack keeps its general way, and turns sharply at every stone.
+    let drift = 0;
+    for (let gone = 0; gone < length; ) {
+      const step = 0.025 + random() * 0.06;
+      drift = drift * 0.9 + (random() - 0.5) * 0.35;
+      const way = heading + drift + (random() - 0.5) * 1.5;
+      const [nx, ny] = [x + Math.cos(way) * step, y + Math.sin(way) * step];
+      mark(x, y, nx, ny);
+      [x, y] = [nx, ny];
+      gone += step;
+      if (branches && random() < 0.02) walk(x, y, heading + (random() < 0.5 ? -1 : 1) * (0.6 + random() * 0.7), 0.3 + random() * 1.1, false);
+    }
+  };
+  for (let i = 0; i < 9; i++) walk(random() * CRACK_SPAN, random() * CRACK_SPAN, random() * Math.PI * 2, 1.5 + random() * 3.5, true);
+  return out;
+}
+
 const VERTEX_PARS = 'varying vec3 vDetailPos;\nvarying vec3 vDetailNormal;\n';
 const VERTEX = /* glsl */ `#include <project_vertex>
 {
@@ -112,6 +174,11 @@ uniform float uDetailWaves;
 uniform float uDetailWet; // 0 dry, 1 after rain
 uniform float uDetailPuddles;
 uniform float uDetailLevel; // 0 off, 1 noises, 2 also the second look at each scan
+uniform float uDetailGrain;
+uniform float uDetailCalm;
+uniform float uDetailCrackWidth;
+uniform sampler2D uDetailCracks;
+float detailHash( float n ) { return fract( sin( n * 12.9898 ) * 43758.5453 ); }
 `;
 const PLANE = /* glsl */ `
 vec3 detailSide = abs( normalize( vDetailNormal ) );
@@ -120,6 +187,11 @@ vec2 detailUv = detailFloor ? vDetailPos.xz : ( detailSide.x > detailSide.z ? vD
 vec4 detailSlow = vec4( 0.0 );
 vec4 detailFine = vec4( 0.0 );
 float detailPuddle = 0.0;
+vec2 detailGrain = vec2( 0.0 );
+float detailPane = 0.0;
+// Metres that one pixel covers, and how well things a few millimetres wide can be seen.
+float detailPixel = max( length( dFdx( vDetailPos ) ), length( dFdy( vDetailPos ) ) );
+float detailNear = 1.0 - smoothstep( 0.002, 0.009, detailPixel );
 if ( uDetailLevel > 0.5 ) {
   detailSlow = texture2D( uDetailNoise, detailUv * 0.117 ) - 0.5;
   detailFine = texture2D( uDetailNoise, mat2( 0.86, 0.51, -0.51, 0.86 ) * detailUv * 0.71 + 0.31 ) - 0.5;
@@ -129,7 +201,25 @@ if ( uDetailLevel > 0.5 ) {
 const MAP = /* glsl */ `
 #ifdef USE_MAP
   vec4 detailTexel = texture2D( map, vMapUv );
-  #ifdef DETAIL_UNTILE
+  #ifdef DETAIL_POURED
+    if ( uDetailLevel > 0.5 ) {
+      // Either copy will do, without blending: once both are even, no edge shows between them.
+      vec2 detailAt = vMapUv, detailDx = dFdx( vMapUv ), detailDy = dFdy( vMapUv );
+      #ifdef DETAIL_UNTILE
+        if ( uDetailLevel > 1.5 && detailSlow.b + detailFine.a * 0.35 > 0.0 ) {
+          const mat2 detailTwist = mat2( 0.80, -0.53, 0.53, 0.80 ) * 0.81;
+          detailAt = detailTwist * vMapUv + 0.37;
+          detailTexel = textureGrad( map, detailAt, detailTwist * detailDx, detailTwist * detailDy );
+        }
+      #endif
+      // Each point against its neighbourhood, a few hands wide. What is left is the grain.
+      vec2 detailSize = vec2( textureSize( map, 0 ) );
+      float detailLod = 0.5 * log2( max( dot( detailDx * detailSize, detailDx * detailSize ), dot( detailDy * detailSize, detailDy * detailSize ) ) );
+      vec3 detailLocal = textureLod( map, detailAt, max( 4.5, detailLod ) ).rgb;
+      vec3 detailMean = textureLod( map, detailAt, 12.0 ).rgb;
+      detailTexel.rgb *= mix( vec3( 1.0 ), detailMean / max( detailLocal, vec3( 0.05 ) ), uDetailCalm );
+    }
+  #elif defined( DETAIL_UNTILE )
     if ( uDetailLevel > 1.5 ) {
       vec4 detailOther = texture2D( map, mat2( 0.80, -0.53, 0.53, 0.80 ) * vMapUv * 0.81 + 0.37 );
       detailTexel = mix( detailTexel, detailOther, smoothstep( -0.02, 0.02, detailSlow.b + detailFine.a * 0.35 ) );
@@ -140,10 +230,77 @@ const MAP = /* glsl */ `
 `;
 const TONE = /* glsl */ `
 diffuseColor.rgb *= max( 0.2, 1.0 + detailSlow.r * uDetailTone.x + detailFine.g * uDetailTone.y );
+#if defined( DETAIL_GRAIN ) && defined( USE_NORMALMAP_TANGENTSPACE )
+  // Slopes for the choice of the level are taken out here, because inside a branch they are undefined.
+  const mat2 detailTurn = mat2( 0.80, 0.60, -0.60, 0.80 );
+  vec2 detailFiner = detailTurn * vNormalMapUv * 3.3 + 0.19, detailFinerX = dFdx( detailFiner ), detailFinerY = dFdy( detailFiner );
+  if ( uDetailLevel > 1.5 && detailNear > 0.0 ) {
+    // The relief of the scan, 3.3 times finer and turned. The slopes are turned back.
+    vec2 detailTilt = textureGrad( normalMap, detailFiner, detailFinerX, detailFinerY ).xy * 2.0 - 1.0;
+    detailGrain = ( detailTilt * detailTurn ) * uDetailGrain * detailNear;
+    // Little light gets out of the pores.
+    diffuseColor.rgb *= 1.0 - 0.7 * min( length( detailGrain ), 0.45 );
+  }
+#endif
+#ifdef DETAIL_POURED
+  vec2 detailPlan = mat2( 0.94, 0.34, -0.34, 0.94 ) * vDetailPos.xz / ${CRACK_SPAN.toFixed(1)}, detailPlanX = dFdx( detailPlan ), detailPlanY = dFdy( detailPlan );
+  if ( uDetailLevel > 0.5 && detailFloor && detailPixel < 0.03 ) {
+    // Only some stretches of ground have cracked, and there the cracks run thin at both ends.
+    float detailOpen = smoothstep( 0.03, 0.12, detailSlow.a );
+    if ( detailOpen > 0.0 ) {
+      vec2 detailLine = textureGrad( uDetailCracks, detailPlan, detailPlanX, detailPlanY ).rg;
+      float detailApart = max( abs( detailLine.g - 0.50196 ) * 2.0, detailLine.r - 0.2 ) * ${CRACK_REACH.toFixed(3)};
+      float detailWidth = uDetailCrackWidth * detailOpen * ( 1.0 + detailFine.r * 1.6 );
+      float detailCrack = ( 1.0 - smoothstep( detailWidth, detailWidth + max( detailPixel, 0.001 ), detailApart ) ) * min( 1.0, detailWidth * 2.0 / detailPixel );
+      // Dust gathers along the edges.
+      diffuseColor.rgb *= ( 1.0 - 0.78 * detailCrack ) * ( 1.0 - 0.07 * detailOpen * ( 1.0 - smoothstep( 0.1, 0.45, detailLine.r ) ) );
+    }
+  }
+#endif
+`;
+// Dark glazing: every pane has a tone of its own, which also tells what is behind it. Curtains hang a hand's breadth behind the glass, so
+// they move against the frame when one walks past.
+const BEHIND = /* glsl */ `#include <color_fragment>
+#if defined( DETAIL_GLASS ) && defined( BAKE_FIXED ) && ( defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) )
+  if ( uDetailLevel > 0.5 && ! detailFloor ) {
+    detailPane = floor( dot( vColor.rgb, vec3( 65535.0 ) ) + 0.5 );
+    vec3 detailOut = normalize( vDetailNormal ), detailLook = normalize( vDetailPos - cameraPosition );
+    float detailInto = max( - dot( detailLook, detailOut ), 0.12 );
+    vec3 detailAlong = normalize( vec3( - detailOut.z, 0.0, detailOut.x ) );
+    if ( detailHash( detailPane ) < 0.4 ) {
+      float s = dot( vDetailPos + detailLook * ( 0.12 / detailInto ), detailAlong );
+      float bend = s * 52.0 + sin( s * 9.0 + detailPane ) * 2.2;
+      float folds = mix( 0.62 + 0.38 * sin( bend ), 0.62, smoothstep( 0.02, 0.07, detailPixel ) );
+      diffuseColor.rgb += vec3( 0.105, 0.098, 0.084 ) * folds * ( 0.5 + 0.7 * detailHash( detailPane + 3.1 ) );
+    }
+  }
+#endif
+`;
+// Both faces of a pane mirror, and most office glass has a film. One face alone looks like black card.
+const PANE = /* glsl */ `#include <lights_physical_fragment>
+#ifdef DETAIL_GLASS
+  material.specularColor = vec3( 0.1 );
+  material.specularColorBlended = mix( material.specularColor, diffuseColor.rgb, metalnessFactor );
+#endif
 `;
 const GLOSS = /* glsl */ `#include <roughnessmap_fragment>
-roughnessFactor += ( detailSlow.g + detailFine.b ) * uDetailTone.z;
+roughnessFactor += ( detailSlow.g + detailFine.b ) * uDetailTone.z + 0.5 * length( detailGrain );
 #ifdef BAKE_SUN_MAP
+  #ifdef DETAIL_POURED
+    if ( uDetailLevel > 0.5 && detailFloor ) {
+      // One point of the traced map is a hand wide, and its grain draws clouds on the road. Stains larger than a metre stay.
+      float detailWear = textureLod( lightMap, vLightMapUv, 2.6 ).a * 2.0;
+      diffuseColor.rgb *= mix( 1.0, detailWear / max( bakeWear, 0.2 ), 0.88 );
+      bakeWear = mix( bakeWear, detailWear, 0.88 );
+    }
+  #elif defined( DETAIL_PAINTED )
+    if ( uDetailLevel > 1.5 ) {
+      // On paint the same points show as little bricks. Smoothed, and a third fainter, they are the dirt they stand for.
+      float detailWear = mix( 1.0, textureLod( lightMap, vLightMapUv, 1.3 ).a * 2.0, 0.65 );
+      diffuseColor.rgb *= detailWear / max( bakeWear, 0.2 );
+      bakeWear = detailWear;
+    }
+  #endif
   roughnessFactor += 0.22 * ( 1.0 - clamp( bakeWear, 0.0, 1.0 ) );
 #endif
 #ifdef BAKE_FIXED
@@ -164,7 +321,14 @@ const WAVES = /* glsl */ `#include <normal_fragment_maps>
 {
   vec2 detailSlope = ( detailSlow.ba + detailFine.ra * 0.35 ) * uDetailWaves * 2.0;
   vec3 detailLean = detailFloor ? vec3( detailSlope.x, 0.0, detailSlope.y ) : ( detailSide.x > detailSide.z ? vec3( 0.0, detailSlope.y, detailSlope.x ) : vec3( detailSlope, 0.0 ) );
+  #ifdef DETAIL_GLASS
+    // No two panes hang alike in their frames.
+    if ( detailPane > 0.0 ) detailLean += vec3( detailHash( detailPane + 1.7 ) - 0.5, detailHash( detailPane + 5.3 ) - 0.5, detailHash( detailPane + 8.9 ) - 0.5 ) * 0.045;
+  #endif
   normal = normalize( normal + ( viewMatrix * vec4( detailLean, 0.0 ) ).xyz );
+  #if defined( DETAIL_GRAIN ) && defined( USE_NORMALMAP_TANGENTSPACE )
+    normal = normalize( normal + tbn * vec3( detailGrain, 0.0 ) );
+  #endif
   normal = normalize( mix( normal, nonPerturbedNormal, detailPuddle ) );
 }`;
 // Level floors tell the mirror pass in render/layers.ts how smooth they are. Everything else writes one.
@@ -172,6 +336,21 @@ const MIRROR = /* glsl */ `#include <dithering_fragment>
 #ifdef OPAQUE
   if ( normalize( vDetailNormal ).y > 0.97 ) gl_FragColor.a = smoothstep( 0.06, 0.46, roughnessFactor );
 #endif`;
+
+// A pane mirrors what stands across the yard, also under a canopy, where little light falls on it: trees and houses up to a ragged line,
+// the sky above and the sunlit ground below. Added at the end of the lights, because the traced light rewrites the part before.
+const YARD = /* glsl */ `
+#if defined( DETAIL_GLASS ) && defined( BAKE_FIXED ) && defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )
+  if ( detailPane > 0.0 && uBakeSky > 0.5 ) {
+    vec3 detailMirror = inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
+    float detailRise = detailMirror.y / max( length( detailMirror.xz ), 0.05 );
+    vec3 detailAcross = vDetailPos + detailMirror * 25.0;
+    vec4 detailTrees = textureLod( uDetailNoise, vec2( detailAcross.x + detailAcross.z, detailAcross.x - detailAcross.z ) * 0.011, 0.0 ) - 0.5;
+    float detailSkyline = smoothstep( 0.0, 0.05, detailRise - 0.13 - detailTrees.r * 0.4 - detailTrees.g * 0.12 );
+    radiance = max( radiance, iblRadiance * 0.8 ) * mix( vec3( 0.36, 0.39, 0.32 ) * ( 1.0 + detailTrees.b * 1.4 ), vec3( 1.0 ), max( detailSkyline, 1.0 - smoothstep( -0.12, -0.02, detailRise ) ) );
+  }
+#endif
+#include <lights_fragment_end>`;
 
 /** Floors with a picture or paint of their own, which the recipes above do not know. */
 const POLISHED = /^(hunters_floor|court_floor|ri_court|floorwood|stagewood|maple|marble|tiles|travertine)$/;
@@ -194,8 +373,19 @@ export function polish(material: Material & MeshStandardMaterial): void {
 
 const LEVEL: Record<QualityLevel, number> = { low: 0, medium: 1, high: 2 };
 
+function picture(t: DataTexture): DataTexture {
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.magFilter = LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
 export class SurfaceDetail {
   private readonly noise: DataTexture;
+  private readonly cracks: DataTexture;
   private readonly level = { value: LEVEL.high };
   private readonly wet = { value: 0 };
   /** Phones skip the second look at each scan. */
@@ -205,13 +395,8 @@ export class SurfaceDetail {
   private readonly off = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('detail') === '0';
 
   constructor() {
-    this.noise = new DataTexture(noisePixels(), SIDE, SIDE, RGBAFormat);
-    this.noise.wrapS = this.noise.wrapT = RepeatWrapping;
-    this.noise.minFilter = LinearMipmapLinearFilter;
-    this.noise.magFilter = LinearFilter;
-    this.noise.generateMipmaps = true;
-    this.noise.anisotropy = 4;
-    this.noise.needsUpdate = true;
+    this.noise = picture(new DataTexture(noisePixels(), SIDE, SIDE, RGBAFormat));
+    this.cracks = picture(new DataTexture(crackPixels(), 512, 512, RGFormat));
   }
 
   /** Weak machines draw the bare scans. Takes effect at once, without new shaders. */
@@ -229,6 +414,13 @@ export class SurfaceDetail {
     if (this.off || !recipe || material.userData.detail === true) return;
     material.userData.detail = true;
     const untile = recipe.untile && !this.simple;
+    const flags = [
+      ['UNTILE', untile],
+      ['GRAIN', recipe.grain > 0 && !this.simple],
+      ['POURED', recipe.cracks > 0],
+      ['PAINTED', /^(stucco|smooth)/.test(material.name)],
+      ['GLASS', material.name === 'GLASS_glass'],
+    ].filter(([, on]) => on).map(([name]) => `#define DETAIL_${name}\n`).join('');
     const before = material.onBeforeCompile;
     const key = material.customProgramCacheKey();
     const uniforms = {
@@ -238,23 +430,30 @@ export class SurfaceDetail {
       uDetailLevel: this.level,
       uDetailWet: this.wet,
       uDetailPuddles: { value: recipe.puddles ? 1 : 0 },
+      uDetailGrain: { value: recipe.grain },
+      uDetailCalm: { value: recipe.calm },
+      uDetailCrackWidth: { value: recipe.cracks },
+      uDetailCracks: { value: this.cracks },
     };
     material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
       before.call(material, shader, renderer);
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <project_vertex>', VERTEX);
-      const defines = untile ? '#define DETAIL_UNTILE\n' : '';
-      shader.fragmentShader = (defines + FRAGMENT_PARS + shader.fragmentShader)
+      shader.fragmentShader = (flags + FRAGMENT_PARS + shader.fragmentShader)
         .replace('#include <map_fragment>', PLANE + MAP + TONE)
+        .replace('#include <color_fragment>', BEHIND)
+        .replace('#include <lights_physical_fragment>', PANE)
+        .replace('#include <lights_fragment_end>', YARD)
         .replace('#include <roughnessmap_fragment>', GLOSS)
         .replace('#include <normal_fragment_maps>', WAVES)
         .replace('#include <dithering_fragment>', MIRROR);
     };
-    material.customProgramCacheKey = () => `${key}|detail-${untile}`;
+    material.customProgramCacheKey = () => `${key}|detail-${flags}`;
     material.needsUpdate = true;
   }
 
   dispose(): void {
     this.noise.dispose();
+    this.cracks.dispose();
   }
 }
