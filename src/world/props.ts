@@ -1,4 +1,4 @@
-import { Box3, type BufferGeometry, type Camera, DynamicDrawUsage, Frustum, Group, InstancedMesh, Matrix4, type Mesh, type Object3D, Quaternion, Vector3 } from 'three';
+import { Box3, type BufferGeometry, type Camera, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, type Mesh, type Object3D, Quaternion, Vector3 } from 'three';
 import type { CampusData } from '../types';
 import type { ShadowBox } from './environment';
 import { isFoliage } from './foliage';
@@ -10,6 +10,8 @@ import { isMesh, matchesName, materialsOf } from './scene-utils';
 const SIGHT = 150;
 /** Beyond this distance trees use fewer, larger leaf cards, and vehicles a simpler body. */
 const LOD_RANGE = 48;
+/** Things in rooms are out of sight from here, like the other small parts of those rooms. */
+const ROOM_SIGHT = 45;
 const LOD_KEEP = 0.4;
 const LOD_MIN_TRIANGLES = 100;
 /** Parts whose names start like this are the simpler version of the same thing. */
@@ -27,6 +29,8 @@ interface Layer {
   mesh: InstancedMesh;
   /** Matrices of all copies, 16 numbers each. */
   all: Float32Array;
+  /** How much brighter each copy is, three numbers each, for things in rooms with lamps. */
+  bright: Float32Array | null;
 }
 
 /** What the empty node "laid" of props.glb brings along, see blender/graft.mjs. */
@@ -37,6 +41,8 @@ interface Extra {
 }
 
 type Row = CampusData['instances'][string][number];
+/** Things in a room know only the light of the ground map. The eighth number of a row, if there is one, makes up for the lamps. */
+const brightness = (row: Row): number => (row as readonly number[])[7] ?? 1;
 
 function settle(row: Row, moves: Extra['settled']): Row {
   const move = moves.find(([x, z]) => Math.abs(x - row[0]) < 0.02 && Math.abs(z - row[2]) < 0.02);
@@ -202,10 +208,14 @@ export class Props {
       library.useFoliageShadow(mesh);
       if (shadow) drawOnlyInShadows(mesh);
       this.root.add(mesh);
-      return { mesh, all };
+      const bright = !shadow && list.some((row) => brightness(row) !== 1) ? Float32Array.from({ length: list.length * 3 }, (_, i) => brightness(list[Math.floor(i / 3)])) : null;
+      if (bright) mesh.instanceColor = new InstancedBufferAttribute(bright.slice(), 3).setUsage(DynamicDrawUsage);
+      return { mesh, all, bright };
     };
 
-    const kind: Kind = { spheres, range: size * SIGHT, closeRange: closeRange(size), close: [], near: [], far: [], shadow: [] };
+    // The sun hardly reaches what stands in rooms, so nothing there needs a shadow.
+    const indoors = list.length > 0 && list.every((row) => brightness(row) !== 1);
+    const kind: Kind = { spheres, range: indoors ? Math.min(size * SIGHT, ROOM_SIGHT) : size * SIGHT, closeRange: closeRange(size), close: [], near: [], far: [], shadow: [] };
     let lighter = simple.length > 0;
     const thin = new Map<Mesh, BufferGeometry>();
     for (const part of simple.length > 0 ? [] : parts) {
@@ -220,15 +230,16 @@ export class Props {
     for (const part of parts) kind.near.push(layer(part, part.geometry, false));
     const distant = simple.length > 0 ? simple : parts;
     for (const part of lighter ? distant : []) kind.far.push(layer(part, thin.get(part) ?? part.geometry, false));
-    for (const part of distant) if (part.castShadow) kind.shadow.push(layer(part, thin.get(part) ?? part.geometry, true));
+    for (const part of distant) if (part.castShadow && !indoors) kind.shadow.push(layer(part, thin.get(part) ?? part.geometry, true));
     return kind;
   }
 }
 
 function copy(layers: Layer[], from: number, to: number): void {
-  for (const { mesh, all } of layers) {
+  for (const { mesh, all, bright } of layers) {
     const out = mesh.instanceMatrix.array;
     for (let k = 0; k < 16; k++) out[to * 16 + k] = all[from + k];
+    if (bright && mesh.instanceColor) for (let k = 0; k < 3; k++) mesh.instanceColor.array[to * 3 + k] = bright[(from / 16) * 3 + k];
   }
 }
 
@@ -240,6 +251,7 @@ function finish(layers: Layer[], count: number): void {
     mesh.instanceMatrix.clearUpdateRanges();
     mesh.instanceMatrix.addUpdateRange(0, count * 16);
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 }
 

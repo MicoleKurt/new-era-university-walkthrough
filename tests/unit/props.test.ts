@@ -92,3 +92,21 @@ describe('placed things', () => {
     expect(near.instanceMatrix.array[1]).toBeCloseTo(0.0995, 3);
   });
 });
+
+describe('things in rooms', () => {
+  it('are brighter by the eighth number of their row, wherever the camera sorts them', () => {
+    const list = [at(3, -10), at(0, -12, 0, 0, 2.5)];
+    const props = new Props(garage(), { car: list }, new MaterialLibrary());
+    props.update(eye(), box);
+    const near = (props.root.children as InstancedMesh[])[0];
+    expect(near.count).toBe(2);
+    expect(Array.from(near.instanceColor?.array ?? [])).toEqual([1, 1, 1, 2.5, 2.5, 2.5]);
+    expect((new Props(garage(), { car: [at(0, -10)] }, new MaterialLibrary()).root.children as InstancedMesh[])[0].instanceColor).toBeNull();
+  });
+});
+
+it('things that all stand in rooms cast no shadow and are hidden from far away', () => {
+  const props = new Props(garage(), { car: [at(0, -10, 0, 0, 1.6), at(0, -60, 0, 0, 1.6)] }, new MaterialLibrary());
+  props.update(eye(), box);
+  expect((props.root.children as InstancedMesh[]).map((m) => (m.visible ? m.count : 0))).toEqual([1, 0]);
+});
