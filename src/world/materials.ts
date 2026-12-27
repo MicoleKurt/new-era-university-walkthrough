@@ -58,8 +58,8 @@ export class MaterialLibrary {
   }
 
   /** 0 dry, 1 after rain. */
-  setWet(share: number): void {
-    this.detail.setWet(share);
+  setWet(share: number, rain = 0, seconds = 0): void {
+    this.detail.setWet(share, rain, seconds);
   }
 
   /** `level`: 0 by day, 1 at night. */

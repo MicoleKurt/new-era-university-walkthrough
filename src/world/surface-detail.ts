@@ -5,6 +5,7 @@ import {
   type MeshStandardMaterial,
   RepeatWrapping,
   RGBAFormat,
+  Vector2,
   RGFormat,
   DataTexture,
   type WebGLProgramParametersWithUniforms,
@@ -173,6 +174,19 @@ uniform vec3 uDetailTone; // slow tone, fine tone, gloss
 uniform float uDetailWaves;
 uniform float uDetailWet; // 0 dry, 1 after rain
 uniform float uDetailPuddles;
+uniform vec2 uDetailRain; // how hard it rains now, and the seconds
+/** Slope of the rings that drops leave on standing water: one drop at a time in each square of a hand's width. */
+vec2 detailRings( vec2 at ) {
+  vec2 slope = vec2( 0.0 );
+  for ( int k = 0; k < 2; k ++ ) {
+    vec2 q = at * ( k == 0 ? 4.6 : 3.1 ) + float( k ) * 7.3, cell = floor( q );
+    float seed = fract( sin( dot( cell, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ), t = uDetailRain.y * 1.25 + seed * 9.0, n = floor( t ), age = t - n;
+    vec2 middle = 0.3 + 0.4 * fract( sin( vec2( n + seed * 31.0, n * 1.7 + seed * 57.0 ) ) * 43758.5453 ), d = q - cell - middle;
+    float far = length( d ), ring = far - age * 0.62;
+    slope += d / max( far, 0.02 ) * sin( ring * 46.0 ) * exp( - ring * ring * 160.0 ) * ( 1.0 - age ) * ( 1.0 - age ) * ( 1.0 - smoothstep( 0.3, 0.5, max( abs( q.x - cell.x - 0.5 ), abs( q.y - cell.y - 0.5 ) ) ) );
+  }
+  return slope;
+}
 uniform float uDetailLevel; // 0 off, 1 noises, 2 also the second look at each scan
 uniform float uDetailGrain;
 uniform float uDetailCalm;
@@ -330,6 +344,10 @@ const WAVES = /* glsl */ `#include <normal_fragment_maps>
     normal = normalize( normal + tbn * vec3( detailGrain, 0.0 ) );
   #endif
   normal = normalize( mix( normal, nonPerturbedNormal, detailPuddle ) );
+  if ( uDetailRain.x > 0.02 && detailPuddle > 0.02 && length( vViewPosition ) < 16.0 ) {
+    vec2 rings = detailRings( vDetailPos.xz ) * detailPuddle * uDetailRain.x * 0.34;
+    normal = normalize( normal + ( viewMatrix * vec4( rings.x, 0.0, rings.y, 0.0 ) ).xyz );
+  }
 }`;
 // Level floors tell the mirror pass in render/layers.ts how smooth they are. Everything else writes one.
 const MIRROR = /* glsl */ `#include <dithering_fragment>
@@ -388,6 +406,7 @@ export class SurfaceDetail {
   private readonly cracks: DataTexture;
   private readonly level = { value: LEVEL.high };
   private readonly wet = { value: 0 };
+  private readonly rain = { value: new Vector2() };
   /** Phones skip the second look at each scan. */
   private readonly simple = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
 
@@ -404,7 +423,8 @@ export class SurfaceDetail {
     this.level.value = LEVEL[quality];
   }
 
-  setWet(share: number): void {
+  setWet(share: number, rain = 0, seconds = 0): void {
+    this.rain.value.set(rain, seconds % 1000);
     this.wet.value = share;
   }
 
@@ -429,6 +449,7 @@ export class SurfaceDetail {
       uDetailWaves: { value: recipe.waves },
       uDetailLevel: this.level,
       uDetailWet: this.wet,
+      uDetailRain: this.rain,
       uDetailPuddles: { value: recipe.puddles ? 1 : 0 },
       uDetailGrain: { value: recipe.grain },
       uDetailCalm: { value: recipe.calm },

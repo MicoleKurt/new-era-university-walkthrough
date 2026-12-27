@@ -610,7 +610,7 @@ export class App {
     const { rain, environment, camera } = this;
     const aim = this.ground === 'dry' ? 0 : 1;
     this.wet += Math.max(-dt / 9, Math.min(dt / 5, aim - this.wet));
-    this.campus.materials.setWet(this.wet);
+    this.campus.materials.setWet(this.wet, rain.share, this.clock);
     rain.update(dt, camera, environment.fog.color);
     environment.setStorm(rain.share, rain.flash);
     const raining = rain.share > 0.3 ? this.openSky : null;
