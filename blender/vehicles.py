@@ -252,9 +252,9 @@ def keep_shape(P, tol):
     return keep
 
 
-def thin(V, T, tag, target, w=1.0):
+def thin(V, T, tag, target, w=1.0, hold=3):
     """Collapses edges until `target` triangles are left. Open edges and lines where `tag` changes keep their course, and points only ever
-    move onto other points, so what remains still lies on the original surface. Returns the kept points, the triangles and their tags."""
+    move onto other points, so what remains still lies on the original surface. `hold`: how hard the lines resist. Returns the kept points, the triangles and their tags."""
     P = np.asarray(V, float); f = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); area = np.linalg.norm(f, axis=1); n = f / np.maximum(area, 1e-15)[:, None]; pl = np.column_stack([n, -(n * P[T[:, 0]]).sum(1)]); K = pl[:, :, None] * pl[:, None, :] * (area**w)[:, None, None]
     Q = np.zeros((len(P), 4, 4)); [np.add.at(Q, T[:, i], K) for i in range(3)]; tri = {i: list(map(int, t)) for i, t in enumerate(T)}; at = [set() for _ in P]
     for i, t in tri.items(): [at[v].add(i) for v in t]
@@ -265,7 +265,7 @@ def thin(V, T, tag, target, w=1.0):
     for (a, b), ts in E.items():
         if len(ts) == 2 and tag[ts[0]] == tag[ts[1]]: continue
         line[a].add(b); line[b].add(a); e = P[b] - P[a]
-        for i in ts: m = np.cross(e, n[i]); l = np.linalg.norm(m); m = m / max(l, 1e-12); q = np.r_[m, -(m @ P[a])]; Q[a] += np.outer(q, q) * l * l * 3; Q[b] += np.outer(q, q) * l * l * 3
+        for i in ts: m = np.cross(e, n[i]); l = np.linalg.norm(m); m = m / max(l, 1e-12); q = np.r_[m, -(m @ P[a])]; Q[a] += np.outer(q, q) * l * l * hold; Q[b] += np.outer(q, q) * l * l * hold
     H = np.column_stack([P, np.ones(len(P))]); ver = [0] * len(P); fixed = [len(l) not in (0, 2) for l in line]; heap = []
     def push(u, v):
         for a, b in ((u, v), (v, u)):
@@ -1612,10 +1612,10 @@ def web_model(kind, paint="white", variant=0):
     return bpy.data.objects.new(name, bpy.data.meshes.get(name) or web_mesh(name, M, kind, paint, (0, mid, 0), sum(map(ord, name)) * 7 + variant))
 
 
-def slim(M, target):
+def slim(M, target, hold=3):
     """Brings a light model down to its budget. All parts are thinned together, so the edges that change the shape least go first, wherever they are."""
     if M.tris() <= target: return M
-    at = np.cumsum([0] + [len(p[1]) for p in M.parts]); V, N, U = (np.vstack([p[i] for p in M.parts]) for i in (1, 3, 4)); k, T, tag = thin(V, np.vstack([p[2] + a for p, a in zip(M.parts, at)]), np.repeat(np.arange(len(M.parts)), [len(p[2]) for p in M.parts]), target, 0.6); out = []
+    at = np.cumsum([0] + [len(p[1]) for p in M.parts]); V, N, U = (np.vstack([p[i] for p in M.parts]) for i in (1, 3, 4)); k, T, tag = thin(V, np.vstack([p[2] + a for p, a in zip(M.parts, at)]), np.repeat(np.arange(len(M.parts)), [len(p[2]) for p in M.parts]), target, 0.6, hold); out = []
     for i, p in enumerate(M.parts):
         if (tag == i).any(): u, q = np.unique(T[tag == i], return_inverse=True); out.append([p[0], V[k[u]], q.reshape(-1, 3), N[k[u]], U[k[u]]])
     M.parts = out; return M
