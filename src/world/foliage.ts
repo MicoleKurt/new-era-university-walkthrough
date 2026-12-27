@@ -67,7 +67,7 @@ const LEAF_MAP = ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 't
 // A mask with a hard edge turns the comb of a palm frond into a paddle as soon as its leaflets are thinner than a pixel. From there on
 // the picture's own average says how much of a pixel the leaves cover, so the sky shows between them.
 const LEAF_EDGE = /* glsl */ `
-#ifdef LEAF_PALM
+#if defined( LEAF_PALM ) && defined( USE_MAP )
 {
   // The photographed fronds are cut off square at the top of the sheet and their leaflets lie side by side like planks. Real ones end
   // in a point and stand apart, the more the farther out. The sheet has 4 x 2 cells with the tip at the top. The last two hold other leaves.
