@@ -299,14 +299,16 @@ export class Environment implements ShadowBox {
     const c = this.clouds;
     const lit = 1 + this.flash * (night > 0.5 ? 14 : 2.4);
     this.sun.intensity = 1 - 0.985 * c;
-    const grey = this.fog.color.r * 0.35 + this.fog.color.g * 0.45 + this.fog.color.b * 0.2;
+    // At night the lamps of the city light the clouds from below.
+    const grey = (this.fog.color.r * 0.35 + this.fog.color.g * 0.45 + this.fog.color.b * 0.2) * (1 + 1.9 * night);
+    const less = 1 - 0.75 * night;
     this.fog.color.lerp(GREY.setRGB(grey * 0.40, grey * 0.43, grey * 0.47), c).multiplyScalar(lit);
     this.fog.density += 0.0042 * c;
     const tint = lightUniforms.uBakeTint.value;
-    tint.set(tint.r * (1 - 0.60 * c), tint.g * (1 - 0.55 * c), tint.b * (1 - 0.48 * c)).multiplyScalar(lit);
+    tint.set(tint.r * (1 - 0.60 * c * less), tint.g * (1 - 0.55 * c * less), tint.b * (1 - 0.48 * c * less)).multiplyScalar(lit);
     for (const { mesh } of [this.sky, this.envSky]) {
       const u = mesh.material.uniforms;
-      u.uStorm.value.set(grey * 0.50 * lit, grey * 0.53 * lit, grey * 0.58 * lit, c);
+      u.uStorm.value.set(grey * (0.5 + 0.12 * night) * lit, grey * 0.53 * lit, grey * (0.58 - 0.08 * night) * lit, c);
       (u.uHaze.value as Color).copy(this.fog.color);
     }
     (this.sky.mesh.material.uniforms.uSunGlow.value as Color).multiplyScalar(1 - c);

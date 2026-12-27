@@ -318,7 +318,7 @@ export class App {
     this.pipeline.moving = { player: this.mode === 'walk' ? this.mover.position : null, vehicles: this.traffic?.drivers.vehicles ?? [] };
     this.scene.environmentIntensity = lerp(state.envIntensity, interiors.envIntensity, interiors.blend);
     // Under rain clouds the picture stays a little dark, as it feels.
-    const gloom = 1 - 0.24 * this.rain.share * (1 - indoors);
+    const gloom = 1 - 0.24 * this.rain.share * (1 - indoors) * (1 - state.night);
     this.pipeline.render(lerp(state.exposure * gloom, interiors.exposure, interiors.blend), state.night, this.still.opacity);
   }
 
