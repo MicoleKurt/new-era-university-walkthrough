@@ -289,7 +289,7 @@ export class Environment implements ShadowBox {
   private cloud(night: number): void {
     const c = this.clouds;
     const lit = 1 + this.flash * (night > 0.5 ? 14 : 2.4);
-    this.sun.intensity = 1 - 0.96 * c;
+    this.sun.intensity = 1 - 0.985 * c;
     const grey = this.fog.color.r * 0.35 + this.fog.color.g * 0.45 + this.fog.color.b * 0.2;
     this.fog.color.lerp(GREY.setRGB(grey * 0.40, grey * 0.43, grey * 0.47), c).multiplyScalar(lit);
     this.fog.density += 0.0042 * c;

@@ -27,12 +27,12 @@ CAST = dict(
     m1=("Business_Male_02", A, F, A, C, 0.190, 1.04, 0.92, 1.06, 1.00, 0.08, 0.0),        # moreno
     m2=("Male_Adult_07", A, F, F, C, 0.138, 1.14, 0.83, 1.10, 1.03, 0.06, 0.0),           # original
     m3=("Business_Male_03", G, B, B, D, 0.255, 1.02, 0.92, 1.02, 1.00, 0.22, 0.0),        # chinito
-    m4=("Male_Adult_20", Q, A, R, C, 0.262, 1.00, 1.00, 1.02, 0.98, 0.02, 0.55),           # mestizo
+    m4=("Male_Adult_01", Q, A, R, C, 0.262, 1.00, 1.00, 1.02, 0.98, 0.02, 0.55),           # mestizo
     m5=("Business_Male_06", P, R, D, C, 0.235, 1.02, 0.98, 1.04, 1.00, 0.06, 0.3),        # mestizo
     m6=("Sports_Male_04", F, D, B, C, 0.170, 1.08, 0.90, 1.08, 1.03, 0.08, 0.0),          # moreno
     m7=("Male_Adult_08", B, D, D, B, 0.240, 1.04, 0.90, 1.02, 0.97, 0.26, 0.0),           # chinito
     m8=("Business_Male_05", F, A, F, A, 0.142, 1.18, 0.82, 1.10, 1.03, 0.07, 0.0),        # original
-    m9=("Police_Male_07", T, C, C, A, 0.225, 1.00, 0.98, 1.03, 1.00, 0.04, 0.25),          # mestizo
+    m9=("Business_Male_01", T, C, C, A, 0.225, 1.00, 0.98, 1.03, 1.00, 0.04, 0.25),          # mestizo
     m10=("Male_Adult_10", D, G, G, B, 0.245, 1.05, 0.89, 1.03, 0.97, 0.20, 0.0),          # chinito
     m11=("Construction_Male_08", E, F, A, F, 0.148, 1.12, 0.84, 1.10, 1.04, 0.05, 0.0),   # original
     m12=("Police_Male_06", C, A, A, A, 0.200, 1.08, 0.88, 1.06, 1.02, 0.08, 0.0),         # moreno
@@ -117,7 +117,7 @@ class Head:
     def even(self):
         """Skin around its own mean, so that skins of different people meet without a seam."""
         c = self.half[0] / self.mean
-        if self.name in (I, M): l = (c @ W)[..., None]; lid = np.maximum(bump(0.42, 0.262, 0.07, 0.035), bump(0.58, 0.262, 0.07, 0.035))[..., None]; c = c + (l - c) * 0.75 * lid          # no make-up
+        if self.name in (I, M, V): l = (c @ W)[..., None]; lid = np.maximum(bump(0.42, 0.262, 0.07, 0.035), bump(0.58, 0.262, 0.07, 0.035))[..., None]; c = c + (l - c) * 0.75 * lid          # no make-up
         return c
 
 
@@ -192,6 +192,29 @@ def index(place):
     at = lambda x, y: place[int(y * SIDE), int(x * SIDE)]; return 100 * np.linalg.norm(at(0.543, 0.352) - at(0.457, 0.352)) / np.linalg.norm(at(0.5, 0.272) - at(0.5, 0.378))
 
 
+def young(e, man):
+    """The face of a student of about twenty: a shorter and softer lower face, full cheeks, a smaller nose, eyes that take more room."""
+    e = e.copy(); y = e[..., 1].copy(); side = np.abs(X - 0.5)
+    low = 1 - step(-0.085, -0.030, y); e[..., 1] = y + low * (-0.030 - y) * (0.075 if man else 0.050)          # nose to chin
+    corner = bump(0.36, 0.47, 0.07, 0.07) + bump(0.64, 0.47, 0.07, 0.07); e[..., 0] *= 1 - (0.050 if man else 0.040) * np.minimum(corner, 1)          # the angle of the jaw
+    cheek = np.minimum(bump(0.405, 0.375, 0.050, 0.045) + bump(0.595, 0.375, 0.050, 0.045), 1); e[..., 2] += 0.0030 * cheek; e[..., 0] += np.sign(e[..., 0]) * 0.0012 * cheek
+    fold = np.minimum(bump(0.445, 0.385, 0.022, 0.030) + bump(0.555, 0.385, 0.022, 0.030), 1); e[..., 2] += 0.0014 * fold          # no crease from nose to mouth
+    under = np.minimum(bump(0.43, 0.302, 0.035, 0.014) + bump(0.57, 0.302, 0.035, 0.014), 1); e[..., 2] += 0.0011 * under          # nor bags below the eyes
+    nose = bump(0.5, 0.345, 0.045, 0.045); e[..., 2] -= 0.0016 * nose; e[..., 1] += 0.0014 * bump(0.5, 0.36, 0.04, 0.03)
+    if man: e[..., 2] -= 0.0016 * np.exp(-((Y - 0.235) / 0.022) ** 2) * (side < 0.14)          # less of a ridge above the eyes
+    return np.stack([gaussian_filter(e[..., c], 2.0 * SIDE / 1024) for c in range(3)], -1)
+
+
+def fresh(skin, relief, man, own):
+    """Even skin: spots, folds and the shadow of a beard fade, lips, brows, lashes and nostrils stay sharp. `own`: skin and not hair."""
+    q = SIDE / 1024; keep = np.maximum.reduce([bump(0.5, 0.413, 0.075, 0.028), bump(0.43, 0.262, 0.075, 0.042), bump(0.57, 0.262, 0.075, 0.042), 0.8 * bump(0.5, 0.362, 0.045, 0.020)]); keep = np.clip(keep * 1.7 - 0.25, 0, 1); area = FACE * own * (1 - keep)
+    w = np.clip(area, 1e-3, 1); mean = lambda s: np.stack([gaussian_filter(skin[..., c] * w, s * q) for c in range(3)], -1) / gaussian_filter(w, s * q)[..., None]
+    fine, wide = mean(5), mean(34); out = wide + (fine - wide) * 0.42 + (skin - fine) * 0.60          # half of what is as large as a fold or a stain
+    if man:
+        beard = np.maximum(bump(0.5, 0.455, 0.13, 0.055), bump(0.5, 0.388, 0.065, 0.016)) * (1 - keep); cheek = (skin * (bump(0.40, 0.34, 0.03, 0.03) + bump(0.60, 0.34, 0.03, 0.03))[..., None]).sum((0, 1)) / (bump(0.40, 0.34, 0.03, 0.03) + bump(0.60, 0.34, 0.03, 0.03)).sum(); lift = np.clip(cheek * 0.95 / np.maximum(mean(12), 1e-3), 1, 1.8); out *= 1 + (lift - 1) * (0.85 * np.clip(beard * 1.4, 0, 1))[..., None]
+    skin = skin * (1 - area[..., None]) + out * area[..., None]; soft = np.stack([gaussian_filter(relief[..., c], 6 * q) for c in range(3)], -1); flat = np.array([0.5, 0.5, 1.0]); calm = flat + (soft - flat) * 0.45 + (relief - soft) * 0.55; return skin, relief * (1 - area[..., None]) + calm * area[..., None]
+
+
 def make(k, spec, root, cache, out):
     hair, eyes, nose, mouth, build, tone, wide, bridge, lips, jaw, lids, brown = spec; get = lambda n: Head(root, cache, n); base = get(hair); src = dict(eyes=get(eyes), nose=get(nose), mouth=get(mouth), build=get(build), top=base)
     # ---- shape
@@ -200,6 +223,7 @@ def make(k, spec, root, cache, out):
     root_ = bump(0.5, 0.285, 0.028, 0.045); cheek = src["build"].place[int(0.30 * SIDE), int(0.40 * SIDE), 2]; e[..., 2] = np.where(root_ > 0, cheek + (e[..., 2] - cheek) * (1 - (1 - bridge) * root_), e[..., 2])
     lip = bump(0.5, 0.413, 0.060, 0.024); line = e[int(0.413 * SIDE), SIDE // 2, 1]; e[..., 1] = line + (e[..., 1] - line) * (1 + (lips - 1) * 1.6 * lip); e[..., 2] += 0.0016 * (lips - 1) / 0.1 * lip
     e[..., 0] *= 1 + (jaw - 1) * step(0.34, 0.46, Y)
+    e = young(e, k[0] == "m")
     move = (e - base.place) * FACE[..., None]; move = np.stack([gaussian_filter(move[..., c], 3) for c in range(3)], -1)
     # the lids stay on the eyeballs of the head that carries them
     lid = np.maximum(bump(0.43, 0.281, 0.030, 0.014), bump(0.57, 0.281, 0.030, 0.014)); move[..., 2] *= 1 - lid; move *= 1 - 0.45 * lid[..., None]
@@ -218,6 +242,7 @@ def make(k, spec, root, cache, out):
     gain = tone * hue(tone); share = {p: PARTS[p] * (0.02 + gaussian_filter(src[p].skin, 2)) if p == "build" else PARTS[p] * (1 - step(0.110, 0.135, np.abs(X - 0.5))) if p == "eyes" and src[p].name == I else PARTS[p] for p in src}; band = (np.abs(X - 0.5) < 0.05) & (np.abs(Y - 0.200) < 0.018); below = sum((PARTS[p][..., None] * src[p].even())[band].sum(0) for p in src if p != "top") / sum(PARTS[p][band].sum() for p in src if p != "top"); fit = np.clip(below / (base.color / base.mean)[band].mean(0), 0.75, 1.35) if base.skin[band].mean() > 0.6 else 1.0
     look = lambda p: base.color / base.mean * fit if p == "top" else src[p].even(); s = sum(share.values()); new = sum((share[p] / s)[..., None] * look(p) for p in src); nor = sum((share[p] / s)[..., None] * (base.normal if p == "top" else src[p].half[1]) for p in src)
     own = base.color / base.mean; keep = np.minimum(FACE, step(0.0, 1.0, (0.175 - np.abs(X - 0.5)) / 0.06)) * np.clip(gaussian_filter(np.maximum(base.skin, (bump(0.5, 0.33, 0.12, 0.12) > 0.5) | (bump(0.5, 0.47, 0.13, 0.09) > 0.4)), 2.5) * 1.6 - 0.35, 0, 1); skin = own * (1 - keep[..., None]) + new * keep[..., None]; relief = base.normal * (1 - keep[..., None]) + nor * keep[..., None]
+    skin, relief = fresh(skin, relief, k[0] == "m", keep)
     lum = own @ W; is_skin = np.maximum(base.skin, keep); color = skin * gain
     # hair becomes black and keeps its strands
     v, _, uv, _, t = base.parts["head"]; top = H.scalp(uv, v, t, base.eyes, SIDE); back = H.scalp(uv, v, t, base.eyes, SIDE, top=0.085); dark = np.clip(top * (1 - gaussian_filter(is_skin, 1.2)) * 1.5, 0, 1); dark = np.maximum(dark, back * np.clip((0.75 - lum) / 0.2, 0, 1)); m = dark > 0.5
