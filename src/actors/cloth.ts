@@ -1,0 +1,126 @@
+import { BackSide, DoubleSide, type Material, type WebGLProgramParametersWithUniforms } from 'three';
+
+/*
+ * Cotton and twill for the uniforms. A weave that is only drawn where its threads are larger than a pixel, creases that deepen where
+ * shoulders, hips and knees bend, and the fuzz that lights up at the edge of a sleeve. All of it is worked out in the shader.
+ */
+
+/** Which materials are worn. Those of a crowd share one picture for skin, cloth and the ID card. */
+export const isWorn = (m: Material): boolean => /^(BODY|CLOTH|TRIM)/.test(m.name);
+
+const VERTEX_PARS = /* glsl */ `
+varying vec4 vCloth; // where the cloth is on the pattern, in metres, and how sharply the body bends below it
+`;
+const VERTEX = /* glsl */ `#include <begin_vertex>
+vCloth = vec4( position, 0.0 );
+#ifdef CROWD_POSES
+  vCloth.x += fract( instanceMatrix[ 3 ].x * 1.7 + instanceMatrix[ 3 ].z ) * 9.0;
+  vCloth.w = poseBend;
+#elif defined( USE_SKINNING )
+  vCloth.w = 2.0 * min( skinWeight.x, 1.0 - skinWeight.x ) * length( normalize( boneMatX[ 1 ].xyz ) - normalize( boneMatY[ 1 ].xyz ) );
+#endif`;
+
+const FRAGMENT_PARS = /* glsl */ `
+varying vec4 vCloth;
+float clothShare = 0.0, clothCrease = 0.0, clothPale = 0.0;
+float clothCell( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
+float clothNoise( vec3 p ) {
+  vec3 i = floor( p ), f = fract( p );
+  f = f * f * f * ( f * ( f * 6.0 - 15.0 ) + 10.0 );
+  const vec2 e = vec2( 0.0, 1.0 );
+  return mix(
+    mix( mix( clothCell( i ), clothCell( i + e.yxx ), f.x ), mix( clothCell( i + e.xyx ), clothCell( i + e.yyx ), f.x ), f.y ),
+    mix( mix( clothCell( i + e.xxy ), clothCell( i + e.yxy ), f.x ), mix( clothCell( i + e.xyy ), clothCell( i + 1.0 ), f.x ), f.y ), f.z );
+}
+`;
+
+/** Where in the picture of a person there is cloth: not on the skin, the hands, the lanyard and the card. */
+const SHARE = {
+  atlas: 'clothShare = vMapUv.y > 0.4385 || ( vMapUv.x > 0.4385 && vMapUv.x < 0.722 && vMapUv.y > 0.366 ) || ( vMapUv.x > 0.722 && vMapUv.y > 0.018 && vMapUv.y < 0.112 ) ? 1.0 : 0.0;',
+  plain: 'clothShare = 1.0;',
+};
+
+const colour = (share: string): string => /* glsl */ `#include <color_fragment>
+{
+  ${share}
+  clothPale = clothShare * smoothstep( 0.30, 0.62, dot( diffuseColor.rgb, vec3( 0.3333 ) ) );
+  // Washed cotton is far from white in the sun, and the skin below warms it a little.
+  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.690, 0.672, 0.656 ), clothPale );
+}`;
+
+const NORMAL = /* glsl */ `#include <normal_fragment_maps>
+if ( clothShare > 0.0 ) {
+  vec3 acrossX = dFdx( vViewPosition ), acrossY = dFdy( vViewPosition );
+  float grain = max( length( acrossX ), length( acrossY ) );
+  float creaseShare = 1.0 - smoothstep( 0.004, 0.011, grain );
+  if ( creaseShare > 0.0 ) {
+    float bend = clamp( vCloth.w * 2.2, 0.0, 1.0 ) * mix( 0.3, 1.0, clothPale ); // heavy cloth keeps its shape
+    vec3 p = vCloth.xyz;
+    // Cloth hangs in long soft waves, and is pushed together into short ones across a limb where it bends.
+    float wave = clothNoise( p * vec3( 13.0, 4.5, 13.0 ) + p.yzx * 2.0 );
+    float ridge = 2.0 * clothNoise( vec3( p.x * 8.0 + p.y * 10.0, p.y * 30.0 - p.x * 9.0, p.z * 9.0 ) + wave * 2.2 ) - 1.0;
+    ridge = exp( - 7.0 * ridge * ridge );
+    float height = creaseShare * ( 0.0075 * wave + ridge * ( 0.0008 + 0.0046 * bend ) );
+    clothCrease = creaseShare * ( 1.0 - ridge ) * ( 0.12 + 0.88 * bend );
+    vec3 r1 = cross( acrossY, normal ), r2 = cross( normal, acrossX );
+    float det = dot( acrossX, r1 );
+    vec3 slope = sign( det ) * ( dFdx( height ) * r1 + dFdy( height ) * r2 );
+    normal = normalize( abs( det ) * normal + slope );
+  }
+#ifdef USE_MAP
+  vec2 thread = vMapUv * 2300.0;
+  float threads = max( length( dFdx( thread ) ), length( dFdy( thread ) ) ), weave = ( 1.0 - smoothstep( 0.20, 0.46, threads ) ) * step( 1e-5, threads );
+  // Yarn is spun unevenly. This shows from further away than the weave.
+  float slub = ( 1.0 - smoothstep( 2.5, 6.0, threads ) ) * step( 1e-5, threads );
+  if ( slub > 0.0 ) diffuseColor.rgb *= 1.0 + slub * 0.036 * ( clothNoise( vec3( thread.x * 0.022, thread.y * 0.42, 0.0 ) ) + clothNoise( vec3( thread.x * 0.42, thread.y * 0.022, 7.0 ) ) - 1.0 );
+  if ( weave > 0.0 ) {
+    vec2 turn = thread * 6.2832;
+    float over = 0.5 + 0.5 * sin( turn.x * 0.5 ) * sin( turn.y * 0.5 );
+    vec3 along = normalize( cross( normal, vec3( 0.02, 1.0, 0.0 ) ) );
+    normal = normalize( normal + weave * 0.20 * ( along * cos( turn.x ) * over + cross( normal, along ) * cos( turn.y ) * ( 1.0 - over ) ) );
+    diffuseColor.rgb *= 1.0 - weave * 0.11 * ( 1.0 - 0.5 * abs( sin( turn.x * 0.5 ) ) - 0.5 * abs( sin( turn.y * 0.5 ) ) );
+  }
+#endif
+}`;
+
+/** Fine hairs catch the light at the edge, and little light gets down into a crease. */
+const FUZZ = /* glsl */ `#include <aomap_fragment>
+if ( clothShare > 0.0 ) {
+  float edge = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 3.0 );
+  float deep = 1.0 - 0.34 * clothCrease;
+  reflectedLight.indirectDiffuse *= deep * ( 1.0 + 0.45 * edge );
+  reflectedLight.directDiffuse *= ( 0.5 + 0.5 * deep ) * ( 1.0 + 0.25 * edge );
+  reflectedLight.directSpecular *= 0.55;
+  reflectedLight.indirectSpecular *= 0.6;
+}`;
+
+/** White cotton lets some light through, so its shadow side begins later and softer. */
+const LIGHT = /* glsl */ `#include <lights_physical_pars_fragment>
+void RE_Direct_Cloth( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+  RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  float facing = dot( geometryNormal, directLight.direction );
+  reflectedLight.directDiffuse += clothPale * ( saturate( ( facing + 0.30 ) / 1.30 ) * 0.88 - saturate( facing ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Cloth`;
+
+/** Makes a material of clothes look woven. Copies of it need this again. */
+export function dressCloth(material: Material): void {
+  const share = material.name.startsWith('BODY') ? 'atlas' : 'plain';
+  // One can look into a sleeve or a collar. Shadows are cast as before.
+  material.side = DoubleSide;
+  material.shadowSide = BackSide;
+  const before = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
+    before.call(material, shader, renderer);
+    shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <begin_vertex>', VERTEX);
+    shader.fragmentShader = (FRAGMENT_PARS + shader.fragmentShader)
+      .replace('#include <color_fragment>', colour(SHARE[share]))
+      .replace('#include <normal_fragment_maps>', NORMAL)
+      .replace('#include <aomap_fragment>', FUZZ)
+      .replace('#include <lights_physical_pars_fragment>', LIGHT);
+  };
+  material.customProgramCacheKey = () => `${key}|cloth-${share}`;
+  material.needsUpdate = true;
+}

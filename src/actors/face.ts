@@ -12,6 +12,10 @@ export const faceTime = { value: 0 };
 /** Added to the shade of a person in a crowd: tells the shader what the face does. */
 export const TALKS = 2;
 export const SMILES = 4;
+/** Moves freely: looks around and sways a little. */
+export const LOOSE = 8;
+/** Lets the arms hang, so they may hang in another way. */
+export const HANGS = 16;
 
 /** What one person's face does, 0 to 1 each. `seed` sets the rhythm. */
 export interface Mood {
@@ -124,7 +128,7 @@ export function dressFace(material: Material, mood: Mood | null): void {
     before.call(material, shader, renderer);
     shader.uniforms.uFaceTime = faceTime;
     shader.uniforms.uFaceMood = uniform;
-    const from = mood ? 'uFaceMood' : `vec3( faceHash( instanceMatrix[ 3 ].x * 1.7 + instanceMatrix[ 3 ].z ), mod( floor( aPose.w / ${TALKS}.0 ), 2.0 ), floor( aPose.w / ${SMILES}.0 ) )`;
+    const from = mood ? 'uFaceMood' : `vec3( faceHash( instanceMatrix[ 3 ].x * 1.7 + instanceMatrix[ 3 ].z ), mod( floor( aPose.w / ${TALKS}.0 ), 2.0 ), mod( floor( aPose.w / ${SMILES}.0 ), 2.0 ) )`;
     shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <begin_vertex>', vertexMain(from));
     if (!skin) return;
     shader.fragmentShader = (FRAGMENT_PARS + shader.fragmentShader)
