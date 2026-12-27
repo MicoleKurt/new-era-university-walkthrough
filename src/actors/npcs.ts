@@ -43,8 +43,14 @@ export class NpcCrowd {
   private frame = 0;
   private range = 130;
   private shadowRange = 28;
+  /** Tells while it rains whether it does so at a place, else null. */
+  raining: ((x: number, z: number) => boolean) | null = null;
+  private wasRaining = false;
 
-  constructor(private readonly world: CollisionWorld) {
+  constructor(
+    private readonly world: CollisionWorld,
+    private readonly light: (mesh: Mesh) => void = () => undefined,
+  ) {
     this.root.name = 'npcs';
   }
 
@@ -113,9 +119,14 @@ export class NpcCrowd {
       npc.skipped += dt;
       if (range > FULL_RATE_RANGE && (this.frame + i) % 3 !== 0) return;
       const step = npc.skipped;
+      if (this.raining || this.wasRaining) {
+        const { x, z } = npc.character.root.position;
+        npc.character.shelter(this.raining?.(x, z) ?? false, this.light);
+      }
       npc.skipped = 0;
       this.updateOne(npc, step, player);
     });
+    this.wasRaining = this.raining !== null;
   }
 
   dispose(): void {

@@ -18,37 +18,47 @@ import photo_heads as H
 
 A, B, C, D, E, F, G = "Male_Adult_10", "Business_Male_02", "Male_Adult_07", "Male_Adult_09", "Male_Adult_17", "Sports_Male_03", "Police_Male_05"
 I, J, K, L, M, N, O = "Female_Adult_03", "Female_Adult_11", "Sports_Female_02", "Business_Female_01", "Business_Female_03", "Female_Adult_08", "Female_Adult_09"
-# person -> hair and head, eyes, nose, mouth, build, tone of the skin (luminance, linear), width of the nose, height of its bridge, fullness of the lips, width of the jaw
+P, Q, R, T = "Business_Male_06", "Male_Adult_20", "Sports_Male_04", "Police_Male_07"
+U, V, Z = "Female_Adult_05", "Business_Female_04", "Female_Adult_07"
+# Filipinos look very different from each other, and so do these: mestizo (Spanish or American forebears: lighter, narrow and high nose, some brown in the hair),
+# chinito (Chinese forebears: fair, narrow lids), moreno (the mixture most people are), and original (deep brown, broad nose, full lips).
+# person -> hair and head, eyes, nose, mouth, build, tone of the skin (luminance, linear), width of the nose, height of its bridge, fullness of the lips, width of the jaw, lids lowered, brown in the hair
 CAST = dict(
-    m1=("Business_Male_02", A, F, A, C, 0.165, 1.06, 0.90, 1.06, 1.00),
-    m2=("Male_Adult_07", C, A, F, A, 0.150, 1.10, 0.86, 1.05, 1.02),
-    m3=("Business_Male_03", G, D, B, D, 0.200, 1.05, 0.92, 1.05, 1.03),
-    m4=("Male_Adult_20", E, F, C, B, 0.160, 1.04, 0.88, 1.00, 0.98),
-    m5=("Business_Male_06", D, C, D, A, 0.185, 1.12, 0.85, 1.06, 1.00),
-    m6=("Sports_Male_04", F, D, B, C, 0.165, 1.08, 0.90, 1.08, 1.03),
-    m7=("Male_Adult_08", B, E, A, F, 0.150, 1.12, 0.84, 1.10, 0.97),
-    m8=("Business_Male_05", A, B, F, D, 0.145, 1.14, 0.86, 1.04, 1.02),
-    m9=("Police_Male_07", C, F, G, D, 0.140, 1.08, 0.88, 1.08, 1.00),
-    m10=("Male_Adult_10", F, G, C, B, 0.175, 1.14, 0.86, 1.08, 0.97),
-    m11=("Construction_Male_08", E, A, D, F, 0.150, 1.14, 0.84, 1.06, 1.04),
-    m12=("Police_Male_06", G, C, A, A, 0.160, 1.10, 0.84, 1.06, 1.02),
-    f1=("Female_Adult_03", I, J, K, J, 0.200, 1.04, 0.92, 1.05, 0.98),
-    f2=("Female_Adult_11", J, L, I, K, 0.170, 1.00, 0.92, 1.00, 1.00),
-    f3=("Female_Adult_08", K, I, J, I, 0.200, 1.12, 0.88, 1.06, 0.97),
-    f4=("Female_Adult_12", J, J, L, K, 0.215, 1.06, 0.92, 0.98, 0.98),
-    f5=("Female_Adult_14", I, L, K, J, 0.150, 1.00, 0.94, 1.02, 0.98),
-    f6=("Female_Adult_07", J, K, M, I, 0.185, 1.12, 0.86, 1.10, 1.02),
-    f7=("Female_Adult_05", K, J, I, J, 0.200, 1.05, 0.90, 1.06, 0.95),
-    f8=("Business_Female_04", L, I, J, K, 0.150, 1.12, 0.86, 1.04, 1.02),
-    f9=("Sports_Female_02", K, L, L, J, 0.165, 0.98, 0.94, 0.98, 0.98),
-    f10=("Business_Female_03", I, K, J, L, 0.165, 1.14, 0.84, 1.08, 1.03),
-    f11=("Female_Adult_02", J, I, L, I, 0.165, 1.10, 0.88, 1.00, 0.96),
-    f12=("Female_Adult_09", K, J, I, L, 0.160, 1.04, 0.90, 1.06, 0.99))
+    m1=("Business_Male_02", A, F, A, C, 0.190, 1.04, 0.92, 1.06, 1.00, 0.08, 0.0),        # moreno
+    m2=("Male_Adult_07", A, F, F, C, 0.138, 1.14, 0.83, 1.10, 1.03, 0.06, 0.0),           # original
+    m3=("Business_Male_03", G, B, B, D, 0.255, 1.02, 0.92, 1.02, 1.00, 0.22, 0.0),        # chinito
+    m4=("Male_Adult_20", Q, A, R, C, 0.262, 1.00, 1.00, 1.02, 0.98, 0.02, 0.55),           # mestizo
+    m5=("Business_Male_06", P, R, D, C, 0.235, 1.02, 0.98, 1.04, 1.00, 0.06, 0.3),        # mestizo
+    m6=("Sports_Male_04", F, D, B, C, 0.170, 1.08, 0.90, 1.08, 1.03, 0.08, 0.0),          # moreno
+    m7=("Male_Adult_08", B, D, D, B, 0.240, 1.04, 0.90, 1.02, 0.97, 0.26, 0.0),           # chinito
+    m8=("Business_Male_05", F, A, F, A, 0.142, 1.18, 0.82, 1.10, 1.03, 0.07, 0.0),        # original
+    m9=("Police_Male_07", T, C, C, A, 0.225, 1.00, 0.98, 1.03, 1.00, 0.04, 0.25),          # mestizo
+    m10=("Male_Adult_10", D, G, G, B, 0.245, 1.05, 0.89, 1.03, 0.97, 0.20, 0.0),          # chinito
+    m11=("Construction_Male_08", E, F, A, F, 0.148, 1.12, 0.84, 1.10, 1.04, 0.05, 0.0),   # original
+    m12=("Police_Male_06", C, A, A, A, 0.200, 1.08, 0.88, 1.06, 1.02, 0.08, 0.0),         # moreno
+    f1=("Female_Adult_03", I, K, K, J, 0.245, 1.03, 0.92, 1.05, 0.97, 0.12, 0.0),         # chinita
+    f2=("Female_Adult_11", J, L, J, J, 0.150, 1.02, 0.86, 1.08, 1.02, 0.06, 0.0),         # original
+    f3=("Female_Adult_08", N, J, N, K, 0.270, 1.00, 0.99, 1.05, 0.97, 0.02, 0.6),         # mestiza
+    f4=("Female_Adult_12", K, I, K, J, 0.258, 1.04, 0.90, 1.00, 0.98, 0.22, 0.0),         # chinita
+    f5=("Female_Adult_14", I, L, K, J, 0.185, 1.00, 0.94, 1.02, 0.98, 0.08, 0.2),         # morena
+    f6=("Female_Adult_07", Z, J, U, J, 0.240, 1.00, 0.98, 1.05, 0.98, 0.04, 0.35),         # mestiza
+    f7=("Female_Adult_05", K, K, I, I, 0.250, 1.02, 0.91, 1.03, 0.95, 0.24, 0.0),         # chinita
+    f8=("Business_Female_04", V, J, I, V, 0.225, 1.00, 0.98, 1.05, 1.00, 0.02, 0.3),      # mestiza
+    f9=("Sports_Female_02", J, L, J, K, 0.142, 1.03, 0.86, 1.08, 1.00, 0.05, 0.0),        # original
+    f10=("Business_Female_03", I, K, J, L, 0.180, 1.10, 0.86, 1.06, 1.02, 0.10, 0.0),     # morena
+    f11=("Female_Adult_02", J, K, L, J, 0.135, 1.14, 0.84, 1.04, 1.00, 0.05, 0.0),        # original
+    f12=("Female_Adult_09", O, J, I, J, 0.195, 1.04, 0.93, 1.06, 0.99, 0.06, 0.2))        # morena
 # hair falls over the left half of these faces, so their right half stands for both
 HALF = {I, K}
 SIDE = int(os.environ.get("SIDE", 1024))
 W = H.W
-HUE = np.array([1.56, 0.895, 0.52]); HUE = HUE / (HUE @ W)
+
+
+def hue(tone):
+    """Deep skin is redder and richer in colour than fair skin."""
+    f = np.clip((tone - 0.18) / 0.16, 0, 1); d = np.clip((0.15 - tone) / 0.05, 0, 1); h = np.array([1.56, 0.895, 0.52]) * (1 - f) + np.array([1.40, 0.925, 0.66]) * f + np.array([0.06, -0.01, -0.03]) * d; return h / (h @ W)
+
+
 Y, X = (np.mgrid[:SIDE, :SIDE] + 0.5) / SIDE          # y from the top, x from the left
 bump = lambda x, y, rx, ry: np.exp(-(((X - x) / rx) ** 2 + ((Y - y) / ry) ** 2))
 step = lambda a, b, t: (lambda q: q * q * (3 - 2 * q))(np.clip((t - a) / (b - a), 0, 1))
@@ -183,7 +193,7 @@ def index(place):
 
 
 def make(k, spec, root, cache, out):
-    hair, eyes, nose, mouth, build, tone, wide, bridge, lips, jaw = spec; get = lambda n: Head(root, cache, n); base = get(hair); src = dict(eyes=get(eyes), nose=get(nose), mouth=get(mouth), build=get(build), top=base)
+    hair, eyes, nose, mouth, build, tone, wide, bridge, lips, jaw, lids, brown = spec; get = lambda n: Head(root, cache, n); base = get(hair); src = dict(eyes=get(eyes), nose=get(nose), mouth=get(mouth), build=get(build), top=base)
     # ---- shape
     place = sum(PARTS[p][..., None] * src[p].place for p in src); e = place.copy()
     wing = bump(0.5, 0.352, 0.075, 0.035); e[..., 0] *= 1 + (wide - 1) * wing
@@ -196,20 +206,22 @@ def make(k, spec, root, cache, out):
     G = {}; v, n, uv, w, t = base.parts["head"]; at = np.stack([uv[:, 0], 1 - uv[:, 1]], 1); front = ((at > (0.2, 0.05)) & (at < (0.8, 0.56))).all(1); d = np.zeros_like(v); d[front] = read(move, at[front])
     # lips, gums and lids behind the surface go along with what lies in front of them
     inner = np.where(~front)[0]; far, near = cKDTree(v[front]).query(v[inner]); d[inner] = d[np.where(front)[0][near]] * np.exp(-far / 0.012)[:, None]
-    before = vertex_normals(v, t); v2 = v + d; after = vertex_normals(v2, t); n2 = n + after - before; n2 /= np.maximum(np.linalg.norm(n2, axis=1, keepdims=True), 1e-9); G["head"] = [v2, n2, uv, w, t]
+    before = vertex_normals(v, t); v2 = v + d; after = vertex_normals(v2, t); n2 = n + after - before
+    # lids that cover a little more of the eye, as far as a slow blink would bring them
+    bones, pull = muscles(root, cache, hair); v2 = v2 + np.hstack([np.zeros((len(v), 1)), moves(v, pull["head"], bones, base.eyes, w[:, 1])[:, :2]]) * lids; n2 /= np.maximum(np.linalg.norm(n2, axis=1, keepdims=True), 1e-9); G["head"] = [v2, n2, uv, w, t]
     if "hair" in base.parts:
         v, n, uv, w, t = base.parts["hair"]; far, near = cKDTree(base.parts["head"][0]).query(v, 6); g = 1 / (far + 0.002); G["hair"] = [v + (d[near] * (g / g.sum(1, keepdims=True) * np.exp(-far / 0.03))[..., None]).sum(1), n, uv, w, t]
         # strands take their light like the round head below them, and all face outwards: else some turn black
         v = G["hair"][0]; way = v - (base.mid + (0, 0.015, -0.085)); way /= np.linalg.norm(way, axis=1, keepdims=True); n = np.where((n * way).sum(1, keepdims=True) < 0, -n, n); n = 0.75 * way + 0.25 * n; n /= np.linalg.norm(n, axis=1, keepdims=True); G["hair"][1] = n
         flat = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); back = (flat * n[t].mean(1)).sum(1) < 0; t = t.copy(); t[back] = t[back][:, [0, 2, 1]]; G["hair"][4] = t
     # ---- skin: every head gives what is skin on it, the hair of the first one stays on top
-    gain = tone * HUE; share = {p: PARTS[p] * (0.02 + gaussian_filter(src[p].skin, 2)) if p == "build" else PARTS[p] * (1 - step(0.110, 0.135, np.abs(X - 0.5))) if p == "eyes" and src[p].name == I else PARTS[p] for p in src}; band = (np.abs(X - 0.5) < 0.05) & (np.abs(Y - 0.200) < 0.018); below = sum((PARTS[p][..., None] * src[p].even())[band].sum(0) for p in src if p != "top") / sum(PARTS[p][band].sum() for p in src if p != "top"); fit = np.clip(below / (base.color / base.mean)[band].mean(0), 0.75, 1.35) if base.skin[band].mean() > 0.6 else 1.0
+    gain = tone * hue(tone); share = {p: PARTS[p] * (0.02 + gaussian_filter(src[p].skin, 2)) if p == "build" else PARTS[p] * (1 - step(0.110, 0.135, np.abs(X - 0.5))) if p == "eyes" and src[p].name == I else PARTS[p] for p in src}; band = (np.abs(X - 0.5) < 0.05) & (np.abs(Y - 0.200) < 0.018); below = sum((PARTS[p][..., None] * src[p].even())[band].sum(0) for p in src if p != "top") / sum(PARTS[p][band].sum() for p in src if p != "top"); fit = np.clip(below / (base.color / base.mean)[band].mean(0), 0.75, 1.35) if base.skin[band].mean() > 0.6 else 1.0
     look = lambda p: base.color / base.mean * fit if p == "top" else src[p].even(); s = sum(share.values()); new = sum((share[p] / s)[..., None] * look(p) for p in src); nor = sum((share[p] / s)[..., None] * (base.normal if p == "top" else src[p].half[1]) for p in src)
     own = base.color / base.mean; keep = np.minimum(FACE, step(0.0, 1.0, (0.175 - np.abs(X - 0.5)) / 0.06)) * np.clip(gaussian_filter(np.maximum(base.skin, (bump(0.5, 0.33, 0.12, 0.12) > 0.5) | (bump(0.5, 0.47, 0.13, 0.09) > 0.4)), 2.5) * 1.6 - 0.35, 0, 1); skin = own * (1 - keep[..., None]) + new * keep[..., None]; relief = base.normal * (1 - keep[..., None]) + nor * keep[..., None]
     lum = own @ W; is_skin = np.maximum(base.skin, keep); color = skin * gain
     # hair becomes black and keeps its strands
     v, _, uv, _, t = base.parts["head"]; top = H.scalp(uv, v, t, base.eyes, SIDE); back = H.scalp(uv, v, t, base.eyes, SIDE, top=0.085); dark = np.clip(top * (1 - gaussian_filter(is_skin, 1.2)) * 1.5, 0, 1); dark = np.maximum(dark, back * np.clip((0.75 - lum) / 0.2, 0, 1)); m = dark > 0.5
-    if m.any(): shine = np.clip(lum / max(1e-4, np.median(lum[m])), 0, 4); black = (0.0085 * shine**0.7)[..., None] * np.array([1.12, 0.98, 0.90]); color = color * (1 - dark[..., None]) + black * dark[..., None]
+    if m.any(): shine = np.clip(lum / max(1e-4, np.median(lum[m])), 0, 4); black = (0.0085 * shine**0.7)[..., None] * (np.array([1.12, 0.98, 0.90]) * (1 - brown) + np.array([2.9, 1.55, 0.85]) * brown); color = color * (1 - dark[..., None]) + black * dark[..., None]
     # brows and lashes as dark as the hair
     brow = np.maximum(bump(0.425, 0.243, 0.07, 0.022), bump(0.575, 0.243, 0.07, 0.022)) * np.clip((0.62 - (skin @ W)) / 0.35, 0, 1); color = color * (1 - 0.6 * brow[..., None])
     # eyes: brown ones, from one photograph
@@ -223,10 +235,9 @@ def make(k, spec, root, cache, out):
     gloss = 0.50 - 0.05 * bump(0.5, 0.30, 0.03, 0.10) - 0.05 * bump(0.5, 0.17, 0.10, 0.05) - 0.12 * bump(0.5, 0.413, 0.045, 0.018); gloss = gloss * (1 - dark) + 0.86 * dark; gloss = np.where(near[..., 0] > 0.5, 0.10, np.where(rest[..., 0] > 0.5, 0.92, gloss)); a = np.zeros((SIDE, SIDE, 3), np.uint8); a[..., 1] = gloss * 255; Image.fromarray(a).resize((256, 256), Image.BOX).save(f"{out}/{k}_rough.webp", quality=80, method=6)
     info = dict(avatar=f"{hair} + {eyes}, {nose}, {mouth}, {build}", eyes=base.eyes.tolist(), joints=base.joints, parts={}, tone=tone, skin=gain.tolist(), nor=True)
     if "hair" in G:
-        f = glob.glob(f"{base.dir}/Textures/*_opacity_color.tga")[0]; a = np.asarray(Image.open(f).convert("RGBA").resize((512, 512), Image.LANCZOS), np.float64) / 255; l = H.lin(a[..., :3]) @ W; mean = (l * a[..., 3]).sum() / max(1e-6, a[..., 3].sum()); c = (0.0085 * np.clip(l / max(mean, 1e-4), 0, 4) ** 0.5)[..., None] * np.array([1.12, 0.98, 0.90])
+        f = glob.glob(f"{base.dir}/Textures/*_opacity_color.tga")[0]; a = np.asarray(Image.open(f).convert("RGBA").resize((512, 512), Image.LANCZOS), np.float64) / 255; l = H.lin(a[..., :3]) @ W; mean = (l * a[..., 3]).sum() / max(1e-6, a[..., 3].sum()); c = (0.0085 * np.clip(l / max(mean, 1e-4), 0, 4) ** 0.5)[..., None] * (np.array([1.12, 0.98, 0.90]) * (1 - brown) + np.array([2.9, 1.55, 0.85]) * brown)
         Image.fromarray((np.dstack([H.srgb(np.clip(c, 0, 1)), a[..., 3]]) * 255).astype(np.uint8), "RGBA").save(f"{out}/{k}_hair.webp", quality=86, method=6, exact=True)
     if hair == "Female_Adult_12": G["head"][4] = plain(*G["head"])
-    bones, pull = muscles(root, cache, hair)
     for p in G:
         way = moves(G[p][0], pull[p], bones, base.eyes, G[p][3][:, 1]); far = cKDTree(np.hstack([G[p][0], G[p][2]]))
         v, n, uv, w, t = H.weld(*G[p]); way = way[far.query(np.hstack([v, uv]))[1]]; uv = uv.copy(); uv[:, 1] = 1 - uv[:, 1]

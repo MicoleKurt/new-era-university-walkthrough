@@ -136,6 +136,7 @@ export class Soundscape {
   private send!: GainNode;
   private echo: ConvolverNode | null = null;
   private readonly beds = new Map<LoopName, { gain: GainNode; filter: BiquadFilterNode; pan: StereoPannerNode }>();
+  private rain: { gain: GainNode; near: GainNode } | null = null;
   private readonly people = new Map<string, Voice>();
   private readonly engines = new Map<string, Voice>();
   private readonly engineKeys = new WeakMap<object, string>();
@@ -195,6 +196,45 @@ export class Soundscape {
     else if (name === 'plate') this.play('plate', position, LEVEL.plate, 1.5, this.vary(0.1));
     else if (name === 'whistle') this.play('whistle', position, LEVEL.whistle, 6, 1);
     else if (name === 'serve' || name === 'dig' || name === 'set' || name === 'bounce') this.play(name, position, LEVEL.ball * (name === 'set' ? 0.4 : 1), 5.5, this.vary(0.06));
+  }
+
+  /** How hard it rains, 0 to 1. The sound is made here: a hiss of many small drops and the patter of large ones. */
+  setRain(share: number): void {
+    const c = this.context;
+    if (!c || !this.running) return;
+    if (!this.rain) {
+      if (share < 0.02) return;
+      const gain = c.createGain();
+      const near = c.createGain();
+      gain.gain.value = near.gain.value = 0;
+      for (const [seconds, drops, to] of [[7.3, 0, gain], [5.9, 1, near]] as const) {
+        const source = c.createBufferSource();
+        source.buffer = shower(c, seconds, drops, this.random);
+        source.loop = true;
+        source.connect(to);
+        source.start();
+      }
+      gain.connect(this.outdoors);
+      near.connect(this.outdoors);
+      this.rain = { gain, near };
+    }
+    this.rain.gain.gain.setTargetAtTime(0.55 * share, c.currentTime, 0.4);
+    this.rain.near.gain.setTargetAtTime(0.8 * share, c.currentTime, 0.4);
+  }
+
+  /** Rolls in as long after the flash as sound needs for the way, duller from further away. */
+  thunder(metres: number): void {
+    const c = this.context;
+    if (!c || !this.running) return;
+    const source = c.createBufferSource();
+    source.buffer = rumble(c, this.random);
+    const dull = c.createBiquadFilter();
+    dull.type = 'lowpass';
+    dull.frequency.value = clamp(900 - metres * 0.35, 160, 900);
+    const gain = c.createGain();
+    gain.gain.value = clamp(1.5 - metres / 1800, 0.45, 1.3);
+    source.connect(dull).connect(gain).connect(this.outdoors);
+    source.start(c.currentTime + metres / SOUND_SPEED);
   }
 
   update(dt: number, listener: Listener): void {
@@ -645,6 +685,56 @@ function move(panner: PannerNode, { x, y, z }: Point, now?: number): void {
     panner.positionY.setTargetAtTime(y, now, 0.03);
     panner.positionZ.setTargetAtTime(z, now, 0.03);
   }
+}
+
+/** Rain without a seam at the end of the loop. `drops`: 0 a far hiss, 1 single drops close by. */
+function shower(c: AudioContext, seconds: number, drops: number, random: () => number): AudioBuffer {
+  const n = Math.floor(seconds * c.sampleRate);
+  const buffer = c.createBuffer(2, n, c.sampleRate);
+  for (let side = 0; side < 2; side++) {
+    const out = buffer.getChannelData(side);
+    if (drops === 0) {
+      // Noise that loses strength slowly towards the high notes, as a million drops together do.
+      let [a, b, d] = [0, 0, 0];
+      const fade = Math.floor(c.sampleRate * 0.4);
+      const at = new Float32Array(n + fade);
+      for (let i = 0; i < n + fade; i++) {
+        const white = random() * 2 - 1;
+        a = 0.997 * a + white * 0.03;
+        b = 0.96 * b + white * 0.11;
+        d = 0.6 * d + white * 0.3;
+        at[i] = (a + b + d) * 0.16;
+      }
+      for (let i = 0; i < n; i++) out[i] = i < fade ? at[i] * Math.sqrt(i / fade) + at[n + i] * Math.sqrt(1 - i / fade) : at[i];
+      continue;
+    }
+    for (let k = 0; k < seconds * 170; k++) {
+      const start = Math.floor(random() * n);
+      const pitch = 900 + random() ** 2 * 4200;
+      const size = 0.012 + random() ** 4 * 0.13;
+      const length = Math.floor(c.sampleRate * (0.004 + random() * 0.012));
+      for (let i = 0; i < length * 5; i++) out[(start + i) % n] += size * Math.exp(-i / length) * Math.sin((i / c.sampleRate) * pitch * 2 * Math.PI * (1 + (i / length) * 0.06));
+    }
+  }
+  return buffer;
+}
+
+/** A crack that breaks up into a long roll. */
+function rumble(c: AudioContext, random: () => number): AudioBuffer {
+  const seconds = 6.5;
+  const n = Math.floor(seconds * c.sampleRate);
+  const buffer = c.createBuffer(1, n, c.sampleRate);
+  const out = buffer.getChannelData(0);
+  const claps = Array.from({ length: 9 }, (_, i) => ({ at: i === 0 ? 0 : random() * 3.6, size: i === 0 ? 1 : 0.25 + random() * 0.6, long: 0.25 + random() * 0.9 }));
+  let low = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / c.sampleRate;
+    low = 0.985 * low + (random() * 2 - 1) * 0.075;
+    let strength = 0;
+    for (const { at, size, long } of claps) if (t > at) strength += size * Math.exp(-(t - at) / long) * Math.min(1, (t - at) * 60);
+    out[i] = low * strength * Math.min(1, (seconds - t) * 2);
+  }
+  return buffer;
 }
 
 /** The echo of a room: noise that dies away, high notes first, after a few early reflections from the walls. */

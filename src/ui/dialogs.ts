@@ -192,9 +192,10 @@ export class SettingsDialog extends Sheet {
       { value: 'golden', label: 'Golden hour' },
       { value: 'night', label: 'Night' },
     ], actions.onTime);
-    this.ground = radioGroup<Ground>('ground', 'Ground', [
+    this.ground = radioGroup<Ground>('ground', 'Weather', [
       { value: 'dry', label: 'Dry' },
       { value: 'wet', label: 'After rain' },
+      { value: 'rain', label: 'Raining' },
     ], (v) => actions.onGround?.(v));
     this.quality = radioGroup<QualityChoice>('quality', 'Picture quality', [
       { value: 'auto', label: 'Automatic' },

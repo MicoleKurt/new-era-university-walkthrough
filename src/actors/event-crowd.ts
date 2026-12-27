@@ -81,6 +81,8 @@ export class EventCrowd {
   range = 130;
   fullRange = 16;
   shadows = true;
+  /** Tells while it rains whether it does so at a place, else null. People with nothing over their heads have gone inside. */
+  raining: ((x: number, z: number) => boolean) | null = null;
   private readonly bodies: Body[] = [];
   private readonly atlases: PoseAtlas[] = [];
   private readonly scenes: Scene[];
@@ -158,7 +160,7 @@ export class EventCrowd {
     }
     for (const body of this.bodies) {
       const counts = { near: 0, far: 0, shadow: 0, items: new Map<string, number>() };
-      for (const person of body.people) if (seen.has(person.scene)) this.show(person, body, dt, eye, box, player, counts);
+      for (const person of body.people) if (seen.has(person.scene) && !this.away(person)) this.show(person, body, dt, eye, box, player, counts);
       finish(body.near, counts.near);
       finish(body.far, counts.far);
       finish(body.shadow, counts.shadow);
@@ -179,8 +181,9 @@ export class EventCrowd {
 
   /** Keeps the visitor from walking through people. */
   makeRoom(position: Vector3): void {
-    for (const { spec } of this.people) {
-      const [x, y, z] = spec.position;
+    for (const person of this.people) {
+      if (this.away(person)) continue;
+      const [x, y, z] = person.spec.position;
       const dx = position.x - x;
       const dz = position.z - z;
       const distance = Math.hypot(dx, dz);
@@ -203,10 +206,15 @@ export class EventCrowd {
     this.root.removeFromParent();
   }
 
+  private away({ spec: { position } }: Person): boolean {
+    return this.raining?.(position[0], position[2]) ?? false;
+  }
+
   private neighbour(position: Vector3): Person | null {
     let best: Person | null = null;
     let closest = GREET_RANGE;
     for (const person of this.people) {
+      if (this.away(person)) continue;
       const [x, y, z] = person.spec.position;
       const distance = Math.hypot(position.x - x, (position.y - y) * 2, position.z - z);
       if (distance >= closest || !UPRIGHT.has(person.spec.clips[0]) || person.spec.acts.length > 0) continue;

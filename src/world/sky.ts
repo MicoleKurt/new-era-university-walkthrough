@@ -1,4 +1,4 @@
-import { BackSide, Color, DataTexture, LinearFilter, Mesh, RepeatWrapping, RGBAFormat, ShaderMaterial, SphereGeometry, type Texture, Vector3 } from 'three';
+import { BackSide, Color, DataTexture, LinearFilter, Mesh, RepeatWrapping, RGBAFormat, ShaderMaterial, SphereGeometry, type Texture, Vector3, Vector4 } from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { imageTexture } from '../core/images';
 import type { TimeOfDay } from '../types';
@@ -64,7 +64,22 @@ uniform vec3 uHaze;
 uniform float uHazeTop;
 uniform vec3 uSunDirection;
 uniform vec3 uSunGlow;
+uniform vec4 uVeil; // colour of rain clouds, and how much of the sky they cover
 varying vec3 vDirection;
+
+float veilCell( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+float veilNoise( vec2 p ) {
+  vec2 i = floor( p ), f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( veilCell( i ), veilCell( i + vec2( 1.0, 0.0 ) ), f.x ), mix( veilCell( i + vec2( 0.0, 1.0 ) ), veilCell( i + 1.0 ), f.x ), f.y );
+}
+/** Low ragged clouds below an even grey layer. */
+vec3 veil( vec3 d ) {
+  vec2 at = d.xz / ( max( d.y, 0.0 ) + 0.16 );
+  float n = 0.0, size = 0.5;
+  for ( int i = 0; i < 5; i ++ ) { n += veilNoise( at ) * size; at = mat2( 1.6, 1.2, -1.2, 1.6 ) * at + 3.1; size *= 0.5; }
+  return uVeil.rgb * mix( 0.72, 1.28, smoothstep( 0.25, 0.75, n ) ) * mix( 1.12, 0.92, smoothstep( 0.0, 0.7, d.y ) );
+}
 
 vec3 radiance( sampler2D map, vec3 d, float turn, float k ) {
   // North is -Z. The picture's left edge stands at the angle 'turn', and it runs clockwise.
@@ -86,6 +101,7 @@ void main() {
   vec3 d = normalize( vDirection );
   vec3 color = radiance( uA, d, uTurn.x, uK.x ) * uGain.x;
   if ( uMix > 0.0 ) color = mix( color, radiance( uB, d, uTurn.y, uK.y ) * uGain.y, uMix );
+  if ( uVeil.w > 0.0 ) color = mix( color, veil( d ), uVeil.w );
   #ifdef PICTURE
     float toSun = dot( d, uSunDirection );
     color += uSunGlow * ( smoothstep( 0.99996, 0.999985, toSun ) * 40.0 + pow( max( toSun, 0.0 ), 900.0 ) * 0.9 );
@@ -114,7 +130,7 @@ export class SkyDome {
       defines: { COVER: COVER.toFixed(2), ...(kind === 'picture' ? { PICTURE: '' } : {}) },
       uniforms: {
         uA: { value: null }, uB: { value: null }, uMix: { value: 0 }, uK: { value: [1, 1] }, uTurn: { value: [0, 0] }, uGain: { value: [1, 1] },
-        uHaze: { value: new Color() }, uHazeTop: { value: 0.24 }, uSunDirection: { value: new Vector3(0, 1, 0) }, uSunGlow: { value: new Color(0) },
+        uHaze: { value: new Color() }, uHazeTop: { value: 0.24 }, uSunDirection: { value: new Vector3(0, 1, 0) }, uSunGlow: { value: new Color(0) }, uVeil: { value: new Vector4(0, 0, 0, 0) },
       },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,

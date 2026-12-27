@@ -24,6 +24,7 @@ import type { MapState } from './ui/map-view';
 import { Ui } from './ui/ui';
 import { Campus, type CampusAssets } from './world/campus';
 import { Environment } from './world/environment';
+import { Rain, skyTable } from './world/rain';
 import { windUniforms } from './world/foliage';
 
 const FOV = 50;
@@ -69,7 +70,11 @@ export class App {
   private disposed = false;
   private characterId: CharacterId;
   private quality: QualityChoice;
-  private ground: Ground = PARAMS.ground ?? load('ground', 'dry', isOneOf('dry', 'wet'));
+  private ground: Ground = PARAMS.ground ?? load('ground', 'dry', isOneOf('dry', 'wet', 'rain'));
+  private readonly rain: Rain;
+  private readonly openSky = skyTable();
+  /** How wet the ground is, 0 to 1. */
+  private wet = 0;
   private traffic: Traffic | null = null;
   private readonly sound: Soundscape;
   private soundOn = load('sound', true, isBoolean);
@@ -117,11 +122,17 @@ export class App {
     this.environment = new Environment(renderer, this.scene, assets.skies, Math.min(this.spawn.y, 0) - 6);
     this.environment.setTime(PARAMS.time ?? load('time', 'morning', isOneOf('morning', 'golden', 'night')), true);
 
-    this.npcs = new NpcCrowd(this.campus.collision);
+    this.npcs = new NpcCrowd(this.campus.collision, (mesh) => assets.light.stand(mesh, true));
     this.scene.add(this.npcs.root);
     if (data.crowd.length === 0) this.fillCampus();
     this.events = new EventCrowd(data.events, (mesh) => assets.light.stand(mesh, true), assets.props.scene.getObjectByName('volleyball') ?? null);
     this.scene.add(this.events.root);
+    this.rain = new Rain(this.campus.collision, this.openSky);
+    this.rain.calm = this.reducedMotion.matches;
+    this.rain.onLightning = (metres) => this.sound.thunder(metres);
+    this.rain.target = this.rain.share = this.ground === 'rain' ? 1 : 0;
+    this.wet = this.ground === 'dry' ? 0 : 1;
+    this.scene.add(this.rain.root);
     this.sound = new Soundscape(assets.base, data);
     this.sound.setVolume(this.soundOn ? this.volume : 0);
     this.sound.setMusic(this.musicOn ? this.musicVolume : 0);
@@ -302,7 +313,7 @@ export class App {
     const indoors = interiors.blend;
     this.pipeline.air = {
       sun: this.environment.sun, mist: state.fogColor, ground: this.focus.y,
-      density: state.mist * (this.ground === 'wet' ? 1.8 : 1) * (1 - 0.75 * indoors),
+      density: state.mist * (1 + 0.8 * this.wet) * (1 - 0.75 * indoors) + 0.0016 * this.rain.share * (1 - indoors),
     };
     this.pipeline.moving = { player: this.mode === 'walk' ? this.mover.position : null, vehicles: this.traffic?.drivers.vehicles ?? [] };
     this.scene.environmentIntensity = lerp(state.envIntensity, interiors.envIntensity, interiors.blend);
@@ -318,11 +329,12 @@ export class App {
     this.showStill();
   }
 
-  /** Dry, or as it looks after rain. */
+  /** Dry, as it looks after rain, or in a shower. */
   setGround(ground: Ground): void {
     this.ground = ground;
     save('ground', ground);
-    this.campus.materials.setWet(ground === 'wet' ? 1 : 0);
+    this.rain.target = ground === 'rain' ? 1 : 0;
+    this.auto.hold();
     this.showStill();
   }
 
@@ -372,6 +384,7 @@ export class App {
     for (const c of Object.values(this.assets.characters)) c.dispose();
     for (const c of this.crowd) c.dispose();
     this.still.dispose();
+    this.rain.dispose();
     this.environment.dispose();
     this.pipeline.dispose();
   }
@@ -579,6 +592,7 @@ export class App {
     campus.interiors.update(dt, this.chest);
     const { shadowSize, shadowRange } = QUALITY[this.tuning.level];
     // Tour views look across the campus, so their shadows reach further and are a little softer.
+    this.weather(dt);
     environment.setShadow(shadowSize, this.mode === 'tour' ? shadowRange * 1.35 : shadowRange);
     environment.update(dt, this.focus, camera.position);
     campus.update(dt, this.chest, camera, environment, environment.state.night);
@@ -587,6 +601,22 @@ export class App {
     this.events.update(dt, camera, environment, player);
     this.traffic?.update(dt, camera, environment.state.night, player, this.npcs.root.children);
     if (this.mode !== 'start') this.hear(dt);
+  }
+
+  /** Clouds move in before the first drops fall, and the ground takes a while to get wet and longer to dry. */
+  private weather(dt: number): void {
+    const { rain, environment, camera } = this;
+    const aim = this.ground === 'dry' ? 0 : 1;
+    this.wet += Math.max(-dt / 9, Math.min(dt / 5, aim - this.wet));
+    this.campus.materials.setWet(this.wet);
+    rain.update(dt, camera, environment.fog.color);
+    environment.setStorm(rain.share, rain.flash);
+    const raining = rain.share > 0.3 ? this.openSky : null;
+    this.npcs.raining = this.events.raining = raining;
+    const { x, z } = this.mover.position;
+    const inside = this.campus.interiors.current !== null;
+    if (this.mode === 'walk') this.character.shelter(!inside && (raining?.(x, z) ?? false), (mesh) => this.assets.light.stand(mesh, true));
+    this.sound.setRain(rain.share);
   }
 
   private hear(dt: number): void {
@@ -843,7 +873,7 @@ export class App {
     this.campus.lights.setCount(settings.lampLights);
     this.campus.grass.configure(settings.grassDensity, settings.grassRadius);
     this.campus.materials.setQuality(level);
-    this.campus.materials.setWet(this.ground === 'wet' ? 1 : 0);
+    this.rain.setQuality(level);
     this.campus.props.detail = settings.propDetail;
     this.campus.parts.detail = 0.3 + 0.7 * settings.propDetail;
     this.npcs.setRange(settings.crowdRange, settings.crowdShadows);

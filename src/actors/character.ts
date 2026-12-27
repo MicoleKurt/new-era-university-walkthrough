@@ -20,6 +20,7 @@ import { collectMaterials, disposeTree, isMesh, isStandard, materialsOf } from '
 import { dressFace, hasFace, type Mood } from './face';
 import { gaitFor } from './locomotion';
 import { PoseAtlas } from './pose-atlas';
+import { Umbrella } from './umbrella';
 
 const HAIR = /^hair/i;
 export const isHair = (m: Material): boolean => HAIR.test(m.name);
@@ -163,6 +164,8 @@ export class Character {
   private speed = 0;
   private waveWeight = 0;
   private waving = false;
+  private raining = false;
+  private umbrella: Umbrella | null = null;
   private readonly mood: Mood = { seed: Math.random(), talk: 0, smile: 0 };
 
   constructor(asset: CharacterAsset, model: Object3D, tint: number) {
@@ -231,12 +234,14 @@ export class Character {
     Walk.time = this.phase * this.durations.walk;
     Run.time = this.phase * this.durations.run;
     this.mixer.update(dt);
+    this.umbrella?.update(dt, this.raining);
   }
 
   dispose(): void {
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.mixer.getRoot() as Object3D);
     this.root.removeFromParent();
+    this.umbrella?.dispose();
     for (const m of this.ownMaterials) m.dispose();
     this.root.traverse((o) => (o as Partial<SkinnedMesh>).skeleton?.dispose());
   }
@@ -244,6 +249,16 @@ export class Character {
   eachMesh(run: (mesh: Mesh) => void): void {
     this.root.traverse((o) => {
       if (isMesh(o)) run(o);
+    });
+  }
+
+  /** Out in the rain or not. Whoever is puts up an umbrella. `light` fits new things into the light of the place. */
+  shelter(raining: boolean, light: (mesh: Mesh) => void): void {
+    this.raining = raining;
+    if (!raining || this.umbrella) return;
+    this.umbrella = new Umbrella(this.root, this.mood.seed);
+    this.umbrella.root.traverse((o) => {
+      if (isMesh(o)) light(o);
     });
   }
 

@@ -149,7 +149,7 @@ export interface CampusData {
 }
 
 export type TimeOfDay = 'morning' | 'golden' | 'night';
-export type Ground = 'dry' | 'wet';
+export type Ground = 'dry' | 'wet' | 'rain';
 export type QualityLevel = 'low' | 'medium' | 'high';
 export type QualityChoice = QualityLevel | 'auto';
 /** `start`: choosing a character. `walk`: free walk. `tour`: guided tour owns the camera. */

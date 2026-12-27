@@ -112,6 +112,10 @@ export class Environment implements ShadowBox {
   private progress = 1;
   private frame = 0;
   private envTimer = 0;
+  /** How far rain clouds cover the sky, and the light of a flash, 0 to 1 each. */
+  private clouds = 0;
+  private drawnClouds = 0;
+  private flash = 0;
   private readonly lightDirection = new Vector3();
   readonly center = new Vector3();
   readonly right = new Vector3();
@@ -172,6 +176,19 @@ export class Environment implements ShadowBox {
     }
     this.from = cloneLook(this.state);
     this.progress = 0;
+  }
+
+  /** `clouds`: how far rain clouds have moved in. `flash`: lightning at this moment. */
+  setStorm(clouds: number, flash: number): void {
+    if (clouds === this.clouds && flash === this.flash) return;
+    this.clouds = clouds;
+    this.flash = flash;
+    this.apply();
+    // The light from the sky is drawn anew in steps, not in every frame.
+    if (Math.abs(clouds - this.drawnClouds) < 0.12 && clouds % 1 !== 0) return;
+    if (clouds === this.drawnClouds) return;
+    this.drawnClouds = clouds;
+    this.renderEnvironment();
   }
 
   setShadow(size: number, range: number): void {
@@ -249,7 +266,10 @@ export class Environment implements ShadowBox {
     const a = this.progress < 1 ? this.fromTime : this.time;
     const gain = { morning: this.looks.morning.gain, golden: this.looks.golden.gain, night: this.looks.night.gain };
     direction(s.lightElevation, s.lightAzimuth, this.lightDirection);
-    for (const sky of [this.sky, this.envSky]) sky.set(a, this.time, mix, this.turn, gain);
+    for (const sky of [this.sky, this.envSky]) {
+      sky.set(a, this.time, mix, this.turn, gain);
+      sky.mesh.material.uniforms.uVeil.value.w = 0;
+    }
     const u = this.sky.mesh.material.uniforms;
     (u.uHaze.value as Color).setRGB(s.fogColor.r / AIR[0], s.fogColor.g / AIR[1], s.fogColor.b / AIR[2]);
     (u.uSunDirection.value as Vector3).copy(this.lightDirection);
@@ -261,7 +281,26 @@ export class Environment implements ShadowBox {
     this.fog.density = s.fogDensity;
     this.envGround.color.copy(s.groundColor);
     lightUniforms.uBakeTint.value.copy(s.tint);
+    if (this.clouds > 0 || this.flash > 0) this.cloud(s.night);
     lightUniforms.uBakeSun.value = this.time === 'morning' && this.progress === 1 ? 1 : 0;
+  }
+
+  /** Under rain clouds hardly any sun is left, and what the whole sky gives is grey and about a third. */
+  private cloud(night: number): void {
+    const c = this.clouds;
+    const lit = 1 + this.flash * (night > 0.5 ? 14 : 2.4);
+    this.sun.intensity = 1 - 0.96 * c;
+    const grey = this.fog.color.r * 0.35 + this.fog.color.g * 0.45 + this.fog.color.b * 0.2;
+    this.fog.color.lerp(GREY.setRGB(grey * 0.40, grey * 0.43, grey * 0.47), c).multiplyScalar(lit);
+    this.fog.density += 0.0042 * c;
+    const tint = lightUniforms.uBakeTint.value;
+    tint.set(tint.r * (1 - 0.60 * c), tint.g * (1 - 0.55 * c), tint.b * (1 - 0.48 * c)).multiplyScalar(lit);
+    for (const { mesh } of [this.sky, this.envSky]) {
+      const u = mesh.material.uniforms;
+      u.uVeil.value.set(grey * 0.50 * lit, grey * 0.53 * lit, grey * 0.58 * lit, c);
+      (u.uHaze.value as Color).copy(this.fog.color);
+    }
+    (this.sky.mesh.material.uniforms.uSunGlow.value as Color).multiplyScalar(1 - c);
   }
 
   /** Follows the focus in whole shadow texels, so shadow edges do not crawl while walking. */
@@ -279,6 +318,7 @@ export class Environment implements ShadowBox {
 }
 
 const UP = new Vector3(0, 1, 0);
+const GREY = new Color();
 
 function direction(elevation: number, azimuth: number, out: Vector3): Vector3 {
   const e = (elevation * Math.PI) / 180;
