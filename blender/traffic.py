@@ -415,12 +415,12 @@ def models():
     its lamps (glow_). Paint is white; every vehicle on the page brings its colour."""
     import copy
     import bpy
-    import b_street as B, campus, vehicles as V
+    import b_street as B, campus, close_ups as C, tableware, vehicles as V      # tableware: its colours belong to the picture that all vehicles share
     bpy.ops.wm.read_factory_settings(use_empty=True); B.web("cone"); S = shapes(); objs = []
 
-    def put(parent, name, M, mid=0.0, kind=""):
+    def put(parent, name, M, mid=0.0, kind="", clear=False):
         if not M.parts: return
-        o = bpy.data.objects.new(f"{name}_{parent.name}", V.web_mesh(f"{name}_{parent.name}", M, kind, "any", (0, mid, 0), sum(map(ord, parent.name)))); o.parent = parent; bpy.context.scene.collection.objects.link(o); objs.append(o)
+        o = bpy.data.objects.new(f"{name}_{parent.name}", V.web_mesh(f"{name}_{parent.name}", M, kind, "any", (0, mid, 0), sum(map(ord, parent.name)), clear)); o.parent = parent; bpy.context.scene.collection.objects.link(o); objs.append(o)
 
     for k in KINDS:
         for i in range(len(B.RIDERS) if k == "motorcycle" else 1):
@@ -443,6 +443,11 @@ def models():
                 shine = lamps(V.build(k)[0][1], L)
             put(e, "body", M, mid, k); put(e, "far_body", V.slim(copy.deepcopy(M), 620), mid, k)
             for j, w in enumerate(wheels): put(e, f"wheel{j}", w, 0.0, k)
+            if k in V.CARS: q = C.car(k); put(e, "close_body", q, mid, k, True); put(e, "close_wheel0", q.wheels[0][0], 0.0, k)
+            elif k == "motorcycle":
+                q = B._rider_bike(i)
+                for p in q.parts: p[0] = "paint" if p[0].startswith("paint_") else p[0]
+                q, two = split(q, ((0.300 - 0.95, 0.252), (1.575 - 0.95, 0.260)), (0.252, 0.260)); put(e, "close_body", C.two_wheeler(q, 5000), 0.0, k, True); [put(e, f"close_wheel{j}", C.two_wheeler(w, 1100), 0.0, k) for j, w in enumerate(two)]
             for n, m in shine.items(): put(e, f"glow_{n}", m, mid, k)
             print(k, i, M.tris(), "triangles, lamps", {n: m.tris() for n, m in shine.items()}, flush=True)
     campus.export(objs, "traffic", 2048)

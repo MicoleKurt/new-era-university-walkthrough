@@ -14,22 +14,43 @@ const LOD_KEEP = 0.4;
 const LOD_MIN_TRIANGLES = 100;
 /** Parts whose names start like this are the simpler version of the same thing. */
 const FAR = /^far_/;
+/** And these the finest one: a car has it up to 26 metres, a motorcycle up to 15, a cup up to 7. */
+const CLOSE = /^close_/;
+const closeRange = (size: number): number => Math.min(size * 26, 8 + size * 3.5);
 /** The copies are sorted out again when the camera has moved or turned this much. The margins below make up for it. */
 const MOVED = 0.8;
 const TURNED = 0.999;
 const UP = new Vector3(0, 1, 0);
 
-/** One mesh of a thing, for the copies in one of its three roles. */
+/** One mesh of a thing, for the copies in one of its roles. */
 interface Layer {
   mesh: InstancedMesh;
   /** Matrices of all copies, 16 numbers each. */
   all: Float32Array;
 }
 
+/** What the empty node "laid" of props.glb brings along, see blender/graft.mjs. */
+interface Extra {
+  instances: CampusData['instances'];
+  /** Vehicles whose wheels stood in a kerb: x, z, and how far they move along x, up and along z. */
+  settled: [number, number, number, number, number][];
+}
+
+type Row = CampusData['instances'][string][number];
+
+function settle(row: Row, moves: Extra['settled']): Row {
+  const move = moves.find(([x, z]) => Math.abs(x - row[0]) < 0.02 && Math.abs(z - row[2]) < 0.02);
+  if (!move) return row;
+  const [x, y, z, ...rest] = row;
+  return [x + move[2], y + move[3], z + move[4], ...rest];
+}
+
 interface Kind {
   /** Centre and radius of every copy. */
   spheres: Float32Array;
   range: number;
+  closeRange: number;
+  close: Layer[];
   near: Layer[];
   far: Layer[];
   shadow: Layer[];
@@ -37,7 +58,7 @@ interface Kind {
 
 /**
  * Places prop nodes with GPU instancing: one draw call for all copies of a part that are near, one for those far away and
- * one for shadows. Which copy goes where is decided for each of them, and again whenever the camera moves on.
+ * one for shadows. Vehicles and tableware have a finer version for the nearest few. Which copy goes where is decided for each of them, and again whenever the camera moves on.
  */
 export class Props {
   readonly root = new Group();
@@ -57,7 +78,10 @@ export class Props {
   constructor(source: Object3D, instances: CampusData['instances'], library: MaterialLibrary) {
     this.root.name = 'props';
     source.updateMatrixWorld(true);
-    for (const [name, list] of Object.entries(instances)) {
+    // Food and drinks bring their places along, because they belong to the tables of one building.
+    const { instances: laid = {}, settled = [] } = (source.getObjectByName('laid')?.userData ?? {}) as Partial<Extra>;
+    const all = Object.entries(instances).map(([name, list]) => [name, list.map((row) => settle(row, settled))] as const);
+    for (const [name, list] of [...all, ...Object.entries(laid)]) {
       const node = source.getObjectByName(name);
       if (!node) {
         console.warn(`props.glb has no node "${name}", so ${list.length} placed items are skipped.`);
@@ -87,18 +111,20 @@ export class Props {
   }
 
   dispose(): void {
-    for (const { near, far, shadow } of this.kinds) for (const { mesh } of [...near, ...far, ...shadow]) mesh.dispose();
+    for (const { close, near, far, shadow } of this.kinds) for (const { mesh } of [...close, ...near, ...far, ...shadow]) mesh.dispose();
     for (const g of this.thinned) g.dispose();
     this.root.removeFromParent();
   }
 
   private sort(kind: Kind, box: ShadowBox): void {
-    const { spheres, near, far, shadow } = kind;
+    const { spheres, close, near, far, shadow } = kind;
     const { x: ex, y: ey, z: ez } = this.eye;
     const { planes } = this.frustum;
     const limit = Math.min(this.detail < 0.5 ? 110 : Infinity, kind.range * (0.4 + 0.6 * this.detail));
     const lod = far.length > 0 ? LOD_RANGE * this.detail : Infinity;
+    const fine = close.length > 0 ? kind.closeRange * this.detail : -Infinity;
     const reach = box.range + MOVED * 3;
+    let c = 0;
     let n = 0;
     let f = 0;
     let s = 0;
@@ -121,8 +147,10 @@ export class Props {
       const margin = r + 2 + 0.05 * Math.max(distance, 0);
       if (planes.some(({ normal, constant }) => normal.x * x + normal.y * y + normal.z * z + constant < -margin)) continue;
       if (distance > lod) copy(far, at, f++);
+      else if (distance < fine) copy(close, at, c++);
       else copy(near, at, n++);
     }
+    finish(close, c);
     finish(near, n);
     finish(far, f);
     finish(shadow, s);
@@ -131,8 +159,9 @@ export class Props {
   private place(node: Object3D, list: CampusData['instances'][string], library: MaterialLibrary): Kind {
     const parts: Mesh[] = [];
     const simple: Mesh[] = [];
+    const detailed: Mesh[] = [];
     node.traverse((o) => {
-      if (isMesh(o) && !matchesName(o, /^COL_/)) (matchesName(o, FAR) ? simple : parts).push(o);
+      if (isMesh(o) && !matchesName(o, /^COL_/)) (matchesName(o, FAR) ? simple : matchesName(o, CLOSE) ? detailed : parts).push(o);
     });
     const toNode = new Matrix4().copy(node.matrixWorld).invert();
     const bounds = new Box3();
@@ -176,7 +205,7 @@ export class Props {
       return { mesh, all };
     };
 
-    const kind: Kind = { spheres, range: size * SIGHT, near: [], far: [], shadow: [] };
+    const kind: Kind = { spheres, range: size * SIGHT, closeRange: closeRange(size), close: [], near: [], far: [], shadow: [] };
     let lighter = simple.length > 0;
     const thin = new Map<Mesh, BufferGeometry>();
     for (const part of simple.length > 0 ? [] : parts) {
@@ -187,6 +216,7 @@ export class Props {
       this.thinned.push(geometry);
       lighter = true;
     }
+    for (const part of detailed) kind.close.push(layer(part, part.geometry, false));
     for (const part of parts) kind.near.push(layer(part, part.geometry, false));
     const distant = simple.length > 0 ? simple : parts;
     for (const part of lighter ? distant : []) kind.far.push(layer(part, thin.get(part) ?? part.geometry, false));

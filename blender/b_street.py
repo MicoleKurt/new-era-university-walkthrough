@@ -191,7 +191,11 @@ def monobloc():
 
     def plate(q, t=0.010):
         """Curved strip of two rows of points, seen from both sides, with its edges closed."""
-        a, b = (np.array([P(*v) for v in r]) for r in q); n = np.cross(a[1] - a[0], b[0] - a[0]); n = unit(n) * t / 2; F = []
+        a, b = (np.array([P(*v) for v in r]) for r in q)
+        if not V.LIGHT[0] and len(a) != 2:      # moulded in one piece: soft bends and round edges
+            a, b = bspline(a, 14), bspline(b, 14)
+        if not V.LIGHT[0]: d = unit(np.gradient(a, axis=0)); e = unit(b - a); m = unit(np.cross(d, e)) * t / 2; r = e * t * 0.4; return M.loft(c, np.stack([a + m + r, a, a - m + r, b - m - r, b, b + m - r], 1))
+        n = np.cross(a[1] - a[0], b[0] - a[0]); n = unit(n) * t / 2; F = []
         for i in range(len(a) - 1): u, v, w, x = a[i], a[i + 1], b[i + 1], b[i]; F += [[u + n, v + n, w + n, x + n], [x - n, w - n, v - n, u - n], [u - n, v - n, v + n, u + n], [x + n, w + n, w - n, x - n]]
         F += [[a[0] - n, a[0] + n, b[0] + n, b[0] - n], [a[-1] + n, a[-1] - n, b[-1] - n, b[-1] + n]]; M.flat(c, F)
     # seat, a little hollow, with a lip in front
