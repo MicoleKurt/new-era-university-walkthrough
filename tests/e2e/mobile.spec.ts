@@ -1,4 +1,4 @@
-import { advance, expect, open, startWalking, state, test } from './helpers';
+import { advance, expect, open, startWalking, state, teleport, test } from './helpers';
 
 test('the joystick walks, the run button toggles, and dragging the view looks', async ({ page }) => {
   await startWalking(page);
@@ -83,4 +83,20 @@ test('controls are at least 44 px and nothing overflows a 390 px screen', async 
   await check();
   await page.getByRole('button', { name: 'Campus map', exact: true }).tap();
   await check();
+});
+
+test('a phone that lost its graphics loads the page again and goes on at the same place', async ({ page }) => {
+  await startWalking(page);
+  await teleport(page, -2.5, 0.04, 12, 1);
+  const before = await state(page);
+  await page.evaluate(() => {
+    const extension = document.querySelector<HTMLCanvasElement>('canvas#view')?.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+    Object.assign(window, { sameLoad: true });
+    extension?.loseContext();
+    window.setTimeout(() => extension?.restoreContext(), 300);
+  });
+  await page.waitForFunction(() => !('sameLoad' in window) && window.__walk?.mode === 'walk', null, { timeout: 60_000 });
+  const after = await state(page);
+  expect(after.mode).toBe('walk');
+  expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(0.5);
 });
