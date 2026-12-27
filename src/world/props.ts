@@ -1,9 +1,10 @@
-import { Box3, type BufferGeometry, type Camera, DynamicDrawUsage, Frustum, Group, InstancedMesh, Matrix4, type Mesh, type Object3D, Quaternion, Vector3 } from 'three';
+import { Box3, BufferGeometry, type Camera, DynamicDrawUsage, Float32BufferAttribute, Frustum, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, type Object3D, Quaternion, type Side, Vector3 } from 'three';
 import type { CampusData } from '../types';
 import type { ShadowBox } from './environment';
 import { isFoliage } from './foliage';
 import { thinFoliage } from './foliage-lod';
 import type { MaterialLibrary } from './materials';
+import { SHADOW_ONLY } from './shadow-reach';
 import { isMesh, matchesName, materialsOf } from './scene-utils';
 
 /** A thing disappears at this many times its own size, where it is about five pixels tall. */
@@ -65,11 +66,14 @@ export class Props {
   /** World positions of every LAMP_* part, where real lights can be placed. */
   readonly lampPositions: Vector3[] = [];
   private readonly kinds: Kind[] = [];
+  /** Shapes made here, which nobody else frees. */
   private readonly thinned: BufferGeometry[] = [];
+  private readonly darks = new Map<Side, Material>();
   private readonly frustum = new Frustum();
   private readonly projection = new Matrix4();
   private readonly eye = new Vector3(Infinity);
   private readonly sun = new Vector3(Infinity);
+  private readonly sunUp = new Vector3();
   private readonly look = new Vector3();
   private readonly lastLook = new Vector3();
   private zoom = 0;
@@ -99,10 +103,11 @@ export class Props {
     camera.getWorldDirection(this.look);
     const { elements } = camera.projectionMatrix;
     const eye = this.look.dot(this.lastLook) > TURNED ? this.eye : null;
-    const same = eye && eye.distanceTo(camera.position) < MOVED && this.sun.distanceTo(box.center) < MOVED * 2;
+    const same = eye && eye.distanceTo(camera.position) < MOVED && this.sun.distanceTo(box.center) < MOVED * 2 && this.sunUp.distanceTo(box.up) < 1e-3;
     if (same && this.zoom === elements[0] && this.lastDetail === this.detail) return;
     this.eye.copy(camera.position);
     this.sun.copy(box.center);
+    this.sunUp.copy(box.up);
     this.lastLook.copy(this.look);
     this.zoom = elements[0];
     this.lastDetail = this.detail;
@@ -113,6 +118,7 @@ export class Props {
   dispose(): void {
     for (const { close, near, far, shadow } of this.kinds) for (const { mesh } of [...close, ...near, ...far, ...shadow]) mesh.dispose();
     for (const g of this.thinned) g.dispose();
+    for (const m of this.darks.values()) m.dispose();
     this.root.removeFromParent();
   }
 
@@ -136,15 +142,15 @@ export class Props {
       const distance = Math.sqrt((x - ex) ** 2 + (y - ey) ** 2 + (z - ez) ** 2) - r;
       if (distance > limit) continue;
       const at = (i / 4) * 16;
+      const margin = r + 2 + 0.05 * Math.max(distance, 0);
       if (shadow.length > 0) {
         const dx = x - box.center.x;
         const dy = y - box.center.y;
         const dz = z - box.center.z;
         const across = Math.abs(dx * box.right.x + dy * box.right.y + dz * box.right.z);
         const along = Math.abs(dx * box.up.x + dy * box.up.y + dz * box.up.z);
-        if (across < reach + r && along < reach + r) copy(shadow, at, s++);
+        if (across < reach + r && along < reach + r && (box.reach?.touches(x, y, z, margin) ?? true)) copy(shadow, at, s++);
       }
-      const margin = r + 2 + 0.05 * Math.max(distance, 0);
       if (planes.some(({ normal, constant }) => normal.x * x + normal.y * y + normal.z * z + constant < -margin)) continue;
       if (distance > lod) copy(far, at, f++);
       else if (distance < fine) copy(close, at, c++);
@@ -154,6 +160,13 @@ export class Props {
     finish(near, n);
     finish(far, f);
     finish(shadow, s);
+  }
+
+  /** Only the depth of these is ever drawn. */
+  private dark(side: Side): Material {
+    const known = this.darks.get(side) ?? new MeshBasicMaterial({ name: 'shadow', side });
+    this.darks.set(side, known);
+    return known;
   }
 
   private place(node: Object3D, list: CampusData['instances'][string], library: MaterialLibrary): Kind {
@@ -220,7 +233,24 @@ export class Props {
     for (const part of parts) kind.near.push(layer(part, part.geometry, false));
     const distant = simple.length > 0 ? simple : parts;
     for (const part of lighter ? distant : []) kind.far.push(layer(part, thin.get(part) ?? part.geometry, false));
-    for (const part of distant) if (part.castShadow) kind.shadow.push(layer(part, thin.get(part) ?? part.geometry, true));
+    const plain = new Map<Side, Mesh[]>();
+    for (const part of distant) {
+      if (!part.castShadow) continue;
+      const side = shadowSide(part);
+      if (side === null) kind.shadow.push(layer(part, thin.get(part) ?? part.geometry, true));
+      else plain.set(side, [...(plain.get(side) ?? []), part]);
+    }
+    for (const [side, some] of plain) {
+      if (some.length === 1) {
+        kind.shadow.push(layer(some[0], some[0].geometry, true));
+        continue;
+      }
+      const geometry = joined(some, toNode);
+      this.thinned.push(geometry);
+      const whole = new Mesh(geometry, this.dark(side));
+      whole.matrixWorld.copy(node.matrixWorld);
+      kind.shadow.push(layer(whole, geometry, true));
+    }
     return kind;
   }
 }
@@ -235,7 +265,7 @@ function copy(layers: Layer[], from: number, to: number): void {
 function finish(layers: Layer[], count: number): void {
   for (const { mesh } of layers) {
     mesh.visible = count > 0;
-    mesh.userData.count = mesh.count = count;
+    mesh.count = count;
     if (count === 0) continue;
     mesh.instanceMatrix.clearUpdateRanges();
     mesh.instanceMatrix.addUpdateRange(0, count * 16);
@@ -245,10 +275,35 @@ function finish(layers: Layer[], count: number): void {
 
 /** Shadows reach the picture from things that stand outside it, so they have a list of their own. */
 export function drawOnlyInShadows(mesh: InstancedMesh): void {
-  mesh.onBeforeShadow = () => {
-    mesh.count = mesh.userData.count as number;
-  };
-  mesh.onBeforeRender = () => {
-    mesh.count = 0;
-  };
+  mesh.layers.set(SHADOW_ONLY);
+}
+
+/** Closed surfaces look the same to the sun whatever they are made of. Null for those that need their own material. */
+function shadowSide(part: Mesh): Side | null {
+  const materials = materialsOf(part);
+  const [m] = materials;
+  return materials.length > 1 || part.customDepthMaterial || isFoliage(m) || m.transparent || m.alphaTest > 0 || m.alphaToCoverage ? null : (m.shadowSide ?? m.side);
+}
+
+/** One shape out of several, with nothing but places, as their node sees them. */
+function joined(parts: Mesh[], toNode: Matrix4): BufferGeometry {
+  const points: number[] = [];
+  const index: number[] = [];
+  const p = new Vector3();
+  const m = new Matrix4();
+  for (const part of parts) {
+    const { geometry } = part;
+    const position = geometry.getAttribute('position');
+    m.multiplyMatrices(toNode, part.matrixWorld);
+    const first = points.length / 3;
+    // A mirrored part would turn its inside out.
+    const flip = m.determinant() < 0;
+    for (let i = 0; i < position.count; i++) points.push(...p.fromBufferAttribute(position, i).applyMatrix4(m).toArray());
+    const count = geometry.index?.count ?? position.count;
+    for (let i = 0; i < count; i++) {
+      const k = flip ? i - (i % 3) + (2 - (i % 3)) : i;
+      index.push(first + (geometry.index?.getX(k) ?? k));
+    }
+  }
+  return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3)).setIndex(index);
 }

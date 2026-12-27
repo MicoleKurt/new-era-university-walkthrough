@@ -141,6 +141,15 @@ export class Occlusion {
     }
   }
 
+  get screens(): Screen[] {
+    return [this.open, this.smooth];
+  }
+
+  /** Frees the pictures. They come back when they are drawn again. */
+  rest(): void {
+    this.targets.forEach((t) => t.dispose());
+  }
+
   dispose(): void {
     this.targets.forEach((t) => t.dispose());
     this.open.dispose();

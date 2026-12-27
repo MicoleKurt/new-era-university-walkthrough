@@ -144,6 +144,15 @@ export class Temporal {
     this.frames++;
   }
 
+  get screens(): Screen[] {
+    return this.resolve;
+  }
+
+  /** Frees the pictures. They come back when they are drawn again. */
+  rest(): void {
+    this.pictures.forEach((t) => t.dispose());
+  }
+
   dispose(): void {
     this.pictures.forEach((t) => t.dispose());
     this.resolve.forEach((s) => s.dispose());

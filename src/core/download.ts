@@ -10,12 +10,13 @@ export interface DownloadProgress {
 
 /**
  * Fetches files in parallel and reports progress from the bytes received. A file whose size the
- * server does not state counts as `ASSUMED` bytes until it is complete.
+ * server does not state counts as `ASSUMED` bytes until it is complete. `use` gets each file as soon as it is there.
  */
-export async function downloadAll(
+export async function downloadAll<T = ArrayBuffer>(
   urls: string[],
   onProgress: (p: DownloadProgress) => void,
-): Promise<ArrayBuffer[]> {
+  use: (buffer: ArrayBuffer, index: number) => T | Promise<T> = (buffer) => buffer as T,
+): Promise<T[]> {
   const ASSUMED = 4_000_000;
   const state = urls.map(() => ({ loaded: 0, total: ASSUMED, done: false }));
   const report = (): void => {
@@ -38,7 +39,7 @@ export async function downloadAll(
         }).then((buffer) => {
           state[i].done = true;
           report();
-          return buffer;
+          return use(buffer, i);
         }),
       ),
     );

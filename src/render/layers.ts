@@ -159,8 +159,17 @@ export class Layers {
     for (const t of this.half) t.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
   }
 
+  get screens(): Screen[] {
+    return [this.mirror, this.shafts, this.lay];
+  }
+
+  /** Frees the pictures. They come back when they are drawn again. */
+  rest(): void {
+    [this.target, ...this.half].forEach((t: WebGLRenderTarget) => t.dispose());
+  }
+
   /** `amount`: 1 over the live scene, 0 where a finished picture covers it. */
-  render(renderer: WebGLRenderer, scene: Texture, depth: Texture, camera: PerspectiveCamera, air: Air, amount: number): void {
+  render(renderer: WebGLRenderer, scene: Texture, depth: Texture, camera: PerspectiveCamera, air: Air, amount: number, exposure = 1): void {
     this.turn = (this.turn + 1) % 16;
     const [seen, lit] = this.half;
     const { sun } = air;
@@ -174,12 +183,13 @@ export class Layers {
 
     const shadow = sun.shadow.map?.depthTexture ?? null;
     const s = this.shafts.uniforms;
-    if (shadow) {
+    (s.uSunward.value as Vector3).copy(sun.position).sub(sun.target.position).normalize();
+    const shafts = shadow !== null && glow(camera, s.uSunward.value as Vector3, sun, air.density) * exposure > UNSEEN;
+    if (shafts) {
       common(s, depth, camera);
       s.tShadow.value = shadow;
       (s.uWorld.value as Matrix4).copy(camera.matrixWorld);
       (s.uShadow.value as Matrix4).copy(sun.shadow.matrix);
-      (s.uSunward.value as Vector3).copy(sun.position).sub(sun.target.position).normalize();
       s.uDensity.value = air.density;
       s.uGround.value = air.ground;
       s.uTurn.value = this.turn;
@@ -190,10 +200,10 @@ export class Layers {
     common(l, depth, camera);
     l.tScene.value = scene;
     l.tMirror.value = seen.texture;
-    l.tShafts.value = lit.texture;
+    l.tShafts.value = (shafts ? lit : seen).texture;
     (l.uTurnWorld.value as Matrix3).setFromMatrix4(camera.matrixWorld);
     (l.uEye.value as Vector3).setFromMatrixPosition(camera.matrixWorld);
-    (l.uSun.value as Color).copy(sun.color).multiplyScalar(shadow ? sun.intensity : 0);
+    (l.uSun.value as Color).copy(sun.color).multiplyScalar(shafts ? sun.intensity : 0);
     (l.uMist.value as Color).copy(air.mist);
     l.uHalf.value = [1 / seen.width, 1 / seen.height];
     l.uDensity.value = air.density;
@@ -206,6 +216,19 @@ export class Layers {
     [this.target, ...this.half].forEach((t: WebGLRenderTarget) => t.dispose());
     [this.mirror, this.shafts, this.lay].forEach((s) => s.dispose());
   }
+}
+
+/** Light that no screen shows any more, next to a sunlit scene of about one. */
+const UNSEEN = 0.0012;
+const ahead = new Vector3();
+
+/** The brightest that the sun in the haze can get anywhere in the picture. It is worth drawing only in a thick haze or towards the sun. */
+export function glow(camera: PerspectiveCamera, sunward: Vector3, sun: { color: Color; intensity: number }, density: number): number {
+  const across = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.hypot(1, camera.aspect)) + 0.1;
+  const away = Math.max(0, camera.getWorldDirection(ahead).angleTo(sunward) - across);
+  // The same numbers as in the shader above.
+  const phase = (1 - 0.62 ** 2) / (12.566 * (1 + 0.62 ** 2 - 1.24 * Math.cos(away)) ** 1.5);
+  return 70 * density * phase * Math.max(sun.color.r, sun.color.g, sun.color.b) * sun.intensity;
 }
 
 function common(u: Screen['uniforms'], depth: Texture, camera: Camera): void {

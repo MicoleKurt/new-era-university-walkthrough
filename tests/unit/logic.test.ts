@@ -64,7 +64,8 @@ describe('AutoQuality', () => {
   it('goes up on a fast device, and back when that step is too slow', () => {
     const q = new AutoQuality('medium');
     feed(q, 16, 400);
-    expect(q.tuning).toEqual({ level: 'high', scale: 0.75 });
+    expect(q.tuning).toEqual({ level: 'medium', scale: 1, bridge: true });
+    expect(q.next).toEqual({ level: 'high', scale: 0.75 });
     feed(q, 40, 110);
     expect(q.tuning).toEqual({ level: 'medium', scale: 1 });
   });

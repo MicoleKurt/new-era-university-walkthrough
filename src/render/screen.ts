@@ -1,4 +1,4 @@
-import { GLSL3, HalfFloatType, type IUniform, LinearFilter, NoColorSpace, type PixelFormat, RawShaderMaterial, RGBAFormat, type TextureDataType, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { BufferGeometry, GLSL3, HalfFloatType, type IUniform, LinearFilter, Mesh, NoColorSpace, type PixelFormat, RawShaderMaterial, RGBAFormat, type TextureDataType, type WebGLRenderer, WebGLRenderTarget } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const VERTEX = /* glsl */ `
@@ -13,6 +13,8 @@ precision highp sampler2D;
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 `;
+
+const NOTHING = new BufferGeometry();
 
 /** One full-screen step of the camera: a fragment shader with its uniforms. */
 export class Screen {
@@ -31,6 +33,11 @@ export class Screen {
   draw(renderer: WebGLRenderer, target: WebGLRenderTarget | null): void {
     renderer.setRenderTarget(target);
     this.quad.render(renderer);
+  }
+
+  /** Something to build the shader with ahead of time. */
+  mesh(): Mesh {
+    return new Mesh(NOTHING, this.material);
   }
 
   dispose(): void {

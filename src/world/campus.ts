@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { AssetError, parseCampusData } from '../core/campus-data';
 import { CharacterAsset } from '../actors/character';
 import { downloadAll, type DownloadProgress } from '../core/download';
+import { dropLargest, freeCopies, freePicture, halvePictures, picturesOf, smallMemory, smallScreen } from '../core/memory';
 import type { CampusData, CharacterId } from '../types';
 import { BakedLight, lightFiles } from './baked-light';
 import { CollisionWorld } from './collision';
@@ -20,7 +21,7 @@ import { readSkies, SKY_FILES, type SkySet } from './sky';
 
 const GLB_MAGIC = 0x46546c67;
 /** Rooms that are larger than the building around them stand below this height, where nobody sees the campus. */
-const UNDERGROUND = -40;
+export const UNDERGROUND = -40;
 
 export interface CampusAssets {
   base: string;
@@ -37,6 +38,8 @@ export interface CampusAssets {
   loadPart: (part: CampusData['later'][number]) => Promise<GLTF>;
   /** Loads one of `data.crowd`. */
   loadPeople: (file: string) => Promise<CharacterAsset>;
+  /** Nothing more is coming. Ends the helpers that unpack pictures, each of which holds tens of megabytes. */
+  finish: () => void;
 }
 
 /** Downloads everything. The data file comes first, because it lists the extra models. */
@@ -58,25 +61,34 @@ export async function loadCampusAssets(
   const shared = data.light ? ['models/surfaces.glb'] : [];
   const models = ['models/campus.glb', 'models/props.glb', 'models/student_f.glb', 'models/student_m.glb', ...modelUrls, ...shared];
   const files = [...models, ...SKY_FILES, ...lightFiles(data)];
-  let last: DownloadProgress = { fraction: 0, loadedBytes: 0 };
-  const buffers = await downloadAll(files.map((f) => base + f), (p) => {
-    last = p;
-    onProgress(p, 'download');
-  });
-  const file = (name: string): ArrayBuffer => buffers[files.indexOf(name)];
-
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  loader.setKTX2Loader(new KTX2Loader().setTranscoderPath('./basis/').detectSupport(renderer));
-  const parsed: GLTF[] = [];
-  for (const name of models) {
-    onProgress(last, 'prepare');
-    parsed.push(await parseGlb(loader, file(name), name));
-  }
+  const pictures = new KTX2Loader().setTranscoderPath('./basis/').detectSupport(renderer);
+  if (smallMemory()) pictures.setWorkerLimit(2);
+  loader.setKTX2Loader(pictures);
+  // Models are unpacked while others are still on their way, and the packed ones are dropped at once.
+  const small = new Map<string, ArrayBuffer>();
+  const parsed = (
+    await downloadAll(
+      files.map((f) => base + f),
+      (p) => onProgress(p, p.fraction < 1 ? 'download' : 'prepare'),
+      async (buffer, i): Promise<GLTF | null> => {
+        if (i < models.length) return parseGlb(loader, buffer, files[i]);
+        small.set(files[i], buffer);
+        return null;
+      },
+    )
+  ).slice(0, models.length) as GLTF[];
+  const file = (name: string): ArrayBuffer => small.get(name) as ArrayBuffer;
   const skies = await readSkies(file);
+  for (const { scene } of [parsed[2], parsed[3]]) {
+    if (smallScreen()) await halvePictures(scene, 2048);
+    if (smallMemory()) picturesOf(scene).forEach(freePicture);
+  }
   const light = new BakedLight(data.light);
   const later = new Set(data.later.flatMap((part) => part.maps));
   await light.add(Object.keys(data.light?.maps ?? {}).filter((group) => !later.has(group)), file);
+  small.clear();
   const [campus, props, female, male, ...extra] = parsed;
   const surfaces = shared.length > 0 ? extra[modelUrls.length].scene : null;
   return {
@@ -104,9 +116,14 @@ export async function loadCampusAssets(
       await light.add(maps, (name) => rest[names.indexOf(name)]);
       return parseGlb(loader, buffer, model);
     },
+    finish: () => pictures.dispose(),
     loadPeople: async (file) => {
       const [buffer] = await downloadAll([base + file], () => {});
-      return new CharacterAsset(await parseGlb(loader, buffer, file), file);
+      const gltf = await parseGlb(loader, buffer, file);
+      // The people of these files stand at a distance or beside the visitor, never right in front of the lens.
+      if (smallScreen()) await halvePictures(gltf.scene, 1024);
+      if (smallMemory()) picturesOf(gltf.scene).forEach(freePicture);
+      return new CharacterAsset(gltf, file);
     },
   };
 }
@@ -117,7 +134,11 @@ async function parseGlb(loader: GLTFLoader, buffer: ArrayBuffer, file: string): 
     throw new AssetError(name, `The file ${name} is not a 3D model. The site may be missing its assets.`);
   }
   try {
-    return await loader.parseAsync(buffer, '');
+    const gltf = await loader.parseAsync(buffer, '');
+    // It holds on to the whole file, and nobody asks it for more.
+    (gltf as { parser: unknown }).parser = null;
+    if (smallScreen()) dropLargest(gltf.scene, 2048);
+    return gltf;
   } catch (error) {
     throw new AssetError(name, `The file ${name} is damaged: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -170,6 +191,8 @@ export class Campus {
     this.interiors = new Interiors(data.interiors);
     this.culler = new PlacedModelCuller(placed);
     this.sources = [fixed, assets.props.scene, ...placed, ...(assets.surfaces ? [assets.surfaces] : [])];
+    assets.campus.scene.clear(); // The batches have copies of all its shapes.
+    if (smallMemory()) freeCopies(this.root);
   }
 
   /** Adds the other parts of the campus one by one, once the visitor can already walk. */
@@ -182,6 +205,7 @@ export class Campus {
         eachMesh(scene, (mesh) => this.assets.light.light(mesh));
         this.materials.prepare(scene, this.anisotropy);
         const fixed = this.parts.add(scene, this.assets.data.detail);
+        if (smallMemory()) freeCopies(fixed);
         await compile(fixed); // Without this the picture would freeze while the graphics card builds new shaders.
         if (this.disposed) return disposeTree(fixed);
         this.outside.add(fixed);
@@ -198,7 +222,7 @@ export class Campus {
     this.outside.visible = eye.y > UNDERGROUND;
     if (this.outside.visible) {
       this.props.update(camera, shadows);
-      this.parts.update(eye);
+      this.parts.update(eye, shadows.reach);
       this.grass.update(focus);
     }
     this.culler.update(eye);

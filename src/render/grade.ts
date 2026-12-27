@@ -113,8 +113,13 @@ export class Grade {
   private readonly plain = this.step(false);
   private contact: Screen | null = null;
 
+  /** The step that also lays contact shadows over the scene. */
+  get withContact(): Screen {
+    return (this.contact ??= this.step(true));
+  }
+
   render(renderer: WebGLRenderer, target: WebGLRenderTarget, light: Light, exposure: number, night: number, contact: Contact | null): void {
-    const screen = contact ? (this.contact ??= this.step(true)) : this.plain;
+    const screen = contact ? this.withContact : this.plain;
     const u = screen.uniforms;
     u.tScene.value = light.scene;
     u.tMeter.value = light.meter;

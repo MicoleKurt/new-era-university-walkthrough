@@ -28,18 +28,26 @@ export const QUALITY: Record<QualityLevel, QualitySettings> = {
   high: { pixelRatio: 2, shadowSize: 4096, shadowRange: 80, ao: true, bloom: true, layers: true, lampLights: 6, grassDensity: 22, grassRadius: 18, crowdRange: 130, crowdShadows: 28, crowdFull: 17, propDetail: 1 },
 };
 
+/** Between medium and high: the light of high with the shadow map and the sharpness of medium. */
+const BRIDGE: QualitySettings = { ...QUALITY.medium, ao: true, layers: true, grassDensity: 17, grassRadius: 15, crowdRange: 100, crowdShadows: 20, crowdFull: 13, propDetail: 0.8 };
+
 export interface Tuning {
   level: QualityLevel;
+  /** Medium with the contact shadows, reflections and haze of high. */
+  bridge?: boolean;
   /** Share of the screen's resolution that is really drawn. The last pass scales the picture up and keeps its edges sharp. */
   scale: number;
 }
 
-/** From the plainest to the fullest picture. */
-const STEPS: Tuning[] = [
+export const settingsOf = ({ level, bridge }: Tuning): QualitySettings => (bridge ? BRIDGE : QUALITY[level]);
+
+/** From the plainest to the fullest picture. Each step costs roughly a third to a half more than the one before. */
+const STEPS: readonly Tuning[] = [
   { level: 'low', scale: 0.7 },
   { level: 'low', scale: 1 },
   { level: 'medium', scale: 0.72 },
   { level: 'medium', scale: 1 },
+  { level: 'medium', scale: 1, bridge: true },
   { level: 'high', scale: 0.75 },
   { level: 'high', scale: 1 },
 ];
@@ -80,11 +88,16 @@ export class AutoQuality {
   private index: number;
 
   constructor(start: QualityLevel) {
-    this.index = STEPS.findIndex((step) => step.level === start && step.scale === 1);
+    this.index = STEPS.findIndex((step) => step.level === start && step.scale === 1 && !step.bridge);
   }
 
   get tuning(): Tuning {
-    return { ...STEPS[this.index] };
+    return STEPS[this.index];
+  }
+
+  /** What a faster device would get next, or null at the top. */
+  get next(): Tuning | null {
+    return STEPS[this.index + 1] ?? null;
   }
 
   /** Ignore the next frames: they carry shader compiles or a scene change, not steady cost. */

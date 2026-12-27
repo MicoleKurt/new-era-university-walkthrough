@@ -10,6 +10,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { imageTexture } from '../core/images';
+import { freePicture, smallMemory } from '../core/memory';
 import type { CampusData, LightFiles } from '../types';
 import { inGroup, isStandard, materialsOf } from './scene-utils';
 
@@ -119,7 +120,7 @@ const LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin
   // Lamps that are off, or too far away, cost nothing.
   .replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,')
   // The lamps of a room are in its traced light already. Its real-time lamps are there for the people.
-  .replace(POINT_LIGHT, `${POINT_LIGHT}\n#ifdef BAKE_FIXED\ndirectLight.color *= uBakeSky;\n#endif`);
+  .replace(POINT_LIGHT, `directLight.visible = false;\ndirectLight.color = vec3( 0.0 );\nif ( any( greaterThan( pointLight.color, vec3( 0.0 ) ) ) ) ${POINT_LIGHT}\n#ifdef BAKE_FIXED\ndirectLight.color *= uBakeSky;\n#endif`);
 const IRRADIANCE = 'irradiance += getIBLIrradiance( geometryNormal );';
 // The clear coat of a car mirrors as much sky as the place sees, like all other surfaces. Else cars beside a wall look half blue.
 const COAT = 'clearcoatRadiance += getIBLRadiance( geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness );';
@@ -194,13 +195,14 @@ export class BakedLight {
   /** Decodes the maps of these groups. `file` returns the downloaded bytes of a file named by lightFiles() or mapFiles(). */
   async add(groups: string[], file: (name: string) => ArrayBuffer): Promise<void> {
     // Phones have little graphics memory, and their screens hide the difference.
-    const halve = window.matchMedia('(pointer: coarse)').matches ? 1 : 0;
+    const halve = smallMemory() ? 1 : 0;
     for (const group of groups) {
       for (const [i, name] of this.mapFiles([group]).entries()) {
         if (this.textures.has(name)) continue; // Several groups can share a map.
         const t = await imageTexture(file(name), name, { grey: i === 1, halve });
         t.channel = 1;
         t.anisotropy = 4;
+        if (smallMemory()) freePicture(t);
         this.textures.set(name, t);
       }
       if (group === 'ground') lightUniforms.uBakeGround.value = this.textures.get(this.mapFiles(['ground'])[0]) ?? null;

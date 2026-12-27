@@ -54,7 +54,7 @@ function crowd(...events: CampusEvent[]): EventCrowd {
 
 /** How many copies of each mesh are drawn, in the order near, far, shadow, item. */
 function drawn(all: EventCrowd): number[] {
-  return (all.root.children as InstancedMesh[]).filter((m) => m.isInstancedMesh).map((m) => (m.visible ? (m.userData.count as number) : 0));
+  return (all.root.children as InstancedMesh[]).filter((m) => m.isInstancedMesh).map((m) => (m.visible ? m.count : 0));
 }
 
 describe('people at an event', () => {

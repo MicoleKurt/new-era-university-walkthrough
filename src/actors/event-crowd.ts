@@ -239,7 +239,7 @@ export class EventCrowd {
       const dz = z - box.center.z;
       const across = Math.abs(dx * box.right.x + dy * box.right.y + dz * box.right.z);
       const along = Math.abs(dx * box.up.x + dy * box.up.y + dz * box.up.z);
-      if (across < box.range + REACH && along < box.range + REACH) write(body.shadow, counts.shadow++, person);
+      if (across < box.range + REACH && along < box.range + REACH && (box.reach?.touches(x, cy, z, REACH) ?? true)) write(body.shadow, counts.shadow++, person);
     }
     if (this.frustum.planes.some(({ normal, constant }) => normal.x * x + normal.y * cy + normal.z * z + constant < -REACH)) return;
     if (distance > this.fullRange) return write(body.far, counts.far++, person);
@@ -358,13 +358,15 @@ function begin(person: Person, atlas: PoseAtlas, name: string, seconds: number):
 const rowOf = ({ clip, time }: Person): number => ((time / clip.duration) % 1) * clip.rows;
 
 function write(layers: Layer[], n: number, person: Person): void {
-  const { clip, fade, from, yaw, scale, shade, tint, spec } = person;
+  const { name, clip, fade, from, yaw, scale, shade, tint, spec } = person;
   const row = rowOf(person);
   const first = Math.floor(row);
-  const next = clip.first + ((first + 1) % clip.rows);
   // While the fade lasts, the old pose blends into the new clip, which is read to the nearest row.
-  const [a, b, mix] = fade > 0 ? [from, clip.first + first, 1 - fade * fade * (3 - 2 * fade)] : [clip.first + first, next, row - first];
-  const face = (/Talk/.test(person.name) ? TALKS : 0) + (/Wave|Cheer|Clap/.test(person.name) ? SMILES : 0);
+  const fading = fade > 0;
+  const a = fading ? from : clip.first + first;
+  const b = clip.first + (fading ? first : (first + 1) % clip.rows);
+  const mix = fading ? 1 - fade * fade * (3 - 2 * fade) : row - first;
+  const face = (name.includes('Talk') ? TALKS : 0) + (name.includes('Wave') || name.includes('Cheer') || name.includes('Clap') ? SMILES : 0);
   const s = Math.sin(yaw) * scale;
   const c = Math.cos(yaw) * scale;
   const [x, y, z] = spec.position;
@@ -380,16 +382,20 @@ function write(layers: Layer[], n: number, person: Person): void {
   }
 }
 
+function send(attribute: InstancedBufferAttribute, count: number): void {
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0, count);
+  attribute.needsUpdate = true;
+}
+
 function finish(layers: Layer[], count: number): void {
   for (const { mesh, pose, tint } of layers) {
     mesh.visible = count > 0;
-    mesh.userData.count = mesh.count = count;
+    mesh.count = count;
     if (count === 0) continue;
-    for (const [attribute, size] of [[mesh.instanceMatrix, 16], [pose, 4], [tint, 3]] as const) {
-      attribute.clearUpdateRanges();
-      attribute.addUpdateRange(0, count * size);
-      attribute.needsUpdate = true;
-    }
+    send(mesh.instanceMatrix, count * 16);
+    send(pose, count * 4);
+    send(tint, count * 3);
   }
 }
 

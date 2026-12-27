@@ -73,6 +73,7 @@ async function boot(): Promise<void> {
     watchContext();
     root.append(loading.element); // Keep it above the interface until the first picture is ready.
     await app.warmUp();
+    app.resume();
     exposeDebug(app);
     app.run();
     loading.element.remove();

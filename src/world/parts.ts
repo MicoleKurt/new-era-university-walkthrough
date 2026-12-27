@@ -1,6 +1,15 @@
-import { BatchedMesh, Group, type Material, type Mesh, type Object3D, Sphere, type Vector3 } from 'three';
+import { BatchedMesh, type Camera, Group, type Material, type Mesh, type Object3D, type OrthographicCamera, Sphere, type Vector3 } from 'three';
 import { inGroup, isMesh } from './scene-utils';
 import { isFoliage } from './foliage';
+import type { ShadowReach } from './shadow-reach';
+
+/** One part in the list that three.js draws. */
+interface Item {
+  start: number;
+  count: number;
+  z: number;
+  index: number;
+}
 
 interface Fine {
   batch: BatchedMesh;
@@ -9,6 +18,16 @@ interface Fine {
   range: number;
   shown: boolean;
 }
+
+/** A batch that casts shadows, and the ball around all of it. */
+interface Caster {
+  batch: BatchedMesh;
+  whole: Sphere;
+}
+
+/** Batches that are as small as this are drawn whole. Sorting out their parts would cost more than it saves. */
+const SMALL_TRIANGLES = 3000;
+const SMALL_RADIUS = 25;
 
 /** Two meshes can share a draw call when material, shadow and vertex layout agree. */
 function kindOf(mesh: Mesh): string {
@@ -24,6 +43,8 @@ export class Parts {
   /** 1 is full detail. Smaller values bring the distances closer. */
   detail = 1;
   private readonly fine: Fine[] = [];
+  private readonly casters: Caster[] = [];
+  private reach: ShadowReach | null = null;
 
   /** Returns a drawable copy of the model. `ranges`: group of meshes -> distance in metres beyond which it is not drawn. */
   add(model: Object3D, ranges: Record<string, number>): Group {
@@ -41,23 +62,54 @@ export class Parts {
     for (const meshes of kinds.values()) {
       const batch = join(meshes);
       out.add(batch);
+      const balls = meshes.map((mesh, id) => (batch.getBoundingSphereAt(id, new Sphere()) ?? new Sphere()).applyMatrix4(mesh.matrixWorld));
+      if (batch.castShadow && batch.boundingSphere) this.casters.push({ batch, whole: batch.boundingSphere });
+      if (meshes.length === 1 || (batch.geometry.index!.count / 3 < SMALL_TRIANGLES && (batch.boundingSphere?.radius ?? Infinity) < SMALL_RADIUS)) {
+        // Then the list of what to draw stays the same, and need not go to the graphics card twice in every frame.
+        batch.perObjectFrustumCulled = batch.sortObjects = false;
+      } else {
+        this.sortParts(batch, balls);
+      }
       meshes.forEach((mesh, id) => {
         const group = groups.find((g) => inGroup(mesh, g));
         if (!group) return;
-        const sphere = batch.getBoundingSphereAt(id, new Sphere()) ?? new Sphere();
-        this.fine.push({ batch, id, sphere: sphere.applyMatrix4(mesh.matrixWorld), range: ranges[group], shown: true });
+        this.fine.push({ batch, id, sphere: balls[id], range: ranges[group], shown: true });
       });
     }
     return out;
   }
 
-  update(eye: Vector3): void {
+  /** `reach`: without it everything near the sun's view casts shadows. */
+  update(eye: Vector3, reach: ShadowReach | null = null): void {
+    this.reach = reach;
+    for (const { batch, whole } of this.casters) batch.castShadow = !reach || reach.touches(whole.center.x, whole.center.y, whole.center.z, whole.radius);
     for (const part of this.fine) {
       const shown = eye.distanceTo(part.sphere.center) - part.sphere.radius < part.range * this.detail;
       if (shown === part.shown) continue;
       part.shown = shown;
       part.batch.setVisibleAt(part.id, shown);
     }
+  }
+
+  /** Apart from add(), or the function would hold on to the whole model that add() works on. */
+  private sortParts(batch: BatchedMesh, balls: Sphere[]): void {
+    const { transparent } = batch.material as Material;
+    batch.setCustomSort((list, camera) => this.arrange(list as Item[], camera, balls, transparent));
+  }
+
+  /** Near parts first for the view. For the shadow map only those whose shadow can be seen. */
+  private arrange(list: Item[], camera: Camera, balls: Sphere[], transparent: boolean): void {
+    if (!(camera as Partial<OrthographicCamera>).isOrthographicCamera) {
+      list.sort(transparent ? (a, b) => b.z - a.z || a.index - b.index : (a, b) => a.z - b.z || a.index - b.index);
+      return;
+    }
+    if (!this.reach) return;
+    let n = 0;
+    for (const item of list) {
+      const { center, radius } = balls[item.index];
+      if (this.reach.touches(center.x, center.y, center.z, radius)) list[n++] = item;
+    }
+    list.length = n;
   }
 }
 

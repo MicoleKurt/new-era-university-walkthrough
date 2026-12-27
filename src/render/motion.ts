@@ -72,6 +72,7 @@ export class Motion {
     uMovers: Array.from({ length: MOVERS }, () => new Vector4(0, -1e4, 0, 0)), uWays: Array.from({ length: MOVERS }, () => new Vector3()), uShare: 0,
   });
   private readonly before = new Matrix4();
+  private readonly here = new Matrix4();
   private known = false;
 
   setSize(width: number, height: number): void {
@@ -85,7 +86,7 @@ export class Motion {
 
   /** `dt`: true seconds since the last frame. Returns the picture to go on with. */
   render(renderer: WebGLRenderer, picture: WebGLRenderTarget, depth: Texture, camera: PerspectiveCamera, dt: number, player: Vector3 | null, movers: readonly Moving[]): WebGLRenderTarget {
-    const here = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const here = this.here.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const known = this.known && dt > 0;
     const u = this.smear.uniforms;
     (u.uBefore.value as Matrix4).copy(this.before);
@@ -108,6 +109,15 @@ export class Motion {
     return this.target;
   }
 
+  get screens(): Screen[] {
+    return [this.smear];
+  }
+
+  /** Frees the picture. It comes back when it is drawn again. */
+  rest(): void {
+    this.target.dispose();
+  }
+
   dispose(): void {
     this.target.dispose();
     this.smear.dispose();
@@ -116,6 +126,7 @@ export class Motion {
 
 /** Those that move and are close enough for it to show. */
 export function nearest(movers: readonly Moving[], eye: { x: number; z: number }): Moving[] {
+  if (movers.length === 0) return [];
   const far = (c: Moving): number => Math.hypot(c.x - eye.x, c.z - eye.z);
   return movers.filter((c) => c.v > 0.5 && far(c) < 60).sort((a, b) => far(a) - far(b)).slice(0, MOVERS);
 }

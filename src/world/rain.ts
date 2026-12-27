@@ -216,8 +216,8 @@ export class Rain {
 /** The same question as openSky() in the shader, for the processor: reads the traced light of the ground once into a small table. */
 export function skyTable(): (x: number, z: number) => boolean {
   const side = 1024;
-  let share: Float32Array | null = null;
-  const read = (): Float32Array | null => {
+  let isOpen: Uint8Array | null = null;
+  const read = (): Uint8Array | null => {
     const image = lightUniforms.uBakeGround.value?.image as CanvasImageSource | undefined;
     if (!image) return null;
     const canvas = document.createElement('canvas');
@@ -228,14 +228,14 @@ export function skyTable(): (x: number, z: number) => boolean {
     const { data } = context.getImageData(0, 0, side, side);
     const open = lightUniforms.uBakeOpen.value;
     const k = lightUniforms.uBakeScale.value / (255 * 255 * (open.r + open.g + open.b));
-    return Float32Array.from({ length: side * side }, (_, i) => (data[i * 4] ** 2 + data[i * 4 + 1] ** 2 + data[i * 4 + 2] ** 2) * k);
+    return Uint8Array.from({ length: side * side }, (_, i) => ((data[i * 4] ** 2 + data[i * 4 + 1] ** 2 + data[i * 4 + 2] ** 2) * k > 0.27 ? 1 : 0));
   };
   return (x, z) => {
-    share ??= read();
-    if (!share) return true;
+    isOpen ??= read();
+    if (!isOpen) return true;
     const { x: x0, y: z0, z: x1, w: z1 } = lightUniforms.uBakeBounds.value;
     const i = Math.floor(((x - x0) / (x1 - x0)) * side);
     const j = Math.floor(((z - z0) / (z1 - z0)) * side);
-    return i < 0 || j < 0 || i >= side || j >= side || share[j * side + i] > 0.27;
+    return i < 0 || j < 0 || i >= side || j >= side || isOpen[j * side + i] === 1;
   };
 }

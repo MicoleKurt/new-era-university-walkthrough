@@ -1,5 +1,6 @@
 import {
   DepthTexture,
+  Group,
   HalfFloatType,
   LinearSRGBColorSpace,
   NoToneMapping,
@@ -21,7 +22,7 @@ import { Occlusion } from './gtao';
 import { type Air, Layers } from './layers';
 import { LightMeter } from './meter';
 import { Motion, type Moving } from './motion';
-import { buffer } from './screen';
+import { buffer, type Screen } from './screen';
 import { Temporal } from './temporal';
 
 /** The canvas only shows the finished picture. Samples and depth belong to the target that the scene is drawn into. */
@@ -35,12 +36,29 @@ export function graphicsChip(renderer: WebGLRenderer): string {
   return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
 }
 
+/** Everything that was ever built. */
+interface Kept {
+  picture?: WebGLRenderTarget;
+  large?: WebGLRenderTarget;
+  occlusion?: Occlusion;
+  glare?: Glare;
+  areas?: Areas;
+  meter?: LightMeter;
+  grade?: Grade;
+  temporal?: Temporal;
+  layers?: Layers;
+  motion?: Motion;
+  finish?: Finish;
+}
+
 /**
  * Owns the WebGL renderer and works like a camera: the scene's light, contact shadows, stray light in the lens, a light meter, the
  * development into a picture, and last its way onto the canvas, scaled up where the scene was drawn smaller.
  */
 export class Pipeline {
   private parts: ReturnType<Pipeline['build']> | null = null;
+  private view: WebGLRenderTarget | null = null;
+  private kept: Kept = {};
   private settings: QualitySettings | null = null;
   private stillGrain = false;
   private scale = 1;
@@ -71,8 +89,23 @@ export class Pipeline {
     const same = this.settings === settings;
     this.settings = settings;
     this.scale = scale;
-    if (same) this.applySize();
-    else this.rebuild();
+    if (!same) this.parts = this.build(settings);
+    this.applySize();
+  }
+
+  /** Builds the shaders of another quality in the background, so that changing to it does not hold up the picture. */
+  async prepare(settings: QualitySettings): Promise<void> {
+    const { kept } = this;
+    const extra = new Group();
+    const add = (screens: Screen[]): void => screens.forEach((s) => extra.add(s.mesh()));
+    if (settings.ao && !kept.occlusion) {
+      add((kept.occlusion = new Occlusion()).screens);
+      add([(kept.grade ??= new Grade()).withContact]);
+    }
+    if (settings.layers && !kept.layers) add((kept.layers = new Layers()).screens);
+    if (settings.bloom && !kept.temporal) add((kept.temporal = new Temporal()).screens);
+    if (settings.bloom && !kept.motion) add((kept.motion = new Motion()).screens);
+    if (extra.children.length > 0) await this.renderer.compileAsync(extra, this.camera);
   }
 
   resize(width: number, height: number): void {
@@ -98,7 +131,7 @@ export class Pipeline {
     if (contact) contact.render(renderer, p.view.depthTexture!, camera);
     let scene = p.view.texture;
     if (p.layers && p.view.depthTexture && this.air && still < 0.99) {
-      p.layers.render(renderer, scene, p.view.depthTexture, camera, this.air, 1 - still);
+      p.layers.render(renderer, scene, p.view.depthTexture, camera, this.air, 1 - still, exposure);
       scene = p.layers.target.texture;
     }
     p.glare.render(renderer, scene, p.view.width, p.view.height);
@@ -133,11 +166,11 @@ export class Pipeline {
     if (this.parts) this.parts.finish.still = still;
   }
 
+  /** Starts from nothing, after the graphics card has lost everything. */
   rebuild(): void {
     if (!this.settings) return;
     this.release();
     this.parts = this.build(this.settings);
-    this.parts.finish.still = this.stillGrain;
     this.applySize();
   }
 
@@ -146,25 +179,39 @@ export class Pipeline {
     this.renderer.dispose();
   }
 
+  /** Parts stay when the quality changes, or their shaders would have to be built again. What is not in use gives its pictures back. */
   private build(settings: QualitySettings) {
+    const { kept } = this;
+    this.view?.depthTexture?.dispose();
+    this.view?.dispose();
     const view = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, generateMipmaps: false });
     // Weak devices keep the plain way: 4 samples in a pixel and scaling along edges.
-    const temporal = settings.bloom ? new Temporal() : null;
+    const temporal = settings.bloom ? (kept.temporal ??= new Temporal()) : null;
     if (settings.ao || temporal) view.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
-    return {
+    this.view = view;
+    if (!temporal) kept.temporal?.rest();
+    if (!temporal) kept.motion?.rest();
+    if (!settings.ao) kept.occlusion?.rest();
+    if (!settings.layers) kept.layers?.rest();
+    const finish = (kept.finish ??= new Finish());
+    finish.still = this.stillGrain;
+    const parts = {
       view,
-      picture: buffer(UnsignedByteType),
-      large: buffer(UnsignedByteType),
-      occlusion: settings.ao ? new Occlusion() : null,
-      glare: new Glare(),
-      areas: new Areas(),
-      meter: new LightMeter(),
-      grade: new Grade(),
+      picture: (kept.picture ??= buffer(UnsignedByteType)),
+      large: (kept.large ??= buffer(UnsignedByteType)),
+      occlusion: settings.ao ? (kept.occlusion ??= new Occlusion()) : null,
+      glare: (kept.glare ??= new Glare()),
+      areas: (kept.areas ??= new Areas()),
+      meter: (kept.meter ??= new LightMeter()),
+      grade: (kept.grade ??= new Grade()),
       temporal,
-      layers: settings.layers ? new Layers() : null,
-      motion: temporal ? new Motion() : null,
-      finish: new Finish(),
+      layers: settings.layers ? (kept.layers ??= new Layers()) : null,
+      motion: temporal ? (kept.motion ??= new Motion()) : null,
+      finish,
     };
+    temporal?.cut();
+    parts.motion?.cut();
+    return parts;
   }
 
   private applySize(): void {
@@ -190,7 +237,11 @@ export class Pipeline {
   }
 
   private release(): void {
-    for (const part of Object.values(this.parts ?? {})) part?.dispose();
+    for (const part of Object.values(this.kept)) part?.dispose();
+    this.view?.depthTexture?.dispose();
+    this.view?.dispose();
+    this.kept = {};
+    this.view = null;
     this.parts = null;
   }
 }

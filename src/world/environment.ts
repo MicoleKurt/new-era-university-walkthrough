@@ -2,20 +2,28 @@ import {
   CircleGeometry,
   Color,
   DirectionalLight,
+  DepthTexture,
   FogExp2,
+  LessEqualCompare,
+  LinearFilter,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  NearestFilter,
+  NoColorSpace,
   PMREMGenerator,
+  RedFormat,
   Scene,
   ShaderChunk,
+  UnsignedIntType,
   Vector3,
   type WebGLRenderer,
-  type WebGLRenderTarget,
+  WebGLRenderTarget,
 } from 'three';
 import { lerp, smootherstep } from '../core/math';
 import type { TimeOfDay } from '../types';
 import { lightUniforms } from './baked-light';
+import { SHADOW_ONLY, ShadowReach } from './shadow-reach';
 import { SHADOW_FAR, SHADOW_NEAR } from './soft-shadows';
 import { disposeSkies, SkyDome, type SkyInfo, type SkySet } from './sky';
 
@@ -57,6 +65,8 @@ export interface ShadowBox {
   up: Vector3;
   /** Half its width and height. */
   range: number;
+  /** Whose shadows can be seen. Without it, everything in the box counts. */
+  reach?: ShadowReach;
 }
 
 /** Sun directions match blender/campus.py, where the light was baked, and the still renders. */
@@ -127,6 +137,7 @@ export class Environment implements ShadowBox {
   readonly center = new Vector3();
   readonly right = new Vector3();
   readonly up = new Vector3();
+  readonly reach = new ShadowReach();
   range = 60;
 
   constructor(
@@ -163,6 +174,7 @@ export class Environment implements ShadowBox {
 
     scene.fog = this.fog;
     this.sun.castShadow = true;
+    this.sun.shadow.camera.layers.enable(SHADOW_ONLY);
     scene.add(this.sky.mesh, this.plain, this.sun, this.sun.target);
     const open = skies.morning.info.sky;
     lightUniforms.uBakeOpen.value.setRGB(open[0] / Math.PI, open[1] / Math.PI, open[2] / Math.PI);
@@ -203,8 +215,9 @@ export class Environment implements ShadowBox {
     const { shadow } = this.sun;
     if (shadow.mapSize.x !== size) {
       shadow.mapSize.set(size, size);
+      shadow.map?.depthTexture?.dispose();
       shadow.map?.dispose();
-      shadow.map = null;
+      shadow.map = shadowMap(size);
     }
     if (this.range !== range || shadow.camera.right !== range) {
       this.range = range;
@@ -335,6 +348,16 @@ function direction(elevation: number, azimuth: number, out: Vector3): Vector3 {
   const e = (elevation * Math.PI) / 180;
   const a = (azimuth * Math.PI) / 180;
   return out.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
+}
+
+/** Only the depth is read. The colours beside it, which three.js would keep in full, get one channel, which is all a frame buffer needs here. */
+function shadowMap(size: number): WebGLRenderTarget {
+  const target = new WebGLRenderTarget(size, size, { format: RedFormat, colorSpace: NoColorSpace, minFilter: NearestFilter, magFilter: NearestFilter });
+  const depth = new DepthTexture(size, size, UnsignedIntType);
+  depth.compareFunction = LessEqualCompare;
+  depth.minFilter = depth.magFilter = LinearFilter;
+  target.depthTexture = depth;
+  return target;
 }
 
 const COLORS = ['fogColor', 'groundColor', 'tint'] as const;

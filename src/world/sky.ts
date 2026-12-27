@@ -1,6 +1,7 @@
 import { BackSide, Color, DataTexture, LinearFilter, Mesh, RepeatWrapping, RGBAFormat, ShaderMaterial, SphereGeometry, type Texture, Vector3, Vector4 } from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { imageTexture } from '../core/images';
+import { freePicture, smallMemory } from '../core/memory';
 import type { TimeOfDay } from '../types';
 
 /** What blender/skies.py measured in each scanned sky. */
@@ -30,10 +31,11 @@ export const SKY_FILES = ['sky/sky.json', ...TIMES.flatMap((t) => [`sky/${t}.web
 /** `file` returns the downloaded bytes of one of SKY_FILES. */
 export async function readSkies(file: (name: string) => ArrayBuffer): Promise<SkySet> {
   const info = JSON.parse(new TextDecoder().decode(file('sky/sky.json'))) as Record<TimeOfDay, SkyInfo>;
-  const halve = window.matchMedia('(pointer: coarse)').matches ? 1 : 0; // Phones have little graphics memory.
+  const halve = smallMemory() ? 1 : 0; // Phones have little graphics memory.
   const entries = await Promise.all(
     TIMES.map(async (time) => {
       const picture = await imageTexture(file(`sky/${time}.webp`), `${time}.webp`, { wrap: true, halve });
+      if (smallMemory()) freePicture(picture);
       const raw = new HDRLoader().parse(file(`sky/${time}.hdr`));
       const light = new DataTexture(raw.data, raw.width, raw.height, RGBAFormat, raw.type);
       light.wrapS = RepeatWrapping;

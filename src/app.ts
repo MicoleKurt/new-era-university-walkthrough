@@ -10,8 +10,9 @@ import { FollowCamera, HIDE_CHARACTER_DISTANCE } from './camera/follow';
 import { Discovery } from './core/discovery';
 import { angleDelta, clamp, damp, lerp, smootherstep, turnToward, yawOf } from './core/math';
 import { PARAMS } from './core/params';
-import { AutoQuality, firstLevel, QUALITY, type Tuning } from './core/quality';
-import { isOneOf, load, save } from './core/storage';
+import { AutoQuality, firstLevel, settingsOf, type Tuning } from './core/quality';
+import { freeCopies, smallMemory } from './core/memory';
+import { isOneOf, load, save, takePlace, leavePlace } from './core/storage';
 import { type Action, Input } from './input/input';
 import { Joystick } from './input/joystick';
 import { Soundscape } from './sound/soundscape';
@@ -22,7 +23,7 @@ import { Tour } from './tour/tour';
 import type { CharacterId, Ground, Mode, Portal, QualityChoice, Stop, TimeOfDay, Vec3 } from './types';
 import type { MapState } from './ui/map-view';
 import { Ui } from './ui/ui';
-import { Campus, type CampusAssets } from './world/campus';
+import { Campus, type CampusAssets, UNDERGROUND } from './world/campus';
 import { Environment } from './world/environment';
 import { Rain, skyTable } from './world/rain';
 import { windUniforms } from './world/foliage';
@@ -98,6 +99,7 @@ export class App {
   private walked = 0;
   private hudTimer = 0;
   private clock = 0;
+  private roof: { map: unknown; center: Vector3; up: Vector3 } | null = null;
   private lastFrame = 0;
   private readonly focus = new Vector3();
   private readonly chest = new Vector3();
@@ -164,6 +166,8 @@ export class App {
     this.quality = PARAMS.quality ?? load('quality', 'auto', isOneOf('auto', 'low', 'medium', 'high'));
     this.auto = new AutoQuality(firstLevel(graphicsChip(renderer), this.coarse.matches));
     this.applyQuality();
+    // Read the ground now, before its picture is gone.
+    if (smallMemory()) this.openSky(0, 0);
     this.listen(canvas);
     this.resize();
   }
@@ -190,6 +194,14 @@ export class App {
       new Promise((resolve) => window.setTimeout(resolve, 6000)),
     ]);
     this.draw();
+  }
+
+  /** After the page had to start again by itself, the walk goes on where it was. */
+  resume(): void {
+    const place = takePlace();
+    if (!place) return;
+    this.enterWalk();
+    this.teleport(...place);
   }
 
   /** Brings in the parts of the campus that are not needed to start. */
@@ -220,7 +232,9 @@ export class App {
     if (this.disposed) return;
     await this.loadPeople(crowd.slice(2));
     if (this.disposed) return;
+    this.assets.finish();
     this.complete = true;
+    this.prepareNext();
   }
 
   /** Sets the traffic going. Without its file the roads stay empty. */
@@ -231,7 +245,8 @@ export class App {
       const { scene } = await this.assets.loadPart({ model: traffic.model, maps: [] });
       if (this.disposed) return;
       const cars = new Traffic(traffic, scene, (mesh) => this.assets.light.stand(mesh), this.coarse.matches ? 0.6 : 1);
-      cars.detail = QUALITY[this.tuning.level].propDetail;
+      if (smallMemory()) freeCopies(cars.root);
+      cars.detail = settingsOf(this.tuning).propDetail;
       await this.pipeline.renderer.compileAsync(cars.root, this.camera, this.scene);
       this.scene.add(cars.root);
       this.traffic = cars;
@@ -592,17 +607,30 @@ export class App {
     const { campus, environment, camera } = this;
     this.still.update(dt, camera.position);
     campus.interiors.update(dt, this.chest);
-    const { shadowSize, shadowRange } = QUALITY[this.tuning.level];
+    const { shadowSize, shadowRange } = settingsOf(this.tuning);
     // Tour views look across the campus, so their shadows reach further and are a little softer.
     this.weather(dt);
     environment.setShadow(shadowSize, this.mode === 'tour' ? shadowRange * 1.35 : shadowRange);
     environment.update(dt, this.focus, camera.position);
+    this.restShadows(environment.center, environment.up);
+    environment.reach.follow(camera, environment.right, environment.up);
     campus.update(dt, this.chest, camera, environment, environment.state.night);
     const player = this.mode === 'walk' ? this.mover.position : null;
-    this.npcs.update(dt, player, camera.position);
+    this.npcs.update(dt, player, camera.position, environment.reach);
     this.events.update(dt, camera, environment, player);
     this.traffic?.update(dt, camera, environment.state.night, player, this.npcs.root.children);
     if (this.mode !== 'start') this.hear(dt);
+  }
+
+  /** Far below the campus no sun gets in, so the shadow of the roof that keeps it out is drawn only once for each place. */
+  private restShadows(center: Vector3, up: Vector3): void {
+    const { shadowMap } = this.pipeline.renderer;
+    const { map } = this.environment.sun.shadow;
+    const deep = this.camera.position.y < UNDERGROUND && this.arriving === false;
+    if (!deep || this.roof?.map !== map || this.roof.center.distanceTo(center) > 1 || this.roof.up.distanceTo(up) > 1e-3) shadowMap.needsUpdate = true;
+    shadowMap.autoUpdate = !deep;
+    if (deep && shadowMap.needsUpdate) this.roof = { map, center: center.clone(), up: up.clone() };
+    if (!deep) this.roof = null;
   }
 
   /** Clouds move in before the first drops fall, and the ground takes a while to get wet and longer to dry. */
@@ -642,7 +670,7 @@ export class App {
   private focusAhead(from: Vector3, share: number): void {
     this.camera.getWorldDirection(this.ahead).setY(0);
     if (this.ahead.lengthSq() > 1e-6) this.ahead.normalize();
-    this.focus.copy(from).addScaledVector(this.ahead, QUALITY[this.tuning.level].shadowRange * share);
+    this.focus.copy(from).addScaledVector(this.ahead, settingsOf(this.tuning).shadowRange * share);
     this.focus.y = this.mover.position.y;
   }
 
@@ -870,7 +898,7 @@ export class App {
 
   private applyQuality(): void {
     const { level, scale } = this.tuning;
-    const settings = QUALITY[level];
+    const settings = settingsOf(this.tuning);
     this.pipeline.configure(settings, scale);
     this.campus.lights.setCount(settings.lampLights);
     this.campus.grass.configure(settings.grassDensity, settings.grassRadius);
@@ -885,6 +913,13 @@ export class App {
     if (this.traffic) this.traffic.detail = settings.propDetail;
     this.auto.hold();
     this.syncSettings();
+    if (this.complete) this.prepareNext();
+  }
+
+  /** Builds what the next better quality needs, in a quiet moment. */
+  private prepareNext(): void {
+    const next = this.quality === 'auto' ? this.auto.next : null;
+    if (next) window.setTimeout(() => !this.disposed && void this.pipeline.prepare(settingsOf(next)), 1500);
   }
 
   private syncSettings(): void {
@@ -972,8 +1007,16 @@ export class App {
     if (this.coarse.matches) useTouch();
     window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && useTouch(), { signal, capture: true });
     canvas.addEventListener('webglcontextrestored', () => {
+      // Phones keep no copies of what the graphics card held, so the page starts again and takes the visitor back to the same place.
+      if (smallMemory()) {
+        const { x, y, z } = this.mover.position;
+        if (this.mode === 'walk') leavePlace([x, y, z, this.mover.yaw]);
+        location.reload();
+        return;
+      }
       this.pipeline.rebuild();
       this.environment.restore();
+      this.roof = null;
       this.auto.hold();
       this.run();
     }, { signal });

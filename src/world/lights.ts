@@ -1,9 +1,12 @@
 import { Color, Group, PointLight, Vector3 } from 'three';
+import { QUALITY } from '../core/quality';
 import type { InteriorLight } from '../types';
 
 const FADE_SECONDS = 0.45;
 const LAMP_CANDELA = 26;
 const LAMP_RANGE = 17;
+/** As many as the best quality lights. */
+const SLOTS = QUALITY.high.lampLights;
 
 interface Source {
   position: Vector3;
@@ -20,13 +23,19 @@ interface Slot {
 }
 
 /**
- * A fixed number of point lights, lent to the lamps nearest the player. The count never changes
- * while walking, because three.js recompiles every material when it does.
+ * A fixed number of point lights, lent to the lamps nearest the player. Their number never changes,
+ * because three.js builds every shader anew when it does. Lights that are off cost next to nothing, see baked-light.ts.
  */
 export class LightPool {
   readonly root = new Group();
   private readonly lamps: Source[];
-  private slots: Slot[] = [];
+  private readonly slots: Slot[] = Array.from({ length: SLOTS }, () => {
+    const light = new PointLight(0xffffff, 0, LAMP_RANGE, 2);
+    this.root.add(light);
+    return { light, source: null, level: 0 };
+  });
+  /** How many of them may be lit. */
+  private count = SLOTS;
   private timer = 0;
   private wanted: Source[] = [];
 
@@ -37,13 +46,7 @@ export class LightPool {
   }
 
   setCount(count: number): void {
-    if (count === this.slots.length) return;
-    this.dispose();
-    this.slots = Array.from({ length: count }, () => {
-      const light = new PointLight(0xffffff, 0, LAMP_RANGE, 2);
-      this.root.add(light);
-      return { light, source: null, level: 0 };
-    });
+    this.count = Math.min(count, SLOTS);
     this.timer = 0;
   }
 
@@ -63,7 +66,7 @@ export class LightPool {
     if (this.timer <= 0) {
       this.timer = 0.2;
       const pool = indoor ?? (night > 0.01 ? this.lamps : []);
-      this.wanted = nearest(pool, focus, this.slots.length);
+      this.wanted = nearest(pool, focus, this.count);
     }
     const free = this.wanted.filter((s) => !this.slots.some((slot) => slot.source === s));
     for (const slot of this.slots) {
@@ -86,7 +89,6 @@ export class LightPool {
       light.removeFromParent();
       light.dispose();
     }
-    this.slots = [];
   }
 }
 

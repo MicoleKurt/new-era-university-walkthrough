@@ -1,4 +1,4 @@
-import { Color, FrontSide, type Material, type Mesh, type MeshDepthMaterial, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D } from 'three';
+import { Color, FrontSide, type Material, type Mesh, type MeshDepthMaterial, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { isMesh, isStandard, materialsOf } from './scene-utils';
 import { createFoliageDepthMaterial, dressFoliage, isFoliage } from './foliage';
 import type { QualityLevel } from '../types';
@@ -13,7 +13,8 @@ export class MaterialLibrary {
   private readonly glass = new Map<MeshStandardMaterial, number>();
   private readonly seen = new Set<Material>();
   private readonly shared = new Map<string, Material>();
-  private readonly foliageDepth: MeshDepthMaterial = createFoliageDepthMaterial();
+  /** One for each picture of leaves: three.js would go on with the last picture if two plants in a row shared one. They share the shader. */
+  private readonly foliageDepth = new Map<Texture | null, MeshDepthMaterial>();
   private readonly detail = new SurfaceDetail();
 
   /** Takes the materials that several models share. They are named S_ and then the name used in the models. */
@@ -49,7 +50,12 @@ export class MaterialLibrary {
   }
 
   useFoliageShadow(mesh: Mesh, materials = materialsOf(mesh)): void {
-    if (materials.some(isFoliage)) mesh.customDepthMaterial = this.foliageDepth;
+    const leaves = materials.find(isFoliage);
+    if (!leaves) return;
+    const picture = (leaves as MeshStandardMaterial).map;
+    const depth = this.foliageDepth.get(picture) ?? createFoliageDepthMaterial();
+    this.foliageDepth.set(picture, depth);
+    mesh.customDepthMaterial = depth;
   }
 
   /** How much detail surfaces show. */
@@ -69,7 +75,7 @@ export class MaterialLibrary {
   }
 
   dispose(): void {
-    this.foliageDepth.dispose();
+    this.foliageDepth.forEach((m) => m.dispose());
     this.detail.dispose();
   }
 

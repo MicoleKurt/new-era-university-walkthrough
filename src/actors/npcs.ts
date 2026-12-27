@@ -2,6 +2,7 @@ import { Group, type Mesh, type Vector3 } from 'three';
 import { clamp, damp, turnToward, yawOf } from '../core/math';
 import type { NpcSpec } from '../types';
 import type { CollisionWorld } from '../world/collision';
+import { SHADOW_ONLY, type ShadowReach } from '../world/shadow-reach';
 import type { Character } from './character';
 import { LoopPath } from './npc-path';
 
@@ -11,6 +12,9 @@ const GREET_COOLDOWN = 14;
 const GREET_SECONDS = 3.2;
 const LOOK_AHEAD = 0.9;
 const FULL_RATE_RANGE = 35;
+/** A student with an umbrella fits into a ball of this radius around the chest. */
+const REACH = 1.6;
+const CHEST = 1.1;
 
 interface Npc {
   character: Character;
@@ -28,6 +32,8 @@ interface Npc {
   y: number;
   groundTimer: number;
   skipped: number;
+  /** In the picture, and not only by the shadow. */
+  seen: boolean;
   /** The student this one walks with, and the place beside that one. */
   leader: Npc | null;
   left: number;
@@ -69,7 +75,7 @@ export class NpcCrowd {
       character.eachMesh((mesh) => meshes.push(mesh));
       const npc: Npc = {
         character, meshes, path, along, walkSpeed: spec.speed, speed: 0, home: spec.yaw, yaw: spec.yaw, greeting: 0, cooldown: 0,
-        greeted: false, y, groundTimer: i * 0.05, skipped: 0,
+        greeted: false, y, groundTimer: i * 0.05, skipped: 0, seen: true,
         leader, left: spec.with?.left ?? 0, behind: spec.with?.behind ?? 0, party: [],
       };
       leader?.party.push(npc);
@@ -108,19 +114,25 @@ export class NpcCrowd {
     if (npc) startGreeting(npc);
   }
 
-  update(dt: number, player: Vector3 | null, eye: Vector3): void {
+  /** `view`: what the camera sees. Without it everybody counts as seen. */
+  update(dt: number, player: Vector3 | null, eye: Vector3, view: ShadowReach | null = null): void {
     this.frame++;
     this.npcs.forEach((npc, i) => {
+      const { x, y, z } = npc.character.root.position;
       const range = npc.character.root.position.distanceTo(eye);
-      npc.character.root.visible = range < this.range;
-      const casts = range < this.shadowRange;
+      const seen = range < this.range && (view?.sees(x, y + CHEST, z, REACH) ?? true);
+      const casts = range < this.shadowRange && (view?.touches(x, y + CHEST, z, REACH) ?? true);
+      npc.character.root.visible = seen || casts;
+      if (npc.seen !== seen) {
+        npc.seen = seen;
+        for (const mesh of npc.meshes) mesh.layers.set(seen ? 0 : SHADOW_ONLY);
+      }
       if (npc.meshes[0]?.castShadow !== casts) for (const mesh of npc.meshes) mesh.castShadow = casts;
-      // Far students animate at a third of the frame rate. Nobody can see the difference.
+      // Far students, and those behind the camera, move at a third of the frame rate. Nobody can see the difference.
       npc.skipped += dt;
-      if (range > FULL_RATE_RANGE && (this.frame + i) % 3 !== 0) return;
+      if ((range > FULL_RATE_RANGE || !(seen || casts)) && (this.frame + i) % 3 !== 0) return;
       const step = npc.skipped;
       if (this.raining || this.wasRaining) {
-        const { x, z } = npc.character.root.position;
         npc.character.shelter(this.raining?.(x, z) ?? false, this.light);
       }
       npc.skipped = 0;

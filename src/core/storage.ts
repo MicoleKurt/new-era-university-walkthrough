@@ -20,6 +20,28 @@ export function save(key: string, value: unknown): void {
   }
 }
 
+const PLACE = `${PREFIX}place`;
+
+/** Remembers x, y, z and yaw for the next time this tab loads the page. */
+export function leavePlace(place: [number, number, number, number]): void {
+  try {
+    sessionStorage.setItem(PLACE, JSON.stringify(place));
+  } catch {
+    // Then the walk starts at the gate.
+  }
+}
+
+/** The place that was left, once. */
+export function takePlace(): [number, number, number, number] | null {
+  try {
+    const place: unknown = JSON.parse(sessionStorage.getItem(PLACE) ?? 'null');
+    sessionStorage.removeItem(PLACE);
+    return Array.isArray(place) && place.length === 4 && place.every(Number.isFinite) ? (place as [number, number, number, number]) : null;
+  } catch {
+    return null;
+  }
+}
+
 export const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 export const isOneOf =
   <T extends string>(...options: T[]) =>
