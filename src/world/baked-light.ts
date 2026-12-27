@@ -38,7 +38,7 @@ type Mode = 'map' | 'vertex' | 'ground';
 const VERTEX_PARS: Record<Mode, string> = {
   map: '',
   vertex: 'attribute vec2 aLightA;\nattribute vec2 aLightB;\nvarying vec4 vLight;\n',
-  ground: 'varying vec2 vGroundUv;\nuniform vec4 uBakeBounds;\n',
+  ground: 'varying vec3 vGround;\nuniform vec4 uBakeBounds;\n',
 };
 const VERTEX_MAIN: Record<Mode, string> = {
   map: '',
@@ -49,7 +49,11 @@ const VERTEX_MAIN: Record<Mode, string> = {
       lightAnchor = instanceMatrix * lightAnchor;
     #endif
     lightAnchor = modelMatrix * lightAnchor;
-    vGroundUv = ( lightAnchor.xz - uBakeBounds.xy ) / ( uBakeBounds.zw - uBakeBounds.xy );
+    vGround = vec3( ( lightAnchor.xz - uBakeBounds.xy ) / ( uBakeBounds.zw - uBakeBounds.xy ), 1.0 );
+    // A colour above white stands for the lamps of the room that the thing is in, see props.ts.
+    #ifdef USE_INSTANCING_COLOR
+      vGround.z = max( instanceColor.r, 1.0 );
+    #endif
   }\n`,
 };
 const FRAGMENT_PARS: Record<Mode, string> = {
@@ -64,7 +68,8 @@ const FRAGMENT_PARS: Record<Mode, string> = {
     varying vec4 vLight;
     vec4 bakedLight() { return vec4( bakeSeen( vLight.rgb * vLight.rgb * uBakeScale ), vLight.a ); }`,
   ground: /* glsl */ `
-    varying vec2 vGroundUv;
+    varying vec3 vGround;
+    #define vGroundUv vGround.xy
     uniform sampler2D uBakeGround;
     uniform float uBakePerson;
     vec4 bakedLight() {
@@ -142,7 +147,7 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
     float bakeUpright = 0.6366 * ( asin( sqrt( bakeFloor ) ) + sqrt( bakeFloor * ( 1.0 - bakeFloor ) ) );
     float bakeSide = 1.0 - max( inverseTransformDirection( geometryNormal, viewMatrix ).y, 0.0 );
     bakeShare *= mix( 1.0, bakeUpright / bakeFloor, uBakePerson * bakeSide );
-    irradiance += getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) );`,
+    irradiance += getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) ) * vGround.z;`,
 )
     // Under a roof there is no sky to mirror, or dark cars turn pale there.
     .replace('radiance += iblRadiance;', 'radiance += iblRadiance * clamp( bakeFloor * 1.2 + 0.1, 0.0, 1.0 );')
@@ -163,6 +168,8 @@ function patch(material: Material, mode: Mode, extra: Record<string, { value: un
       // A glint of the sun in one sample of a pixel would turn into a white dot.
       .replace('#include <opaque_fragment>', 'outgoingLight = min( outgoingLight, vec3( 14.0 ) );\n#include <opaque_fragment>');
     if (mode === 'map') shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', WEAR);
+    // Lamps brighten the light, not the paint: paint whiter than white makes coloured specks.
+    if (mode === 'ground') shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb /= vGround.z;');
   };
   material.customProgramCacheKey = () => `${key}|light-${mode}`;
   material.needsUpdate = true;
