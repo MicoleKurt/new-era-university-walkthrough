@@ -137,8 +137,8 @@ function tuftGeometry(): BufferGeometry {
   const color: number[] = [];
   const index: number[] = [];
   const random = randoms(7, 11);
-  const root = new Color(0.62, 0.66, 0.6);
-  const tip = new Color(1.32, 1.3, 1.1);
+  const root = new Color(0.62, 0.68, 0.6);
+  const tip = new Color(1.32, 1.33, 1.06);
   const shade = new Color();
   for (let b = 0; b < BLADES; b++) {
     const angle = random.next().value * Math.PI * 2;
@@ -147,7 +147,7 @@ function tuftGeometry(): BufferGeometry {
     const lean = height * (0.25 + random.next().value * 1.1);
     const x0 = (random.next().value - 0.5) * 0.24;
     const z0 = (random.next().value - 0.5) * 0.24;
-    const wide = 0.0045 + random.next().value * 0.003;
+    const wide = 0.0035 + random.next().value * 0.003;
     const start = position.length / 3;
     for (let i = 0; i <= HAIR; i++) {
       const t = i / HAIR;
@@ -204,6 +204,8 @@ export class Grass {
           vec3 anchor = ( modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
           float grown = 1.0 - smoothstep( uFade * 0.55, uFade, distance( anchor.xz, uCenter.xz ) );
           transformed.y *= grown;
+          // Towards the rim root and tip take the same colour, that of the lawn, so that nothing shows where the blades end.
+          vColor.rgb *= mix( vec3( 0.85 ) / color, vec3( 1.0 ), smoothstep( 0.0, 0.9, grown ) );
           float gust = sin( uWindTime * 1.7 + dot( anchor.xz, vec2( 0.9, 0.6 ) ) ) + 0.5 * sin( uWindTime * 3.9 + anchor.x * 2.7 );
           transformed.xz += vec2( 0.9, 0.5 ) * gust * uWindStrength * position.y * 0.16;`,
         );
@@ -211,7 +213,8 @@ export class Grass {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <normal_fragment_begin>', LEAF_NORMAL)
         // A blade that mirrors the whole sky would shine grey in the shade. The turf below does not do that either.
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 0.0;\nreflectedLight.directSpecular *= 0.3;');
+        // Blades shade each other and let light through. In the sun they would look darker than the lawn between them.
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 0.0;\nreflectedLight.directSpecular *= 0.3;\nreflectedLight.directDiffuse *= 1.85;');
     };
     this.mesh = new InstancedMesh(tuftGeometry(), material, capacity);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -267,13 +270,14 @@ export class Grass {
           // Worn spots, dry patches and lush ones.
           const lush = 0.6 * field(x, z, 7, 1) + 0.4 * field(x, z, 1.9, 5);
           if (lush < -1.15 + 0.75 * chance || tall > this.lawn.cover(x, z)) continue;
-          const size = (0.6 + 0.6 * chance) * (1 + 0.35 * lush) * (tall > 0.985 ? 1.5 : 1);
-          const dry = Math.min(1, Math.max(0, 0.22 - 0.5 * field(x, z, 13, 9) - 0.35 * lush + (tall < 0.12 ? 0.6 : 0)));
+          // Feet and mowers leave the turf uneven from one step to the next.
+          const size = (0.5 + 0.6 * chance) * (1 + 0.3 * lush + 0.3 * field(x, z, 0.8, 3)) * (tall > 0.985 ? 1.5 : 1);
+          const dry = Math.min(1, Math.max(0, 0.18 - 0.4 * field(x, z, 13, 9) - 0.35 * lush + (tall < 0.08 ? 0.5 : 0)));
           this.q.setFromAxisAngle(UP, turn);
           this.m.compose(this.p.set(x, y, z), this.q, this.s.set(size, size, size));
           this.lawn.color(x, z, this.c);
           const bright = this.c.r + this.c.g;
-          this.mesh.setColorAt(n, this.c.lerp(this.straw.setRGB(0.66 * bright, 0.54 * bright, 0.3 * bright), dry * 0.85));
+          this.mesh.setColorAt(n, this.c.lerp(this.straw.setRGB(0.58 * bright, 0.50 * bright, 0.25 * bright), dry * 0.85));
           this.mesh.setMatrixAt(n++, this.m);
         }
       }
