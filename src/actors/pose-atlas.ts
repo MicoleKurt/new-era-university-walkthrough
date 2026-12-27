@@ -1,4 +1,5 @@
-import { type AnimationClip, AnimationMixer, DataTexture, DataUtils, HalfFloatType, type Material, Matrix4, type Object3D, RGBAFormat, type Skeleton } from 'three';
+import { type AnimationClip, AnimationMixer, DataTexture, DataUtils, HalfFloatType, type Material, Matrix4, type Object3D, RGBAFormat, type Skeleton, Vector3, Vector4 } from 'three';
+import { faceTime, HANGS, LOOSE } from './face';
 
 const POSES_PER_SECOND = 15;
 
@@ -15,10 +16,19 @@ export interface PoseClip {
  */
 export class PoseAtlas {
   readonly texture: DataTexture;
+  /** For each bone how much it goes along when the head turns, the body sways, and the left or right arm hangs in another way. */
+  readonly shares: Vector4[];
+  /** Where those turns have their middle: neck, waist, left and right shoulder. */
+  readonly pivots: Vector3[];
   private readonly clips = new Map<string, PoseClip>();
 
   /** `root`: the model that holds the skeleton. Its people stand at its origin. */
   constructor(root: Object3D, skeleton: Skeleton, clips: AnimationClip[]) {
+    this.shares = skeleton.bones.map(sharesOf);
+    this.pivots = ['neck', 'spine', 'upperArm_L', 'upperArm_R'].map((name) => {
+      const i = skeleton.bones.findIndex((b) => b.name === name);
+      return i < 0 ? new Vector3() : new Vector3().setFromMatrixPosition(skeleton.boneInverses[i].clone().invert());
+    });
     let rows = 0;
     for (const { name, duration } of clips) {
       const clip = { first: rows, rows: Math.max(2, Math.round(duration * POSES_PER_SECOND)), duration };
@@ -70,13 +80,31 @@ export class PoseAtlas {
   }
 }
 
-const PARS = /* glsl */ `
+function sharesOf(bone: Object3D): Vector4 {
+  let head = 0;
+  let body = 0;
+  const arm = [0, 0];
+  for (let b: Object3D | null = bone; b; b = b.parent) {
+    if (b.name === 'head') head = 1;
+    else if (b.name === 'neck') head = Math.max(head, 0.45);
+    else if (b.name === 'chest') body = 1;
+    else if (b.name === 'spine') body = Math.max(body, 0.5);
+    else if (/^(upperArm|armBend)_[LR]$/.test(b.name)) arm[b.name.endsWith('L') ? 0 : 1] = 1;
+  }
+  return new Vector4(head, body, arm[0], arm[1]);
+}
+
+const PARS = (bones: number): string => /* glsl */ `
+#define CROWD_POSES
 attribute vec4 skinIndex;
 attribute vec4 skinWeight;
 attribute vec4 aPose;
 attribute vec3 aTint;
 varying vec4 vTint;
 uniform highp sampler2D uPoses;
+uniform float uPoseTime;
+uniform vec4 uShares[ ${bones} ];
+uniform vec3 uPivots[ 4 ];
 mat4 poseOfBone( const in int row, const in float bone ) {
   int x = int( bone + 0.5 ) * 3;
   vec4 a = texelFetch( uPoses, ivec2( x, row ), 0 );
@@ -84,9 +112,41 @@ mat4 poseOfBone( const in int row, const in float bone ) {
   vec4 c = texelFetch( uPoses, ivec2( x + 2, row ), 0 );
   return mat4( a.x, b.x, c.x, 0.0, a.y, b.y, c.y, 0.0, a.z, b.z, c.z, 0.0, a.w, b.w, c.w, 1.0 );
 }
-mat4 poseOfRow( const in int row ) {
-  return poseOfBone( row, skinIndex.x ) * skinWeight.x + poseOfBone( row, skinIndex.y ) * skinWeight.y
-    + poseOfBone( row, skinIndex.z ) * skinWeight.z + poseOfBone( row, skinIndex.w ) * skinWeight.w;
+/** Also tells how sharply the body bends here, for the folds of the clothes. */
+mat4 poseOfRow( const in int row, inout float bend ) {
+  mat4 x = poseOfBone( row, skinIndex.x ), y = poseOfBone( row, skinIndex.y );
+  bend = 2.0 * min( skinWeight.x, 1.0 - skinWeight.x ) * length( x[ 1 ].xyz - y[ 1 ].xyz );
+  return x * skinWeight.x + y * skinWeight.y + poseOfBone( row, skinIndex.z ) * skinWeight.z + poseOfBone( row, skinIndex.w ) * skinWeight.w;
+}
+float mannerHash( float n ) { return fract( sin( n * 78.233 ) * 43758.5453 ); }
+/** Turns that rest in between, from -1 to 1. */
+float mannerGlance( float seed, float span ) {
+  float t = uPoseTime / span + seed * 61.0, n = floor( t );
+  return mix( mannerHash( n + seed ), mannerHash( n + 1.0 + seed ), smoothstep( 0.0, 0.62, ( t - n ) * span ) ) * 2.0 - 1.0;
+}
+mat3 mannerTurn( vec3 angles ) {
+  vec3 s = sin( angles ), c = cos( angles );
+  return mat3( c.y, 0.0, - s.y, 0.0, 1.0, 0.0, s.y, 0.0, c.y ) * mat3( 1.0, 0.0, 0.0, 0.0, c.x, s.x, 0.0, - s.x, c.x ) * mat3( c.z, s.z, 0.0, - s.z, c.z, 0.0, 0.0, 0.0, 1.0 );
+}
+mat3 mannerSpin = mat3( 1.0 );
+vec3 mannerMove = vec3( 0.0 );
+void mannerAdd( mat3 spin, vec3 pivot ) {
+  mannerMove = spin * ( mannerMove - pivot ) + pivot;
+  mannerSpin = spin * mannerSpin;
+}
+/** Habits of one person on top of the clip, before the pose bends the body: arms first, then the head, then the whole upper body. */
+void mannerOf( float seed, float loose, float hangs ) {
+  vec4 share = uShares[ int( skinIndex.x + 0.5 ) ] * skinWeight.x + uShares[ int( skinIndex.y + 0.5 ) ] * skinWeight.y + uShares[ int( skinIndex.z + 0.5 ) ] * skinWeight.z + uShares[ int( skinIndex.w + 0.5 ) ] * skinWeight.w;
+  if ( share.y <= 0.0 || loose <= 0.0 ) return;
+  float drift = sin( uPoseTime * ( 0.3 + 0.2 * seed ) + seed * 50.0 );
+  if ( hangs > 0.0 && share.z + share.w > 0.0 ) {
+    float left = step( share.w, share.z );
+    vec3 hang = vec3( ( mannerHash( seed + 2.0 + left ) - 0.65 ) * 0.22, 0.0, ( 0.015 + 0.085 * mannerHash( seed + 4.0 + left ) ) * ( left * 2.0 - 1.0 ) );
+    mannerAdd( mannerTurn( hang * max( share.z, share.w ) ), left > 0.5 ? uPivots[ 2 ] : uPivots[ 3 ] );
+  }
+  float look = mannerGlance( seed, 3.4 + 3.0 * mannerHash( seed + 6.0 ) );
+  if ( share.x > 0.0 ) mannerAdd( mannerTurn( vec3( ( mannerHash( seed + 7.0 ) - 0.4 ) * 0.16 + 0.05 * drift, look * ( 0.12 + 0.26 * mannerHash( seed + 8.0 ) ), ( mannerHash( seed + 9.0 ) - 0.5 ) * 0.13 - 0.04 * look ) * share.x ), uPivots[ 0 ] );
+  mannerAdd( mannerTurn( vec3( ( mannerHash( seed + 10.0 ) - 0.4 ) * 0.07, 0.05 * drift + 0.06 * look, ( mannerHash( seed + 11.0 ) - 0.5 ) * 0.07 + 0.02 * mannerGlance( seed + 0.3, 8.0 ) ) * share.y ), uPivots[ 1 ] );
 }
 `;
 
@@ -103,7 +163,7 @@ const COLOURS: Record<Surface, string> = {
 
 /**
  * Makes a material follow the atlas. Each copy brings `aPose`: two rows, how far to blend from the first to the second, and how
- * light the person's skin is, and `aTint`, the colour of the T-shirt.
+ * light the person's skin is with what the person does added to it (see face.ts), and `aTint`, the colour of the T-shirt.
  */
 export function followPoses(material: Material, atlas: PoseAtlas, surface: Surface): void {
   const before = material.onBeforeCompile;
@@ -111,15 +171,20 @@ export function followPoses(material: Material, atlas: PoseAtlas, surface: Surfa
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     shader.uniforms.uPoses = { value: atlas.texture };
+    shader.uniforms.uPoseTime = faceTime;
+    shader.uniforms.uShares = { value: atlas.shares };
+    shader.uniforms.uPivots = { value: atlas.pivots };
     shader.vertexShader =
-      PARS +
+      PARS(atlas.shares.length) +
       shader.vertexShader
-        .replace('#include <skinbase_vertex>', 'mat4 pose = poseOfRow( int( aPose.x + 0.5 ) ) * ( 1.0 - aPose.z ) + poseOfRow( int( aPose.y + 0.5 ) ) * aPose.z;\nvTint = vec4( aTint, mod( aPose.w, 2.0 ) );')
-        .replace('#include <skinnormal_vertex>', 'objectNormal = mat3( pose ) * objectNormal;\n#ifdef USE_TANGENT\nobjectTangent = mat3( pose ) * objectTangent;\n#endif')
-        .replace('#include <skinning_vertex>', 'transformed = ( pose * vec4( transformed, 1.0 ) ).xyz;');
+        .replace('#include <skinbase_vertex>', `float poseBend = 0.0;\nmat4 pose = poseOfRow( int( aPose.x + 0.5 ), poseBend ) * ( 1.0 - aPose.z ) + poseOfRow( int( aPose.y + 0.5 ), poseBend ) * aPose.z;
+mannerOf( fract( instanceMatrix[ 3 ].x * 3.7 + instanceMatrix[ 3 ].z * 2.3 ), mod( floor( aPose.w / ${LOOSE}.0 ), 2.0 ), mod( floor( aPose.w / ${HANGS}.0 ), 2.0 ) );
+vTint = vec4( aTint, mod( aPose.w, 2.0 ) );`)
+        .replace('#include <skinnormal_vertex>', 'objectNormal = mat3( pose ) * ( mannerSpin * objectNormal );\n#ifdef USE_TANGENT\nobjectTangent = mat3( pose ) * ( mannerSpin * objectTangent );\n#endif')
+        .replace('#include <skinning_vertex>', 'transformed = ( pose * vec4( mannerSpin * transformed + mannerMove, 1.0 ) ).xyz;');
     if (surface !== 'shadow')
       shader.fragmentShader = `varying vec4 vTint;\n${shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${COLOURS[surface]}`)}`;
   };
-  material.customProgramCacheKey = () => `${key}|poses-${surface}`;
+  material.customProgramCacheKey = () => `${key}|poses-${surface}-${atlas.shares.length}`;
   material.needsUpdate = true;
 }
