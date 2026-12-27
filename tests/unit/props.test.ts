@@ -48,6 +48,33 @@ describe('placed things', () => {
     expect(drawn(props)).toEqual({ near: 0, far: 0, shadow: 1 });
   });
 
+  it('show their finest version right in front of the camera', () => {
+    const source = garage();
+    const fine = new Mesh(new BoxGeometry(2, 1.5, 4), new MeshStandardMaterial());
+    fine.name = 'close_body';
+    source.getObjectByName('car')?.add(fine);
+    const props = new Props(source, { car: [at(0, -10), at(0, -40), at(0, -90)] }, new MaterialLibrary());
+    props.update(eye(), box);
+    const shown = (props.root.children as InstancedMesh[]).map((m) => (m.visible ? m.count : 0));
+    expect(shown.slice(0, 3)).toEqual([1, 1, 1]);
+  });
+
+  it('take what stands on tables from the model, and move vehicles off a kerb', () => {
+    const source = garage();
+    const laid = new Group();
+    laid.name = 'laid';
+    laid.userData = { instances: { cup: [at(0, -5)] }, settled: [[3, -10, 0.2, 0.1, 0]] };
+    const cup = new Group();
+    cup.name = 'cup';
+    cup.add(new Mesh(new BoxGeometry(0.1, 0.1, 0.1), new MeshStandardMaterial()));
+    source.add(laid, cup);
+    const props = new Props(source, { car: [at(3, -10)] }, new MaterialLibrary());
+    props.update(eye(), box);
+    const meshes = props.root.children as InstancedMesh[];
+    expect(meshes[meshes.length - 1].count).toBe(1);
+    expect([...meshes[0].instanceMatrix.array.slice(12, 15)].map((v) => Math.round(v * 100) / 100)).toEqual([3.2, 0.1, -10]);
+  });
+
   it('are sorted again when the camera turns', () => {
     const props = new Props(garage(), { car: [at(0, 10)] }, new MaterialLibrary());
     const camera = eye();

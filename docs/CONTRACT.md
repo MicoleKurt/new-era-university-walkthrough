@@ -16,6 +16,7 @@ Yaw 0 faces +Z (south), positive turns counter-clockwise seen from above.
 | Events and who takes part | `blender/events.py` |
 | Light and wear | `blender/bake.py` |
 | Export | `blender/campus.py` |
+| Vehicles seen close by, food and drinks on the tables | `blender/close_ups.py`, `blender/tableware.py`, `blender/graft.mjs` |
 | Tour pictures and film | `blender/stills.py`, `blender/film.py` |
 | The same on many machines | `blender/farm.py`, `.github/workflows/render.yml` |
 
@@ -29,7 +30,7 @@ A module sets `K.group = "<name>"` for large faces and `"<name>_d"` for fine par
 | `models/library.glb`, `school.glb`, ... | Other parts, loaded in the order of `later` |
 | `models/surfaces.glb` | Every material that several files share, named `S_<name>`. Other files carry only the name |
 | `models/collision.glb` | Meshes named `COL_*`. Invisible, and the only thing that stops people |
-| `models/props.glb` | One node per kind in `instances`, standing at the origin. A part `far_<name>` replaces the part `<name>` in the distance |
+| `models/props.glb` | One node per kind in `instances`, standing at the origin. A part `far_<name>` replaces the part `<name>` in the distance, `close_<name>` right in front of the camera. The empty node `laid` holds in its extras where food and drinks stand (`instances`, as below) and which vehicles move off a kerb (`settled`: x, z, shift along x, up, z). `campus.py` writes the file; `close_ups.py` and then `graft.mjs` add the close versions and the tableware |
 | `models/student_f.glb`, `student_m.glb` | One armature, feet at the origin, facing +Z. Clips `Idle`, `Walk` (1.4 m/s), `Run` (4 m/s), `Wave` |
 | `models/people_f_1.glb` to `people_m_3.glb` | Four people each on one skeleton. `Crowd_<name>` is a person, `Far_<name>` the simple version for the distance, `Item_<clip>` what somebody holds during that clip. Where the colour picture is opaque in its alpha channel, the cloth takes the person's own tint |
 | `models/hall.glb` | University Hall, placed out of sight and entered through a door |

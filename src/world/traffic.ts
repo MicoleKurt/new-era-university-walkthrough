@@ -55,6 +55,8 @@ const SIDE_ROOM = 0.35;
 const BRAKE = 7;
 /** Vehicles are drawn in full up to here, and at all up to there. */
 const FULL = 42;
+/** Up to here they have real lamps, rims and a cabin behind the glass, where the file brings them. */
+const CLOSE = 22;
 const SIGHT = 420;
 const MAX_VEHICLES = 90;
 /** How metallic a metallic paint is, as in vehicles.py. */
@@ -461,8 +463,9 @@ export class Drivers {
 
 /** Shapes of one kind: their place in each of the batches that hold them. */
 interface Look {
-  parts: { batch: BatchedMesh; near: number; far: number; metal: number | null }[];
+  parts: { batch: BatchedMesh; close: number; near: number; far: number; metal: number | null }[];
   wheels: { batch: BatchedMesh; geometry: number }[];
+  closeWheels: { batch: BatchedMesh; geometry: number }[];
   glow: Record<Glow, number>;
 }
 type Glow = 'head' | 'tail' | 'left' | 'right';
@@ -506,28 +509,35 @@ export class Traffic {
       shapes.set(material, list);
       return list.push(geometry) - 1;
     };
-    type Draft = { material: string; near: number; far: number; metal: number | null }[];
-    const drafts = new Map<string, { parts: Draft; wheels: { material: string; geometry: number }[]; glow: Record<Glow, number> }[]>();
+    type Draft = { material: string; close: number; near: number; far: number; metal: number | null }[];
+    type Wheels = { material: string; geometry: number }[];
+    const drafts = new Map<string, { parts: Draft; wheels: Wheels; closeWheels: Wheels; glow: Record<Glow, number> }[]>();
     for (const [kind, list] of nodes) {
       drafts.set(kind, list.map((node) => {
         const meshes = (start: string): Mesh[] => partsOf(node, start);
         const parts: Draft = [];
         const simple = meshes('far_');
-        for (const mesh of meshes('body')) {
-          const name = materialsOf(mesh)[0].name;
-          const other = simple.find((m) => materialsOf(m)[0].name === name) ?? mesh;
+        const detailed = meshes('close_body');
+        const nameOf = (mesh: Mesh): string => materialsOf(mesh)[0].name;
+        const usual = meshes('body');
+        for (const name of new Set([...usual, ...detailed].map(nameOf))) {
+          const [close, near, far] = [detailed, usual, simple].map((list) => list.find((m) => nameOf(m) === name));
+          // Clear glass exists only close by.
+          const shape = (material: string, mesh: Mesh | undefined): number => (mesh ? add(material, shapeOf(mesh, node)) : -1);
           // Paint comes plain and metallic, which are two materials, so its shape stands in both batches.
           for (const [material, metal] of name.startsWith('CARPAINT') ? ([['CARPAINT_0', 0], ['CARPAINT_1', 1]] as const) : ([[name, null]] as const)) {
-            parts.push({ material, metal, near: add(material, shapeOf(mesh, node)), far: add(material, shapeOf(other, node)) });
+            const usually = shape(material, near);
+            parts.push({ material, metal, near: usually, far: far ? shape(material, far) : usually, close: detailed.length > 0 ? shape(material, close) : usually });
           }
         }
-        const wheels: { material: string; geometry: number }[] = [];
-        for (const start of ['wheel0', 'wheel1']) for (const mesh of meshes(start)) wheels.push({ material: `${materialsOf(mesh)[0].name}|${start}`, geometry: add(materialsOf(mesh)[0].name, shapeOf(mesh, node)) });
+        const wheelsOf = (names: string[]): Wheels => names.flatMap((start) => meshes(start).map((mesh) => ({ material: nameOf(mesh), geometry: add(nameOf(mesh), shapeOf(mesh, node)) })));
+        const wheels = wheelsOf(['wheel0', 'wheel1']);
+        const fine = wheelsOf(['close_wheel0', 'close_wheel1']);
         const glow = Object.fromEntries(GLOWS.map((g) => {
           const mesh = meshes(`glow_${g}`)[0] as Mesh | undefined;
           return [g, mesh ? add('glow', shapeOf(mesh, node)) : -1];
         })) as Record<Glow, number>;
-        return { parts, wheels, glow };
+        return { parts, wheels, closeWheels: fine.length > 0 ? fine : wheels, glow };
       }));
     }
     const made = new Map<string, { batch: BatchedMesh; ids: number[] }>();
@@ -541,7 +551,8 @@ export class Traffic {
       for (const g of list) for (const a of Object.keys(g.attributes)) if (!shared.includes(a)) g.deleteAttribute(a);
       const batch = new BatchedMesh(name === 'VEHICLE_parts' ? MAX_VEHICLES * 5 : name === 'glow' ? MAX_VEHICLES * 3 : MAX_VEHICLES, sum(list, (g) => g.getAttribute('position').count), sum(list, (g) => g.index?.count ?? 0), material);
       batch.name = `traffic_${name}`;
-      batch.castShadow = batch.receiveShadow = name !== 'glow';
+      batch.castShadow = name !== 'glow' && !material.transparent;
+      batch.receiveShadow = name !== 'glow';
       batch.sortObjects = false;
       batch.frustumCulled = false; // Vehicles are culled one by one.
       made.set(name, { batch, ids: list.map((g) => batch.addGeometry(g)) });
@@ -556,10 +567,12 @@ export class Traffic {
     }
     const id = (material: string, i: number): number => made.get(material)?.ids[i] ?? -1;
     const batchOf = (material: string): BatchedMesh => (made.get(material) as { batch: BatchedMesh }).batch;
+    const placed = (w: Wheels[number]): Look['wheels'][number] => ({ batch: batchOf(w.material), geometry: id(w.material, w.geometry) });
     for (const [kind, list] of drafts) {
-      this.looks.set(kind, list.map(({ parts, wheels, glow }) => ({
-        parts: parts.map((p) => ({ batch: batchOf(p.material), near: id(p.material, p.near), far: id(p.material, p.far), metal: p.metal })),
-        wheels: wheels.map((w) => ({ batch: batchOf(w.material.split('|')[0]), geometry: id(w.material.split('|')[0], w.geometry) })),
+      this.looks.set(kind, list.map(({ parts, wheels, closeWheels, glow }) => ({
+        parts: parts.map((p) => ({ batch: batchOf(p.material), close: id(p.material, p.close), near: id(p.material, p.near), far: id(p.material, p.far), metal: p.metal })),
+        wheels: wheels.map(placed),
+        closeWheels: closeWheels.map(placed),
         glow: Object.fromEntries(GLOWS.map((g) => [g, id('glow', glow[g])])) as Record<Glow, number>,
       })));
     }
@@ -642,6 +655,7 @@ export class Traffic {
       const look = this.looks.get(c.name)?.[c.look];
       if (!look) continue;
       const near = distance < FULL * this.detail + c.length;
+      const close = distance < CLOSE * this.detail + c.length / 2;
       const [, , height, front, rear, track, radius] = c.kind.size;
       STAND.compose(P.set(c.x, c.y, c.z), Q.setFromEuler(E.set(-c.climb, c.yaw, c.roll, 'YXZ')), ONE);
       // The body moves on its springs above the wheels.
@@ -652,9 +666,9 @@ export class Traffic {
       const [hue, metal] = c.kind.paint[c.paint];
       for (const p of look.parts) {
         if (p.metal !== null && p.metal !== (metal > 0.3 ? 1 : 0)) continue;
-        this.write(p.batch, near ? p.near : p.far, BODY, p.metal === null ? WHITE : this.colour(hue));
+        this.write(p.batch, close ? p.close : near ? p.near : p.far, BODY, p.metal === null ? WHITE : this.colour(hue));
       }
-      if (distance < FULL * 2.2 * this.detail + 12) this.roll(c, look, front, rear, track, radius);
+      if (distance < FULL * 2.2 * this.detail + 12) this.roll(c, close ? look.closeWheels : look.wheels, front, rear, track, radius);
       this.shineOn(c, look, night, flash);
       if (night > 0.02 && distance < 160 && look.glow.head >= 0) this.write(this.beams, 0, T.makeTranslation(0, 0.05, c.length / 2 + 0.3).premultiply(STAND), G.setRGB(0.075, 0.069, 0.053).multiplyScalar(night * (c.moto ? 0.5 : 1)));
     }
@@ -664,15 +678,15 @@ export class Traffic {
     }
   }
 
-  private roll(c: Vehicle, look: Look, front: number, rear: number, track: number, radius: number): void {
-    if (look.wheels.length === 0) return;
+  private roll(c: Vehicle, wheels: Look['wheels'], front: number, rear: number, track: number, radius: number): void {
+    if (wheels.length === 0) return;
     const angle = c.turned / radius;
     const two = track === 0;
     const base = two ? BODY : STAND;
     for (let i = 0; i < (two ? 2 : 4); i++) {
       const ahead = two ? i === 0 : i < 2;
       const left = i % 2 === 0;
-      const wheel = look.wheels[Math.min(two ? i : 0, look.wheels.length - 1)];
+      const wheel = wheels[Math.min(two ? i : 0, wheels.length - 1)];
       // The model's wheel looks to the left of the vehicle, so the other side turns it about.
       Q.setFromEuler(E.set(0, ahead ? c.steer * 1.25 : 0, 0));
       Q.multiply(R.setFromAxisAngle(RIGHT, angle));
