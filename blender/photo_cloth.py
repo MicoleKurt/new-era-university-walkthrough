@@ -1,6 +1,6 @@
 """Folds, seams and shading of photographed clothes (Microsoft Rocketbox, MIT licence) laid over the uniforms of the crowd, and one skin for face, arms and hands.
 
-    python photo_cloth.py AVATARS DUMPS HEADS OUT [file ...]     # DUMPS: folders written by gt/pdump.mjs, HEADS: heads.json of photo_heads.py
+    [HANDS=folder of photo_hands.py] python photo_cloth.py AVATARS DUMPS HEADS OUT [file ...]     # DUMPS: folders written by gt/pdump.mjs, HEADS: heads.json of photo_heads.py
 
 Every texel of a person's picture is looked up at the same place of the body of an avatar: along the same bone, at the same side."""
 import json
@@ -57,6 +57,28 @@ def raster(uv, tri, vals, size):
     return out, hit
 
 
+def stitch(p, n, J, sex, shirt, tee, legs):
+    """Seams, hems and buttons that a tailor would put there: height in metres and shade for every point of the cloth."""
+    h = np.zeros(len(p)); dark = np.zeros(len(p)); X, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; arm, neck, hip = J["upperArm_L"], J["neck"], J["hips"]; low = y[shirt].min() if shirt.any() else 0
+    def line(d, on, deep=0.0005, wide=0.0016):          # a groove with a raised edge beside it
+        g = np.exp(-(d / wide) ** 2) * on; e = np.exp(-((d - 0.006) / 0.004) ** 2) * on; h[:] += e * deep * 0.6 - g * deep; dark[:] = np.maximum(dark, g * 0.30)
+    def thread(d, on): g = np.exp(-(d / 0.0011) ** 2) * on; h[:] -= g * 0.00025; dark[:] = np.maximum(dark, g * 0.13)
+    hole = X - (arm[0] - 0.004 - 0.10 * (arm[1] - y)); line(hole, shirt & (y > arm[1] - 0.11) & (y < arm[1] + 0.05) & (X < 0.20)); torso = shirt & (hole < 0)
+    line(y - (neck[1] - 0.105 - 0.25 * X * X), torso & (n[:, 2] < -0.2) & ~tee)                                  # yoke across the back
+    a, l = arm, np.linalg.norm(J["foreArm_L"] - arm); q = np.stack([X, y, z], 1); u = (q - a) @ (J["foreArm_L"] - a) / l; sleeve = shirt & (hole > 0.01)
+    if sleeve.any(): end = np.percentile(u[sleeve], 99.5); thread(u - end + (0.022 if sex == "m" or tee.mean() > 0.3 else 9), sleeve)
+    line(z - arm[2] + 0.012, torso & (np.abs(n[:, 0]) > 0.6) & (y < arm[1] - 0.10), 0.0004)                       # side seam
+    if sex == "m" or tee[shirt].mean() > 0.3: thread(y - low - 0.020, torso)
+    if sex == "m" and not tee[shirt].mean() > 0.3:
+        front = torso & (n[:, 2] > 0.35) & (y < neck[1] - 0.10); thread(X - 0.017, front); line(p[:, 0] + 0.019, front, 0.0005)
+        for i in range(7):
+            r = np.hypot(p[:, 0], y - (neck[1] - 0.135 - 0.082 * i)); b = front & (r < 0.0062); h[b] += 0.0011 * np.clip((0.0062 - r[b]) / 0.0015, 0, 1); dark[front] = np.maximum(dark[front], 0.34 * np.exp(-((r[front] - 0.0066) / 0.0011) ** 2)); dark[front] = np.maximum(dark[front], 0.3 * (np.hypot(np.abs(p[front, 0]) - 0.0013, y[front] - (neck[1] - 0.135 - 0.082 * i)) < 0.0007))
+    if sex == "m" and legs.any():
+        line(z - J["thigh_L"][2] - (J["shin_L"][2] - J["thigh_L"][2]) * np.clip((J["thigh_L"][1] - y) / (J["thigh_L"][1] - J["shin_L"][1]), 0, 1.6) * 0.6, legs & (n[:, 0] * np.sign(p[:, 0]) > 0.6), 0.0004)
+        mid = J["thigh_L"][0] + (J["foot_L"][0] - J["thigh_L"][0]) * np.clip((J["thigh_L"][1] - y) / (J["thigh_L"][1] - J["foot_L"][1]), 0, 1); d = X - mid; h += 0.0016 * np.exp(-np.abs(d) / 0.005) * (legs & (np.abs(n[:, 2]) > 0.5))       # pressed crease
+    return h, dark
+
+
 def person(o, part, bones, D, want, out, name):
     f = lambda s, z, tp=np.float32: np.fromfile(f"{o}/{part['id']}_{s}", tp).reshape(-1, z).astype(np.float64 if tp == np.float32 else int); P, N, uv, tri = f("POSITION.f32", 3), f("NORMAL.f32", 3), f("TEXCOORD_0.f32", 2), f("I.u32", 3, np.uint32)
     im = np.asarray(Image.open(f"{o}/t{part['tex']}.webp").convert("RGBA").resize((1024, 1024), Image.LANCZOS), np.float64) / 255; S = 1024; J = {b["n"]: np.linalg.inv(np.array(b["ib"]).reshape(4, 4).T)[:3, 3] for b in bones}
@@ -66,16 +88,22 @@ def person(o, part, bones, D, want, out, name):
         G = D[k]; his = dict(hip="Pelvis", neck="Neck"); hs = lambda b, s: ("L " if s > 0 else "R ") + BIP[b]
         if k and D[0] is not D[1]: continue            # skirts keep their own pleats
         if "tree" not in G: G["tree"] = cKDTree(place(G["P"], G["N"], G["J"], his, hs))
-        dist, i = G["tree"].query(c[use], k=6); w = 1 / (dist + 0.004) ** 2; w /= w.sum(1, keepdims=True); q = np.exp((np.log(G["D"][i]) * w).sum(1)); f_ = np.clip(1.6 - dist[:, 0] / 0.035, 0, 1); d[use] = 1 + (q - 1) * f_; hm[use] = (G["H"][i] * w).sum(1) * f_
+        up = (p[:, 1] - J["hips"][1]) / (J["neck"][1] - J["hips"][1]); wide = np.clip((up - 0.27) / 0.08, 0, 1) if name[0] == "m" and k == 0 else np.ones(len(p))      # the donor wears a belt, our shirts hang over it
+        dist, i = G["tree"].query(c[use], k=6); w = 1 / (dist + 0.004) ** 2; w /= w.sum(1, keepdims=True); q = np.exp((np.log(G["D"][i]) * w).sum(1)); f_ = np.clip(1.6 - dist[:, 0] / 0.035, 0, 1); d[use] = 1 + (q - 1) * f_ * wide[use]; hm[use] = (G["H"][i] * w).sum(1) * f_ * wide[use]
     F = np.ones((S, S)); F[ys, xs] = d; Z = np.zeros((S, S)); Z[ys, xs] = hm; near = distance_transform_edt(~hit, return_distances=False, return_indices=True); F = F[near[0], near[1]]; F[head] = 1; Z = Z[near[0], near[1]]; Z[head] = 0; cav = Z - gaussian_filter(Z, 14); F = F * np.exp(np.clip(cav / 0.0040, -0.40, 0.08))
     a = H.lin(im[..., :3]); L = a @ H.W; card = np.zeros((S, S), bool); card[: int(0.4375 * S), int(0.72 * S):] = True; band = np.zeros((S, S), bool); band[int(0.28 * S): int(0.36 * S), int(0.4375 * S): int(0.73 * S)] = True
     flesh = np.zeros((S, S), bool); flesh[: int(0.281 * S), int(0.4375 * S): int(0.72 * S)] = True; cloth = ~(card | band | flesh | head)
-    white = np.clip((L - 0.45) / 0.3, 0, 1)[..., None]; tee = im[..., 3] > 0.5; e = np.where(tee, 0.45, np.where(white[..., 0] > 0.5, 0.95, 0.75)); a = np.where(card[..., None], a * (1 - 0.20 * white), a); b = a * (1 - 0.20 * white) * (np.clip(F, 0.3, 1.2) ** e)[..., None]; a = np.where(cloth[..., None], b, a)
-    m = a[flesh].mean(0); g = np.asarray(want) / m; a = np.where(flesh[..., None], np.clip((L / max(1e-3, L[flesh].mean())), 0.6, 1.35)[..., None] ** 1.0 * np.asarray(want) * (np.clip(F, 0.55, 1.15) ** 0.6)[..., None], a)
-    Image.fromarray((np.dstack([H.srgb(np.clip(a, 0, 1)), im[..., 3]]) * 255).round().astype(np.uint8)).save(f"{out}/{name}_body.webp", quality=88, alpha_quality=90, method=5, exact=True)
+    skirt = p[:, 1] < J["hips"][1] - 0.02; on = cloth[ys, xs]; pale = (L[ys, xs] > 0.40) | (im[ys, xs, 3] > 0.5); torso = on & (p[:, 1] > J["hips"][1] - 0.12) & (pale | ~skirt); legs = on & ~torso & (p[:, 1] > J["foot_L"][1] + 0.05); sh, sd = stitch(p, n, J, name[0], torso & pale, im[ys, xs, 3] > 0.5, legs & (np.abs(p[:, 0]) < 0.3)); SH, SD = np.zeros((S, S)), np.zeros((S, S)); SH[ys, xs] = sh; SD[ys, xs] = sd; SH, SD = SH[near[0], near[1]], SD[near[0], near[1]]
+    white = np.clip((L - 0.45) / 0.3, 0, 1)[..., None]; tee = im[..., 3] > 0.5; e = np.where(tee, 0.40, np.where(white[..., 0] > 0.5, 0.42, 0.75)); a = np.where(card[..., None], a * (1 - 0.20 * white), a); b = a * (1 - 0.20 * white) * (np.clip(F, 0.3, 1.2) ** e)[..., None] * (1 - SD[..., None]); a = np.where(cloth[..., None], b, a)
+    m = a[flesh].mean(0); g = np.asarray(want) / m; a = np.where(flesh[..., None], np.clip((L / max(1e-3, L[flesh].mean())), 0.6, 1.35)[..., None] ** 1.0 * np.asarray(want) * (np.clip(F, 0.55, 1.15) ** 0.6)[..., None], a); hands = [np.linalg.norm(p - J[f"hand_{q}"], axis=1) for q in "LR"]; fade = np.ones((S, S)); fade[ys, xs] = np.clip((np.minimum(*hands) - 0.02) / 0.07, 0, 1); fade = np.where(flesh, fade[near[0], near[1]], 1)[..., None]; a = np.where(flesh[..., None], np.asarray(want) + (a - np.asarray(want)) * fade, a)      # towards the wrist it meets the tone of the hand
+    HD = os.environ.get("HANDS"); hand = HD and np.load(f"{HD}/hand_{name[0]}.npy"); al = im[..., 3] + 0
+    if HD: a[60:444, :448] = np.clip(hand * np.asarray(want), 0, 1); al[60:444, :448] = 0
+    Image.fromarray((np.dstack([H.srgb(np.clip(a, 0, 1)), al]) * 255).round().astype(np.uint8)).save(f"{out}/{name}_body.webp", quality=88, alpha_quality=90, method=5, exact=True)
     # relief from the same folds, twice as deep as measured: the page has no other shading at this scale
     tp, tu = P[tri], uv[tri]; cl = ~((tu[..., 0].mean(1) < 0.73) & (tu[..., 1].mean(1) < 0.4375)); m_px = np.sqrt(np.linalg.norm(np.cross(tp[:, 1] - tp[:, 0], tp[:, 2] - tp[:, 0]), axis=1)[cl].sum() / np.abs((tu[:, 1, 0] - tu[:, 0, 0]) * (tu[:, 2, 1] - tu[:, 0, 1]) - (tu[:, 2, 0] - tu[:, 0, 0]) * (tu[:, 1, 1] - tu[:, 0, 1]))[cl].sum()) / S
-    h = gaussian_filter(Z, 0.9) * np.where(cloth, np.where(tee, 0.65, 1.05), np.where(flesh, 0.5, 0)) / m_px; gy, gx = np.gradient(h); nn = np.dstack([-gx, gy, np.ones_like(h)]); nn /= np.linalg.norm(nn, axis=2, keepdims=True); Image.fromarray(((nn * 0.5 + 0.5) * 255).round().astype(np.uint8)).save(f"{out}/{name}_bnor.webp", quality=86, method=5)
+    h = gaussian_filter(Z, 0.9) * np.where(cloth, np.where(tee, 0.65, 1.05), np.where(flesh, 0.5, 0)) / m_px + gaussian_filter(SH, 0.55) * cloth / m_px * 1.0; gy, gx = np.gradient(h); nn = np.dstack([-gx, gy, np.ones_like(h)]); nn /= np.linalg.norm(nn, axis=2, keepdims=True)
+    if HD: nn[60:444, :448] = np.load(f"{HD}/hand_{name[0]}_nor.npy")
+    Image.fromarray(((nn * 0.5 + 0.5) * 255).round().astype(np.uint8)).save(f"{out}/{name}_bnor.webp", quality=86, method=5)
     print(name, "texels", hit.sum(), "detail", d.min().round(2), np.percentile(d, 10).round(2), d.max().round(2), flush=True)
 
 

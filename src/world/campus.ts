@@ -81,10 +81,7 @@ export async function loadCampusAssets(
   ).slice(0, models.length) as GLTF[];
   const file = (name: string): ArrayBuffer => small.get(name) as ArrayBuffer;
   const skies = await readSkies(file);
-  for (const { scene } of [parsed[2], parsed[3]]) {
-    if (smallScreen()) await halvePictures(scene, 2048);
-    if (smallMemory()) picturesOf(scene).forEach(freePicture);
-  }
+  if (smallMemory()) for (const { scene } of [parsed[2], parsed[3]]) picturesOf(scene).forEach(freePicture);
   const light = new BakedLight(data.light);
   const later = new Set(data.later.flatMap((part) => part.maps));
   await light.add(Object.keys(data.light?.maps ?? {}).filter((group) => !later.has(group)), file);
@@ -137,7 +134,10 @@ async function parseGlb(loader: GLTFLoader, buffer: ArrayBuffer, file: string): 
     const gltf = await loader.parseAsync(buffer, '');
     // It holds on to the whole file, and nobody asks it for more.
     (gltf as { parser: unknown }).parser = null;
-    if (smallScreen()) dropLargest(gltf.scene, 2048);
+    if (smallScreen()) {
+      dropLargest(gltf.scene, 2048);
+      await halvePictures(gltf.scene, 2048);
+    }
     return gltf;
   } catch (error) {
     throw new AssetError(name, `The file ${name} is damaged: ${error instanceof Error ? error.message : String(error)}`);

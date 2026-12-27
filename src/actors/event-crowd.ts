@@ -7,8 +7,8 @@ import type { CampusEvent, EventPerson } from '../types';
 import type { ShadowBox } from '../world/environment';
 import { drawOnlyInShadows } from '../world/props';
 import { isMesh, materialsOf } from '../world/scene-utils';
-import { type CharacterAsset, dressHair, isHair } from './character';
-import { dressFace, hasFace, SMILES, TALKS } from './face';
+import { type CharacterAsset, dress, isHair } from './character';
+import { dressFace, HANGS, hasFace, LOOSE, SMILES, TALKS } from './face';
 import { followPoses, PoseAtlas, type PoseClip } from './pose-atlas';
 
 const FADE_SECONDS = 0.3;
@@ -50,6 +50,8 @@ interface Person {
   clip: PoseClip;
   /** Seconds since the clip began, and until something else follows. */
   time: number;
+  /** How fast this person moves, against the clip. */
+  pace: number;
   left: number;
   /** The row that is being left, while the fade lasts. */
   from: number;
@@ -254,7 +256,7 @@ export class EventCrowd {
   /** Decides what somebody does now. */
   private act(person: Person, atlas: PoseAtlas, dt: number, player: Vector3 | null): void {
     const { spec, scene } = person;
-    person.time += dt;
+    person.time += dt * person.pace;
     person.left -= dt;
     person.fade = Math.max(0, person.fade - dt / FADE_SECONDS);
     person.cooldown = Math.max(0, person.cooldown - dt);
@@ -293,7 +295,7 @@ export class EventCrowd {
     // Players keep the height for which their hands meet the ball.
     const grown = spec.acts.some(([, act]) => act.startsWith('Volley')) ? 1 : 0.97 + random() * 0.06;
     return {
-      spec, scene, scale: scale * grown, shade: 0.88 + random() * 0.17, tint: new Color(spec.tint ?? '#ffffff'), name, clip, time: random() * clip.duration, left: random() * 9, from: 0, fade: 0,
+      spec, scene, scale: scale * grown, shade: 0.88 + random() * 0.17, tint: new Color(spec.tint ?? '#ffffff'), name, clip, time: random() * clip.duration, pace: 0.86 + random() * 0.28, left: random() * 9, from: 0, fade: 0,
       yaw: spec.yaw, cooldown: 0, random,
     };
   }
@@ -309,7 +311,7 @@ export class EventCrowd {
     geometry.setAttribute('aTint', tint);
     const source = materialsOf(part)[0];
     const material = source.clone();
-    if (isHair(material)) dressHair(material);
+    if (!shadow) dress(material);
     if (!shadow && hasFace(geometry)) dressFace(material, null);
     followPoses(material, atlas, isHair(material) ? 'hair' : /^skin/i.test(material.name) ? 'skin' : 'body');
     const mesh = new InstancedMesh(geometry, material, capacity);
@@ -366,7 +368,8 @@ function write(layers: Layer[], n: number, person: Person): void {
   const a = fading ? from : clip.first + first;
   const b = clip.first + (fading ? first : (first + 1) % clip.rows);
   const mix = fading ? 1 - fade * fade * (3 - 2 * fade) : row - first;
-  const face = (name.includes('Talk') ? TALKS : 0) + (name.includes('Wave') || name.includes('Cheer') || name.includes('Clap') ? SMILES : 0);
+  const face = (name.includes('Talk') ? TALKS : 0) + (name.includes('Wave') || name.includes('Cheer') || name.includes('Clap') ? SMILES : 0)
+    + (spec.acts.length > 0 ? 0 : LOOSE + (name === 'Idle' || name === 'Wave' || name === 'Talk' ? HANGS : 0));
   const s = Math.sin(yaw) * scale;
   const c = Math.cos(yaw) * scale;
   const [x, y, z] = spec.position;

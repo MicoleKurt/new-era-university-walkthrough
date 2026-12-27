@@ -9,7 +9,7 @@ function garage(): Group {
   const source = new Group();
   const car = new Group();
   car.name = 'car';
-  const body = new Mesh(new BoxGeometry(2, 1.5, 4), new MeshStandardMaterial());
+  const body = new Mesh(new BoxGeometry(2, 1.5, 4, 20, 20, 20), new MeshStandardMaterial());
   body.name = 'body';
   const simple = new Mesh(new BoxGeometry(2, 1.5, 4), new MeshStandardMaterial());
   simple.name = 'far_body';
@@ -48,9 +48,17 @@ describe('placed things', () => {
     expect(drawn(props)).toEqual({ near: 0, far: 0, shadow: 1 });
   });
 
+  it('share a draw call when the simple version saves next to nothing', () => {
+    const source = garage();
+    (source.getObjectByName('body') as Mesh).geometry = new BoxGeometry(2, 1.5, 4);
+    const props = new Props(source, { car: [at(0, -10), at(0, -90), at(2, -95)] }, new MaterialLibrary());
+    props.update(eye(), box);
+    expect(drawn(props)).toEqual({ near: 3, far: 0, shadow: 1 });
+  });
+
   it('show their finest version right in front of the camera', () => {
     const source = garage();
-    const fine = new Mesh(new BoxGeometry(2, 1.5, 4), new MeshStandardMaterial());
+    const fine = new Mesh(new BoxGeometry(2, 1.5, 4, 40, 40, 40), new MeshStandardMaterial());
     fine.name = 'close_body';
     source.getObjectByName('car')?.add(fine);
     const props = new Props(source, { car: [at(0, -10), at(0, -40), at(0, -90)] }, new MaterialLibrary());
@@ -91,4 +99,22 @@ describe('placed things', () => {
     // The road climbs towards the east, so the car's own east points upwards.
     expect(near.instanceMatrix.array[1]).toBeCloseTo(0.0995, 3);
   });
+});
+
+describe('things in rooms', () => {
+  it('are brighter by the eighth number of their row, wherever the camera sorts them', () => {
+    const list = [at(3, -10), at(0, -12, 0, 0, 2.5)];
+    const props = new Props(garage(), { car: list }, new MaterialLibrary());
+    props.update(eye(), box);
+    const near = (props.root.children as InstancedMesh[])[0];
+    expect(near.count).toBe(2);
+    expect(Array.from(near.instanceColor?.array ?? [])).toEqual([1, 1, 1, 2.5, 2.5, 2.5]);
+    expect((new Props(garage(), { car: [at(0, -10)] }, new MaterialLibrary()).root.children as InstancedMesh[])[0].instanceColor).toBeNull();
+  });
+});
+
+it('things that all stand in rooms cast no shadow and are hidden from far away', () => {
+  const props = new Props(garage(), { car: [at(0, -10, 0, 0, 1.6), at(0, -60, 0, 0, 1.6)] }, new MaterialLibrary());
+  props.update(eye(), box);
+  expect((props.root.children as InstancedMesh[]).map((m) => (m.visible ? m.count : 0))).toEqual([1, 0]);
 });

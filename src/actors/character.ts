@@ -10,15 +10,18 @@ import {
   type Object3D,
   OneFactor,
   type SkinnedMesh,
+  Vector3,
   ZeroFactor,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { AssetError } from '../core/campus-data';
-import { clamp, damp } from '../core/math';
+import { clamp, damp, lerp } from '../core/math';
 import { collectMaterials, disposeTree, isMesh, isStandard, materialsOf } from '../world/scene-utils';
+import { dressCloth, isWorn } from './cloth';
 import { dressFace, hasFace, type Mood } from './face';
 import { gaitFor } from './locomotion';
+import { Manner } from './manner';
 import { PoseAtlas } from './pose-atlas';
 import { Umbrella } from './umbrella';
 
@@ -38,7 +41,28 @@ const HAIR_EDGE = /* glsl */ `
   #include <alphatest_fragment>
 #endif`;
 
-/** Hair is made of cards with strands on them. Soft edges and a duller shine keep them from looking like paper. */
+/*
+ * Light runs along a strand rather than off a flat card: a ring of shine lies across the hair, with a second one in its own colour behind it,
+ * and neighbouring cards no longer differ in brightness. Strands are taken to hang down over whatever is below them.
+ */
+const HAIR_PARS = /* glsl */ `#include <lights_physical_pars_fragment>
+float hairLock = 0.0;
+vec3 hairRing( const in vec3 strand, const in vec3 halfway, const in vec3 tint ) {
+  float a = dot( normalize( strand ), halfway ), b = dot( normalize( strand + halfway * 0.16 ), halfway );
+  return vec3( 0.026 ) * pow( max( 0.0, 1.0 - a * a ), 90.0 ) + tint * 1.1 * pow( max( 0.0, 1.0 - b * b ), 22.0 );
+}
+void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+  vec3 down = - viewMatrix[ 1 ].xyz;
+  vec3 strand = normalize( down - geometryNormal * dot( down, geometryNormal ) * 0.94 + geometryNormal * hairLock );
+  float facing = dot( geometryNormal, directLight.direction ), along = dot( strand, directLight.direction );
+  float round = sqrt( max( 0.0, 1.0 - along * along ) ), lit = saturate( ( facing + 0.35 ) / 1.35 );
+  reflectedLight.directDiffuse += directLight.color * BRDF_Lambert( material.diffuseColor ) * mix( saturate( facing ), round * lit, 0.65 );
+  reflectedLight.directSpecular += directLight.color * lit * round * hairRing( strand, normalize( directLight.direction + geometryViewDir ), material.diffuseColor );
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Hair`;
+
+/** Hair is made of cards with strands on them. Soft edges and a shine that follows the strands keep them from looking like paper. */
 export function dressHair(material: Material): void {
   material.alphaToCoverage = true;
   material.blending = CustomBlending;
@@ -46,15 +70,28 @@ export function dressHair(material: Material): void {
   material.blendDst = ZeroFactor;
   material.blendSrcAlpha = ZeroFactor;
   material.blendDstAlpha = OneFactor;
+  // Cards point in all directions. Hair as a whole is round, so each one takes most of its light from where it is on the head.
+  const { crown = [1.6, 0.03] } = material.userData as { crown?: [number, number] };
   material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <beginnormal_vertex>',
+      `#include <beginnormal_vertex>\nvec3 fromCrown = vec3( position.x, max( 0.0, position.y - ${crown[0].toFixed(3)} ), position.z - ${crown[1].toFixed(3)} );\nobjectNormal = normalize( objectNormal * 0.2 + normalize( fromCrown + vec3( 0.0, 0.004, 0.0 ) ) );`,
+    );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <alphatest_fragment>', HAIR_EDGE)
-      .replace(
-        '#include <aomap_fragment>',
-        '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.22;\nreflectedLight.indirectSpecular *= 0.35;',
-      );
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif')
+      .replace('#include <lights_physical_pars_fragment>', HAIR_PARS)
+      // Light strands of the picture lie a little higher than dark ones, which breaks the ring up.
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nhairLock = clamp( ( sqrt( dot( diffuseColor.rgb, vec3( 0.3333 ) ) ) - 0.15 ) * 1.6, -0.2, 0.25 );')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 0.18;');
   };
-  material.customProgramCacheKey = () => 'hair';
+  material.customProgramCacheKey = () => `hair-${crown.join()}`;
+}
+
+/** Hair and clothes have shaders of their own, which a copy of a material does not take along. */
+export function dress(material: Material): void {
+  if (isHair(material)) dressHair(material);
+  else if (isWorn(material)) dressCloth(material);
 }
 
 type ClipName = 'Idle' | 'Walk' | 'Run' | 'Wave';
@@ -76,7 +113,13 @@ export class CharacterAsset {
       return clip;
     };
     this.clips = { Idle: find('Idle'), Walk: find('Walk'), Run: find('Run'), Wave: find('Wave') };
-    for (const m of collectMaterials(gltf.scene)) if (isHair(m)) dressHair(m);
+    gltf.scene.updateMatrixWorld(true);
+    const head = gltf.scene.getObjectByName('head');
+    const at = head && new Vector3().setFromMatrixPosition(head.matrixWorld);
+    for (const m of collectMaterials(gltf.scene)) {
+      if (at && isHair(m)) m.userData.crown = [at.y + 0.07, at.z];
+      dress(m);
+    }
   }
 
   /** `person`: in a file with several people, the one to keep. */
@@ -167,6 +210,7 @@ export class Character {
   private raining = false;
   private umbrella: Umbrella | null = null;
   private readonly mood: Mood = { seed: Math.random(), talk: 0, smile: 0 };
+  private readonly manner: Manner;
 
   constructor(asset: CharacterAsset, model: Object3D, tint: number) {
     this.root.add(model);
@@ -180,6 +224,7 @@ export class Character {
     if (tint > 0) this.applyTint(model, tint);
     this.liven(model);
 
+    this.manner = new Manner(model, asset.clips.Walk, this.mood.seed);
     this.mixer = new AnimationMixer(model);
     const action = (name: ClipName): AnimationAction => this.mixer.clipAction(asset.clips[name]);
     this.actions = { Idle: action('Idle'), Walk: action('Walk'), Run: action('Run'), Wave: action('Wave') };
@@ -189,6 +234,7 @@ export class Character {
     // The gaits are driven by phase rather than by the mixer's clock, to keep them in step.
     Walk.timeScale = Run.timeScale = 0;
     Idle.time = Math.random() * asset.clips.Idle.duration;
+    Idle.timeScale = this.manner.habit.slow;
     Wave.setLoop(LoopOnce, 1);
     Wave.clampWhenFinished = true;
   }
@@ -230,10 +276,14 @@ export class Character {
     Wave.setEffectiveWeight(this.waveWeight);
 
     this.mood.smile = this.waveWeight;
-    this.phase = (this.phase + gait.cadence * dt) % 1;
+    // Who takes longer steps takes fewer of them.
+    const step = lerp(1, this.manner.habit.step, gait.walk);
+    this.phase = (this.phase + (gait.cadence / step) * dt) % 1;
     Walk.time = this.phase * this.durations.walk;
     Run.time = this.phase * this.durations.run;
+    this.manner.release();
     this.mixer.update(dt);
+    this.manner.apply(dt, gait.walk * rest, gait.idle * rest, this.phase, this.waveWeight);
     this.umbrella?.update(dt, this.raining);
   }
 
@@ -273,7 +323,7 @@ export class Character {
       if (!isMesh(o) || Array.isArray(o.material) || !hasFace(o.geometry)) return;
       if (!this.ownMaterials.includes(o.material)) {
         const own = o.material.clone();
-        if (HAIR.test(own.name)) dressHair(own);
+        dress(own);
         this.ownMaterials.push(own);
         o.material = own;
       }
@@ -293,7 +343,7 @@ export class Character {
         let copy = cache.get(source);
         if (!copy) {
           const own = source.clone();
-          if (HAIR.test(own.name)) dressHair(own); // A clone does not take shader changes along.
+          dress(own);
           own.color.getHSL(hsl);
           own.color.setHSL((hsl.h + shift * 0.05 + 1) % 1, hsl.s, clamp(hsl.l * (1 + shift * 0.3), 0, 1));
           copy = own;

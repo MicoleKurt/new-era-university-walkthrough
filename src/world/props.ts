@@ -1,4 +1,4 @@
-import { Box3, BufferGeometry, type Camera, DynamicDrawUsage, Float32BufferAttribute, Frustum, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, type Object3D, Quaternion, type Side, Vector3 } from 'three';
+import { Box3, BufferGeometry, type Camera, DynamicDrawUsage, Float32BufferAttribute, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, type Object3D, Quaternion, type Side, Vector3 } from 'three';
 import type { CampusData } from '../types';
 import type { ShadowBox } from './environment';
 import { isFoliage } from './foliage';
@@ -11,6 +11,8 @@ import { isMesh, matchesName, materialsOf } from './scene-utils';
 const SIGHT = 150;
 /** Beyond this distance trees use fewer, larger leaf cards, and vehicles a simpler body. */
 const LOD_RANGE = 48;
+/** Things in rooms are out of sight from here, like the other small parts of those rooms. */
+const ROOM_SIGHT = 45;
 const LOD_KEEP = 0.4;
 const LOD_MIN_TRIANGLES = 100;
 /** Parts whose names start like this are the simpler version of the same thing. */
@@ -21,6 +23,12 @@ const closeRange = (size: number): number => Math.min(size * 26, 8 + size * 3.5)
 /** The copies are sorted out again when the camera has moved or turned this much. The margins below make up for it. */
 const MOVED = 0.8;
 const TURNED = 0.999;
+const HIDDEN = 0;
+const FAR_ROLE = 1;
+const NEAR_ROLE = 2;
+const CLOSE_ROLE = 3;
+/** So many triangles take a graphics card about as long as one draw call takes the processor. */
+const CALL_WORTH = 1500;
 const UP = new Vector3(0, 1, 0);
 
 /** One mesh of a thing, for the copies in one of its roles. */
@@ -28,6 +36,8 @@ interface Layer {
   mesh: InstancedMesh;
   /** Matrices of all copies, 16 numbers each. */
   all: Float32Array;
+  /** How much brighter each copy is, three numbers each, for things in rooms with lamps. */
+  bright: Float32Array | null;
 }
 
 /** What the empty node "laid" of props.glb brings along, see blender/graft.mjs. */
@@ -38,6 +48,8 @@ interface Extra {
 }
 
 type Row = CampusData['instances'][string][number];
+/** Things in a room know only the light of the ground map. The eighth number of a row, if there is one, makes up for the lamps. */
+const brightness = (row: Row): number => (row as readonly number[])[7] ?? 1;
 
 function settle(row: Row, moves: Extra['settled']): Row {
   const move = moves.find(([x, z]) => Math.abs(x - row[0]) < 0.02 && Math.abs(z - row[2]) < 0.02);
@@ -49,6 +61,8 @@ function settle(row: Row, moves: Extra['settled']): Row {
 interface Kind {
   /** Centre and radius of every copy. */
   spheres: Float32Array;
+  /** Which version each copy gets now. */
+  roles: Uint8Array;
   range: number;
   closeRange: number;
   close: Layer[];
@@ -128,8 +142,10 @@ export class Props {
     const { planes } = this.frustum;
     const limit = Math.min(this.detail < 0.5 ? 110 : Infinity, kind.range * (0.4 + 0.6 * this.detail));
     const lod = far.length > 0 ? LOD_RANGE * this.detail : Infinity;
-    const fine = close.length > 0 ? kind.closeRange * this.detail : -Infinity;
+    // Weak devices leave out the finest version, which only shows from right beside a thing.
+    const fine = close.length > 0 && this.detail >= 0.5 ? kind.closeRange * this.detail : -Infinity;
     const reach = box.range + MOVED * 3;
+    kind.roles.fill(HIDDEN);
     let c = 0;
     let n = 0;
     let f = 0;
@@ -152,9 +168,23 @@ export class Props {
         if (across < reach + r && along < reach + r && (box.reach?.touches(x, y, z, margin) ?? true)) copy(shadow, at, s++);
       }
       if (planes.some(({ normal, constant }) => normal.x * x + normal.y * y + normal.z * z + constant < -margin)) continue;
-      if (distance > lod) copy(far, at, f++);
-      else if (distance < fine) copy(close, at, c++);
-      else copy(near, at, n++);
+      kind.roles[i / 4] = distance > lod ? FAR_ROLE : distance < fine ? CLOSE_ROLE : NEAR_ROLE;
+      if (distance > lod) f++;
+      else if (distance < fine) c++;
+      else n++;
+    }
+    // A version that only a few copies need is not worth its draw calls while a finer one is drawn anyway. They take that one.
+    const farToo = n > 0 && f > 0 && f * (triangles(near) - triangles(far)) < CALL_WORTH * far.length;
+    const nearToo = c > 0 && n > 0 && !(f > 0 && farToo) && n * (triangles(close) - triangles(near)) < CALL_WORTH * near.length;
+    c = n = f = 0;
+    for (let i = 0; i < kind.roles.length; i++) {
+      let role = kind.roles[i];
+      if (role === HIDDEN) continue;
+      if (role === FAR_ROLE && farToo) role = NEAR_ROLE;
+      if (role === NEAR_ROLE && nearToo) role = CLOSE_ROLE;
+      if (role === FAR_ROLE) copy(far, i * 16, f++);
+      else if (role === NEAR_ROLE) copy(near, i * 16, n++);
+      else copy(close, i * 16, c++);
     }
     finish(close, c);
     finish(near, n);
@@ -215,10 +245,14 @@ export class Props {
       library.useFoliageShadow(mesh);
       if (shadow) drawOnlyInShadows(mesh);
       this.root.add(mesh);
-      return { mesh, all };
+      const bright = !shadow && list.some((row) => brightness(row) !== 1) ? Float32Array.from({ length: list.length * 3 }, (_, i) => brightness(list[Math.floor(i / 3)])) : null;
+      if (bright) mesh.instanceColor = new InstancedBufferAttribute(bright.slice(), 3).setUsage(DynamicDrawUsage);
+      return { mesh, all, bright };
     };
 
-    const kind: Kind = { spheres, range: size * SIGHT, closeRange: closeRange(size), close: [], near: [], far: [], shadow: [] };
+    // The sun hardly reaches what stands in rooms, so nothing there needs a shadow.
+    const indoors = list.length > 0 && list.every((row) => brightness(row) !== 1);
+    const kind: Kind = { spheres, roles: new Uint8Array(list.length), range: indoors ? Math.min(size * SIGHT, ROOM_SIGHT) : size * SIGHT, closeRange: closeRange(size), close: [], near: [], far: [], shadow: [] };
     let lighter = simple.length > 0;
     const thin = new Map<Mesh, BufferGeometry>();
     for (const part of simple.length > 0 ? [] : parts) {
@@ -235,7 +269,7 @@ export class Props {
     for (const part of lighter ? distant : []) kind.far.push(layer(part, thin.get(part) ?? part.geometry, false));
     const plain = new Map<Side, Mesh[]>();
     for (const part of distant) {
-      if (!part.castShadow) continue;
+      if (!part.castShadow || indoors) continue;
       const side = shadowSide(part);
       if (side === null) kind.shadow.push(layer(part, thin.get(part) ?? part.geometry, true));
       else plain.set(side, [...(plain.get(side) ?? []), part]);
@@ -255,10 +289,13 @@ export class Props {
   }
 }
 
+const triangles = (layers: Layer[]): number => layers.reduce((sum, { mesh: { geometry } }) => sum + (geometry.index?.count ?? geometry.getAttribute('position').count) / 3, 0);
+
 function copy(layers: Layer[], from: number, to: number): void {
-  for (const { mesh, all } of layers) {
+  for (const { mesh, all, bright } of layers) {
     const out = mesh.instanceMatrix.array;
     for (let k = 0; k < 16; k++) out[to * 16 + k] = all[from + k];
+    if (bright && mesh.instanceColor) for (let k = 0; k < 3; k++) mesh.instanceColor.array[to * 3 + k] = bright[(from / 16) * 3 + k];
   }
 }
 
@@ -270,6 +307,7 @@ function finish(layers: Layer[], count: number): void {
     mesh.instanceMatrix.clearUpdateRanges();
     mesh.instanceMatrix.addUpdateRange(0, count * 16);
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 }
 

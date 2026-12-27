@@ -35,4 +35,11 @@ describe('foliage', () => {
     expect(compile(palm, 'physical').fragmentShader).toContain('#define LEAF_PALM');
     expect(compile(tree, 'physical').fragmentShader).not.toContain('#define LEAF_PALM');
   });
+
+  it('hides small sprays that are seen from their edge', () => {
+    const [spray, tree] = [leaves('LEAF_sprays'), leaves('LEAF_trees')];
+    expect(spray.customProgramCacheKey()).not.toBe(tree.customProgramCacheKey());
+    expect(compile(spray, 'physical').fragmentShader).toContain('#define LEAF_SPRAY');
+    expect(compile(tree, 'physical').fragmentShader).not.toContain('#define LEAF_SPRAY');
+  });
 });
