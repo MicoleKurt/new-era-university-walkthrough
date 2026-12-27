@@ -8,6 +8,7 @@ import type { ShadowBox } from '../world/environment';
 import { drawOnlyInShadows } from '../world/props';
 import { isMesh, materialsOf } from '../world/scene-utils';
 import { type CharacterAsset, dressHair, isHair } from './character';
+import { dressFace, hasFace, SMILES, TALKS } from './face';
 import { followPoses, PoseAtlas, type PoseClip } from './pose-atlas';
 
 const FADE_SECONDS = 0.3;
@@ -301,6 +302,7 @@ export class EventCrowd {
     const source = materialsOf(part)[0];
     const material = source.clone();
     if (isHair(material)) dressHair(material);
+    if (!shadow && hasFace(geometry)) dressFace(material, null);
     followPoses(material, atlas, isHair(material) ? 'hair' : /^skin/i.test(material.name) ? 'skin' : 'body');
     const mesh = new InstancedMesh(geometry, material, capacity);
     mesh.name = part.name;
@@ -354,6 +356,7 @@ function write(layers: Layer[], n: number, person: Person): void {
   const next = clip.first + ((first + 1) % clip.rows);
   // While the fade lasts, the old pose blends into the new clip, which is read to the nearest row.
   const [a, b, mix] = fade > 0 ? [from, clip.first + first, 1 - fade * fade * (3 - 2 * fade)] : [clip.first + first, next, row - first];
+  const face = (/Talk/.test(person.name) ? TALKS : 0) + (/Wave|Cheer|Clap/.test(person.name) ? SMILES : 0);
   const s = Math.sin(yaw) * scale;
   const c = Math.cos(yaw) * scale;
   const [x, y, z] = spec.position;
@@ -364,7 +367,7 @@ function write(layers: Layer[], n: number, person: Person): void {
     m[i + 4] = 0; m[i + 5] = scale; m[i + 6] = 0; m[i + 7] = 0;
     m[i + 8] = s; m[i + 9] = 0; m[i + 10] = c; m[i + 11] = 0;
     m[i + 12] = x; m[i + 13] = y; m[i + 14] = z; m[i + 15] = 1;
-    pose.setXYZW(n, a, b, mix, shade);
+    pose.setXYZW(n, a, b, mix, shade + face);
     tints.setXYZ(n, tint.r, tint.g, tint.b);
   }
 }

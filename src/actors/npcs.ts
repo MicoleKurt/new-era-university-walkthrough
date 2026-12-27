@@ -154,6 +154,7 @@ export class NpcCrowd {
     }
     npc.yaw = turnToward(npc.yaw, wantedYaw, 6, 4, dt);
     npc.character.root.rotation.y = npc.yaw;
+    npc.character.talk(npc.greeting > 0 && npc.greeted ? 1 : 0);
     npc.character.update(dt, npc.speed);
   }
 

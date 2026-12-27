@@ -17,6 +17,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { AssetError } from '../core/campus-data';
 import { clamp, damp } from '../core/math';
 import { collectMaterials, disposeTree, isMesh, isStandard, materialsOf } from '../world/scene-utils';
+import { dressFace, hasFace, type Mood } from './face';
 import { gaitFor } from './locomotion';
 import { PoseAtlas } from './pose-atlas';
 
@@ -162,6 +163,7 @@ export class Character {
   private speed = 0;
   private waveWeight = 0;
   private waving = false;
+  private readonly mood: Mood = { seed: Math.random(), talk: 0, smile: 0 };
 
   constructor(asset: CharacterAsset, model: Object3D, tint: number) {
     this.root.add(model);
@@ -173,6 +175,7 @@ export class Character {
       o.frustumCulled = false;
     });
     if (tint > 0) this.applyTint(model, tint);
+    this.liven(model);
 
     this.mixer = new AnimationMixer(model);
     const action = (name: ClipName): AnimationAction => this.mixer.clipAction(asset.clips[name]);
@@ -223,6 +226,7 @@ export class Character {
     Run.setEffectiveWeight(gait.run * rest);
     Wave.setEffectiveWeight(this.waveWeight);
 
+    this.mood.smile = this.waveWeight;
     this.phase = (this.phase + gait.cadence * dt) % 1;
     Walk.time = this.phase * this.durations.walk;
     Run.time = this.phase * this.durations.run;
@@ -240,6 +244,25 @@ export class Character {
   eachMesh(run: (mesh: Mesh) => void): void {
     this.root.traverse((o) => {
       if (isMesh(o)) run(o);
+    });
+  }
+
+  /** Whether this person is in a conversation. */
+  talk(share: number): void {
+    this.mood.talk = share;
+  }
+
+  /** A face of their own rhythm needs materials of its own. They share pictures and shaders with the others. */
+  private liven(model: Object3D): void {
+    model.traverse((o) => {
+      if (!isMesh(o) || Array.isArray(o.material) || !hasFace(o.geometry)) return;
+      if (!this.ownMaterials.includes(o.material)) {
+        const own = o.material.clone();
+        if (HAIR.test(own.name)) dressHair(own);
+        this.ownMaterials.push(own);
+        o.material = own;
+      }
+      dressFace(o.material, this.mood);
     });
   }
 

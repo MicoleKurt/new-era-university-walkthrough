@@ -114,7 +114,7 @@ export function followPoses(material: Material, atlas: PoseAtlas, surface: Surfa
     shader.vertexShader =
       PARS +
       shader.vertexShader
-        .replace('#include <skinbase_vertex>', 'mat4 pose = poseOfRow( int( aPose.x + 0.5 ) ) * ( 1.0 - aPose.z ) + poseOfRow( int( aPose.y + 0.5 ) ) * aPose.z;\nvTint = vec4( aTint, aPose.w );')
+        .replace('#include <skinbase_vertex>', 'mat4 pose = poseOfRow( int( aPose.x + 0.5 ) ) * ( 1.0 - aPose.z ) + poseOfRow( int( aPose.y + 0.5 ) ) * aPose.z;\nvTint = vec4( aTint, mod( aPose.w, 2.0 ) );')
         .replace('#include <skinnormal_vertex>', 'objectNormal = mat3( pose ) * objectNormal;\n#ifdef USE_TANGENT\nobjectTangent = mat3( pose ) * objectTangent;\n#endif')
         .replace('#include <skinning_vertex>', 'transformed = ( pose * vec4( transformed, 1.0 ) ).xyz;');
     if (surface !== 'shadow')

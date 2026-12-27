@@ -46,7 +46,7 @@ CAST = dict(
     f12=("Female_Adult_09", K, J, I, L, 0.160, 1.04, 0.90, 1.06, 0.99))
 # hair falls over the left half of these faces, so their right half stands for both
 HALF = {I, K}
-SIDE = 1024
+SIDE = int(os.environ.get("SIDE", 1024))
 W = H.W
 HUE = np.array([1.56, 0.895, 0.52]); HUE = HUE / (HUE @ W)
 Y, X = (np.mgrid[:SIDE, :SIDE] + 0.5) / SIDE          # y from the top, x from the left
@@ -122,6 +122,41 @@ def read(img, at):
     p = [at[:, 1] * SIDE - 0.5, at[:, 0] * SIDE - 0.5]; return np.stack([map_coordinates(img[..., c], p, order=1, mode="nearest") for c in range(img.shape[2])], -1)
 
 
+def muscles(root, cache, name):
+    """How strongly each corner follows the bones of the face, in the order of Head.parts, and where those bones sit."""
+    f = f"{cache}/{name}.muscles.pkl"
+    if os.path.exists(f): return pickle.load(open(f, "rb"))
+    import bpy
+    H.avatar(root, name); arm = next(o for o in bpy.data.objects if o.type == "ARMATURE"); up = lambda p: (p.x, p.z, -p.y); bones = [b.name for b in arm.data.bones if any(k in b.name for k in ("Mouth", "Lip", "Jaw", "Blink", "Cheek", "Eyebrow", "MNose"))]; at = {b[6:]: up(arm.matrix_world @ arm.data.bones[b].head_local) for b in bones}; parts = {}
+    for o in (o for o in bpy.data.objects if o.type == "MESH"):
+        me = o.data; lv = np.empty(len(me.loops), int); me.loops.foreach_get("vertex_index", lv); w = {b[6:]: np.zeros(len(me.vertices), np.float32) for b in bones}; names = [g.name for g in o.vertex_groups]
+        for x in me.vertices:
+            for g in x.groups:
+                if names[g.group] in bones: w[names[g.group][6:]][x.index] = g.weight
+        for s in o.material_slots:
+            k = "head" if "head" in s.material.name.lower() else "hair" if "opac" in s.material.name.lower() else "body"; parts.setdefault(k, []).append({b: x[lv] for b, x in w.items()})
+    out = at, {k: {b: np.concatenate([p[b] for p in ps]) for b in ps[0]} for k, ps in parts.items()}; pickle.dump(out, open(f, "wb")); return out
+
+
+def turn(v, centre, angle):
+    """Way of points that turn about an axis from ear to ear. Positive opens the mouth and shuts the upper lid."""
+    y, z = v[:, 1] - centre[1], v[:, 2] - centre[2]; c, s = np.cos(angle), np.sin(angle); return np.stack([np.zeros(len(v)), y * c - z * s - y, y * s + z * c - z], 1)
+
+
+def moves(v, w, at, eyes, jaw):
+    """Two sets of four numbers for each corner, in metres: way of a blink and of an open mouth (up and forward), and way of a smile and lift of the brows."""
+    a, b = np.zeros((len(v), 4)), np.zeros((len(v), 4)); smile = np.zeros((len(v), 3))
+    for side, eye in zip("LR", eyes):
+        top, low = np.clip(w[side + "EyeBlinkTop"] / 0.75, 0, 1), np.clip(w[side + "EyeBlinkBottom"] / 0.32, 0, 1);
+        # two bones share the lids with the head
+        lean = np.degrees(np.arctan2(v[:, 1] - eye[1], v[:, 2] - eye[2])); mid = np.abs(v[:, 0] - eye[0]) < 0.006; near = np.linalg.norm(v - eye, axis=1) < 0.024
+        t, l = lean[mid & near & (top > 0.6)], lean[mid & near & (low > 0.6)]
+        if not len(t) or not len(l): print("  no lids"); continue
+        shut = np.radians(np.clip(np.percentile(t, 3) - np.percentile(l, 97), 8, 50)); a[:, :2] += (turn(v, eye, (shut * 1.06 + 0.05) * top) + turn(v, eye, -shut * 0.10 * low))[:, 1:]; smile += turn(v, eye, -shut * 0.16 * low); out = np.sign(eye[0])
+        smile += w[side + "MouthCorner"][:, None] * (0.0038 * out, 0.0046, -0.0034) + w[side + "Cheek"][:, None] * (0.0010 * out, 0.0024, 0.0012) + w[side + "MouthBottom"][:, None] * (0.0016 * out, 0.0014, -0.0010); b[:, 3] += w[side + "InnerEyebrow"] * 0.0026 + w[side + "OuterEyebrow"] * 0.0034
+    b[:, 3] += w["MMiddleEyebrow"] * 0.0014; smile += w["MUpperLip"][:, None] * (0, 0.0010, -0.0010); a[:, 2:] = turn(v, at["MJaw"], np.radians(6.5) * jaw)[:, 1:]; b[:, :3] = smile; return np.hstack([a, b])
+
+
 def vertex_normals(v, t):
     key = np.unique(np.round(v * 2e4).astype(np.int64), axis=0, return_inverse=True)[1].ravel(); f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); s = np.zeros((key.max() + 1, 3))
     for i in range(3): np.add.at(s, key[t[:, i]], f)
@@ -179,19 +214,23 @@ def make(k, spec, root, cache, out):
     brow = np.maximum(bump(0.425, 0.243, 0.07, 0.022), bump(0.575, 0.243, 0.07, 0.022)) * np.clip((0.62 - (skin @ W)) / 0.35, 0, 1); color = color * (1 - 0.6 * brow[..., None])
     # eyes: brown ones, from one photograph
     cx, cy = 0.2647, 0.9307; r = np.hypot(X - cx, Y - cy); give = get(A).color; ring = 1 - step(0.0250, 0.0290, r); eye = give * 0.60; l = (give @ W)[..., None]; iris = np.clip(l * 0.20, 0.003, 0.034) * np.array([1.75, 0.92, 0.45]) + 0.8 * step(0.35, 0.6, l); eye = eye * (1 - ring[..., None]) + iris * ring[..., None]; near = (1 - step(0.060, 0.070, r))[..., None]; color = color * (1 - near) + eye * near
+    # the upper lid and its lashes shade the ball below them
+    color = color * (1 - near * (0.50 * (1 - step(cy - 0.017, cy - 0.003, Y)) + 0.18 * step(0.010, 0.024, np.abs(X - cx)))[..., None])
     # inside of the mouth and the rest of the corner come as they are
-    rest = ((X < 0.20) & (Y > 0.59) | (X < 0.36) & (Y > 0.83))[..., None] * (1 - near); color = color * (1 - rest) + base.color * rest
-    pic = (np.clip(H.srgb(np.clip(color, 0, 1)), 0, 1) * 255 + 0.5).astype(np.uint8); Image.fromarray(pic).save(f"{out}/{k}_head.webp", quality=88, method=6); Image.fromarray((np.clip(relief, 0, 1) * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS).save(f"{out}/{k}_nor.webp", quality=84, method=6)
+    rest = ((X < 0.20) & (Y > 0.59) | (X < 0.36) & (Y > 0.83))[..., None] * (1 - near); color = color * (1 - rest) + base.color * rest * 0.42          # little light gets in there
+    pic = (np.clip(H.srgb(np.clip(color, 0, 1)), 0, 1) * 255 + 0.5).astype(np.uint8); Image.fromarray(pic).save(f"{out}/{k}_head.webp", quality=88, method=6); Image.fromarray((np.clip(relief, 0, 1) * 255).astype(np.uint8)).resize((SIDE // 2, SIDE // 2), Image.LANCZOS).save(f"{out}/{k}_nor.webp", quality=84, method=6)
     # wet eyes, moist lips, dull hair; three.js reads the roughness from the green channel
-    gloss = 0.50 - 0.05 * bump(0.5, 0.30, 0.03, 0.10) - 0.05 * bump(0.5, 0.17, 0.10, 0.05) - 0.12 * bump(0.5, 0.413, 0.045, 0.018); gloss = gloss * (1 - dark) + 0.86 * dark; gloss = np.where(near[..., 0] > 0.5, 0.10, gloss); a = np.zeros((SIDE, SIDE, 3), np.uint8); a[..., 1] = gloss * 255; Image.fromarray(a).resize((256, 256), Image.BOX).save(f"{out}/{k}_rough.webp", quality=80, method=6)
+    gloss = 0.50 - 0.05 * bump(0.5, 0.30, 0.03, 0.10) - 0.05 * bump(0.5, 0.17, 0.10, 0.05) - 0.12 * bump(0.5, 0.413, 0.045, 0.018); gloss = gloss * (1 - dark) + 0.86 * dark; gloss = np.where(near[..., 0] > 0.5, 0.10, np.where(rest[..., 0] > 0.5, 0.92, gloss)); a = np.zeros((SIDE, SIDE, 3), np.uint8); a[..., 1] = gloss * 255; Image.fromarray(a).resize((256, 256), Image.BOX).save(f"{out}/{k}_rough.webp", quality=80, method=6)
     info = dict(avatar=f"{hair} + {eyes}, {nose}, {mouth}, {build}", eyes=base.eyes.tolist(), joints=base.joints, parts={}, tone=tone, skin=gain.tolist(), nor=True)
     if "hair" in G:
         f = glob.glob(f"{base.dir}/Textures/*_opacity_color.tga")[0]; a = np.asarray(Image.open(f).convert("RGBA").resize((512, 512), Image.LANCZOS), np.float64) / 255; l = H.lin(a[..., :3]) @ W; mean = (l * a[..., 3]).sum() / max(1e-6, a[..., 3].sum()); c = (0.0085 * np.clip(l / max(mean, 1e-4), 0, 4) ** 0.5)[..., None] * np.array([1.12, 0.98, 0.90])
         Image.fromarray((np.dstack([H.srgb(np.clip(c, 0, 1)), a[..., 3]]) * 255).astype(np.uint8), "RGBA").save(f"{out}/{k}_hair.webp", quality=86, method=6, exact=True)
     if hair == "Female_Adult_12": G["head"][4] = plain(*G["head"])
+    bones, pull = muscles(root, cache, hair)
     for p in G:
-        v, n, uv, w, t = H.weld(*G[p]); uv = uv.copy(); uv[:, 1] = 1 - uv[:, 1]
-        for s, x in (("v", v), ("n", n), ("uv", uv), ("w", w)): x.astype(np.float32).tofile(f"{out}/{k}_{p}_{s}.f32")
+        way = moves(G[p][0], pull[p], bones, base.eyes, G[p][3][:, 1]); far = cKDTree(np.hstack([G[p][0], G[p][2]]))
+        v, n, uv, w, t = H.weld(*G[p]); way = way[far.query(np.hstack([v, uv]))[1]]; uv = uv.copy(); uv[:, 1] = 1 - uv[:, 1]
+        for s, x in (("v", v), ("n", n), ("uv", uv), ("w", w), ("m", way)): x.astype(np.float32).tofile(f"{out}/{k}_{p}_{s}.f32")
         t.astype(np.uint32).tofile(f"{out}/{k}_{p}_t.u32"); info["parts"][p] = [len(v), len(t)]
     print(k, info["avatar"], "nasal index %.0f, base %.0f" % (index(e), index(base.place)), flush=True); return info
 

@@ -1,5 +1,6 @@
 import { Euler, PerspectiveCamera, Quaternion, Scene, Vector3, type WebGLRenderer } from 'three';
 import type { Character, CharacterAsset } from './actors/character';
+import { faceTime } from './actors/face';
 import { Mover } from './actors/mover';
 import { EventCrowd } from './actors/event-crowd';
 import { NpcCrowd } from './actors/npcs';
@@ -286,7 +287,7 @@ export class App {
   /** Moves the simulation on by `dt` seconds without drawing. */
   advance(dt: number): void {
     this.clock += dt;
-    windUniforms.uWindTime.value = this.clock;
+    windUniforms.uWindTime.value = faceTime.value = this.clock;
     windUniforms.uWindStrength.value = this.reducedMotion.matches ? 0 : 1;
     if (this.mode === 'start') this.updateStart(dt);
     else if (this.mode === 'walk') this.updateWalk(dt);
