@@ -1,4 +1,4 @@
-"""Heads of the students, taken from Microsoft Rocketbox (MIT licence, https://github.com/microsoft/Microsoft-Rocketbox): real skin, real hair.
+"""Heads taken as they are from Microsoft Rocketbox (MIT licence, https://github.com/microsoft/Microsoft-Rocketbox): real skin, real hair.
 
     python photo_heads.py AVATARS OUT [kind ...]       # AVATARS: the folder Assets/Avatars, OUT: arrays and pictures for photo_heads.mjs
 

@@ -1,0 +1,200 @@
+"""New people from photographed heads (Microsoft Rocketbox, MIT licence): python photo_faces.py AVATARS OUT CACHE [kind ...]
+
+All heads share one layout of the picture, so the same spot is the same part of the face on each of them. A new face takes its eyes, nose, mouth and
+build from different heads, in shape as well as in skin, and its hair from another one. Noses are brought near the width that is usual in the
+Philippines (mean nasal index 86, Int. J. Morphol. 2026). Writes the same files as photo_heads.py, for photo_heads.mjs."""
+import glob
+import json
+import os
+import pickle
+import sys
+
+import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.spatial import cKDTree
+
+import photo_heads as H
+
+A, B, C, D, E, F, G = "Male_Adult_10", "Business_Male_02", "Male_Adult_07", "Male_Adult_09", "Male_Adult_17", "Sports_Male_03", "Police_Male_05"
+I, J, K, L, M, N, O = "Female_Adult_03", "Female_Adult_11", "Sports_Female_02", "Business_Female_01", "Business_Female_03", "Female_Adult_08", "Female_Adult_09"
+# person -> hair and head, eyes, nose, mouth, build, tone of the skin (luminance, linear), width of the nose, height of its bridge, fullness of the lips, width of the jaw
+CAST = dict(
+    m1=("Business_Male_02", A, F, A, C, 0.165, 1.06, 0.90, 1.06, 1.00),
+    m2=("Male_Adult_07", C, A, F, A, 0.150, 1.10, 0.86, 1.05, 1.02),
+    m3=("Business_Male_03", G, D, B, D, 0.200, 1.05, 0.92, 1.05, 1.03),
+    m4=("Male_Adult_20", E, F, C, B, 0.160, 1.04, 0.88, 1.00, 0.98),
+    m5=("Business_Male_06", D, C, D, A, 0.185, 1.12, 0.85, 1.06, 1.00),
+    m6=("Sports_Male_04", F, D, B, C, 0.165, 1.08, 0.90, 1.08, 1.03),
+    m7=("Male_Adult_08", B, E, A, F, 0.150, 1.12, 0.84, 1.10, 0.97),
+    m8=("Business_Male_05", A, B, F, D, 0.145, 1.14, 0.86, 1.04, 1.02),
+    m9=("Police_Male_07", C, F, G, D, 0.140, 1.08, 0.88, 1.08, 1.00),
+    m10=("Male_Adult_10", F, G, C, B, 0.175, 1.14, 0.86, 1.08, 0.97),
+    m11=("Construction_Male_08", E, A, D, F, 0.150, 1.14, 0.84, 1.06, 1.04),
+    m12=("Police_Male_06", G, C, A, A, 0.160, 1.10, 0.84, 1.06, 1.02),
+    f1=("Female_Adult_03", I, J, K, J, 0.200, 1.04, 0.92, 1.05, 0.98),
+    f2=("Female_Adult_11", J, L, I, K, 0.170, 1.00, 0.92, 1.00, 1.00),
+    f3=("Female_Adult_08", K, I, J, I, 0.200, 1.12, 0.88, 1.06, 0.97),
+    f4=("Female_Adult_12", J, J, L, K, 0.215, 1.06, 0.92, 0.98, 0.98),
+    f5=("Female_Adult_14", I, L, K, J, 0.150, 1.00, 0.94, 1.02, 0.98),
+    f6=("Female_Adult_07", J, K, M, I, 0.185, 1.12, 0.86, 1.10, 1.02),
+    f7=("Female_Adult_05", K, J, I, J, 0.200, 1.05, 0.90, 1.06, 0.95),
+    f8=("Business_Female_04", L, I, J, K, 0.150, 1.12, 0.86, 1.04, 1.02),
+    f9=("Sports_Female_02", K, L, L, J, 0.165, 0.98, 0.94, 0.98, 0.98),
+    f10=("Business_Female_03", I, K, J, L, 0.165, 1.14, 0.84, 1.08, 1.03),
+    f11=("Female_Adult_02", J, I, L, I, 0.165, 1.10, 0.88, 1.00, 0.96),
+    f12=("Female_Adult_09", K, J, I, L, 0.160, 1.04, 0.90, 1.06, 0.99))
+# hair falls over the left half of these faces, so their right half stands for both
+HALF = {I, K}
+SIDE = 1024
+W = H.W
+HUE = np.array([1.56, 0.895, 0.52]); HUE = HUE / (HUE @ W)
+Y, X = (np.mgrid[:SIDE, :SIDE] + 0.5) / SIDE          # y from the top, x from the left
+bump = lambda x, y, rx, ry: np.exp(-(((X - x) / rx) ** 2 + ((Y - y) / ry) ** 2))
+step = lambda a, b, t: (lambda q: q * q * (3 - 2 * q))(np.clip((t - a) / (b - a), 0, 1))
+
+
+def raster(p, z, tri, size):
+    """Which triangle covers each pixel, the nearest first, with its weights."""
+    deep = np.full((size, size), -1e9); own = np.full((size, size), -1); bary = np.zeros((size, size, 3)); q = p[tri]; lo = np.floor(q.min(1)).astype(int); hi = np.ceil(q.max(1)).astype(int) + 1
+    for i in range(len(tri)):
+        x0, y0 = np.maximum(lo[i], 0); x1, y1 = np.minimum(hi[i], size)
+        if x0 >= x1 or y0 >= y1: continue
+        a, b, c = q[i]; d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        if abs(d) < 1e-9: continue
+        x, y = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5); w1 = ((x - a[0]) * (c[1] - a[1]) - (y - a[1]) * (c[0] - a[0])) / d; w2 = ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / d; w0 = 1 - w1 - w2
+        near = w0 * z[tri[i, 0]] + w1 * z[tri[i, 1]] + w2 * z[tri[i, 2]]; m = (np.minimum(np.minimum(w0, w1), w2) >= -1e-3) & (near > deep[y0:y1, x0:x1]); deep[y0:y1, x0:x1][m] = near[m]; own[y0:y1, x0:x1][m] = i; bary[y0:y1, x0:x1][m] = np.stack([w0, w1, w2], -1)[m]
+    return own, bary
+
+
+def fill(a, known, r=(1, 2, 4, 8, 16, 32, 64)):
+    """Carries what is known over the edge, so that reading beside it finds something sensible."""
+    out = np.where(known[..., None], a, 0.0); have = known.astype(float)
+    for s in r:
+        g = gaussian_filter(known.astype(float), s); m = (have < 0.5) & (g > 0.02)
+        if m.any(): out[m] = np.stack([gaussian_filter(np.where(known, a[..., c], 0), s)[m] / g[m] for c in range(a.shape[2])], -1); have[m] = 1
+    return out
+
+
+class Head:
+    """One photographed head: mesh, position of every spot of the picture, skin."""
+
+    known = {}
+
+    def __new__(cls, root, cache, name):
+        if name not in cls.known: h = super().__new__(cls); h.read(root, cache, name); cls.known[name] = h
+        return cls.known[name]
+
+    def read(self, root, cache, name):
+        f = f"{cache}/{name}.pkl"
+        if not os.path.exists(f):
+            d, eyes, joints, parts = H.avatar(root, name); G = {}
+            for k in parts: off = np.cumsum([0] + [len(g[0]) for g in parts[k]]); G[k] = [np.vstack([g[i] for g in parts[k]]) for i in range(4)] + [np.vstack([g[4] + o for g, o in zip(parts[k], off)])]
+            os.makedirs(cache, exist_ok=True); pickle.dump((d, eyes, joints, G), open(f, "wb"))
+        self.name = name; self.dir, eyes, joints, self.parts = pickle.load(open(f, "rb")); self.eyes = np.array(eyes, float); self.mid = self.eyes.mean(0); self.joints = joints
+        v, n, uv, w, t = self.parts["head"]; at = np.stack([uv[:, 0], 1 - uv[:, 1]], 1); face = ((at[t] > (0.12, 0.02)) & (at[t] < (0.88, 0.60))).all((1, 2)); t = t[face]
+        own, bary = raster(at * 512, v[:, 2], t, 512); T = t[np.maximum(own, 0)]; pos = (v[T] * bary[..., None]).sum(2) - self.mid; pos = fill(pos, own >= 0); self.place = np.stack([map_coordinates(pos[..., c], [Y * 512 - 0.5, X * 512 - 0.5], order=1, mode="nearest") for c in range(3)], -1)
+        self.color = self.picture("head_color"); self.normal = self.picture("head_normal", False); lum = self.color @ W
+        if name in HALF:
+            m = (1 - step(0.485, 0.505, X))[..., None]; flip = self.normal[:, ::-1].copy(); flip[..., 0] = 1 - flip[..., 0]; self.half = [self.color * (1 - m) + self.color[:, ::-1] * m, self.normal * (1 - m) + flip * m]
+        else: self.half = [self.color, self.normal]
+        core = (bump(0.5, 0.33, 0.10, 0.10) > 0.35) & (bump(0.43, 0.27, 0.05, 0.03) < 0.4) & (bump(0.57, 0.27, 0.05, 0.03) < 0.4) & (bump(0.5, 0.41, 0.05, 0.03) < 0.4); px = self.color[core]; l = lum[core]; self.mean = px[(l > np.percentile(l, 30)) & (l < np.percentile(l, 95))].mean(0)
+        chroma = self.color / np.maximum(lum, 1e-4)[..., None]; off = ((chroma - self.mean / (self.mean @ W)) ** 2).sum(-1); self.skin = np.clip((lum / (self.mean @ W) - 0.22) / 0.2, 0, 1) * np.exp(-off / 0.9)
+
+    def picture(self, kind, light=True):
+        f = glob.glob(f"{self.dir}/Textures/*_{kind}.tga"); a = np.asarray(Image.open(f[0]).convert("RGB").resize((SIDE, SIDE), Image.LANCZOS), np.float64) / 255; return H.lin(a) if light else a
+
+    def even(self):
+        """Skin around its own mean, so that skins of different people meet without a seam."""
+        c = self.half[0] / self.mean
+        if self.name in (I, M): l = (c @ W)[..., None]; lid = np.maximum(bump(0.42, 0.262, 0.07, 0.035), bump(0.58, 0.262, 0.07, 0.035))[..., None]; c = c + (l - c) * 0.75 * lid          # no make-up
+        return c
+
+
+# where each part of the face lies in the picture
+PARTS = dict(eyes=np.maximum(bump(0.425, 0.265, 0.075, 0.050), bump(0.575, 0.265, 0.075, 0.050)) * 3, nose=bump(0.5, 0.335, 0.055, 0.075) * 3.2, mouth=bump(0.5, 0.413, 0.075, 0.045) * 3, build=np.full((SIDE, SIDE), 0.35), top=40 * (1 - step(0.150, 0.225, Y)))
+total = sum(PARTS.values()); PARTS = {k: v / total for k, v in PARTS.items()}
+FACE = step(0.0, 1.0, (0.215 - np.abs(X - 0.5)) / 0.075) * step(0.0, 1.0, (Y - 0.13) / 0.06) * step(0.0, 1.0, (0.60 - Y) / 0.10)
+
+
+def read(img, at):
+    """Values of a picture at places given as x and y from the top."""
+    p = [at[:, 1] * SIDE - 0.5, at[:, 0] * SIDE - 0.5]; return np.stack([map_coordinates(img[..., c], p, order=1, mode="nearest") for c in range(img.shape[2])], -1)
+
+
+def vertex_normals(v, t):
+    key = np.unique(np.round(v * 2e4).astype(np.int64), axis=0, return_inverse=True)[1].ravel(); f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); s = np.zeros((key.max() + 1, 3))
+    for i in range(3): np.add.at(s, key[t[:, i]], f)
+    s /= np.maximum(np.linalg.norm(s, axis=1, keepdims=True), 1e-12); return s[key]
+
+
+def plain(v, n, uv, w, t):
+    """The triangles without the ring in the lip: a small loose piece right at the mouth."""
+    key = np.unique(np.round(v * 2e4).astype(np.int64), axis=0, return_inverse=True)[1].ravel(); up = np.arange(key.max() + 1); q = key[t]
+    while True:
+        low = up[q].min(1); new = up.copy(); np.minimum.at(new, q.ravel(), np.repeat(low, 3)); new = new[new]
+        if (new == up).all(): break
+        up = new
+    piece = up[q[:, 0]]; at = np.stack([uv[:, 0], 1 - uv[:, 1]], 1); lips = v[(np.abs(at[:, 0] - 0.5) < 0.05) & (np.abs(at[:, 1] - 0.413) < 0.03)].mean(0); drop = np.zeros(len(t), bool)
+    for i in np.unique(piece):
+        m = piece == i; c = v[t[m]].mean((0, 1))
+        if m.sum() < 120 and np.linalg.norm(c - lips) < 0.032 and c[2] > lips[2] - 0.012: drop |= m; print("  loose piece of", m.sum(), "triangles taken out")
+    return t[~drop]
+
+
+def index(place):
+    """Nasal index: width of the wings against the height from the root to the base."""
+    at = lambda x, y: place[int(y * SIDE), int(x * SIDE)]; return 100 * np.linalg.norm(at(0.543, 0.352) - at(0.457, 0.352)) / np.linalg.norm(at(0.5, 0.272) - at(0.5, 0.378))
+
+
+def make(k, spec, root, cache, out):
+    hair, eyes, nose, mouth, build, tone, wide, bridge, lips, jaw = spec; get = lambda n: Head(root, cache, n); base = get(hair); src = dict(eyes=get(eyes), nose=get(nose), mouth=get(mouth), build=get(build), top=base)
+    # ---- shape
+    place = sum(PARTS[p][..., None] * src[p].place for p in src); e = place.copy()
+    wing = bump(0.5, 0.352, 0.075, 0.035); e[..., 0] *= 1 + (wide - 1) * wing
+    root_ = bump(0.5, 0.285, 0.028, 0.045); cheek = src["build"].place[int(0.30 * SIDE), int(0.40 * SIDE), 2]; e[..., 2] = np.where(root_ > 0, cheek + (e[..., 2] - cheek) * (1 - (1 - bridge) * root_), e[..., 2])
+    lip = bump(0.5, 0.413, 0.060, 0.024); line = e[int(0.413 * SIDE), SIDE // 2, 1]; e[..., 1] = line + (e[..., 1] - line) * (1 + (lips - 1) * 1.6 * lip); e[..., 2] += 0.0016 * (lips - 1) / 0.1 * lip
+    e[..., 0] *= 1 + (jaw - 1) * step(0.34, 0.46, Y)
+    move = (e - base.place) * FACE[..., None]; move = np.stack([gaussian_filter(move[..., c], 3) for c in range(3)], -1)
+    # the lids stay on the eyeballs of the head that carries them
+    lid = np.maximum(bump(0.43, 0.281, 0.030, 0.014), bump(0.57, 0.281, 0.030, 0.014)); move[..., 2] *= 1 - lid; move *= 1 - 0.45 * lid[..., None]
+    G = {}; v, n, uv, w, t = base.parts["head"]; at = np.stack([uv[:, 0], 1 - uv[:, 1]], 1); front = ((at > (0.2, 0.05)) & (at < (0.8, 0.56))).all(1); d = np.zeros_like(v); d[front] = read(move, at[front])
+    # lips, gums and lids behind the surface go along with what lies in front of them
+    inner = np.where(~front)[0]; far, near = cKDTree(v[front]).query(v[inner]); d[inner] = d[np.where(front)[0][near]] * np.exp(-far / 0.012)[:, None]
+    before = vertex_normals(v, t); v2 = v + d; after = vertex_normals(v2, t); n2 = n + after - before; n2 /= np.maximum(np.linalg.norm(n2, axis=1, keepdims=True), 1e-9); G["head"] = [v2, n2, uv, w, t]
+    if "hair" in base.parts:
+        v, n, uv, w, t = base.parts["hair"]; far, near = cKDTree(base.parts["head"][0]).query(v, 6); g = 1 / (far + 0.002); G["hair"] = [v + (d[near] * (g / g.sum(1, keepdims=True) * np.exp(-far / 0.03))[..., None]).sum(1), n, uv, w, t]
+        # strands take their light like the round head below them, and all face outwards: else some turn black
+        v = G["hair"][0]; way = v - (base.mid + (0, 0.015, -0.085)); way /= np.linalg.norm(way, axis=1, keepdims=True); n = np.where((n * way).sum(1, keepdims=True) < 0, -n, n); n = 0.75 * way + 0.25 * n; n /= np.linalg.norm(n, axis=1, keepdims=True); G["hair"][1] = n
+        flat = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); back = (flat * n[t].mean(1)).sum(1) < 0; t = t.copy(); t[back] = t[back][:, [0, 2, 1]]; G["hair"][4] = t
+    # ---- skin: every head gives what is skin on it, the hair of the first one stays on top
+    gain = tone * HUE; share = {p: PARTS[p] * (0.02 + gaussian_filter(src[p].skin, 2)) if p == "build" else PARTS[p] * (1 - step(0.110, 0.135, np.abs(X - 0.5))) if p == "eyes" and src[p].name == I else PARTS[p] for p in src}; band = (np.abs(X - 0.5) < 0.05) & (np.abs(Y - 0.200) < 0.018); below = sum((PARTS[p][..., None] * src[p].even())[band].sum(0) for p in src if p != "top") / sum(PARTS[p][band].sum() for p in src if p != "top"); fit = np.clip(below / (base.color / base.mean)[band].mean(0), 0.75, 1.35) if base.skin[band].mean() > 0.6 else 1.0
+    look = lambda p: base.color / base.mean * fit if p == "top" else src[p].even(); s = sum(share.values()); new = sum((share[p] / s)[..., None] * look(p) for p in src); nor = sum((share[p] / s)[..., None] * (base.normal if p == "top" else src[p].half[1]) for p in src)
+    own = base.color / base.mean; keep = np.minimum(FACE, step(0.0, 1.0, (0.175 - np.abs(X - 0.5)) / 0.06)) * np.clip(gaussian_filter(np.maximum(base.skin, (bump(0.5, 0.33, 0.12, 0.12) > 0.5) | (bump(0.5, 0.47, 0.13, 0.09) > 0.4)), 2.5) * 1.6 - 0.35, 0, 1); skin = own * (1 - keep[..., None]) + new * keep[..., None]; relief = base.normal * (1 - keep[..., None]) + nor * keep[..., None]
+    lum = own @ W; is_skin = np.maximum(base.skin, keep); color = skin * gain
+    # hair becomes black and keeps its strands
+    v, _, uv, _, t = base.parts["head"]; top = H.scalp(uv, v, t, base.eyes, SIDE); back = H.scalp(uv, v, t, base.eyes, SIDE, top=0.085); dark = np.clip(top * (1 - gaussian_filter(is_skin, 1.2)) * 1.5, 0, 1); dark = np.maximum(dark, back * np.clip((0.75 - lum) / 0.2, 0, 1)); m = dark > 0.5
+    if m.any(): shine = np.clip(lum / max(1e-4, np.median(lum[m])), 0, 4); black = (0.0085 * shine**0.7)[..., None] * np.array([1.12, 0.98, 0.90]); color = color * (1 - dark[..., None]) + black * dark[..., None]
+    # brows and lashes as dark as the hair
+    brow = np.maximum(bump(0.425, 0.243, 0.07, 0.022), bump(0.575, 0.243, 0.07, 0.022)) * np.clip((0.62 - (skin @ W)) / 0.35, 0, 1); color = color * (1 - 0.6 * brow[..., None])
+    # eyes: brown ones, from one photograph
+    cx, cy = 0.2647, 0.9307; r = np.hypot(X - cx, Y - cy); give = get(A).color; ring = 1 - step(0.0250, 0.0290, r); eye = give * 0.60; l = (give @ W)[..., None]; iris = np.clip(l * 0.20, 0.003, 0.034) * np.array([1.75, 0.92, 0.45]) + 0.8 * step(0.35, 0.6, l); eye = eye * (1 - ring[..., None]) + iris * ring[..., None]; near = (1 - step(0.060, 0.070, r))[..., None]; color = color * (1 - near) + eye * near
+    # inside of the mouth and the rest of the corner come as they are
+    rest = ((X < 0.20) & (Y > 0.59) | (X < 0.36) & (Y > 0.83))[..., None] * (1 - near); color = color * (1 - rest) + base.color * rest
+    pic = (np.clip(H.srgb(np.clip(color, 0, 1)), 0, 1) * 255 + 0.5).astype(np.uint8); Image.fromarray(pic).save(f"{out}/{k}_head.webp", quality=88, method=6); Image.fromarray((np.clip(relief, 0, 1) * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS).save(f"{out}/{k}_nor.webp", quality=84, method=6)
+    # wet eyes, moist lips, dull hair; three.js reads the roughness from the green channel
+    gloss = 0.50 - 0.05 * bump(0.5, 0.30, 0.03, 0.10) - 0.05 * bump(0.5, 0.17, 0.10, 0.05) - 0.12 * bump(0.5, 0.413, 0.045, 0.018); gloss = gloss * (1 - dark) + 0.86 * dark; gloss = np.where(near[..., 0] > 0.5, 0.10, gloss); a = np.zeros((SIDE, SIDE, 3), np.uint8); a[..., 1] = gloss * 255; Image.fromarray(a).resize((256, 256), Image.BOX).save(f"{out}/{k}_rough.webp", quality=80, method=6)
+    info = dict(avatar=f"{hair} + {eyes}, {nose}, {mouth}, {build}", eyes=base.eyes.tolist(), joints=base.joints, parts={}, tone=tone, skin=gain.tolist(), nor=True)
+    if "hair" in G:
+        f = glob.glob(f"{base.dir}/Textures/*_opacity_color.tga")[0]; a = np.asarray(Image.open(f).convert("RGBA").resize((512, 512), Image.LANCZOS), np.float64) / 255; l = H.lin(a[..., :3]) @ W; mean = (l * a[..., 3]).sum() / max(1e-6, a[..., 3].sum()); c = (0.0085 * np.clip(l / max(mean, 1e-4), 0, 4) ** 0.5)[..., None] * np.array([1.12, 0.98, 0.90])
+        Image.fromarray((np.dstack([H.srgb(np.clip(c, 0, 1)), a[..., 3]]) * 255).astype(np.uint8), "RGBA").save(f"{out}/{k}_hair.webp", quality=86, method=6, exact=True)
+    if hair == "Female_Adult_12": G["head"][4] = plain(*G["head"])
+    for p in G:
+        v, n, uv, w, t = H.weld(*G[p]); uv = uv.copy(); uv[:, 1] = 1 - uv[:, 1]
+        for s, x in (("v", v), ("n", n), ("uv", uv), ("w", w)): x.astype(np.float32).tofile(f"{out}/{k}_{p}_{s}.f32")
+        t.astype(np.uint32).tofile(f"{out}/{k}_{p}_t.u32"); info["parts"][p] = [len(v), len(t)]
+    print(k, info["avatar"], "nasal index %.0f, base %.0f" % (index(e), index(base.place)), flush=True); return info
+
+
+if __name__ == "__main__":
+    root, out, cache, *kinds = sys.argv[1:]; os.makedirs(out, exist_ok=True); info = {k: make(k, CAST[k], root, cache, out) for k in kinds or CAST}; f = f"{out}/part_{'_'.join(kinds) or 'all'}.json"; json.dump(info, open(f, "w"))
