@@ -34,7 +34,7 @@ function canopy(): BufferGeometry {
   return cloth;
 }
 
-const shaft = new CylinderGeometry(0.0055, 0.0055, 0.86, 8).translate(0, -0.23, 0);
+const shaft = new CylinderGeometry(0.0055, 0.0055, 0.76, 8).translate(0, -0.30, 0);
 const grip = new TorusGeometry(0.032, 0.0095, 8, 14, Math.PI).rotateZ(Math.PI).translate(0.032, -0.67, 0);
 const steel = new MeshStandardMaterial({ name: 'umbrella_steel', color: '#8d9298', roughness: 0.35, metalness: 0.8 });
 const rubber = new MeshStandardMaterial({ name: 'umbrella_grip', color: '#15161a', roughness: 0.6 });
@@ -42,7 +42,7 @@ const rubber = new MeshStandardMaterial({ name: 'umbrella_grip', color: '#15161a
 /** Where the right hand holds it, seen from the feet: to the right of the chest and a little ahead. */
 const HAND = new Vector3(-0.15, 1.2, 0.27);
 /** From the hand up to the middle of the canopy. */
-const ABOVE = 0.8;
+const ABOVE = 0.68;
 
 export class Umbrella {
   readonly root = new Group();

@@ -12,7 +12,7 @@ import type { CollisionWorld } from './collision';
 const BOX = [19, 11] as const;
 const FALL = 9.2;
 const WIND = [0.9, 0.35] as const;
-const DROPS: Record<QualityLevel, number> = { low: 2200, medium: 5200, high: 9000 };
+const DROPS: Record<QualityLevel, number> = { low: 2400, medium: 6500, high: 12000 };
 const SPLASHES: Record<QualityLevel, number> = { low: 0, medium: 140, high: 280 };
 const SPLASH_SECONDS = 0.34;
 const SPLASH_RANGE = 11;
@@ -48,9 +48,9 @@ void main() {
   float away = length( view );
   vec3 side = normalize( cross( fall, view ) );
   // Never thinner than most of a pixel: a thin line would flicker.
-  float wide = max( 0.0015, away * 0.00085 );
+  float wide = max( 0.0012, away * 0.0007 );
   vPlace = position.xy;
-  vStrength = openSky( at.xz ) * step( aSeed.w * 0.999, uShare ) * smoothstep( 0.5, 1.4, away ) * ( 1.0 - smoothstep( 6.0, 9.5, away ) ) * ( 0.0015 / wide * 0.6 + 0.4 );
+  vStrength = openSky( at.xz ) * step( aSeed.w * 0.999, uShare ) * smoothstep( 0.5, 1.4, away ) * ( 1.0 - smoothstep( 6.0, 9.5, away ) ) * ( 0.0012 / wide * 0.6 + 0.4 );
   gl_Position = vStrength < 0.01 ? vec4( 2.0, 2.0, 2.0, 1.0 ) : projectionMatrix * viewMatrix * vec4( at + side * position.x * wide - fall * position.y * 0.30, 1.0 );
 }`;
 const DROP_FRAGMENT = /* glsl */ `
@@ -59,7 +59,7 @@ varying float vStrength;
 varying vec2 vPlace;
 void main() {
   float along = smoothstep( 0.0, 0.25, vPlace.y ) * smoothstep( 1.0, 0.6, vPlace.y ) * ( 1.0 - vPlace.x * vPlace.x );
-  gl_FragColor = vec4( uLight, vStrength * along * 0.55 );
+  gl_FragColor = vec4( uLight, vStrength * along * 0.44 );
 }`.replace('smoothstep( 1.0, 0.6, vPlace.y )', '( 1.0 - smoothstep( 0.6, 1.0, vPlace.y ) )');
 
 const SPLASH_VERTEX = /* glsl */ `
@@ -96,7 +96,7 @@ void main() {
     a *= ( 1.0 - age ) * 0.55;
   } else {
     float r = length( vPlace.xy );
-    a = smoothstep( 0.55, 0.85, r ) * ( 1.0 - smoothstep( 0.85, 1.0, r ) ) * ( 1.0 - age ) * 0.34;
+    a = smoothstep( 0.55, 0.85, r ) * ( 1.0 - smoothstep( 0.85, 1.0, r ) ) * ( 1.0 - age ) * 0.2;
   }
   if ( a < 0.01 ) discard;
   gl_FragColor = vec4( uLight, a );
