@@ -87,6 +87,11 @@ const LEAF_EDGE = /* glsl */ `
 #if defined( USE_ALPHATEST ) && defined( ALPHA_TO_COVERAGE ) && defined( USE_MAP )
 {
   vec2 leafStep = max( abs( dFdx( vMapUv ) ), abs( dFdy( vMapUv ) ) ) * vec2( textureSize( map, 0 ) );
+#ifdef LEAF_SPRAY
+  // A flat picture seen from its edge shows long streaks. Others stand behind it, so it may go. The dark insides of shrubs, which are one plain colour, stay.
+  vec3 leafFace = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
+  if ( leafStep.x + leafStep.y > 0.0 ) diffuseColor.a *= smoothstep( 0.05, 0.25, abs( dot( leafFace, normalize( vViewPosition ) ) ) );
+#endif
   float leafFar = smoothstep( 1.5, 5.0, max( leafStep.x, leafStep.y ) );
   float leafSharp = saturate( ( diffuseColor.a - alphaTest ) / max( fwidth( diffuseColor.a ), 0.001 ) + 0.5 );
   diffuseColor.a = mix( leafSharp, smoothstep( 0.12, 0.88, diffuseColor.a ), leafFar );
@@ -158,18 +163,20 @@ export function dressFoliage(material: Material): void {
   material.blendDst = ZeroFactor;
   material.blendSrcAlpha = ZeroFactor;
   material.blendDstAlpha = OneFactor;
-  const palm = material.name.startsWith('LEAF_palm') ? '#define LEAF_PALM\n' : '';
+  const palm = material.name.startsWith('LEAF_palm');
+  const spray = material.name.startsWith('LEAF_spray');
+  const own = palm ? '#define LEAF_PALM\n' : spray ? '#define LEAF_SPRAY\n' : '';
   material.onBeforeCompile = (shader) => {
     sway(shader);
     shader.vertexShader = `${LEAF_PARS}${shader.vertexShader.replace('#include <project_vertex>', `${TINT}\n#include <project_vertex>`)}`;
-    shader.fragmentShader = (palm + LEAF_PARS + shader.fragmentShader)
+    shader.fragmentShader = (own + LEAF_PARS + shader.fragmentShader)
       .replace('#include <color_fragment>', LEAF_COLOR)
       .replace('#include <map_fragment>', LEAF_MAP)
       .replace('#include <alphatest_fragment>', LEAF_EDGE)
       .replace('#include <normal_fragment_begin>', LEAF_NORMAL)
       .replace('#include <lights_fragment_end>', LEAF_GLOW);
   };
-  material.customProgramCacheKey = () => (palm ? 'foliage-palm' : 'foliage');
+  material.customProgramCacheKey = () => (palm ? 'foliage-palm' : spray ? 'foliage-spray' : 'foliage');
   material.needsUpdate = true;
 }
 

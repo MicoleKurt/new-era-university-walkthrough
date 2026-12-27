@@ -18,6 +18,7 @@ import assets
 
 UP = np.array([0.0, 0.0, 1.0])
 LIGHT = False       # the same recipes with coarse wood and picture cards, for the browser
+THIN = 0.16         # and without branches thinner than this share of the trunk
 MINI = None         # radius of the small bunches that are photographed for those cards
 PIC = {}            # where the photographed leaves of a palm sit in their atlas: "frond" and "dry" -> (u0, v0, u1, v1)
 CACHE = os.path.join(assets.DIR, "plants")
@@ -307,7 +308,7 @@ def wood(G, mat, pos, par, r, col=(1, 1, 1), flare=0.35, tile=1.0, rng=None, thi
     for run in chains(pos, par, r):
         P, R = pos[run], r[run].copy()
         if run[0] != 0 and len(run) > 1: R[0] = min(R[0], R[1] * 1.25)
-        if LIGHT and R.max() < max(0.034, 0.16 * r[0]): continue
+        if LIGHT and R.max() < max(0.034 * THIN / 0.16, THIN * r[0]): continue
         keep = [0]; gap = lambda i: max(5.5 * R[i], 0.8) if LIGHT else max(1.4 * R[i], 0.10)
         for i in range(1, len(run)):
             if np.linalg.norm(P[i] - P[keep[-1]]) > gap(i) or i == len(run) - 1: keep.append(i)
