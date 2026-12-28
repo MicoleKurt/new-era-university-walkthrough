@@ -1,4 +1,4 @@
-"""Chairs, tables, cool boxes, bottles, food and stock of the Trade Center (and the chairs of the library and the School of Management) as they look from one step away.
+"""Chairs, tables, counters, cool boxes, bottles, food and stock of the Trade Center (and the chairs of the library and the School of Management) as they look from one step away.
 
 The models of the buildings hold coarse versions with their light baked in. goods_places.py takes those out and says where the things of this file stand instead.
 They look south (-y in Blender), metres, z up. Every point has a place in the shared picture (goods_look.py) and a colour, so all of them share one material.
@@ -551,7 +551,81 @@ def plush(tone):
 SHIRTS = dict(black="#1d1e22", navy="#26314f", red="#a92b32", wine="#5d2230", white="#dedbd2", grey="#8d9093", green="#3d7356", sky="#a9c3d8", brown="#6d4c38", purple="#665086", pink="#c4687d", olive="#77764a", rose="p_rose", stripe="p_navy", plaid="p_plaid", denim="p_denim", floral="p_floral", batik="p_batik", dots="p_dots", tropic="p_tropic")
 W_, S_, N_, G_ = "#dedbd2", "#a9c3d8", "#26314f", "#8d9093"
 # name -> model, triangles from a few metres away, triangles in the distance (0: the same)
+# ------------------------------------------------------------------ stalls
+def drape(w, d, h, colour, seed=0, flare=0.03, folds=0.030, dust=0.30, n=176):
+    """Table w x d, h high, under a cloth that hangs to the ground: flat top with soft waves, edges that roll over, folds that widen downwards, more cloth at the corners, dust at the hem. Its middle on the ground is the origin."""
+    M = Model(); rng = np.random.default_rng(seed); hx, hy = w / 2, d / 2; per = 2 * (w + d); s = np.linspace(0, per, n, endpoint=False)
+    # once round the table top, corners rounded, evenly along the edge
+    k = 7; r = 0.022; c = np.concatenate([np.linspace(q, q + 1, k) * math.pi / 2 for q in range(4)]); sx, sy = np.repeat((1, -1, -1, 1), k), np.repeat((1, 1, -1, -1), k); P = np.stack([sx * (hx - r) + r * np.cos(c), sy * (hy - r) + r * np.sin(c)], 1); P = np.vstack([P, P[:1]]); L_ = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))]); per = L_[-1]; s = np.linspace(0, per, n, endpoint=False)
+    E = np.stack([np.interp(s, L_, P[:, 0]), np.interp(s, L_, P[:, 1])], 1); N = np.stack([np.interp(s, L_, np.append(np.cos(c), 1)), np.interp(s, L_, np.append(np.sin(c), 0))], 1); N /= np.linalg.norm(N, axis=1)[:, None]
+    corner = np.exp(-(np.minimum(np.abs(np.abs(E[:, 0]) - hx), 9) + np.abs(np.abs(E[:, 1]) - hy)) / 0.075); a = np.zeros(n)
+    for j in range(5): f = max(2, round(per / rng.uniform(0.13, 0.42))); a += np.sin(s / per * TAU * f + rng.uniform(0, TAU)) * rng.uniform(0.5, 1) / 2.6
+    a *= 0.55 + 0.45 * np.sin(s / per * TAU * 3 + seed); wide = np.sin(s / per * TAU * 7 + 1.3 * seed)
+    def ring(z, t): out = flare * t + folds * t**0.8 * a + 0.055 * corner * t + 0.006 * wide * t; return np.column_stack([E + N * out[:, None], np.maximum(0.004, np.full(n, z) + (0.012 * wide + 0.006 * a) * (1 if t >= 1 else 0))])
+    inner = lambda q: np.column_stack([E * (1 - q), h + 0.0012 * np.sin(E[:, 0] * 17 + seed) * np.cos(E[:, 1] * 23)]); i = M.mark()
+    M.loft("x", [inner(0.985), inner(0.5), inner(0.03), *(np.column_stack([E + N * x, np.full(n, h - z)]) for x, z in ((0.002, 0.0015), (0.006, 0.006), (0.008, 0.016))), *(ring(h * (1 - t) - 0.016 * (1 - t) + 0.014 * t, t) for t in (0.10, 0.28, 0.5, 0.75, 1.0))], caps=False)
+    p = M.parts[-1]; f = p[2]; g = np.cross(p[1][f[:, 1]] - p[1][f[:, 0]], p[1][f[:, 2]] - p[1][f[:, 0]]); f = f[np.linalg.norm(g, axis=1) > 1e-10]; nn = smooth_normals(p[1], f); p[3] = nn if (nn * (p[1] - (0, 0, h * 0.5))).sum() > 0 else -nn
+    deep = lambda Q: dusty(colour, 0, 0.16, "#8d8272", dust)(Q); dress(M, i, "cloth", deep, seed=seed); u0, v0, u1, v1, metres = L.cell("cloth"); q = M.parts[-1]
+    # the weave runs down the folds, it would be drawn out if it were laid on from above; every ring mirrors, so nothing jumps
+    along = np.abs((np.tile(s, len(q[1]) // n) / 0.35) % 2 - 1); down = np.abs((q[1][:, 2] / 0.35) % 2 - 1); top = q[1][:, 2] > h - 0.004; along[top], down[top] = np.abs((q[1][top, 0] / 0.35) % 2 - 1), np.abs((q[1][top, 1] / 0.35) % 2 - 1); q[4][:, 0], q[4][:, 1] = u0 + (u1 - u0) * along, v0 + (v1 - v0) * down
+    return M
+
+
+def counter(tone, w, top="#efeee8", look="scuff", discs=(), steel=False, seed=0):
+    """Counter of a food stall, 0.94 m high and 0.52 m deep, its front to the south: painted boards with narrow joints between thin posts, a kick board, a worktop with a rounded nose. `discs`: middles of the white rounds on the front."""
+    M = Model(); a, d, f = w / 2, 0.26, "steel" if steel else look; c = dusty(tone, 0.05, 0.42, "#6f6455", 0.42); n = max(1, round(w / 0.80)); W = w / n
+    for j in range(n): box(M, f, c, (-a + j * W + 0.002, -d, 0.095), (-a + (j + 1) * W - 0.002, -d + 0.018, 0.900), 0.0022, seed + j)
+    for x in (-a, a - 0.018): box(M, f, c, (x, -d + 0.0185, 0.095), (x + 0.018, d, 0.900), 0.0015, seed + 9)
+    box(M, f, c, (-a + 0.0185, d - 0.014, 0.42), (a - 0.0185, d, 0.900), 0.0015, seed + 5); box(M, "wood", "#7b6a55", (-a + 0.019, -d + 0.02, 0.40), (a - 0.019, d - 0.015, 0.418), 0.001); box(M, "scuff", "#2b2a29", (-a + 0.03, -d + 0.035, 0.0), (a - 0.03, -d + 0.05, 0.0945), 0.001)
+    for x in np.linspace(-a + 0.03, a - 0.03, n + 1): box(M, "wood", "#6f604d", (x - 0.018, d - 0.055, 0.0), (x + 0.018, d - 0.0145, 0.3995), 0.002)
+    worn = lambda P: rgb(top) * (1 - 0.10 * np.clip(np.sin(P[:, 0] * 5 + seed) * np.sin(P[:, 1] * 13 + 1), 0, 1) - 0.12 * (P[:, 2] < 0.915))[:, None]; box(M, "steel" if steel else "scuff", worn, (-a - 0.04, -d - 0.05, 0.900), (a + 0.04, d + 0.05, 0.940), 0.010, seed)
+    if steel: box(M, "steel", worn, (-a - 0.04, d + 0.035, 0.9402), (a + 0.04, d + 0.05, 1.02), 0.004)
+    for x in discs:
+        i = M.mark(); M.lathe("x", [(0, 0.0032), (0.322, 0.0032), (0.3255, 0.0022), (0.3265, 0.0)], (0, 0, 0), (0, -1, 0), 72); [flip_front(p) for p in M.parts[i:]]; dress(M, i, "scuff", dusty("#efece4", -0.3, 0.05, "#9a8f7e", 0.35), seed=3); M.move(i, None, (x, -d, 0.485))
+    return M
+
+
+def flip_front(p):
+    """Turns a flat thing so that it is seen from the south."""
+    f = p[2]; c = np.cross(p[1][f[:, 1]] - p[1][f[:, 0]], p[1][f[:, 2]] - p[1][f[:, 0]]).sum(0)
+    if c[1] > 0: p[2] = f[:, ::-1]
+    if p[3][:, 1].sum() > 0: p[3] = -p[3]
+
+
+def coffee_box():
+    """White carton on the counter of the coffee stall, taped along its top and a little pressed in, with a white cap on it. 0.40 x 0.20 x 0.68 m."""
+    M = Model(); g = lambda P: rgb("#f0eee7") * (1 - 0.05 * np.clip(np.sin(P[:, 2] * 7 + P[:, 0] * 5), 0, 1) - 0.10 * np.clip(0.05 - P[:, 2], 0, 0.05) * 20)[:, None]
+    box(M, "paper", g, (-0.2, -0.1, 0.0), (0.2, 0.1, 0.68), 0.0022)
+    box(M, "gloss", "#d9d2bf", (-0.199, -0.024, 0.6796), (0.199, 0.024, 0.6804), 0.0003); [box(M, "gloss", "#d9d2bf", (s * 0.2002 - 0.0004, -0.024, 0.60), (s * 0.2002 + 0.0004, 0.024, 0.6795), 0.0003) for s in (-1, 1)]; box(M, "paper", "#cfcabd", (-0.1985, -0.0012, 0.6803), (0.1985, 0.0012, 0.6808), 0.0002)
+    c = cap("#ecebe6", 3); i = M.mark(); M.parts += c.parts; M.move(i, turn("z", -28), (-0.07, 0.0, 0.681)); return M
+
+
+def pump_jug():
+    """Tall amber glass jug with a brass pump: rounded shoulders, a collar, plunger and curved spout. 0.67 m high."""
+    M = Model(); spin(M, "gloss", lambda P: mix("#3a1a08", "#8a4a1a", 0.35 + 0.5 * np.sin(P[:, 2] * 6 + 0.6) ** 2), [(0, 0.004), (0.036, 0.003), (0.043, 0.0), (0.046, 0.006), (0.0465, 0.03), (0.0455, 0.045), (0.0455, 0.375), (0.044, 0.398), (0.037, 0.420), (0.026, 0.436), (0.0215, 0.446), (0.0215, 0.462), (0, 0.463)], 28)
+    wrap(M, "syrup", 0.0458, 0.13, 0.29, seg=26, share=0.62); b = "#b08a42"
+    spin(M, "steel", b, [(0.0225, 0.452), (0.0265, 0.453), (0.0268, 0.476), (0.0255, 0.480), (0.014, 0.483), (0.0125, 0.500), (0.0085, 0.502), (0.0082, 0.575), (0.0125, 0.577), (0.0135, 0.592), (0.0125, 0.606), (0.0085, 0.608), (0.0070, 0.640), (0.020, 0.643), (0.027, 0.650), (0.0275, 0.660), (0.022, 0.667), (0, 0.669)], 20)
+    tube(M, "steel", b, [(0.0, -0.006, 0.592), (0.030, -0.018, 0.597), (0.062, -0.030, 0.592), (0.080, -0.037, 0.572), (0.084, -0.0385, 0.552)], 0.0058, 9, 14); return M
+
+
+def crockery():
+    """White table of the second-hand shop, 1.00 x 0.52 m and 0.76 m high, with four piles of plates that do not match and a few cups."""
+    M = Model(); w = "#efeee8"; c = lambda P: rgb(w) * (1 - 0.10 * np.clip(0.1 - P[:, 2], 0, 0.1) * 10)[:, None]; rng = np.random.default_rng(5); box(M, "scuff", w, (-0.5, -0.26, 0.722), (0.5, 0.26, 0.760), 0.004)
+    for y in (-0.225, 0.225): box(M, "scuff", c, (-0.44, y - 0.009, 0.655), (0.44, y + 0.009, 0.7215), 0.0015)
+    for x in (-0.465, 0.465): box(M, "scuff", c, (x - 0.009, -0.20, 0.655), (x + 0.009, 0.20, 0.7215), 0.0015); [box(M, "scuff", c, (x - 0.021, y - 0.021, 0.0), (x + 0.021, y + 0.021, 0.7218), 0.003) for y in (-0.225, 0.225)]
+    for x, y, n, r, tone, rim in ((-0.34, -0.08, 6, 0.112, "#f2efe6", "#4f78a8"), (-0.06, -0.12, 4, 0.100, "#e9e4d6", "#a9493c"), (-0.08, 0.12, 7, 0.108, "#f4f3ef", ""), (0.28, -0.06, 5, 0.118, "#dfe6e4", "#5d8a72")):
+        for j in range(n):
+            q = (x + rng.normal(0, 0.0022), y + rng.normal(0, 0.0022), 0.7604 + j * 0.0078); f = r / 0.11; band = (lambda P, c0=tone, c1=rim, x=q[0], y=q[1], r=r: np.where((np.hypot(P[:, 0] - x, P[:, 1] - y) > r * 0.93)[:, None], rgb(c1), rgb(c0)) * 0.97) if rim else tone; i = M.mark()
+            prof = [(0.058 * f, 0.003), (0.060 * f, 0.0), (0.063 * f, 0.003), (0.086 * f, 0.010), (0.108 * f, 0.0175), (0.110 * f, 0.0190), (0.1085 * f, 0.0200)]; inside = [(0.1025 * f, 0.0183), (0.084 * f, 0.0125), (0.068 * f, 0.0068), (0.050 * f, 0.0055), (0, 0.0055)]
+            M.lathe("x", prof + inside if j == n - 1 else prof + inside[:1], q, (0, 0, 1), 30); p = M.parts[-1]; dress(M, i, "gloss", band)
+    for x, y, t, turned_ in ((0.16, 0.12, "#f1eee6", 40), (-0.36, 0.14, "#8fb3cc", 200), (0.42, -0.12, "#d9a0a4", 110), (0.42, 0.10, "#f1eee6", -20)):
+        spin(M, "gloss", t, [(0, 0.004), (0.022, 0.003), (0.024, 0.0), (0.027, 0.003), (0.0285, 0.012), (0.036, 0.034), (0.0405, 0.060), (0.0420, 0.0745), (0.0410, 0.0757), (0.0395, 0.0745), (0.0375, 0.058), (0.033, 0.034), (0.022, 0.011), (0, 0.009)], 24, (x, y, 0.7604)); a = math.radians(turned_); tube(M, "gloss", t, [(x + math.cos(a) * u, y + math.sin(a) * u, 0.7604 + z) for u, z in ((0.0385, 0.060), (0.054, 0.063), (0.064, 0.050), (0.058, 0.032), (0.035, 0.024))], 0.0036, 7, 12)
+    return M
+
+
 KINDS = dict(
+    cloth_serving=(lambda: drape(2.60, 0.70, 0.78, "#1b1a1d", 3, dust=0.12), 1500, 200), cloth_toys=(lambda: drape(2.30, 0.54, 0.80, "#2f6db0", 8), 1500, 200), coffee_box=(coffee_box, 500, 0), pump_jug=(pump_jug, 600, 0), crockery=(crockery, 1800, 160),
+    counter_red=(lambda: counter("#b9bdc0", 1.10, "#c6c9cb", steel=True, seed=1), 420, 60), counter_orange=(lambda: counter("#d9622b", 3.94, discs=(-0.8, 0.8), seed=2), 600, 80), counter_shelves=(lambda: counter("#e9e6dc", 2.44, seed=3), 420, 60), counter_dark=(lambda: counter("#e9e6dc", 2.08, seed=4), 420, 60),
     hall_chair=(lambda: hall_chair(1), 900, 130), hall_chair_b=(lambda: hall_chair(5, True), 900, 130), hall_table=(lambda: hall_table(1), 700, 90), yard_table_a=(lambda: yard_table("#cdb796", 0), 600, 80), yard_table_b=(lambda: yard_table("#d8d3c8", 1), 600, 80),
     armchair_white=(lambda: armchair(), 1300, 180), armchair_blue=(lambda: armchair("#24487c", seed=3), 1300, 180), somin_chair=(lambda: armchair("#f1f0ec", 0.440, 0.835, 5, 2, 0.10), 1300, 180), library_chair=(library_chair, 900, 150), cafe_chair=(cafe_chair, 700, 150),
     cooler_a=(lambda: cooler("#1d5089", "#22588f"), 900, 90), cooler_b=(lambda: cooler("#275f9c", "#2f6aa3", seed=4), 900, 90), cooler_small=(lambda: cooler("#2a6196", "#e3e3dc", 0.13, 0.14, 0.56, 2), 700, 60), drum_bin=(drum, 700, 90),

@@ -12,6 +12,7 @@ import {
 import { imageTexture } from '../core/images';
 import { freePicture, smallMemory } from '../core/memory';
 import type { CampusData, LightFiles } from '../types';
+import { LAMP_GLSL, lampUniforms } from './lamp-light';
 import { inGroup, isStandard, materialsOf } from './scene-utils';
 
 /*
@@ -93,6 +94,11 @@ vec3 bakeSeen( vec3 light ) {
   float share = dot( light, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) );
   return light + uBakeOpen * BAKE_DIM * exp( - 9.0 * share );
 }
+${LAMP_GLSL}
+/** The light of the lamps on the point that is being drawn. */
+vec3 lampsHere( vec3 normal ) {
+  return lampLight( cameraPosition - vViewPosition * mat3( viewMatrix ), inverseTransformDirection( normal, viewMatrix ) );
+}
 `;
 
 // Dirt is brown, so what darkens a surface also warms it.
@@ -103,7 +109,10 @@ diffuseColor.rgb *= bakeWear * mix( vec3( 1.0, 0.93, 0.82 ), vec3( 1.0 ), smooth
 
 const SHADOW_CALL = 'vDirectionalShadowCoord[ i ] ) : 1.0;';
 const POINT_LIGHT = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
+const SPOTS = '#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )';
 const LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin
+  // Under the open sky the real-time lamps only make the highlights. What they light is in the field of all lamps, see lamp-light.ts.
+  .replace(SPOTS, `reflectedLight.directDiffuse *= uLampNear;\n${SPOTS}`)
   .replace('vec3 geometryPosition = - vViewPosition;', 'vec4 bakeLight = bakedLight();\nvec3 geometryPosition = - vViewPosition;')
   .replace(
     SHADOW_CALL,
@@ -134,7 +143,7 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
   // Traced light replaces the sky's even glow. Reflections fade in the same places.
   fixed: ShaderChunk.lights_fragment_maps
     .replace('irradiance += lightMapIrradiance;', '')
-    .replace(IRRADIANCE, 'irradiance += bakeLight.rgb * uBakeTint * PI;')
+    .replace(IRRADIANCE, 'irradiance += bakeLight.rgb * uBakeTint * PI;\nif ( uBakeSky * uLampNight > 0.0 ) irradiance += lampsHere( geometryNormal ) * uBakeSky;')
     .replace('radiance += iblRadiance;', 'radiance += mix( bakeLight.rgb * 0.2, iblRadiance * clamp( dot( bakeLight.rgb, vec3( 0.6 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) + 0.12, 0.0, 1.0 ), uBakeSky );')
     .replace(COAT, coatIn('dot( bakeLight.rgb, vec3( 0.6 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) + 0.12')),
   // Things that move or stand in a crowd keep the direction of the sky's light and take only its strength from the ground.
@@ -148,7 +157,9 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
     float bakeUpright = 0.6366 * ( asin( sqrt( bakeFloor ) ) + sqrt( bakeFloor * ( 1.0 - bakeFloor ) ) );
     float bakeSide = 1.0 - max( inverseTransformDirection( geometryNormal, viewMatrix ).y, 0.0 );
     bakeShare *= mix( 1.0, bakeUpright / bakeFloor, uBakePerson * bakeSide );
-    irradiance += getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) ) * vGround.z;`,
+    irradiance += getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) ) * vGround.z;
+    // Things in rooms have the light of their lamps already.
+    if ( uLampNight > 0.0 && uLampNear < 1.0 && vGround.z < 1.001 ) irradiance += lampsHere( geometryNormal ) * ( 1.0 - uLampNear );`,
 )
     // Under a roof there is no sky to mirror, or dark cars turn pale there.
     .replace('radiance += iblRadiance;', 'radiance += iblRadiance * clamp( bakeFloor * 1.2 + 0.1, 0.0, 1.0 );')
@@ -160,7 +171,7 @@ function patch(material: Material, mode: Mode, extra: Record<string, { value: un
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
     before.call(material, shader, renderer);
-    Object.assign(shader.uniforms, lightUniforms, extra);
+    Object.assign(shader.uniforms, lightUniforms, lampUniforms, extra);
     shader.vertexShader = VERTEX_PARS[mode] + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX_MAIN[mode]}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${COMMON}${FRAGMENT_PARS[mode]}`)

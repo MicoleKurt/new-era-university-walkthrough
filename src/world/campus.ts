@@ -1,4 +1,4 @@
-import { type Camera, Group, type Mesh, type Object3D, type Vector3, type WebGLRenderer } from 'three';
+import { type Camera, type Color, Group, type Mesh, type Object3D, type Vector3, type WebGLRenderer } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -10,8 +10,10 @@ import type { CampusData, CharacterId } from '../types';
 import { BakedLight, lightFiles } from './baked-light';
 import { CollisionWorld } from './collision';
 import type { ShadowBox } from './environment';
+import { Grill } from './grill';
 import { Grass, LawnMap } from './grass';
 import { Interiors, PlacedModelCuller } from './interiors';
+import { disposeLampLight, loadLampLight } from './lamp-light';
 import { LightPool } from './lights';
 import { MaterialLibrary } from './materials';
 import { Parts } from './parts';
@@ -157,6 +159,7 @@ export class Campus {
   readonly culler: PlacedModelCuller;
   readonly grass: Grass;
   readonly parts = new Parts();
+  private readonly grill: Grill;
   private readonly sources: Object3D[];
   private disposed = false;
 
@@ -183,7 +186,8 @@ export class Campus {
     this.grass = new Grass(new LawnMap(assets.campus.scene, minX, minZ, maxX, maxZ));
     light.stand(this.grass.mesh);
     const fixed = this.parts.add(assets.campus.scene, data.detail);
-    this.outside.add(fixed, this.props.root, this.grass.mesh);
+    this.grill = new Grill(assets.props.scene);
+    this.outside.add(fixed, this.props.root, this.grass.mesh, this.grill.root);
     this.root.add(this.outside, ...placed);
     [fixed, ...placed].forEach(freeze);
     this.lights = new LightPool(this.props.lampPositions, data.lamps);
@@ -197,6 +201,9 @@ export class Campus {
 
   /** Adds the other parts of the campus one by one, once the visitor can already walk. */
   async loadRest(compile: (part: Object3D) => Promise<unknown>): Promise<void> {
+    const lamps = loadLampLight(`${this.assets.base}light/lamps.bin`).then((field) => {
+      if (field && !this.disposed) this.lights.setField(field);
+    });
     for (const part of this.assets.data.later) {
       try {
         const { scene } = await this.assets.loadPart(part);
@@ -215,9 +222,10 @@ export class Campus {
         console.warn(`${part.model} did not load, so this part of the campus stays empty.`, error);
       }
     }
+    await lamps;
   }
 
-  update(dt: number, focus: Vector3, camera: Camera, shadows: ShadowBox, night: number): void {
+  update(dt: number, focus: Vector3, camera: Camera, shadows: ShadowBox, night: number, sky: Color): void {
     const eye = camera.position;
     this.outside.visible = eye.y > UNDERGROUND;
     if (this.outside.visible) {
@@ -227,6 +235,7 @@ export class Campus {
     }
     this.culler.update(eye);
     this.lights.update(dt, focus, night, this.interiors.lights);
+    this.grill.update(dt, camera, night, sky);
     this.materials.setNight(night);
   }
 
@@ -234,7 +243,9 @@ export class Campus {
     this.disposed = true;
     this.props.dispose();
     this.grass.dispose();
+    this.grill.dispose();
     this.lights.dispose();
+    disposeLampLight();
     this.materials.dispose();
     this.assets.light.dispose();
     this.collision.dispose();

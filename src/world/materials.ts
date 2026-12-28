@@ -1,5 +1,6 @@
 import { Color, FrontSide, type Material, type Mesh, type MeshDepthMaterial, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { isMesh, isStandard, materialsOf } from './scene-utils';
+import { kindle } from './grill';
 import { createFoliageDepthMaterial, dressFoliage, isFoliage } from './foliage';
 import type { QualityLevel } from '../types';
 import { polish, SurfaceDetail } from './surface-detail';
@@ -86,6 +87,7 @@ export class MaterialLibrary {
     if (!isStandard(m)) return;
     this.detail.apply(m);
     polish(m);
+    if (m.name === 'GOODS_parts') kindle(m);
     if (m.name.startsWith('paint')) {
       // Lines on the road lie 3 mm above it, which is less than the depth buffer tells apart from far away.
       m.polygonOffset = true;

@@ -614,7 +614,7 @@ export class App {
     environment.update(dt, this.focus, camera.position);
     this.restShadows(environment.center, environment.up);
     environment.reach.follow(camera, environment.right, environment.up);
-    campus.update(dt, this.chest, camera, environment, environment.state.night);
+    campus.update(dt, this.chest, camera, environment, environment.state.night, environment.fog.color);
     const player = this.mode === 'walk' ? this.mover.position : null;
     this.npcs.update(dt, player, camera.position, environment.reach);
     this.events.update(dt, camera, environment, player);
