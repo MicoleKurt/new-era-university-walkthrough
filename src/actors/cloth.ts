@@ -54,7 +54,7 @@ const colour = (share: string, worn: string): string => /* glsl */ `#include <co
   // Washed cotton is far from white in the sun, and the skin below warms it a little. The camera flattens what is that bright, so the
   // folds and seams of the picture get back the contrast that they lose there.
   float clothLight = dot( diffuseColor.rgb, vec3( 0.3333 ) );
-  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.605, 0.592, 0.580 ) * clamp( pow( clothLight / 0.70, 0.5 ), 0.92, 1.05 ), clothPale );
+  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.690, 0.674, 0.659 ) * clamp( pow( clothLight / 0.70, 0.5 ), 0.92, 1.05 ), clothPale );
 }`;
 
 const NORMAL = /* glsl */ `#include <normal_fragment_maps>
@@ -112,8 +112,11 @@ const LIGHT = /* glsl */ `#include <lights_physical_pars_fragment>
 void RE_Direct_Cloth( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   float facing = dot( geometryNormal, directLight.direction );
-  // Lamps are far weaker than the sun and burn nothing out.
-  float held = mix( 0.92, 0.53, smoothstep( 0.4, 1.8, max( directLight.color.r, directLight.color.g ) ) );
+  // Lamps burn nothing out, also strong ones: white stays white in a room.
+  float held = 0.92;
+#if NUM_DIR_LIGHTS > 0
+  if ( dot( directLight.direction, directionalLights[ 0 ].direction ) > 0.99999 ) held = mix( 0.92, 0.465, smoothstep( 0.4, 1.8, max( directLight.color.r, directLight.color.g ) ) );
+#endif
   reflectedLight.directDiffuse += clothPale * ( saturate( ( facing + 0.18 ) / 1.18 ) * held - saturate( facing ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );
 }
 #undef RE_Direct
