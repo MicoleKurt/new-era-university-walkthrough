@@ -8,7 +8,7 @@ import type { ShadowBox } from '../world/environment';
 import { drawOnlyInShadows } from '../world/props';
 import { isMesh, materialsOf } from '../world/scene-utils';
 import { type CharacterAsset, dress, isHair } from './character';
-import { dressFace, HANGS, hasFace, LOOSE, SMILES, TALKS } from './face';
+import { dressFace, HANGS, hasFace, LOOSE, SITS, SMILES, TALKS } from './face';
 import { mingle } from './mingle';
 import { followPoses, PoseAtlas, type PoseClip } from './pose-atlas';
 
@@ -376,7 +376,7 @@ function write(layers: Layer[], n: number, person: Person): void {
   const a = fading ? from : clip.first + first;
   const b = clip.first + (fading ? first : (first + 1) % clip.rows);
   const mix = fading ? 1 - fade * fade * (3 - 2 * fade) : row - first;
-  const face = (name.includes('Talk') ? TALKS : 0) + (name.includes('Wave') || name.includes('Cheer') || name.includes('Clap') ? SMILES : 0)
+  const face = (name.includes('Talk') ? TALKS : 0) + (name.includes('Wave') || name.includes('Cheer') || name.includes('Clap') ? SMILES : 0) + (/^(Sit|Eat)/.test(name) ? SITS : 0)
     + (spec.acts.length > 0 ? 0 : LOOSE + (name === 'Idle' || name === 'Wave' || name === 'Talk' ? HANGS : 0));
   const s = Math.sin(yaw) * scale * build;
   const c = Math.cos(yaw) * scale * build;

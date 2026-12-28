@@ -18,9 +18,6 @@ describe('mingle', () => {
   });
 
   it('seats nobody beside a double', () => {
-    for (const { id, people } of events) {
-      console.log(id, [0.8, 1, 1.3].map((r) => [doubles(people, r), doubles(mingle(people), r)].join('->')).join(' '));
-      expect(doubles(mingle(people), 1), id).toBe(0);
-    }
+    for (const { id, people } of events) expect(doubles(mingle(people), 1), id).toBe(0);
   });
 });

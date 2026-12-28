@@ -1,5 +1,5 @@
 import { type AnimationClip, AnimationMixer, DataTexture, DataUtils, HalfFloatType, type Material, Matrix4, type Object3D, RGBAFormat, type Skeleton, Vector3, Vector4 } from 'three';
-import { faceTime, HANGS, LOOSE } from './face';
+import { faceTime, HANGS, LOOSE, SITS } from './face';
 
 const POSES_PER_SECOND = 15;
 
@@ -181,7 +181,11 @@ export function followPoses(material: Material, atlas: PoseAtlas, surface: Surfa
 mannerOf( fract( instanceMatrix[ 3 ].x * 3.7 + instanceMatrix[ 3 ].z * 2.3 ), mod( floor( aPose.w / ${LOOSE}.0 ), 2.0 ), mod( floor( aPose.w / ${HANGS}.0 ), 2.0 ) );
 vTint = vec4( aTint, mod( aPose.w, 2.0 ) );`)
         .replace('#include <skinnormal_vertex>', 'objectNormal = mat3( pose ) * ( mannerSpin * objectNormal );\n#ifdef USE_TANGENT\nobjectTangent = mat3( pose ) * ( mannerSpin * objectTangent );\n#endif')
-        .replace('#include <skinning_vertex>', 'transformed = ( pose * vec4( mannerSpin * transformed + mannerMove, 1.0 ) ).xyz;');
+        .replace('#include <skinning_vertex>', `#ifdef USE_MAP
+// A bag would go through the back of a chair. Its points gather inside the body.
+if ( mod( floor( aPose.w / ${SITS}.0 ), 2.0 ) > 0.5 && vMapUv.x > 0.945 && vMapUv.y > 0.05 && vMapUv.y < 0.07 && position.y > 0.6 && position.z < -0.06 ) transformed = vec3( 0.0, 1.15, 0.0 );
+#endif
+transformed = ( pose * vec4( mannerSpin * transformed + mannerMove, 1.0 ) ).xyz;`);
     if (surface !== 'shadow')
       shader.fragmentShader = `varying vec4 vTint;\n${shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${COLOURS[surface]}`)}`;
   };

@@ -16,6 +16,8 @@ export const SMILES = 4;
 export const LOOSE = 8;
 /** Lets the arms hang, so they may hang in another way. */
 export const HANGS = 16;
+/** Somebody on a chair has put the school bag down. */
+export const SITS = 32;
 
 /** What one person's face does, 0 to 1 each. `seed` sets the rhythm. */
 export interface Mood {
@@ -45,7 +47,8 @@ const vertexMain = (mood: string): string => /* glsl */ `#include <begin_vertex>
   vec3 mood = ${mood};
   float seed = fract( mood.x ), t = uFaceTime + seed * 97.0;
   float words = smoothstep( -0.25, 0.35, sin( t * 1.1 + seed * 40.0 ) + 0.5 * sin( t * 0.63 ) );
-  float mouth = mood.y * words * ( 0.10 + 0.55 * abs( sin( t * 7.3 ) * sin( t * 3.1 + 1.0 ) ) + 0.35 * abs( sin( t * 11.9 + seed * 9.0 ) ) );
+  // Words open a mouth by a finger at most.
+  float mouth = 0.42 * mood.y * words * ( 0.10 + 0.55 * abs( sin( t * 7.3 ) * sin( t * 3.1 + 1.0 ) ) + 0.35 * abs( sin( t * 11.9 + seed * 9.0 ) ) );
   // Nobody holds one face: a hint of a smile comes and goes.
   float smile = clamp( 0.10 + 0.45 * faceHash( seed + 3.1 ) + 0.18 * sin( t * 0.31 + seed * 20.0 ) + mood.z * 0.75, 0.0, 1.15 ) * ( 1.0 - 0.45 * mouth );
   float brow = 0.35 * sin( t * 0.43 + seed * 11.0 ) * sin( t * 0.19 ) + 0.5 * mood.y * words * smoothstep( 0.55, 1.0, sin( t * 1.7 ) );
