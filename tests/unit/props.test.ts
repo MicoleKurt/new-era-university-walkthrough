@@ -118,3 +118,21 @@ it('things that all stand in rooms cast no shadow and are hidden from far away',
   props.update(eye(), box);
   expect((props.root.children as InstancedMesh[]).map((m) => (m.visible ? m.count : 0))).toEqual([1, 0]);
 });
+
+it('a hedge mixes its pieces along the row, every metre once and always the same way', () => {
+  const source = garage();
+  const other = source.getObjectByName('car')?.clone() as Group;
+  other.name = 'car~1';
+  source.add(other);
+  const row = Array.from({ length: 24 }, (_, i) => at(i - 12, -20));
+  const counts = (): number[] => {
+    const props = new Props(source, { car: row }, new MaterialLibrary());
+    props.update(eye(), box);
+    const shadows = (props.root.children as InstancedMesh[]).filter((_, i) => i % 3 === 2);
+    return shadows.map((m) => m.count);
+  };
+  const [a, b] = counts();
+  expect(a + b).toBe(24);
+  expect(Math.min(a, b)).toBeGreaterThan(5);
+  expect(counts()).toEqual([a, b]);
+});
