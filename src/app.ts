@@ -249,7 +249,7 @@ export class App {
     const steps = this.assets.refine({ nearPictures: 0, materials: 2, light: 3, skies: 6, pictures: 8, close: 9 }, this.campus.arrivals, pause);
     // The first two files hold everybody who walks about. The others only bring more faces to the events.
     crowd.forEach((file, i) => steps.push(this.people(file, i, Math.min(2, crowd.length))));
-    steps.push(this.campus.lampLight(() => 1));
+    if (data.light) steps.push(this.campus.lampLight(() => 1));
     later.forEach((part, i) => steps.push(this.campus.part(i, () => 4 + this.partRank(part.model, i), this.compile)));
     if (traffic) steps.push(this.roads(traffic));
     if (this.assets.rooms.length > 0) steps.push(step({ rank: () => 7, load: async () => this.campus.loadRooms(this.compile), use: () => undefined, failed: () => undefined }));
