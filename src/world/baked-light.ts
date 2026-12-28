@@ -179,8 +179,9 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
     float bakeSide = 1.0 - max( inverseTransformDirection( geometryNormal, viewMatrix ).y, 0.0 );
     bakeShare *= mix( 1.0, bakeUpright / bakeFloor, uBakePerson * bakeSide );
     irradiance += getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) ) * vGround.z;
-    // Things in rooms have the light of their lamps already.
-    if ( uLampNight > 0.0 && uLampNear < 1.0 && vGround.z < 1.001 ) irradiance += lampsHere( geometryNormal ) * ( 1.0 - uLampNear );`,
+    // Goods in a shop keep the light of its lamps while the visitor is in there. People have the real-time lamps then.
+    float bakeLamps = vGround.z > 1.001 ? 1.3 : 1.0 - uLampNear;
+    if ( uLampNight * bakeLamps > 0.0 ) irradiance += lampsHere( geometryNormal ) * bakeLamps;`,
 )
     // Under a roof there is no sky to mirror, or dark cars turn pale there.
     .replace('radiance += iblRadiance;', 'radiance += iblRadiance * clamp( bakeFloor * 1.2 + 0.1, 0.0, 1.0 );')
