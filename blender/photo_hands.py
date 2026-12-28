@@ -132,10 +132,13 @@ ARM = np.array([(0.10, .041, .049, .004), (0.45, .038, .045, .006), (0.75, .0345
 CARRY = np.array([(0.0, 1, 0, 0, 0, 0), (0.6, .97, .03, 0, 0, 0), (0.75, .9, .1, 0, 0, 0), (0.85, .6, .38, .02, 0, 0), (0.95, .17, .70, .13, 0, 0), (1.05, .03, .30, .67, 0, 0), (1.17, 0, .02, .98, 0, 0), (1.35, 0, 0, .9, .1, 0), (1.5, 0, 0, .77, .23, 0), (1.65, 0, 0, .65, .35, 0), (1.8, 0, 0, .5, .5, 0), (1.9, 0, 0, .32, .52, .16), (2.0, 0, 0, .15, .40, .45), (2.12, 0, 0, .03, .20, .77)])
 
 
-def arms(sex, P, U, Q, W, I, J, bones, around=14):
-    """Smooth arms from inside the sleeve down to the wrist, and the triangles of the old ones, which had holes."""
+def arms(sex, P, U, Q, W, I, J, bones, around=14, shirt=None):
+    """Smooth arms from inside the sleeve down to the wrist, and the triangles of the old ones, which had holes. `shirt`: the points, bones, weights and triangles of clothes that are a part of their own."""
     limb = np.array([bool(re.match(r"(upperArm|armBend|elbowBend|foreArm|foreArmTwist|hand|thumb|index|middle|ring|pinky|others)", x)) for x in bones]); mine = (limb[Q] * W).sum(1) > 0.5
-    flesh = (U[:, 0] > 0.4375) & (U[:, 0] < 0.722) & (U[:, 1] < 0.2815); drop = np.nonzero((mine & flesh)[I].all(1))[0]; ct = I[(mine & ~flesh)[I].any(1) & (U[I][:, :, 1] > 0.4375).all(1)]; cloth = np.unique(ct); bary = np.array([(i, j, 5 - i - j) for i in range(6) for j in range(6 - i)]) / 5; sheet = np.einsum("bk,tkc->btc", bary, P[ct]).reshape(-1, 3); slim = dict(f=0.80, m=1)[sex]; out = {k: [] for k in "PNUCWQ"}; tris = []; base = 0
+    flesh = np.ones(len(P), bool) if shirt else (U[:, 0] > 0.4375) & (U[:, 0] < 0.722) & (U[:, 1] < 0.2815); drop = np.nonzero((mine & flesh)[I].all(1))[0]
+    if shirt: here = P[np.unique(I[drop])]; u_ = U[np.unique(I[drop])]; spot = u_[np.argmin(np.abs(here[:, 1] - (J["foreArm_L"][1] * 0.4 + J["hand_L"][1] * 0.6)) + np.abs(here[:, 2] - here[:, 2].mean()) * 0.2)]; P, Q, W, I = shirt; mine = (limb[Q] * W).sum(1) > 0.5; ct = I[mine[I].any(1) & (P[I][:, :, 1].min(1) > J["foreArm_L"][1] - 0.08)]
+    else: ct = I[(mine & ~flesh)[I].any(1) & (U[I][:, :, 1] > 0.4375).all(1)]
+    cloth = np.unique(ct); bary = np.array([(i, j, 5 - i - j) for i in range(6) for j in range(6 - i)]) / 5; sheet = np.einsum("bk,tkc->btc", bary, P[ct]).reshape(-1, 3); slim = dict(f=0.80, m=1)[sex]; out = {k: [] for k in "PNUCWQ"}; tris = []; base = 0
     for side in "LR":
         s = 1 if side == "L" else -1; A, B, C_ = J[f"upperArm_{side}"], J[f"foreArm_{side}"], J[f"hand_{side}"]; d1, d2 = unit(B - A), unit(C_ - B); own = cloth[P[cloth][:, 0] * s > 0.1]; full = np.zeros((len(own), len(bones))); np.add.at(full, (np.arange(len(own))[:, None], Q[own]), W[own]); own = P[own]; ends = (own - A) @ d1 / np.linalg.norm(B - A); hem = np.percentile(ends, 99); print("   sleeve ends at", hem.round(2)); ids = np.array([bones.index(f"{b}_{side}") for b in ("upperArm", "elbowBend", "foreArm", "foreArmTwist", "hand")]); t = np.unique(np.r_[np.linspace(hem - (0.09 if hem < 0.75 and sex == "f" else 0.15), hem, 3), np.linspace(hem, 0.86, 3)[1:] if hem < 0.8 else [], (0.86, 0.94, 1.0, 1.06, 1.14), np.linspace(1.26, 2.1, 8)].round(3))
         rings = []; carry = []
@@ -158,7 +161,7 @@ def arms(sex, P, U, Q, W, I, J, bones, around=14):
         for i in range(n - 1):
             for k in range(m): a_, b_ = base + i * m + k, base + i * m + (k + 1) % m; tris += [(a_, b_, a_ + m), (b_, b_ + m, a_ + m)] if s < 0 else [(a_, a_ + m, b_), (b_, a_ + m, b_ + m)]
         base += n * m
-    out = {k: np.vstack(v) for k, v in out.items()}; tri = np.array(tris); e = np.cross(out["P"][tri[:, 1]] - out["P"][tri[:, 0]], out["P"][tri[:, 2]] - out["P"][tri[:, 0]]); wrong = (e * out["N"][tri[:, 0]]).sum(1) < 0; tri[wrong] = tri[wrong][:, ::-1]
+    out = {k: np.vstack(v) for k, v in out.items()}; out["U"] = np.repeat(spot[None], len(out["P"]), 0) if shirt else out["U"]; tri = np.array(tris); e = np.cross(out["P"][tri[:, 1]] - out["P"][tri[:, 0]], out["P"][tri[:, 2]] - out["P"][tri[:, 0]]); wrong = (e * out["N"][tri[:, 0]]).sum(1) < 0; tri[wrong] = tri[wrong][:, ::-1]
     return dict(out, tri=tri, joints=bones), drop
 
 
@@ -177,9 +180,10 @@ if __name__ == "__main__":
         for part in j["parts"]:
             if part["node"].startswith(("Far_", "Item_")) or not part["mat"].startswith(("BODY", "SKIN_BODY")): continue
             P, N, U, Cl, Q, W, I = load(o, part)
-            if not file.startswith("student"):
-                new, drop = arms(sex, P, U, Q, W, I, J, bones); full = I; I = np.vstack([np.delete(I, drop, 0), new["tri"] + len(P)]); P, N, U, Cl, Q, W = (np.vstack([a, new[k].astype(a.dtype)]) for a, k in ((P, "P"), (N, "N"), (U, "U"), (Cl, "C"), (Q, "Q"), (W, "W"))); print(file, who_(part), "arms", len(drop), "->", len(new["tri"])); extra = len(new["P"]); save(new, f"{file}_{who_(part)}_arms"); info[f"{file}_{who_(part)}_arms"] = new | dict(drop=drop.tolist())
-            else: full, extra = I, 0
+            shirt = None
+            if file.startswith("student"): q = load(o, next(p for p in j["parts"] if p["mat"] == "CLOTH")); shirt = (q[0], q[4], q[5], q[6])
+            who_ = lambda part: part["node"][6:] if shirt is None else {"f": "f1", "m": "m1"}[sex]
+            new, drop = arms(sex, P, U, Q, W, I, J, bones, shirt=shirt); full = I; I = np.vstack([np.delete(I, drop, 0), new["tri"] + len(P)]); P, N, U, Cl, Q, W = (np.vstack([a, new[k].astype(a.dtype)]) for a, k in ((P, "P"), (N, "N"), (U, "U"), (Cl, "C"), (Q, "Q"), (W, "W"))); print(file, who_(part), "arms", len(drop), "->", len(new["tri"])); extra = len(new["P"]); save(new, f"{file}_{who_(part)}_arms"); info[f"{file}_{who_(part)}_arms"] = new | dict(drop=drop.tolist())
             skin = np.ones(len(P), bool) if part["mat"].startswith("SKIN") else ((U[:, 0] > 0.4375) & (U[:, 0] < 0.722) & (U[:, 1] < 0.2815)) | (np.arange(len(P)) >= len(P) - extra); who = part["node"][6:] if part["node"].startswith("Crowd_") else {"f": "f1", "m": "m1"}[sex]
             for side in "LR":
                 at = J["hand_" + side]; T = I[skin[I].all(1) & (np.linalg.norm(P[I].mean(1) - at, axis=1) < 0.16)]; rng = np.random.default_rng(1); ar = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1); k = rng.choice(len(T), 40000, p=ar / ar.sum()); r = np.sort(rng.random((40000, 2)), 1); b = np.stack([r[:, 0], r[:, 1] - r[:, 0], 1 - r[:, 1]], 1)[..., None]
