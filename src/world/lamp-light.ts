@@ -56,8 +56,9 @@ vec3 lampLight( vec3 at, vec3 normal ) {
   if ( uLampNight <= 0.0 ) return vec3( 0.0 );
   vec3 way;
   vec3 light = lampField( at + normal * uLampSpan.x * 0.4, way );
-  // Lamps on all sides leave no main direction: half of such light meets a surface at a slant. A little more comes back from floor and walls.
-  return light * ( max( dot( way, normal ), 0.0 ) + 0.25 * max( 1.0 - length( way ), 0.0 ) + 0.06 );
+  // Lamps on all sides leave no main direction: half of such light meets a surface at a slant. What floor and walls send back
+  // reaches the sides and the undersides more than the tops.
+  return light * ( max( dot( way, normal ), 0.0 ) + 0.25 * max( 1.0 - length( way ), 0.0 ) + 0.05 + 0.10 * ( 1.0 - max( normal.y, 0.0 ) ) );
 }
 vec3 lampGlow( vec3 at ) {
   vec3 way;

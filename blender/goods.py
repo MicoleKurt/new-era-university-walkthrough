@@ -624,7 +624,7 @@ def crockery():
 
 
 KINDS = dict(
-    cloth_serving=(lambda: drape(2.60, 0.70, 0.78, "#1b1a1d", 3, dust=0.12), 1500, 200), cloth_toys=(lambda: drape(2.30, 0.54, 0.80, "#2f6db0", 8), 1500, 200), coffee_box=(coffee_box, 500, 0), pump_jug=(pump_jug, 600, 0), crockery=(crockery, 1800, 160),
+    cloth_serving=(lambda: drape(2.60, 0.70, 0.78, "#1b1a1d", 3, folds=0.045, dust=0.12), 1500, 200), cloth_toys=(lambda: drape(2.30, 0.54, 0.80, "#4a78ae", 8, folds=0.050), 1500, 200), coffee_box=(coffee_box, 500, 0), pump_jug=(pump_jug, 600, 0), crockery=(crockery, 1800, 160),
     counter_red=(lambda: counter("#b9bdc0", 1.10, "#c6c9cb", steel=True, seed=1), 420, 60), counter_orange=(lambda: counter("#d9622b", 3.94, discs=(-0.8, 0.8), seed=2), 600, 80), counter_shelves=(lambda: counter("#e9e6dc", 2.44, seed=3), 420, 60), counter_dark=(lambda: counter("#e9e6dc", 2.08, seed=4), 420, 60),
     hall_chair=(lambda: hall_chair(1), 900, 130), hall_chair_b=(lambda: hall_chair(5, True), 900, 130), hall_table=(lambda: hall_table(1), 700, 90), yard_table_a=(lambda: yard_table("#cdb796", 0), 600, 80), yard_table_b=(lambda: yard_table("#d8d3c8", 1), 600, 80),
     armchair_white=(lambda: armchair(), 1300, 180), armchair_blue=(lambda: armchair("#24487c", seed=3), 1300, 180), somin_chair=(lambda: armchair("#f1f0ec", 0.440, 0.835, 5, 2, 0.10), 1300, 180), library_chair=(library_chair, 900, 150), cafe_chair=(cafe_chair, 700, 150),

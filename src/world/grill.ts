@@ -6,7 +6,7 @@ import { LAMP_GLSL, lampUniforms } from './lamp-light';
  * By day neither can be told from ash and air, so nothing is drawn.
  */
 
-const PUFFS = 16;
+const PUFFS = 22;
 /** The smoke is not drawn from further away than this. */
 const SIGHT = 45;
 
@@ -68,23 +68,31 @@ void main() {
   vec3 up = cross( toEye, side );
   vPlace = vec4( position.xy, age, number );
   vec3 lamps = lampGlow( at );
-  vLit = uAir + mix( vec3( dot( lamps, vec3( 0.2126, 0.7152, 0.0722 ) ) ), lamps, 0.35 ) * 0.7 + vec3( 0.05, 0.012, 0.002 ) * exp( - 6.0 * age );
+  vLit = uAir + mix( vec3( dot( lamps, vec3( 0.2126, 0.7152, 0.0722 ) ) ), lamps, 0.15 ) * 0.7;
   gl_Position = projectionMatrix * viewMatrix * vec4( at + side * position.x * size + up * position.y * size * 1.35, 1.0 );
 }`;
 const FRAGMENT = /* glsl */ `
 uniform float uEmbers;
 varying vec3 vLit;
 varying vec4 vPlace;
+float grain( vec2 p ) {
+  vec2 i = floor( p ), f = p - i;
+  f = f * f * ( 3.0 - 2.0 * f );
+  vec4 h = fract( sin( vec4( 0.0, 1.0, 57.0, 58.0 ) + i.x + i.y * 57.0 ) * 43758.5453 );
+  return mix( mix( h.x, h.y, f.x ), mix( h.z, h.w, f.x ), f.y );
+}
 void main() {
   vec2 p = vPlace.xy;
   float turn = vPlace.w * 1.9 + vPlace.z * 1.2;
   p = mat2( cos( turn ), - sin( turn ), sin( turn ), cos( turn ) ) * p;
-  // Wisps: a soft ball torn by three slow waves.
-  float torn = sin( p.x * 5.0 + vPlace.w ) * sin( p.y * 4.0 + 2.0 * p.x + vPlace.z * 5.0 ) + 0.5 * sin( p.y * 9.0 - p.x * 7.0 + vPlace.w * 3.0 );
+  // Wisps: a soft ball drawn out upwards and torn by two noises.
+  p = p * vec2( 2.6, 1.5 ) + vPlace.w * 7.0;
+  p += 0.7 * vec2( grain( p * 1.3 + vPlace.z * 2.0 ), grain( p.yx * 1.3 + 5.0 ) );
+  float torn = 0.65 * grain( p ) + 0.35 * grain( p * 2.3 );
   float a = max( 0.0, 1.0 - dot( vPlace.xy, vPlace.xy ) );
-  a = a * a * clamp( 0.62 + 0.30 * torn, 0.0, 1.0 ) * smoothstep( 0.0, 0.10, vPlace.z ) * pow( 1.0 - vPlace.z, 1.4 );
+  a = a * a * smoothstep( 0.25, 0.85, torn ) * smoothstep( 0.0, 0.10, vPlace.z ) * pow( 1.0 - vPlace.z, 1.4 );
   if ( a < 0.004 ) discard;
-  gl_FragColor = vec4( vLit, a * 0.24 * uEmbers );
+  gl_FragColor = vec4( vLit, a * 0.30 * uEmbers );
 }`;
 
 export class Grill {

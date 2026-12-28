@@ -28,7 +28,8 @@ float openSky( vec2 at ) {
   vec2 uv = ( at - uBakeBounds.xy ) / ( uBakeBounds.zw - uBakeBounds.xy );
   if ( uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 ) return 1.0;
   vec3 c = textureLod( uBakeGround, uv, 2.0 ).rgb;
-  return smoothstep( 0.20, 0.34, dot( c * c * uBakeScale, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) );
+  // At night a lamp under a tent would show every drop that this lets through at its edge, so it is stricter then.
+  return smoothstep( 0.20 + 0.14 * uLampNight, 0.34 + 0.14 * uLampNight, dot( c * c * uBakeScale, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) );
 }
 `;
 
@@ -38,8 +39,8 @@ uniform float uTime, uShare;
 varying float vStrength;
 varying vec2 vPlace;
 varying vec3 vLamps;
-${OPEN}
 ${LAMP_GLSL}
+${OPEN}
 void main() {
   vec3 fall = normalize( vec3( ${WIND[0]}, - ${FALL}, ${WIND[1]} ) );
   vec3 box = vec3( ${BOX[0].toFixed(1)}, ${BOX[1].toFixed(1)}, ${BOX[0].toFixed(1)} );
