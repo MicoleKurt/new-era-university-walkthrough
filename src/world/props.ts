@@ -44,7 +44,8 @@ interface Layer {
 interface Extra {
   instances: CampusData['instances'];
   /** Vehicles whose wheels stood in a kerb: x, z, and how far they move along x, up and along z. */
-  settled: [number, number, number, number, number][];
+  /** x and z of a vehicle, how far it moves along x, up and along z, and the slope it stands on then, if that changes. */
+  settled: [number, number, number, number, number, number?, number?][];
 }
 
 type Row = CampusData['instances'][string][number];
@@ -54,8 +55,8 @@ const brightness = (row: Row): number => (row as readonly number[])[7] ?? 1;
 function settle(row: Row, moves: Extra['settled']): Row {
   const move = moves.find(([x, z]) => Math.abs(x - row[0]) < 0.02 && Math.abs(z - row[2]) < 0.02);
   if (!move) return row;
-  const [x, y, z, ...rest] = row;
-  return [x + move[2], y + move[3], z + move[4], ...rest];
+  const [x, y, z, yaw, size, slopeX, slopeZ, ...rest] = row as readonly number[];
+  return [x + move[2], y + move[3], z + move[4], yaw, size, move[5] ?? slopeX ?? 0, move[6] ?? slopeZ ?? 0, ...rest] as unknown as Row;
 }
 
 interface Kind {
