@@ -394,7 +394,7 @@ def pole(variant):
     while z0 < h:
         z1 = min(h, z0 + step); a, b = (r0 + (r1 - r0) * z / h for z in (z0, z1)); P = np.vstack([np.stack([a * c, a * s, 0 * t + z0], 1), np.stack([b * c, b * s, 0 * t + z1], 1)]); N = np.stack([np.r_[c, c], np.r_[s, s], np.zeros(2 * n + 2)], 1); T = grid_faces(2, n + 1); T = T if (np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]) * N[T[:, 0]]).sum() > 0 else T[:, ::-1]; M.add("town", P, T, N, uv_of("concrete", np.r_[t, t] / TAU, np.r_[0 * t, 0 * t + (z1 - z0) / step])); z0 = z1
     M.lathe("st_concrete", [(0, 0.03), (r1, 0.0)], (0, 0, h), (0, 0, 1), 12); a = np.linspace(-0.55, 0.55, 5); q = lambda z: np.stack([(r0 + 0.004 - 0.006 * z) * np.sin(a), -(r0 + 0.004 - 0.006 * z) * np.cos(a), 0 * a + z], 1); M.loft("st_paper", [q(3.02), q(3.24)], caps=False, closed=False)
-    if variant == 1: sack(M, (0.50, -0.05, -0.01), 0.66, 0.22, 20, 1); sack(M, (0.92, -0.16, -0.01), 0.54, 0.20, 140, 2)
+    if variant == 1: sack(M, (0.50, -0.05, -0.01), 0.66, 0.22, 20, 1); sack(M, (0.20, -0.52, -0.01), 0.54, 0.20, 140, 2)
     return M
 
 
