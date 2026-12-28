@@ -2,6 +2,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, type Camera, Color, 
 import type { QualityLevel } from '../types';
 import { lightUniforms } from './baked-light';
 import type { CollisionWorld } from './collision';
+import { LAMP_GLSL, lampUniforms } from './lamp-light';
 
 /*
  * A tropical shower. The drops fall in a box that goes along with the camera and are moved by the graphics card alone. Whether a drop gets
@@ -27,7 +28,8 @@ float openSky( vec2 at ) {
   vec2 uv = ( at - uBakeBounds.xy ) / ( uBakeBounds.zw - uBakeBounds.xy );
   if ( uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 ) return 1.0;
   vec3 c = textureLod( uBakeGround, uv, 2.0 ).rgb;
-  return smoothstep( 0.20, 0.34, dot( c * c * uBakeScale, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) );
+  // At night a lamp under a tent would show every drop that this lets through at its edge, so it is stricter then.
+  return smoothstep( 0.20 + 0.14 * uLampNight, 0.34 + 0.14 * uLampNight, dot( c * c * uBakeScale, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) );
 }
 `;
 
@@ -36,6 +38,8 @@ attribute vec4 aSeed;
 uniform float uTime, uShare;
 varying float vStrength;
 varying vec2 vPlace;
+varying vec3 vLamps;
+${LAMP_GLSL}
 ${OPEN}
 void main() {
   vec3 fall = normalize( vec3( ${WIND[0]}, - ${FALL}, ${WIND[1]} ) );
@@ -51,22 +55,28 @@ void main() {
   float wide = max( 0.0012, away * 0.0007 );
   vPlace = position.xy;
   vStrength = openSky( at.xz ) * step( aSeed.w * 0.999, uShare ) * smoothstep( 0.5, 1.4, away ) * ( 1.0 - smoothstep( 6.0, 9.5, away ) ) * ( 0.0012 / wide * 0.6 + 0.4 );
+  // A drop near a lamp lights up: it is a small lens. The rest of the rain is hardly seen at night.
+  vLamps = vStrength < 0.01 ? vec3( 0.0 ) : lampGlow( at ) * 0.9;
   gl_Position = vStrength < 0.01 ? vec4( 2.0, 2.0, 2.0, 1.0 ) : projectionMatrix * viewMatrix * vec4( at + side * position.x * wide - fall * position.y * 0.30, 1.0 );
 }`;
 const DROP_FRAGMENT = /* glsl */ `
 uniform vec3 uLight;
 varying float vStrength;
 varying vec2 vPlace;
+varying vec3 vLamps;
 void main() {
   float along = smoothstep( 0.0, 0.25, vPlace.y ) * smoothstep( 1.0, 0.6, vPlace.y ) * ( 1.0 - vPlace.x * vPlace.x );
-  gl_FragColor = vec4( uLight, vStrength * along * 0.44 );
+  gl_FragColor = vec4( uLight + vLamps, vStrength * along * 0.44 );
 }`.replace('smoothstep( 1.0, 0.6, vPlace.y )', '( 1.0 - smoothstep( 0.6, 1.0, vPlace.y ) )');
 
 const SPLASH_VERTEX = /* glsl */ `
 attribute vec4 aSpot; // place and birth
 uniform float uTime, uShare;
 varying vec3 vPlace;
+varying vec3 vLamps;
+${LAMP_GLSL}
 void main() {
+  vLamps = lampGlow( aSpot.xyz + vec3( 0.0, 0.3, 0.0 ) ) * 0.9;
   float age = ( uTime - aSpot.w ) / ${SPLASH_SECONDS};
   vPlace = vec3( position.xy, age );
   // The ring lies on the ground, the crown of small drops stands up and faces the camera.
@@ -82,6 +92,7 @@ void main() {
 const SPLASH_FRAGMENT = /* glsl */ `
 uniform vec3 uLight;
 varying vec3 vPlace;
+varying vec3 vLamps;
 void main() {
   bool crown = vPlace.z > 5.0;
   float age = crown ? vPlace.z - 10.0 : vPlace.z, a;
@@ -99,7 +110,7 @@ void main() {
     a = smoothstep( 0.55, 0.85, r ) * ( 1.0 - smoothstep( 0.85, 1.0, r ) ) * ( 1.0 - age ) * 0.2;
   }
   if ( a < 0.01 ) discard;
-  gl_FragColor = vec4( uLight, a );
+  gl_FragColor = vec4( uLight + vLamps, a );
 }`;
 
 export class Rain {
@@ -114,6 +125,7 @@ export class Rain {
   /** Some people do not want flashing light. */
   calm = false;
   private readonly uniforms = {
+    ...lampUniforms,
     uTime: { value: 0 }, uShare: { value: 0 }, uLight: { value: new Color(1, 1, 1) },
     uBakeGround: lightUniforms.uBakeGround, uBakeBounds: lightUniforms.uBakeBounds, uBakeOpen: lightUniforms.uBakeOpen, uBakeScale: lightUniforms.uBakeScale,
   };

@@ -1,6 +1,8 @@
 import { Color, Group, PointLight, Vector3 } from 'three';
 import { QUALITY } from '../core/quality';
 import type { InteriorLight } from '../types';
+import type { Lamps } from './lamp-field';
+import { lampUniforms } from './lamp-light';
 
 const FADE_SECONDS = 0.45;
 const LAMP_CANDELA = 26;
@@ -25,10 +27,13 @@ interface Slot {
 /**
  * A fixed number of point lights, lent to the lamps nearest the player. Their number never changes,
  * because three.js builds every shader anew when it does. Lights that are off cost next to nothing, see baked-light.ts.
+ * In rooms they light people. Outside, what lamps light comes from the field in lamp-light.ts, and these only add the highlights on wet
+ * ground, metal and glass.
  */
 export class LightPool {
   readonly root = new Group();
-  private readonly lamps: Source[];
+  private lamps: Source[];
+  private hasField = false;
   private readonly slots: Slot[] = Array.from({ length: SLOTS }, () => {
     const light = new PointLight(0xffffff, 0, LAMP_RANGE, 2);
     this.root.add(light);
@@ -43,6 +48,16 @@ export class LightPool {
     const color = new Color('#ffd2a0');
     this.lamps = lampPositions.map((position) => ({ position, color, intensity: LAMP_CANDELA, distance: LAMP_RANGE, isLamp: true }));
     this.lamps.push(...LightPool.toSources(underRoofs).map((s) => ({ ...s, isLamp: true })));
+  }
+
+  /** Takes the lamps as they hang in the models instead of the few that stood for them. */
+  setField(field: Lamps): void {
+    this.lamps = Array.from({ length: field.count }, (_, i) => {
+      const [x, y, z, , , , candela, r, g, b, reach] = field.numbers.subarray(i * 11, i * 11 + 11);
+      return { position: new Vector3(x, y, z), color: new Color(r, g, b), intensity: candela, distance: reach, isLamp: true };
+    });
+    this.hasField = true;
+    this.timer = 0;
   }
 
   setCount(count: number): void {
@@ -62,6 +77,10 @@ export class LightPool {
 
   /** `night` scales the street lamps. Indoors, the room's own lights take every slot. */
   update(dt: number, focus: Vector3, night: number, indoor: Source[] | null): void {
+    lampUniforms.uLampNight.value = this.hasField ? night : 0;
+    const near = this.hasField && !indoor && night > 0.01 ? 0 : 1;
+    const was = lampUniforms.uLampNear.value;
+    lampUniforms.uLampNear.value = was + Math.max(-dt / FADE_SECONDS, Math.min(dt / FADE_SECONDS, near - was));
     this.timer -= dt;
     if (this.timer <= 0) {
       this.timer = 0.2;

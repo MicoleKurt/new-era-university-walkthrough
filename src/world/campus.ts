@@ -1,4 +1,4 @@
-import { type Camera, Group, type Mesh, type Object3D, type Vector3, type WebGLRenderer } from 'three';
+import { type Camera, type Color, Group, type Mesh, type Object3D, type Vector3, type WebGLRenderer } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -13,8 +13,10 @@ import type { CampusData, CharacterId, PlacedModel, TimeOfDay } from '../types';
 import { BakedLight, lightFiles } from './baked-light';
 import { CollisionWorld } from './collision';
 import type { ShadowBox } from './environment';
+import { Grill } from './grill';
 import { Grass, LawnMap } from './grass';
 import { Interiors, PlacedModelCuller } from './interiors';
+import { disposeLampLight, loadLampLight } from './lamp-light';
 import { LightPool } from './lights';
 import { MaterialLibrary } from './materials';
 import { Parts } from './parts';
@@ -130,7 +132,7 @@ export async function loadCampusAssets(
   const file = (name: string): ArrayBuffer => small.get(name) as ArrayBuffer;
   const skies = await readSkies(times, file);
   if (smallMemory()) for (const { scene } of [parsed[2], parsed[3]]) picturesOf(scene).forEach(freePicture);
-  const light = new BakedLight(data.light);
+  const light = new BakedLight(data.light, data.interiors);
   const later = new Set([...data.later.flatMap((part) => part.maps), ...lateMaps]);
   await light.add(Object.keys(data.light?.maps ?? {}).filter((group) => !later.has(group)), (map) => file(half(map, true)));
   small.clear();
@@ -250,6 +252,7 @@ export class Campus {
   readonly grass: Grass;
   readonly parts = new Parts();
   private readonly rooms = new Map<PlacedModel, Promise<void>>();
+  private readonly grill: Grill;
   private readonly sources: Object3D[];
   private disposed = false;
 
@@ -276,7 +279,8 @@ export class Campus {
     this.grass = new Grass(new LawnMap(assets.campus.scene, minX, minZ, maxX, maxZ));
     light.stand(this.grass.mesh);
     const fixed = this.parts.add(assets.campus.scene, data.detail);
-    this.outside.add(fixed, this.props.root, this.grass.mesh);
+    this.grill = new Grill(assets.props.scene);
+    this.outside.add(fixed, this.props.root, this.grass.mesh, this.grill.root);
     this.root.add(this.outside, ...placed);
     [fixed, ...placed].forEach(freeze);
     this.lights = new LightPool(this.props.lampPositions, data.lamps);
@@ -286,6 +290,18 @@ export class Campus {
     this.sources = [fixed, assets.props.scene, ...placed, ...(assets.surfaces ? [assets.surfaces] : [])];
     assets.campus.scene.clear(); // The batches have copies of all its shapes.
     if (smallMemory()) freeCopies(this.root);
+  }
+
+  /** How far the light of every lamp gets, for the night. */
+  lampLight(rank: () => number): Step {
+    return step({
+      rank,
+      load: () => loadLampLight(`${this.assets.base}light/lamps.bin`),
+      use: (field) => {
+        if (field && !this.disposed) this.lights.setField(field);
+      },
+      failed: () => undefined, // It has told so itself.
+    });
   }
 
   /** One of the other parts of the campus, for when the visitor can already walk. `compile` makes its shaders. */
@@ -360,7 +376,7 @@ export class Campus {
     },
   };
 
-  update(dt: number, focus: Vector3, camera: Camera, shadows: ShadowBox, night: number): void {
+  update(dt: number, focus: Vector3, camera: Camera, shadows: ShadowBox, night: number, sky: Color): void {
     const eye = camera.position;
     this.outside.visible = eye.y > UNDERGROUND;
     if (this.outside.visible) {
@@ -370,6 +386,7 @@ export class Campus {
     }
     this.culler.update(eye);
     this.lights.update(dt, focus, night, this.interiors.lights);
+    this.grill.update(dt, camera, night, sky);
     this.materials.setNight(night);
   }
 
@@ -377,7 +394,9 @@ export class Campus {
     this.disposed = true;
     this.props.dispose();
     this.grass.dispose();
+    this.grill.dispose();
     this.lights.dispose();
+    disposeLampLight();
     this.materials.dispose();
     this.assets.light.dispose();
     this.collision.dispose();

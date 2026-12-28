@@ -123,8 +123,16 @@ def catch_unlad():
     def kit_box(K, mat, x0, x1, y0, y1, z0, z1, skip="", top=None):
         at = where[-1] if where and not inner[0] else ""; (x0, x1), (y0, y1), (z0, z1) = sorted((x0, x1)), sorted((y0, y1)), sorted((z0, z1)); w, h, d = x1 - x0, y1 - y0, z1 - z0; x, z = (x0 + x1) / 2, (z0 + z1) / 2; k = None; size = 1.0; base = y0
         if at == "barbecue" and mat == "cooler_blue" and h > 0.35: boxes.append(z)
+        near = lambda *q: all(abs(a - b) < 0.006 for a, b in zip((w, h, d), q) if b)
         if K.group == "COL" or _on[0]: pass
         elif at in ("barbecue", "guardhouse") and mat in ("cooler_blue", "cooler_dark"): k = "" if h < 0.35 and w < 0.5 or h < 0.2 else "cooler_small" if at == "guardhouse" else ("cooler_a", "cooler_b")[len(boxes) - 1]
+        elif at == "barbecue" and mat == "grill_black" and near(2.6, 0.76, 0.70): k, base = "cloth_serving", y0 - 0.02
+        elif at == "toys" and mat == "cl_blue" and near(2.3, 0.78, 0.54): k, base = "cloth_toys", y0 - 0.02
+        elif at == "booth" and near(0, 0.85, 0.52): k, base = "counter_" + ("red" if mat == "utc_steel" else "orange" if mat == "cl_orange" else "shelves" if w > 2.3 else "dark"), y0 - 0.05
+        elif at == "booth" and near(0, 0.04, 0.62): k = ""
+        elif at == "coffee" and mat == "utc_board" and near(0.40, 0.68, 0.20): k = "coffee_box"
+        elif at == "goodwill" and mat == "utc_board" and near(1.0, 0.04, 0.52): k, base = "crockery", y0 - 0.72
+        elif at == "goodwill" and mat == "utc_board" and near(0.04, 0.72, 0.04): k = ""
         elif at == "booth" and mat == "utc_steel" and abs(w - 0.5) < 0.01 and abs(h - 0.22) < 0.01: k = "warmer"
         elif at == "booth" and mat == "utc_black" and abs(w - 0.30) < 0.01 and abs(h - 0.28) < 0.01: k = "cooker"
         elif at == "booth" and 0.1 < w < 0.2 and 0.05 < h < 0.30 and 0.1 < d < 0.25:
@@ -143,6 +151,9 @@ def catch_unlad():
         elif at == "booth" and mat in ("food_noodle", "food_bread", "food_glaze"): k = "pot_noodle" if mat == "food_noodle" else "pot_stew"
         elif at == "booth" and mat in ("utc_cupclear", "utc_paper"): k = "cups_clear" if mat == "utc_cupclear" else "cups_paper"
         elif at == "hall" and mat in ("utc_cupclear", "food_berry", "utc_board") and abs(r - 0.06) < 1e-6: k = {"utc_cupclear": "cups_clear", "food_berry": "juice", "utc_board": "cups_paper"}[mat]
+        elif at == "coffee" and mat == "food_tea" and abs(r - 0.045) < 1e-6: k = "pump_jug"
+        elif at == "coffee" and (mat == "utc_brass" or mat == "utc_board" and abs(r - 0.098) < 1e-6): k = ""
+        elif at == "goodwill" and (abs(r - 0.11) < 1e-6 and h < 0.02 or abs(r - 0.042) < 1e-6 and abs(h - 0.075) < 1e-6): k = ""
         elif at == "coffee" and mat in ("utc_leather", "utc_steel"): k = "airpot" if mat == "utc_leather" else ""
         elif at == "coffee" and 0.068 < r < 0.076: k = "" if h < 0.03 else {"food_noodle": "jar_low", "food_coffee": "jar_dark", "food_cream": "jar_cream", "food_tea": "jar_dark", "utc_red": "jar_low"}[mat]; size, y = 0.90, y + min(p[1] for p in prof)
         elif at == "coffee" and mat == "utc_cupclear": k, size = "" if x in piles else "cups_clear", 0.92; piles.add(x)
@@ -159,14 +170,16 @@ def catch_unlad():
         at = where[-1] if where else ""
         if not _on[0] and at == "barbecue" and (mat.startswith("food_") or mat == "drum_green"):
             with lifted(): return poly(K, mat, *a, **k)
+        if not _on[0] and mat == "utc_board" and (at == "booth" and len(a[0]) == 14 or at == "coffee" and tuple(a[1]) == (0, 1, 0)):      # white rounds of a counter, visor of the cap on the carton
+            with lifted(): return poly(K, mat, *a, **k)
         return poly(K, mat, *a, **k)
     Kit.poly = kit_poly
     def kit_cyl(K, mat, c, r, y0, y1, *a, **k):
         if where and where[-1] == "barbecue" and mat == "drum_green" and abs(r - 0.24) < 1e-6: mark(K, "drum_bin", c[0], y0 - 0.01, c[1])
         return cyl(K, mat, c, r, y0, y1, *a, **k)
     Kit.cyl = kit_cyl
-    def kit_tube(K, mat, a, b, r, seg=6):      # spoons in the serving trays
-        with lifted(_on[0] or bool(where) and where[-1] == "barbecue" and mat == "utc_steel"): return tube(K, mat, a, b, r, seg)
+    def kit_tube(K, mat, a, b, r, seg=6):      # spoons in the serving trays, pump of the jug
+        with lifted(_on[0] or bool(where) and (where[-1] == "barbecue" and mat == "utc_steel" or where[-1] == "coffee" and mat == "utc_brass")): return tube(K, mat, a, b, r, seg)
     Kit.tube = kit_tube
     def lever(K, mat, *a, **k):                # lever of the airpot
         with lifted(_on[0] or bool(where) and where[-1] == "coffee" and mat == "utc_black"): return beam_(K, mat, *a, **k)

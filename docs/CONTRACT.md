@@ -36,6 +36,7 @@ A module sets `K.group = "<name>"` for large faces and `"<name>_d"` for fine par
 | `models/people_f_1.glb` to `people_m_3.glb` | Four people each on one skeleton. `Crowd_<name>` is a person, `Far_<name>` the simple version for the distance, `Item_<clip>` what somebody holds during that clip. Where the colour picture is opaque in its alpha channel, the cloth takes the person's own tint |
 | `models/hall.glb` | University Hall, placed out of sight and entered through a door |
 | `light/<map>.webp`, `<map>_sun.webp` | Light, see below |
+| `light/lamps.bin` | Every lamp of the models and how far its light gets, written by `blender/lamp_light.mjs`. Run that again when lamps, walls or stalls have changed |
 | `sky/` | Three scanned skies as pictures and as light |
 | `stills/<stop>_front.webp`, `_around.webp` | Traced pictures of the tour stops |
 
@@ -43,7 +44,7 @@ Meshes are named `<group>_<material>`, or `<group>@<tile>@<tile>_<material>` whe
 
 ## Light
 
-Light is the radiance of a white wall, stored as the square root of light / `scale`. The sun itself is added in real time.
+Light is the radiance of a white wall, stored as the square root of light / `scale`. The sun itself is added in real time. At night the light of all lamps comes from a field that `src/world/lamp-light.ts` works out from `light/lamps.bin`; the few real-time lamps only add highlights outdoors.
 
 - Groups listed in `light.maps` read a picture through their second texture coordinate: RGB light of the sky and the surroundings, alpha wear of the surface (128 = clean paint, less is dirtier). `_sun` tells whether the sun reaches the spot.
 - All other parts keep the same four values in their second and third texture coordinates.

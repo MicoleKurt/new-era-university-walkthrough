@@ -249,6 +249,7 @@ export class App {
     const steps = this.assets.refine({ nearPictures: 0, materials: 2, light: 3, skies: 6, pictures: 8, close: 9 }, this.campus.arrivals, pause);
     // The first two files hold everybody who walks about. The others only bring more faces to the events.
     crowd.forEach((file, i) => steps.push(this.people(file, i, Math.min(2, crowd.length))));
+    steps.push(this.campus.lampLight(() => 1));
     later.forEach((part, i) => steps.push(this.campus.part(i, () => 4 + this.partRank(part.model, i), this.compile)));
     if (traffic) steps.push(this.roads(traffic));
     if (this.assets.rooms.length > 0) steps.push(step({ rank: () => 7, load: async () => this.campus.loadRooms(this.compile), use: () => undefined, failed: () => undefined }));
@@ -662,7 +663,7 @@ export class App {
     environment.update(dt, this.focus, camera.position);
     this.restShadows(environment.center, environment.up);
     environment.reach.follow(camera, environment.right, environment.up);
-    campus.update(dt, this.chest, camera, environment, environment.state.night);
+    campus.update(dt, this.chest, camera, environment, environment.state.night, environment.fog.color);
     const player = this.mode === 'walk' ? this.mover.position : null;
     this.npcs.update(dt, player, camera.position, environment.reach);
     this.events.update(dt, camera, environment, player);

@@ -8,13 +8,15 @@ import {
   ShaderChunk,
   type SkinnedMesh,
   type Texture,
+  Vector3,
   Vector4,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { imageTexture } from '../core/images';
 import { freePicture, smallMemory } from '../core/memory';
 import { replacePicture } from '../core/pictures';
-import type { CampusData, LightFiles } from '../types';
+import type { CampusData, Interior, LightFiles } from '../types';
+import { LAMP_GLSL, lampUniforms } from './lamp-light';
 import { inGroup, isStandard, materialsOf } from './scene-utils';
 
 /*
@@ -96,6 +98,31 @@ vec3 bakeSeen( vec3 light ) {
   float share = dot( light, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) );
   return light + uBakeOpen * BAKE_DIM * exp( - 9.0 * share );
 }
+${LAMP_GLSL}
+vec3 lampsAt() { return cameraPosition - vViewPosition * mat3( viewMatrix ); }
+/** The light of the lamps on the point that is being drawn. */
+vec3 lampsHere( vec3 normal ) { return lampLight( lampsAt(), inverseTransformDirection( normal, viewMatrix ) ); }
+/** uBakeSky and uBakeTint for this point. */
+float bakeSky;
+vec3 bakeTint;
+#ifdef BAKE_ROOMS
+  uniform vec3 uBakeRooms[ BAKE_ROOMS * 2 ];
+  uniform vec3 uBakeTintOut;
+#endif
+void findRoom() {
+  bakeSky = uBakeSky;
+  bakeTint = uBakeTint;
+  #ifdef BAKE_ROOMS
+    // Stalls and tables in the yard were traced together with the shops, but they get dark in the evening.
+    vec3 at = lampsAt();
+    bool inside = false;
+    for ( int i = 0; i < BAKE_ROOMS; i ++ ) inside = inside || all( greaterThan( at, uBakeRooms[ i * 2 ] ) ) && all( lessThan( at, uBakeRooms[ i * 2 + 1 ] ) );
+    if ( ! inside ) {
+      bakeTint = uBakeTintOut;
+      bakeSky = uLampNight;
+    }
+  #endif
+}
 `;
 
 // Dirt is brown, so what darkens a surface also warms it.
@@ -106,8 +133,11 @@ diffuseColor.rgb *= bakeWear * mix( vec3( 1.0, 0.93, 0.82 ), vec3( 1.0 ), smooth
 
 const SHADOW_CALL = 'vDirectionalShadowCoord[ i ] ) : 1.0;';
 const POINT_LIGHT = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
+const SPOTS = '#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )';
 const LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin
-  .replace('vec3 geometryPosition = - vViewPosition;', 'vec4 bakeLight = bakedLight();\nvec3 geometryPosition = - vViewPosition;')
+  // Under the open sky the real-time lamps only make the highlights. What they light is in the field of all lamps, see lamp-light.ts.
+  .replace(SPOTS, `reflectedLight.directDiffuse *= uLampNear;\n${SPOTS}`)
+  .replace('vec3 geometryPosition = - vViewPosition;', 'vec4 bakeLight = bakedLight();\nfindRoom();\nvec3 geometryPosition = - vViewPosition;')
   .replace(
     SHADOW_CALL,
     `${SHADOW_CALL}
@@ -118,17 +148,17 @@ const LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin
         #ifdef BAKE_SUN_MAP
           // Real-time shadows leak at the foot of a wall. Where the traced map knows no sun at all, there is none.
           // In rooms it takes more than the trace that creeps in along the joint of wall and ceiling.
-          directLight.color *= mix( 1.0, smoothstep( mix( 0.12, 0.004, uBakeSky ), mix( 0.35, 0.05, uBakeSky ), bakeLight.a ), uBakeSun );
+          directLight.color *= mix( 1.0, smoothstep( mix( 0.12, 0.004, bakeSky ), mix( 0.35, 0.05, bakeSky ), bakeLight.a ), uBakeSun );
         #elif defined( BAKE_FIXED )
           // Small parts know it only at their corners, which is enough in rooms: without this the sun draws a saw-tooth line under the ceiling.
-          directLight.color *= mix( 1.0, smoothstep( 0.004, 0.05, bakeLight.a ), uBakeSun * ( 1.0 - uBakeSky ) );
+          directLight.color *= mix( 1.0, smoothstep( 0.004, 0.05, bakeLight.a ), uBakeSun * ( 1.0 - bakeSky ) );
         #endif
       }`,
   )
   // Lamps that are off, or too far away, cost nothing.
   .replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,')
   // The lamps of a room are in its traced light already. Its real-time lamps are there for the people.
-  .replace(POINT_LIGHT, `directLight.visible = false;\ndirectLight.color = vec3( 0.0 );\nif ( any( greaterThan( pointLight.color, vec3( 0.0 ) ) ) ) ${POINT_LIGHT}\n#ifdef BAKE_FIXED\ndirectLight.color *= uBakeSky;\n#endif`);
+  .replace(POINT_LIGHT, `directLight.visible = false;\ndirectLight.color = vec3( 0.0 );\nif ( any( greaterThan( pointLight.color, vec3( 0.0 ) ) ) ) ${POINT_LIGHT}\n#ifdef BAKE_FIXED\ndirectLight.color *= bakeSky;\n#endif`);
 const IRRADIANCE = 'irradiance += getIBLIrradiance( geometryNormal );';
 // The clear coat of a car mirrors as much sky as the place sees, like all other surfaces. Else cars beside a wall look half blue.
 const COAT = 'clearcoatRadiance += getIBLRadiance( geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness );';
@@ -137,8 +167,8 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
   // Traced light replaces the sky's even glow. Reflections fade in the same places.
   fixed: ShaderChunk.lights_fragment_maps
     .replace('irradiance += lightMapIrradiance;', '')
-    .replace(IRRADIANCE, 'irradiance += bakeLight.rgb * uBakeTint * PI;')
-    .replace('radiance += iblRadiance;', 'radiance += mix( bakeLight.rgb * 0.2, iblRadiance * clamp( dot( bakeLight.rgb, vec3( 0.6 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) + 0.12, 0.0, 1.0 ), uBakeSky );')
+    .replace(IRRADIANCE, 'irradiance += bakeLight.rgb * bakeTint * PI;\nif ( bakeSky * uLampNight > 0.0 ) irradiance += lampsHere( geometryNormal ) * bakeSky;')
+    .replace('radiance += iblRadiance;', 'radiance += mix( bakeLight.rgb * 0.2, iblRadiance * clamp( dot( bakeLight.rgb, vec3( 0.6 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) + 0.12, 0.0, 1.0 ), bakeSky );')
     .replace(COAT, coatIn('dot( bakeLight.rgb, vec3( 0.6 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) + 0.12')),
   // Things that move or stand in a crowd keep the direction of the sky's light and take only its strength from the ground.
   moving: ShaderChunk.lights_fragment_maps.replace(
@@ -151,7 +181,10 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
     float bakeUpright = 0.6366 * ( asin( sqrt( bakeFloor ) ) + sqrt( bakeFloor * ( 1.0 - bakeFloor ) ) );
     float bakeSide = 1.0 - max( inverseTransformDirection( geometryNormal, viewMatrix ).y, 0.0 );
     bakeShare *= mix( 1.0, bakeUpright / bakeFloor, uBakePerson * bakeSide );
-    irradiance += getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) ) * vGround.z;`,
+    irradiance += getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) ) * vGround.z;
+    // Goods in a shop keep the light of its lamps while the visitor is in there. People have the real-time lamps then.
+    float bakeLamps = vGround.z > 1.001 ? 1.3 : 1.0 - uLampNear;
+    if ( uLampNight * bakeLamps > 0.0 ) irradiance += lampsHere( geometryNormal ) * bakeLamps;`,
 )
     // Under a roof there is no sky to mirror, or dark cars turn pale there.
     .replace('radiance += iblRadiance;', 'radiance += iblRadiance * clamp( bakeFloor * 1.2 + 0.1, 0.0, 1.0 );')
@@ -163,7 +196,7 @@ function patch(material: Material, mode: Mode, extra: Record<string, { value: un
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
     before.call(material, shader, renderer);
-    Object.assign(shader.uniforms, lightUniforms, extra);
+    Object.assign(shader.uniforms, lightUniforms, lampUniforms, extra);
     shader.vertexShader = VERTEX_PARS[mode] + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX_MAIN[mode]}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${COMMON}${FRAGMENT_PARS[mode]}`)
@@ -203,7 +236,8 @@ export class BakedLight {
   /** Longest names first, because ground_wall is not part of ground. */
   private readonly groups: string[] = [];
 
-  constructor(private readonly files: LightFiles | null) {
+  /** `rooms`: those that a visitor can enter. */
+  constructor(private readonly files: LightFiles | null, private readonly rooms: Interior[] = []) {
     if (!files) return;
     this.groups = [...Object.keys(files.maps), ...files.indoor].sort((a, b) => b.length - a.length);
     lightUniforms.uBakeScale.value = files.scale;
@@ -277,13 +311,20 @@ export class BakedLight {
   private variant(source: MeshStandardMaterial, mode: Mode, group: string): MeshStandardMaterial {
     const indoor = this.files?.indoor.includes(group) ?? false;
     // Parts with light in their vertices can share a material across groups, which saves draw calls.
-    const key = `${source.uuid}|${mode}|${mode === 'map' ? group : indoor}`;
+    const key = `${source.uuid}|${mode}|${mode === 'map' ? group : indoor && group.startsWith('unlad_in') ? 'yard' : indoor}`;
     const known = this.cache.get(key);
     if (known) return known;
     const m = source.clone();
     m.name = source.name;
     const extra: Record<string, { value: unknown }> = {};
     // Rooms keep their lamps on at every time of day.
+    const walls = 0.4;
+    const rooms = indoor && group.startsWith('unlad_in') ? this.rooms.filter(({ name }) => /unlad|cafe/i.test(name)) : [];
+    if (rooms.length > 0) {
+      extra.uBakeRooms = { value: rooms.flatMap(({ min, max }) => [new Vector3(...min).subScalar(walls), new Vector3(...max).addScalar(walls)]) };
+      extra.uBakeTintOut = lightUniforms.uBakeTint;
+      m.defines = { ...m.defines, BAKE_ROOMS: rooms.length };
+    }
     if (indoor) Object.assign(extra, { uBakeTint: { value: new Color(1, 1, 1) }, uBakeSky: { value: 0 } });
     if (mode === 'map' && this.files) {
       const [light, sun] = this.mapFiles([group]);
