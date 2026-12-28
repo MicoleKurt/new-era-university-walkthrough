@@ -51,6 +51,12 @@ type Row = CampusData['instances'][string][number];
 /** Things in a room know only the light of the ground map. The eighth number of a row, if there is one, makes up for the lamps. */
 const brightness = (row: Row): number => (row as readonly number[])[7] ?? 1;
 
+/** Which of several versions stands here: always the same one for the same place. */
+export function mixed([x, , z]: Row, versions: number): number {
+  const noise = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+  return Math.floor((noise - Math.floor(noise)) * versions);
+}
+
 function settle(row: Row, moves: Extra['settled']): Row {
   const move = moves.find(([x, z]) => Math.abs(x - row[0]) < 0.02 && Math.abs(z - row[2]) < 0.02);
   if (!move) return row;
@@ -105,7 +111,13 @@ export class Props {
         console.warn(`props.glb has no node "${name}", so ${list.length} placed items are skipped.`);
         continue;
       }
-      this.kinds.push(this.place(node, list, library));
+      // A hedge has more than one metre to repeat: "hedge_green~1" and so on, mixed along each row by where the metre stands.
+      const pieces = [node];
+      for (let other: Object3D | undefined; (other = source.getObjectByName(`${name}~${pieces.length}`)); ) pieces.push(other);
+      pieces.forEach((piece, k) => {
+        const own = pieces.length === 1 ? list : list.filter((row) => mixed(row, pieces.length) === k);
+        if (own.length > 0 || k === 0) this.kinds.push(this.place(piece, own, library));
+      });
     }
   }
 
