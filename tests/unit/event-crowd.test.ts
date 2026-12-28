@@ -95,8 +95,8 @@ describe('people at an event', () => {
     for (let t = 0; t < 12; t++) all.update(0.1, camera, box, new Vector3(2, 0, -6));
     const m = (all.root.children[0] as InstancedMesh).instanceMatrix.array;
     expect(Math.atan2(m[8], m[0])).toBeCloseTo(Math.PI / 2, 1);
-    expect(m[5]).toBeGreaterThan(1.05 * 0.97 - 1e-5); // everybody has a height of their own
-    expect(m[5]).toBeLessThan(1.05 * 1.03 + 1e-5);
+    expect(m[5]).toBeGreaterThan(1.05 * 0.95 - 1e-5); // everybody has a height of their own
+    expect(m[5]).toBeLessThan(1.05 * 1.05 + 1e-5);
   });
 
   it('are not walked through', () => {

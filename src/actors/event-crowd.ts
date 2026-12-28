@@ -9,6 +9,7 @@ import { drawOnlyInShadows } from '../world/props';
 import { isMesh, materialsOf } from '../world/scene-utils';
 import { type CharacterAsset, dress, isHair } from './character';
 import { dressFace, HANGS, hasFace, LOOSE, SMILES, TALKS } from './face';
+import { mingle } from './mingle';
 import { followPoses, PoseAtlas, type PoseClip } from './pose-atlas';
 
 const FADE_SECONDS = 0.3;
@@ -43,6 +44,8 @@ interface Person {
   spec: EventPerson;
   scene: Scene;
   scale: number;
+  /** How broad, against the height. */
+  build: number;
   /** How light skin and hair are, so that a face does not come back unchanged. */
   shade: number;
   tint: Color;
@@ -98,7 +101,8 @@ export class EventCrowd {
     ball: Object3D | null = null,
   ) {
     this.root.name = 'events';
-    this.scenes = events.map((event) => {
+    this.scenes = events.map((given) => {
+      const event = { ...given, people: mingle(given.people) };
       const n = Math.max(1, event.people.length);
       const mean = (axis: 0 | 1 | 2): number => event.people.reduce((sum, p) => sum + p.position[axis], 0) / n;
       const [x, y, z] = [mean(0), mean(1), mean(2)];
@@ -293,9 +297,13 @@ export class EventCrowd {
     const name = spec.clips[0];
     const clip = atlas.clip(name, 'Idle');
     // Players keep the height for which their hands meet the ball.
-    const grown = spec.acts.some(([, act]) => act.startsWith('Volley')) ? 1 : 0.97 + random() * 0.06;
+    const plays = spec.acts.some(([, act]) => act.startsWith('Volley'));
+    // Who sits would lose touch with the seat if the height differed much.
+    const spread = plays ? 0 : name.startsWith('Sit') ? 0.05 : 0.1;
+    const grown = 1 + (random() - 0.5) * spread;
+    const build = plays ? 1 : 0.95 + random() ** 1.5 * 0.14;
     return {
-      spec, scene, scale: scale * grown, shade: 0.88 + random() * 0.17, tint: new Color(spec.tint ?? '#ffffff'), name, clip, time: random() * clip.duration, pace: 0.86 + random() * 0.28, left: random() * 9, from: 0, fade: 0,
+      spec, scene, scale: scale * grown, build, shade: 0.88 + random() * 0.17, tint: new Color(spec.tint ?? '#ffffff'), name, clip, time: random() * clip.duration, pace: 0.86 + random() * 0.28, left: random() * 9, from: 0, fade: 0,
       yaw: spec.yaw, cooldown: 0, random,
     };
   }
@@ -360,7 +368,7 @@ function begin(person: Person, atlas: PoseAtlas, name: string, seconds: number):
 const rowOf = ({ clip, time }: Person): number => ((time / clip.duration) % 1) * clip.rows;
 
 function write(layers: Layer[], n: number, person: Person): void {
-  const { name, clip, fade, from, yaw, scale, shade, tint, spec } = person;
+  const { name, clip, fade, from, yaw, scale, build, shade, tint, spec } = person;
   const row = rowOf(person);
   const first = Math.floor(row);
   // While the fade lasts, the old pose blends into the new clip, which is read to the nearest row.
@@ -370,8 +378,8 @@ function write(layers: Layer[], n: number, person: Person): void {
   const mix = fading ? 1 - fade * fade * (3 - 2 * fade) : row - first;
   const face = (name.includes('Talk') ? TALKS : 0) + (name.includes('Wave') || name.includes('Cheer') || name.includes('Clap') ? SMILES : 0)
     + (spec.acts.length > 0 ? 0 : LOOSE + (name === 'Idle' || name === 'Wave' || name === 'Talk' ? HANGS : 0));
-  const s = Math.sin(yaw) * scale;
-  const c = Math.cos(yaw) * scale;
+  const s = Math.sin(yaw) * scale * build;
+  const c = Math.cos(yaw) * scale * build;
   const [x, y, z] = spec.position;
   for (const { mesh, pose, tint: tints } of layers) {
     const m = mesh.instanceMatrix.array;

@@ -22,7 +22,7 @@ vCloth = vec4( position, 0.0 );
 
 const FRAGMENT_PARS = /* glsl */ `
 varying vec4 vCloth;
-float clothShare = 0.0, clothCrease = 0.0, clothPale = 0.0;
+float clothShare = 0.0, clothCrease = 0.0, clothPale = 0.0, clothShine = 0.0;
 float clothCell( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
 float clothNoise( vec3 p ) {
   vec3 i = floor( p ), f = fract( p );
@@ -40,12 +40,21 @@ const SHARE = {
   plain: 'clothShare = 1.0;',
 };
 
-const colour = (share: string): string => /* glsl */ `#include <color_fragment>
+/** Shoes, bags and socks take one point in the white part of the picture. How far to the right it lies tells how much they shine. */
+const WORN = {
+  atlas: 'if ( vMapUv.x > 0.945 && vMapUv.y > 0.05 && vMapUv.y < 0.07 ) { clothShine = clamp( ( vMapUv.x - 0.95 ) * 25.0, 0.0, 1.0 ); clothShare = 1.0 - smoothstep( 0.12, 0.3, clothShine ); }',
+  plain: '',
+};
+
+const colour = (share: string, worn: string): string => /* glsl */ `#include <color_fragment>
 {
   ${share}
+  ${worn}
   clothPale = clothShare * smoothstep( 0.30, 0.62, dot( diffuseColor.rgb, vec3( 0.3333 ) ) );
-  // Washed cotton is far from white in the sun, and the skin below warms it a little.
-  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.690, 0.672, 0.656 ), clothPale );
+  // Washed cotton is far from white in the sun, and the skin below warms it a little. The camera flattens what is that bright, so the
+  // folds and seams of the picture get back the contrast that they lose there.
+  float clothLight = dot( diffuseColor.rgb, vec3( 0.3333 ) );
+  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.605, 0.592, 0.580 ) * clamp( pow( clothLight / 0.70, 0.5 ), 0.92, 1.05 ), clothPale );
 }`;
 
 const NORMAL = /* glsl */ `#include <normal_fragment_maps>
@@ -54,24 +63,28 @@ if ( clothShare > 0.0 ) {
   float grain = max( length( acrossX ), length( acrossY ) );
   float creaseShare = 1.0 - smoothstep( 0.004, 0.011, grain );
   if ( creaseShare > 0.0 ) {
-    float bend = clamp( vCloth.w * 2.2, 0.0, 1.0 ) * mix( 0.3, 1.0, clothPale ); // heavy cloth keeps its shape
+    float bend = clamp( vCloth.w * 2.2, 0.0, 1.0 );
     vec3 p = vCloth.xyz;
     // Cloth hangs in long soft waves, and is pushed together into short ones across a limb where it bends.
     float wave = clothNoise( p * vec3( 13.0, 4.5, 13.0 ) + p.yzx * 2.0 );
-    float ridge = 2.0 * clothNoise( vec3( p.x * 8.0 + p.y * 10.0, p.y * 30.0 - p.x * 9.0, p.z * 9.0 ) + wave * 2.2 ) - 1.0;
-    ridge = exp( - 7.0 * ridge * ridge );
-    float height = creaseShare * ( 0.0075 * wave + ridge * ( 0.0008 + 0.0046 * bend ) );
-    clothCrease = creaseShare * ( 1.0 - ridge ) * ( 0.12 + 0.88 * bend );
+    // One side of such a fold is steep. It runs out after a while: a line that closed on itself would look like a stain.
+    float lies = clothNoise( vec3( p.x * 5.0, p.y * 27.0 - p.x * 8.0, p.z * 5.0 ) + wave * 0.9 );
+    float ridge = smoothstep( 0.30, 0.78, lies ) * smoothstep( 0.25, 0.60, clothNoise( p * 6.0 + 11.0 ) );
+    // A shirt that is too wide falls in slanted folds a hand apart.
+    float drape = clothNoise( vec3( p.x * 9.0 + p.y * 5.0, p.y * 3.2 - p.x * 4.0, p.z * 8.0 ) + 3.0 );
+    float height = creaseShare * ( 0.0105 * wave + 0.020 * drape * drape + ridge * ( 0.0012 + 0.0062 * bend ) );
+    clothCrease = creaseShare * ( 1.0 - smoothstep( 0.12, 0.46, lies ) ) * ( 0.10 + 0.42 * bend ) * mix( 0.4, 1.0, clothPale );
     vec3 r1 = cross( acrossY, normal ), r2 = cross( normal, acrossX );
     float det = dot( acrossX, r1 );
-    vec3 slope = sign( det ) * ( dFdx( height ) * r1 + dFdy( height ) * r2 );
+    // Heavy cloth keeps its shape. This may not go into the height, or the edge of a print would count as a fold.
+    vec3 slope = mix( 0.45, 1.4, clothPale ) * sign( det ) * ( dFdx( height ) * r1 + dFdy( height ) * r2 );
     normal = normalize( abs( det ) * normal + slope );
   }
 #ifdef USE_MAP
   vec2 thread = vMapUv * 2300.0;
-  float threads = max( length( dFdx( thread ) ), length( dFdy( thread ) ) ), weave = ( 1.0 - smoothstep( 0.20, 0.46, threads ) ) * step( 1e-5, threads );
+  float threads = max( length( dFdx( thread ) ), length( dFdy( thread ) ) ), weave = ( 1.0 - smoothstep( 0.20, 0.46, threads ) ) * step( 1e-3, threads );
   // Yarn is spun unevenly. This shows from further away than the weave.
-  float slub = ( 1.0 - smoothstep( 2.5, 6.0, threads ) ) * step( 1e-5, threads );
+  float slub = ( 1.0 - smoothstep( 2.5, 6.0, threads ) ) * step( 1e-3, threads );
   if ( slub > 0.0 ) diffuseColor.rgb *= 1.0 + slub * 0.036 * ( clothNoise( vec3( thread.x * 0.022, thread.y * 0.42, 0.0 ) ) + clothNoise( vec3( thread.x * 0.42, thread.y * 0.022, 7.0 ) ) - 1.0 );
   if ( weave > 0.0 ) {
     vec2 turn = thread * 6.2832;
@@ -87,19 +100,21 @@ if ( clothShare > 0.0 ) {
 const FUZZ = /* glsl */ `#include <aomap_fragment>
 if ( clothShare > 0.0 ) {
   float edge = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 3.0 );
-  float deep = 1.0 - 0.34 * clothCrease;
+  float deep = 1.0 - ( 0.34 + 0.16 * clothPale ) * clothCrease;
   reflectedLight.indirectDiffuse *= deep * ( 1.0 + 0.45 * edge );
   reflectedLight.directDiffuse *= ( 0.5 + 0.5 * deep ) * ( 1.0 + 0.25 * edge );
   reflectedLight.directSpecular *= 0.55;
   reflectedLight.indirectSpecular *= 0.6;
 }`;
 
-/** White cotton lets some light through, so its shadow side begins later and softer. */
+/** White cotton lets some light through, so its shadow side begins later and softer, and the sun does not burn it out. */
 const LIGHT = /* glsl */ `#include <lights_physical_pars_fragment>
 void RE_Direct_Cloth( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   float facing = dot( geometryNormal, directLight.direction );
-  reflectedLight.directDiffuse += clothPale * ( saturate( ( facing + 0.30 ) / 1.30 ) * 0.88 - saturate( facing ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );
+  // Lamps are far weaker than the sun and burn nothing out.
+  float held = mix( 0.92, 0.53, smoothstep( 0.4, 1.8, max( directLight.color.r, directLight.color.g ) ) );
+  reflectedLight.directDiffuse += clothPale * ( saturate( ( facing + 0.18 ) / 1.18 ) * held - saturate( facing ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Cloth`;
@@ -116,7 +131,8 @@ export function dressCloth(material: Material): void {
     before.call(material, shader, renderer);
     shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <begin_vertex>', VERTEX);
     shader.fragmentShader = (FRAGMENT_PARS + shader.fragmentShader)
-      .replace('#include <color_fragment>', colour(SHARE[share]))
+      .replace('#include <color_fragment>', colour(SHARE[share], WORN[share]))
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( roughnessFactor, 0.30, clothShine );')
       .replace('#include <normal_fragment_maps>', NORMAL)
       .replace('#include <aomap_fragment>', FUZZ)
       .replace('#include <lights_physical_pars_fragment>', LIGHT);
