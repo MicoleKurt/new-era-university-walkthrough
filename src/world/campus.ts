@@ -84,7 +84,7 @@ export async function loadCampusAssets(
   const file = (name: string): ArrayBuffer => small.get(name) as ArrayBuffer;
   const skies = await readSkies(file);
   if (smallMemory()) for (const { scene } of [parsed[2], parsed[3]]) picturesOf(scene).forEach(freePicture);
-  const light = new BakedLight(data.light);
+  const light = new BakedLight(data.light, data.interiors);
   const later = new Set(data.later.flatMap((part) => part.maps));
   await light.add(Object.keys(data.light?.maps ?? {}).filter((group) => !later.has(group)), file);
   small.clear();

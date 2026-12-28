@@ -30,7 +30,7 @@ if ( uEmbers > 0.0 ) {
     float breath = 0.82 + 0.18 * sin( uGrillTime * 1.3 + coal.x * 5.0 ) * sin( uGrillTime * 0.71 + coal.z * 9.0 + 2.0 );
     float low = 1.0 - smoothstep( 0.925, 0.96, coal.y );
     float heat = ( red + ( 0.10 + 0.55 * smoothstep( 0.15, 0.75, seams ) ) * smoothstep( -0.5, 0.6, patches ) * low * ( 1.0 - 14.0 * coal.z * coal.z ) ) * breath;
-    totalEmissiveRadiance += uEmbers * vec3( 2.6, 0.42 + 0.3 * heat, 0.05 ) * heat;
+    totalEmissiveRadiance += uEmbers * vec3( 1.5, 0.22 + 0.2 * heat, 0.025 ) * heat;
   }
 }`;
 
@@ -67,7 +67,8 @@ void main() {
   vec3 side = normalize( cross( vec3( 0.0, 1.0, 0.0 ), toEye ) );
   vec3 up = cross( toEye, side );
   vPlace = vec4( position.xy, age, number );
-  vLit = uAir + lampGlow( at ) * 0.55 + vec3( 0.5, 0.1, 0.015 ) * exp( - 7.0 * age );
+  vec3 lamps = lampGlow( at );
+  vLit = uAir + mix( vec3( dot( lamps, vec3( 0.2126, 0.7152, 0.0722 ) ) ), lamps, 0.35 ) * 0.7 + vec3( 0.05, 0.012, 0.002 ) * exp( - 6.0 * age );
   gl_Position = projectionMatrix * viewMatrix * vec4( at + side * position.x * size + up * position.y * size * 1.35, 1.0 );
 }`;
 const FRAGMENT = /* glsl */ `
@@ -81,9 +82,9 @@ void main() {
   // Wisps: a soft ball torn by three slow waves.
   float torn = sin( p.x * 5.0 + vPlace.w ) * sin( p.y * 4.0 + 2.0 * p.x + vPlace.z * 5.0 ) + 0.5 * sin( p.y * 9.0 - p.x * 7.0 + vPlace.w * 3.0 );
   float a = max( 0.0, 1.0 - dot( vPlace.xy, vPlace.xy ) );
-  a = a * a * clamp( 0.55 + 0.45 * torn, 0.0, 1.0 ) * smoothstep( 0.0, 0.10, vPlace.z ) * pow( 1.0 - vPlace.z, 1.4 );
+  a = a * a * clamp( 0.62 + 0.30 * torn, 0.0, 1.0 ) * smoothstep( 0.0, 0.10, vPlace.z ) * pow( 1.0 - vPlace.z, 1.4 );
   if ( a < 0.004 ) discard;
-  gl_FragColor = vec4( vLit, a * 0.30 * uEmbers );
+  gl_FragColor = vec4( vLit, a * 0.24 * uEmbers );
 }`;
 
 export class Grill {

@@ -12,15 +12,15 @@ import { MeshBVH } from 'three-mesh-bvh';
 const at = process.argv[2] ?? 'public';
 const SIDE = 20; // directions around each lamp, as a square folded round a ball
 const PIECE = 1.5; // longer lamps are cut into pieces of about this many metres
-/** Candela of one lamp, straight ahead for those that shine to one side: about 1 for 40 of the real ones, like the street lamps of lights.ts. */
+/** Candela of one lamp, straight ahead for those that shine to one side: about 1 for 40 to 60 of the real ones, which suits the exposure of the night in environment.ts. */
 const POWER = [
   [/^props lamp_globe/, 20], [/^props lamp_twin/, 11], [/^props lamp_/, 34],
   [/cc_lamp/, 24], [/stage_flood/, 60], [/stage_tube/, 5], [/rec_spot/, 7],
-  [/LAMP_bulb/, 2.4], [/hall_bulb/, 0.25], [/hall_tube/, 5], [/utc_tube/, 5], [/utc_lamp/, 3.4], [/cafe_cove/, 2], [/cafe_down/, 2.6],
-  [/entrance_tube/, 4], [/tube_light/, 6], [/g_lamp/, 0.7], [/main_strip/, 1.6], [/main_cove/, 1.4], [/main_spot/, 3.5], [/main_tube/, 4], [/main_gold/, 0.25],
-  [/som_lantern/, 3], [/LAMP_lamp/, 6], [/management_panel/, 3.4], [/management_spot/, 2.4], [/management_strip/, 0.8], [/psb_tube/, 4],
+  [/LAMP_bulb/, 0.9], [/hall_bulb/, 0.1], [/hall_tube/, 2.6], [/utc_tube/, 2.6], [/utc_lamp/, 1.3], [/cafe_cove/, 0.9], [/cafe_down/, 1.2],
+  [/entrance_tube/, 2.6], [/tube_light/, 4], [/g_lamp/, 0.7], [/main_strip/, 1.6], [/main_cove/, 1.4], [/main_spot/, 2.4], [/main_tube/, 2.4], [/main_gold/, 0.25],
+  [/som_lantern/, 2], [/LAMP_lamp/, 6], [/management_panel/, 1.6], [/management_spot/, 1.2], [/management_strip/, 0.8], [/psb_tube/, 4],
   [/library_panel/, 6], [/library_spot/, 3], [/library_glow/, 0.6], [/lib_spot/, 5], [/rec_lamp/, 6], [/rec_soft/, 2],
-  [/coal/, 1.1],
+  [/coal/, 0.12],
 ];
 /** Rooms that show nothing of their lamps outside, and pictures of the sky and signs. */
 const SKIP = /^(gym|hall|stage_x)(_|@)|rec_sky|rec_slot|rec_red|rec_glow/;
@@ -131,7 +131,7 @@ const rooms = data.interiors;
 const roomOf = (p) => rooms.find(({ min, max }) => p.x > min[0] && p.x < max[0] && p.y > min[1] && p.y < max[1] + 0.3 && p.z > min[2] && p.z < max[2]);
 
 /** Up to where a lamp can be told from the dark. */
-const reachOf = (cd) => Math.min(15, Math.sqrt(cd / 0.025));
+const reachOf = (cd) => Math.min(14, Math.sqrt(cd / 0.015));
 const unfold = (u, v, out) => {
   out.set(u, v, 1 - Math.abs(u) - Math.abs(v));
   if (out.z < 0) out.set((1 - Math.abs(v)) * (u >= 0 ? 1 : -1), (1 - Math.abs(u)) * (v >= 0 ? 1 : -1), out.z);

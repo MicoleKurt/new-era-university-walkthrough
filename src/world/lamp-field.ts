@@ -120,16 +120,17 @@ export function lampField({ count, numbers, side, far }: Lamps, cell: number): L
   const lit = [...bricks].filter(([, s]) => bright(s)).map(([key]) => key);
   // All in one picture, because the shaders of walls have hardly a picture to spare: first the bricks, then their colours at half the
   // fineness, then the table that tells where the brick of a place is stored.
-  const across = Math.max(1, Math.ceil(Math.cbrt(lit.length)));
+  // A little wider than high, since no side may be longer than 256.
+  const across = Math.max(1, Math.ceil(Math.cbrt(lit.length * 1.25)));
   const layers = Math.max(1, Math.ceil(lit.length / (across * across)));
-  const side_ = across * STORED;
+  const wide = across * STORED;
   const tintAt = layers * STORED;
   const gridAt = tintAt + layers * TINTS;
-  const size: [number, number, number] = [side_, side_, gridAt + Math.ceil((gx * gy * gz) / (side_ * side_))];
+  const size: [number, number, number] = [wide, wide, gridAt + Math.ceil((gx * gy * gz) / (wide * wide))];
   const texels = new Uint8Array(size[0] * size[1] * size[2] * 4);
   lit.forEach((key, i) => {
     const place = [i % across, Math.floor(i / across) % across, Math.floor(i / (across * across))];
-    texels.set([...place, 255], (gridAt * side_ * side_ + key) * 4);
+    texels.set([...place, 255], (gridAt * wide * wide + key) * 4);
     const [bx, by, bz] = [key % gx, Math.floor(key / gx) % gy, Math.floor(key / (gx * gy))];
     // The brick itself and its neighbours to the far side.
     const near = Array.from({ length: 8 }, (_, n) => {
@@ -140,11 +141,11 @@ export function lampField({ count, numbers, side, far }: Lamps, cell: number): L
       const s = near[(x >> 3) + 2 * (y >> 3) + 4 * (z >> 3)];
       const c = ((x & 7) + CELLS * ((y & 7) + CELLS * (z & 7))) * 6;
       const all = s ? luminance(s[c + 3], s[c + 4], s[c + 5]) : 0;
-      const to = (place[0] * STORED + x + side_ * (place[1] * STORED + y + side_ * (place[2] * STORED + z))) * 4;
+      const to = (place[0] * STORED + x + wide * (place[1] * STORED + y + wide * (place[2] * STORED + z))) * 4;
       for (let k = 0; k < 3; k++) texels[to + k] = Math.round(128 + (s && all > 1e-5 ? 127 * Math.max(-1, Math.min(1, s[c + k] / all)) : 0));
       texels[to + 3] = Math.min(255, Math.round((Math.log2(1 + all * FINE) / STEPS) * 255));
       if ((x | y | z) & 1) continue;
-      const paint = (place[0] * TINTS + (x >> 1) + side_ * (place[1] * TINTS + (y >> 1) + side_ * (tintAt + place[2] * TINTS + (z >> 1)))) * 4;
+      const paint = (place[0] * TINTS + (x >> 1) + wide * (place[1] * TINTS + (y >> 1) + wide * (tintAt + place[2] * TINTS + (z >> 1)))) * 4;
       texels[paint] = s && all > 1e-5 ? Math.min(255, Math.round((s[c + 3] / all) * 64)) : 72;
       texels[paint + 1] = s && all > 1e-5 ? Math.min(255, Math.round((s[c + 5] / all) * 64)) : 48;
     }
