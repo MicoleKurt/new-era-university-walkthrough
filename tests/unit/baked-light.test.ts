@@ -35,7 +35,7 @@ describe('traced light', () => {
     const [a, b, room] = [part('gate_d@1@1_stone', true), part('library_d@1@1_stone', true), part('gym_d@1@1_stone', true)];
     for (const mesh of [a, b, room]) light.light(mesh);
     expect(keyOf(a)).toContain('light-vertex');
-    expect(a.geometry.getAttribute('aLightA')).toBeDefined();
+    expect(a.geometry.getAttribute('aLight')).toBeDefined();
     expect(a.material).toBe(b.material);
     expect(room.material).not.toBe(a.material);
   });

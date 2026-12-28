@@ -296,6 +296,23 @@
     ],
     "yaw": 0
    }
+  },
+  {
+   "position": [
+    -28,
+    0,
+    -20
+   ],
+   "radius": 2,
+   "label": "Go down to the cellar",
+   "to": {
+    "position": [
+     -40,
+     -89.9,
+     24
+    ],
+    "yaw": 0
+   }
   }
  ],
  "npcs": [
@@ -360,6 +377,15 @@
    "position": [
     -40,
     0,
+    30
+   ],
+   "yaw": 0
+  },
+  {
+   "url": "models/cellar.glb",
+   "position": [
+    -40,
+    -90,
     30
    ],
    "yaw": 0

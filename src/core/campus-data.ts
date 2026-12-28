@@ -8,6 +8,8 @@ export class AssetError extends Error {
   constructor(
     readonly file: string,
     message: string,
+    /** The page is older than the site: a new version has been published, and this file went away with the old one. */
+    readonly outdated = false,
   ) {
     super(message);
     this.name = 'AssetError';

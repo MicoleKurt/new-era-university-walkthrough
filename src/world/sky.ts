@@ -1,4 +1,4 @@
-import { BackSide, Color, DataTexture, LinearFilter, Mesh, RepeatWrapping, RGBAFormat, ShaderMaterial, SphereGeometry, type Texture, Vector3, Vector4 } from 'three';
+import { BackSide, Color, DataTexture, LinearFilter, Mesh, RepeatWrapping, RGBAFormat, ShaderMaterial, SphereGeometry, Texture, Vector3, Vector4 } from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { imageTexture } from '../core/images';
 import { freePicture, smallMemory } from '../core/memory';
@@ -19,32 +19,39 @@ export interface SkyFiles {
   info: SkyInfo;
   picture: Texture;
   light: Texture;
+  /** Its pictures are not here yet. */
+  blank: boolean;
 }
 export type SkySet = Record<TimeOfDay, SkyFiles>;
 
-const TIMES: TimeOfDay[] = ['morning', 'golden', 'night'];
+export const TIMES: readonly TimeOfDay[] = ['morning', 'golden', 'night'];
 /** Share of the picture's full height that the file holds, from the zenith down. */
 const COVER = 0.56;
 
-export const SKY_FILES = ['sky/sky.json', ...TIMES.flatMap((t) => [`sky/${t}.webp`, `sky/${t}.hdr`])];
+export const SKY_INFO = 'sky/sky.json';
+export const skyFiles = (time: TimeOfDay): string[] => [`sky/${time}.webp`, `sky/${time}.hdr`];
 
-/** `file` returns the downloaded bytes of one of SKY_FILES. */
-export async function readSkies(file: (name: string) => ArrayBuffer): Promise<SkySet> {
-  const info = JSON.parse(new TextDecoder().decode(file('sky/sky.json'))) as Record<TimeOfDay, SkyInfo>;
+type Bytes = (name: string) => ArrayBuffer;
+
+/** `file` returns the downloaded bytes of SKY_INFO, and of the skyFiles() of `times`. The other skies stay blank until fillSky(). */
+export async function readSkies(times: readonly TimeOfDay[], file: Bytes): Promise<SkySet> {
+  const info = JSON.parse(new TextDecoder().decode(file(SKY_INFO))) as Record<TimeOfDay, SkyInfo>;
+  const skies = Object.fromEntries(TIMES.map((time) => [time, { info: info[time], picture: new Texture(), light: new Texture(), blank: true }])) as SkySet;
+  await Promise.all(times.map((time) => fillSky(skies, time, file)));
+  return skies;
+}
+
+export async function fillSky(skies: SkySet, time: TimeOfDay, file: Bytes): Promise<void> {
+  const [image, glow] = skyFiles(time);
   const halve = smallMemory() ? 1 : 0; // Phones have little graphics memory.
-  const entries = await Promise.all(
-    TIMES.map(async (time) => {
-      const picture = await imageTexture(file(`sky/${time}.webp`), `${time}.webp`, { wrap: true, halve });
-      if (smallMemory()) freePicture(picture);
-      const raw = new HDRLoader().parse(file(`sky/${time}.hdr`));
-      const light = new DataTexture(raw.data, raw.width, raw.height, RGBAFormat, raw.type);
-      light.wrapS = RepeatWrapping;
-      light.minFilter = light.magFilter = LinearFilter;
-      light.needsUpdate = true;
-      return [time, { info: info[time], picture, light }] as const;
-    }),
-  );
-  return Object.fromEntries(entries) as unknown as SkySet;
+  const picture = await imageTexture(file(image), `${time}.webp`, { wrap: true, halve });
+  if (smallMemory()) freePicture(picture);
+  const raw = new HDRLoader().parse(file(glow));
+  const light = new DataTexture(raw.data, raw.width, raw.height, RGBAFormat, raw.type);
+  light.wrapS = RepeatWrapping;
+  light.minFilter = light.magFilter = LinearFilter;
+  light.needsUpdate = true;
+  Object.assign(skies[time], { picture, light, blank: false });
 }
 
 const VERTEX = /* glsl */ `

@@ -52,7 +52,12 @@ export class PlacedModelCuller {
   private readonly items: { root: Object3D; box: Box3 }[];
 
   constructor(roots: Object3D[]) {
-    this.items = roots.map((root) => ({ root, box: new Box3().setFromObject(root) }));
+    this.items = [];
+    roots.forEach((root) => this.add(root));
+  }
+
+  add(root: Object3D): void {
+    this.items.push({ root, box: new Box3().setFromObject(root) });
   }
 
   get visibleCount(): number {

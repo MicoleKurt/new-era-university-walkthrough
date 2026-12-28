@@ -1,5 +1,7 @@
 import {
+  BufferAttribute,
   Color,
+  type InterleavedBufferAttribute,
   type Material,
   type Mesh,
   type MeshStandardMaterial,
@@ -11,6 +13,7 @@ import {
 } from 'three';
 import { imageTexture } from '../core/images';
 import { freePicture, smallMemory } from '../core/memory';
+import { replacePicture } from '../core/pictures';
 import type { CampusData, LightFiles } from '../types';
 import { inGroup, isStandard, materialsOf } from './scene-utils';
 
@@ -38,12 +41,12 @@ type Mode = 'map' | 'vertex' | 'ground';
 
 const VERTEX_PARS: Record<Mode, string> = {
   map: '',
-  vertex: 'attribute vec2 aLightA;\nattribute vec2 aLightB;\nvarying vec4 vLight;\n',
+  vertex: 'attribute vec4 aLight;\nvarying vec4 vLight;\n',
   ground: 'varying vec3 vGround;\nuniform vec4 uBakeBounds;\n',
 };
 const VERTEX_MAIN: Record<Mode, string> = {
   map: '',
-  vertex: 'vLight = vec4( aLightA, aLightB );\n',
+  vertex: 'vLight = aLight;\n',
   ground: /* glsl */ `{
     vec4 lightAnchor = vec4( transformed, 1.0 );
     #ifdef USE_INSTANCING
@@ -178,12 +181,20 @@ function patch(material: Material, mode: Mode, extra: Record<string, { value: un
 
 const names = (map: string): string[] => [`light/${map}.webp`, `light/${map}_sun.webp`];
 
-/** Files of the maps that are needed from the start. */
-export const lightFiles = (data: Pick<CampusData, 'light' | 'later'>): string[] => {
-  const later = new Set(data.later.flatMap((part) => part.maps));
+/** Files of the maps that are needed from the start. `late`: groups that come later as well. */
+export const lightFiles = (data: Pick<CampusData, 'light' | 'later'>, late: string[] = []): string[] => {
+  const later = new Set([...late, ...data.later.flatMap((part) => part.maps)]);
   const files = Object.entries(data.light?.maps ?? {}).filter(([group]) => !later.has(group)).map(([, map]) => map);
   return [...new Set(files)].flatMap(names);
 };
+
+/** Two texture coordinates of an ordinary file as one attribute, as fine as in packed files and in the light maps. */
+function joinLight(a: Points, b: Points): BufferAttribute {
+  const out = new Uint8Array(a.count * 4);
+  for (let i = 0; i < a.count; i++) [a.getX(i), a.getY(i), b.getX(i), b.getY(i)].forEach((v, k) => (out[i * 4 + k] = Math.round(Math.min(1, Math.max(0, v)) * 255)));
+  return new BufferAttribute(out, 4, true);
+}
+type Points = BufferAttribute | InterleavedBufferAttribute;
 
 export class BakedLight {
   private readonly cache = new Map<string, MeshStandardMaterial>();
@@ -216,6 +227,15 @@ export class BakedLight {
     }
   }
 
+  /** Puts in a map at its full size where one of half the size was. */
+  async refine(name: string, buffer: ArrayBuffer, pause: () => Promise<unknown>): Promise<void> {
+    const old = this.textures.get(name);
+    if (!old) return;
+    const full = await imageTexture(buffer, name);
+    await pause();
+    replacePicture([old], full.image);
+  }
+
   mapFiles(groups: string[]): string[] {
     return [...new Set(groups.map((group) => this.files?.maps[group] ?? ''))].filter((map) => map !== '').flatMap(names);
   }
@@ -226,13 +246,13 @@ export class BakedLight {
     const { geometry } = mesh;
     const group = this.groups.find((g) => inGroup(mesh, g));
     const [a, b] = [geometry.getAttribute('uv1'), geometry.getAttribute('uv2')];
-    const mode: Mode | null = a && b ? 'vertex' : a && group && this.files.maps[group] ? 'map' : null;
+    // Packed files hold the light of small parts in one attribute.
+    const packed = geometry.getAttribute('_light');
+    const mode: Mode | null = packed || (a && b) ? 'vertex' : a && group && this.files.maps[group] ? 'map' : null;
     if (!mode) return;
     if (mode === 'vertex') {
-      geometry.setAttribute('aLightA', a);
-      geometry.setAttribute('aLightB', b);
-      geometry.deleteAttribute('uv1');
-      geometry.deleteAttribute('uv2');
+      geometry.setAttribute('aLight', packed ?? joinLight(a, b));
+      for (const name of ['uv1', 'uv2', '_light']) geometry.deleteAttribute(name);
     }
     const swap = (m: Material): Material => (isStandard(m) ? this.variant(m, mode, group ?? '') : m);
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);

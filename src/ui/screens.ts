@@ -23,12 +23,12 @@ export class LoadingScreen {
     );
   }
 
-  /** `fraction` null: downloads are done and the scene is being prepared. */
-  set(fraction: number | null, bytes: number): void {
+  /** `fraction` null: downloads are done and the scene is being prepared. `total`: null while nobody knows it. */
+  set(fraction: number | null, bytes = 0, total: number | null = null): void {
     const percent = Math.round((fraction ?? 1) * 100);
     this.bar.style.scale = `${percent / 100} 1`;
     this.track.setAttribute('aria-valuenow', String(percent));
-    this.note.textContent = fraction === null ? 'Preparing the campus' : `Loading the campus, ${(bytes / 1e6).toFixed(1)} MB`;
+    this.note.textContent = fraction === null ? 'Preparing the campus' : `Loading the campus, ${(bytes / 1e6).toFixed(1)}${total === null ? '' : ` of ${(total / 1e6).toFixed(1)}`} MB`;
   }
 }
 

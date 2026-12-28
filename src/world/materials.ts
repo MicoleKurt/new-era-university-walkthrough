@@ -37,6 +37,18 @@ export class MaterialLibrary {
     });
   }
 
+  /** Gives shapes from a second file the materials that `owner` shows already. Theirs carry only a name. */
+  borrow(root: Object3D, owner: Object3D): void {
+    const kind = (m: Material): string => [m.name, m.vertexColors, (m as Partial<MeshStandardMaterial>).flatShading].join('|');
+    const known = new Map<string, Material>();
+    owner.traverse((o) => {
+      if (isMesh(o)) for (const m of materialsOf(o)) known.set(kind(m), m);
+    });
+    root.traverse((o) => {
+      if (isMesh(o) && !Array.isArray(o.material)) o.material = known.get(kind(o.material)) ?? o.material;
+    });
+  }
+
   /** `indoor` models keep their lamps lit by day. */
   prepare(root: Object3D, anisotropy: number, indoor = false): void {
     root.traverse((o) => {

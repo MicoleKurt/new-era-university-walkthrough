@@ -59,6 +59,8 @@ function settle(row: Row, moves: Extra['settled']): Row {
 }
 
 interface Kind {
+  /** Adds the parts of the finest version, which can come later. */
+  refine: (parts: Mesh[], toNode: Matrix4) => InstancedMesh[];
   /** Centre and radius of every copy. */
   spheres: Float32Array;
   /** Which version each copy gets now. */
@@ -80,6 +82,7 @@ export class Props {
   /** World positions of every LAMP_* part, where real lights can be placed. */
   readonly lampPositions: Vector3[] = [];
   private readonly kinds: Kind[] = [];
+  private readonly byName = new Map<string, Kind>();
   /** Shapes made here, which nobody else frees. */
   private readonly thinned: BufferGeometry[] = [];
   private readonly darks = new Map<Side, Material>();
@@ -105,8 +108,26 @@ export class Props {
         console.warn(`props.glb has no node "${name}", so ${list.length} placed items are skipped.`);
         continue;
       }
-      this.kinds.push(this.place(node, list, library));
+      const kind = this.place(node, list, library);
+      this.kinds.push(kind);
+      this.byName.set(name, kind);
     }
+  }
+
+  /** Brings in the finest versions from a file that holds nothing else, under the same names. Returns what is new. */
+  addClose(source: Object3D): InstancedMesh[] {
+    source.updateMatrixWorld(true);
+    const added: InstancedMesh[] = [];
+    for (const [name, kind] of this.byName) {
+      const node = source.getObjectByName(name);
+      const parts: Mesh[] = [];
+      node?.traverse((o) => {
+        if (isMesh(o)) parts.push(o);
+      });
+      if (node && parts.length > 0) added.push(...kind.refine(parts, new Matrix4().copy(node.matrixWorld).invert()));
+    }
+    this.eye.set(Infinity, Infinity, Infinity); // Sorts everything again.
+    return added;
   }
 
   /** 1 is full detail. Smaller values bring the switch distances closer. */
@@ -233,9 +254,9 @@ export class Props {
 
     const local = new Matrix4();
     const world = new Matrix4();
-    const layer = (part: Mesh, geometry: BufferGeometry, shadow: boolean): Layer => {
+    const layer = (part: Mesh, geometry: BufferGeometry, shadow: boolean, inverse = toNode): Layer => {
       const all = new Float32Array(list.length * 16);
-      local.multiplyMatrices(toNode, part.matrixWorld);
+      local.multiplyMatrices(inverse, part.matrixWorld);
       matrices.forEach((m, i) => world.multiplyMatrices(m, local).toArray(all, i * 16));
       const mesh = new InstancedMesh(geometry, part.material, list.length);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -252,7 +273,12 @@ export class Props {
 
     // The sun hardly reaches what stands in rooms, so nothing there needs a shadow.
     const indoors = list.length > 0 && list.every((row) => brightness(row) !== 1);
-    const kind: Kind = { spheres, roles: new Uint8Array(list.length), range: indoors ? Math.min(size * SIGHT, ROOM_SIGHT) : size * SIGHT, closeRange: closeRange(size), close: [], near: [], far: [], shadow: [] };
+    const refine = (some: Mesh[], inverse: Matrix4): InstancedMesh[] => {
+      const layers = some.map((part) => layer(part, part.geometry, false, inverse));
+      kind.close.push(...layers);
+      return layers.map(({ mesh }) => mesh);
+    };
+    const kind: Kind = { refine, spheres, roles: new Uint8Array(list.length), range: indoors ? Math.min(size * SIGHT, ROOM_SIGHT) : size * SIGHT, closeRange: closeRange(size), close: [], near: [], far: [], shadow: [] };
     let lighter = simple.length > 0;
     const thin = new Map<Mesh, BufferGeometry>();
     for (const part of simple.length > 0 ? [] : parts) {

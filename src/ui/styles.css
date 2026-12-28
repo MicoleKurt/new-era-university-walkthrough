@@ -900,6 +900,9 @@ kbd {
   position: fixed;
   inset: 0;
   background: var(--green);
+  color: #fff;
+  display: grid;
+  place-items: center;
   opacity: 0;
   transition: opacity 0.24s;
 }

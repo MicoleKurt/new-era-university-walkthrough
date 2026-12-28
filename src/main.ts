@@ -1,7 +1,8 @@
 import './ui/styles.css';
 import { App } from './app';
 import { AssetError } from './core/campus-data';
-import { PARAMS } from './core/params';
+import { firstTime, PARAMS } from './core/params';
+import { renewPage } from './core/renew';
 import { exposeDebug } from './debug';
 import { createRenderer } from './render/pipeline';
 import { errorScreen, LoadingScreen } from './ui/screens';
@@ -64,21 +65,22 @@ async function boot(): Promise<void> {
   root.append(loading.element);
   try {
     const renderer = createRenderer(canvas);
-    const assets = await loadCampusAssets(PARAMS.assetBase, renderer, (p, stage) =>
-      loading.set(stage === 'download' ? p.fraction : null, p.loadedBytes),
+    const assets = await loadCampusAssets(PARAMS.assetBase, renderer, firstTime(), (p, stage) =>
+      loading.set(stage === 'download' ? p.fraction : null, p.loadedBytes, p.totalBytes),
     );
-    loading.set(null, 0);
+    loading.set(null);
     await nextPaint();
     const app = new App(renderer, root, assets);
     watchContext();
     root.append(loading.element); // Keep it above the interface until the first picture is ready.
     await app.warmUp();
-    app.resume();
+    await app.resume();
     exposeDebug(app);
     app.run();
     loading.element.remove();
     void app.loadRest();
   } catch (error) {
+    if (error instanceof AssetError && error.outdated && (await renewPage())) return;
     loading.element.remove();
     root.replaceChildren(
       error instanceof AssetError

@@ -4,9 +4,12 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { AssetError, parseCampusData } from '../core/campus-data';
 import { CharacterAsset } from '../actors/character';
-import { downloadAll, type DownloadProgress } from '../core/download';
+import type { DownloadProgress } from '../core/download';
+import { Files } from '../core/files';
+import { type Step, step } from '../core/later';
 import { dropLargest, freeCopies, freePicture, halvePictures, picturesOf, smallMemory, smallScreen } from '../core/memory';
-import type { CampusData, CharacterId } from '../types';
+import { HalfPictures } from '../core/pictures';
+import type { CampusData, CharacterId, PlacedModel, TimeOfDay } from '../types';
 import { BakedLight, lightFiles } from './baked-light';
 import { CollisionWorld } from './collision';
 import type { ShadowBox } from './environment';
@@ -17,7 +20,7 @@ import { MaterialLibrary } from './materials';
 import { Parts } from './parts';
 import { Props } from './props';
 import { disposeTree, isMesh } from './scene-utils';
-import { readSkies, SKY_FILES, type SkySet } from './sky';
+import { fillSky, readSkies, SKY_INFO, skyFiles, type SkySet, TIMES } from './sky';
 
 const GLB_MAGIC = 0x46546c67;
 /** Rooms that are larger than the building around them stand below this height, where nobody sees the campus. */
@@ -34,21 +37,51 @@ export interface CampusAssets {
   characters: Record<CharacterId, CharacterAsset>;
   skies: SkySet;
   light: BakedLight;
-  /** Loads one of `data.later`, light maps included. */
+  /** Rooms far from the campus that come later, and the groups in one that read a light map. */
+  rooms: PlacedModel[];
+  /** What people bump into in those rooms. */
+  walls: Object3D[];
+  roomMaps: (room: PlacedModel) => string[];
+  /** Loads one of `data.later` or `rooms`, light maps included. */
   loadPart: (part: CampusData['later'][number]) => Promise<GLTF>;
+  /** Least x and z and largest x and z of one of `data.later`, where they are known. */
+  boxOf: (model: string) => [number, number, number, number] | null;
   /** Loads one of `data.crowd`. */
   loadPeople: (file: string) => Promise<CharacterAsset>;
+  /** Null when the sky of this time is here already. */
+  loadSky: (time: TimeOfDay) => Promise<void> | null;
+  /** Steps that bring in what the first download left out, apart from whole parts of the campus. */
+  refine: (ranks: Refinements, use: { materials: (surfaces: Object3D) => void; close: (props: Object3D) => void }, pause: () => Promise<unknown>) => Step[];
   /** Nothing more is coming. Ends the helpers that unpack pictures, each of which holds tens of megabytes. */
   finish: () => void;
 }
 
-/** Downloads everything. The data file comes first, because it lists the extra models. */
+/** When each kind of refinement comes, see Step.rank. */
+export interface Refinements {
+  /** Pictures of the ground and the walls beside the start, and of the others. */
+  nearPictures: number;
+  pictures: number;
+  materials: number;
+  light: number;
+  close: number;
+  skies: number;
+}
+
+const SURFACES = 'models/surfaces.glb';
+const MORE_SURFACES = 'models/surfaces.rest.glb';
+const CLOSE_PROPS = 'models/props.close.glb';
+const wallsOf = (room: string): string => room.replace('.glb', '.walls.glb');
+const halfOf = (map: string): string => map.replace('.webp', '.half.webp');
+
+/** Downloads what the first view needs. The data file comes first, because it lists the extra models. */
 export async function loadCampusAssets(
   base: string,
   renderer: WebGLRenderer,
+  time: TimeOfDay,
   onProgress: (p: DownloadProgress, stage: 'download' | 'prepare') => void,
 ): Promise<CampusAssets> {
-  const [jsonBuffer] = await downloadAll([`${base}data/campus.json`], () => {});
+  const files = new Files(base);
+  const [jsonBuffer] = await files.load(['data/campus.json']);
   let raw: unknown;
   try {
     raw = JSON.parse(new TextDecoder().decode(jsonBuffer));
@@ -56,38 +89,61 @@ export async function loadCampusAssets(
     throw new AssetError('campus.json', 'campus.json is not valid JSON.');
   }
   const data = parseCampusData(raw);
-  const modelUrls = [...new Set(data.models.map((m) => m.url))];
+  const rooms = data.models.filter((m) => files.info(m.url)?.later);
+  const placed = data.models.filter((m) => !rooms.includes(m));
+  const modelUrls = [...new Set(placed.map((m) => m.url))];
   // Without light maps the models carry their own textures, as in the test campus.
-  const shared = data.light ? ['models/surfaces.glb'] : [];
-  const models = ['models/campus.glb', 'models/props.glb', 'models/student_f.glb', 'models/student_m.glb', ...modelUrls, ...shared];
-  const files = [...models, ...SKY_FILES, ...lightFiles(data)];
+  const shared = data.light ? [SURFACES] : [];
+  const walls = [...new Set(rooms.map((m) => m.url))].filter((url) => files.has(wallsOf(url)));
+  const models = ['models/campus.glb', 'models/props.glb', 'models/student_f.glb', 'models/student_m.glb', ...modelUrls, ...shared, ...walls.map(wallsOf)];
+  // Ordinary files come all at once, which keeps things simple while developing.
+  const times = files.packed ? [time] : TIMES;
+  const lateMaps = rooms.flatMap((m) => files.info(m.url)?.maps ?? []);
+  const maps = lightFiles(data, lateMaps);
+  /** Phones have little graphics memory, and their screens hide the difference. */
+  const half = (map: string, first: boolean): string => ((first || smallMemory()) && files.has(halfOf(map)) ? halfOf(map) : map);
+  const names = [...models, SKY_INFO, ...times.flatMap(skyFiles), ...maps.map((map) => half(map, true))];
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   const pictures = new KTX2Loader().setTranscoderPath('./basis/').detectSupport(renderer);
   if (smallMemory()) pictures.setWorkerLimit(2);
   loader.setKTX2Loader(pictures);
+  const halves = new Map<string, HalfPictures>();
+  const parse = (buffer: ArrayBuffer, name: string): Promise<GLTF> =>
+    parseGlb(loader, buffer, name, (gltf) => {
+      if (files.tops(name).length > 0) halves.set(name, new HalfPictures(gltf));
+    });
   // Models are unpacked while others are still on their way, and the packed ones are dropped at once.
   const small = new Map<string, ArrayBuffer>();
   const parsed = (
-    await downloadAll(
-      files.map((f) => base + f),
+    await files.load(
+      names,
       (p) => onProgress(p, p.fraction < 1 ? 'download' : 'prepare'),
       async (buffer, i): Promise<GLTF | null> => {
-        if (i < models.length) return parseGlb(loader, buffer, files[i]);
-        small.set(files[i], buffer);
+        if (i < models.length) return parse(buffer, names[i]);
+        small.set(names[i], buffer);
         return null;
       },
     )
   ).slice(0, models.length) as GLTF[];
   const file = (name: string): ArrayBuffer => small.get(name) as ArrayBuffer;
-  const skies = await readSkies(file);
+  const skies = await readSkies(times, file);
   if (smallMemory()) for (const { scene } of [parsed[2], parsed[3]]) picturesOf(scene).forEach(freePicture);
   const light = new BakedLight(data.light);
-  const later = new Set(data.later.flatMap((part) => part.maps));
-  await light.add(Object.keys(data.light?.maps ?? {}).filter((group) => !later.has(group)), file);
+  const later = new Set([...data.later.flatMap((part) => part.maps), ...lateMaps]);
+  await light.add(Object.keys(data.light?.maps ?? {}).filter((group) => !later.has(group)), (map) => file(half(map, true)));
   small.clear();
   const [campus, props, female, male, ...extra] = parsed;
   const surfaces = shared.length > 0 ? extra[modelUrls.length].scene : null;
+  const skyLoads = new Map<TimeOfDay, Promise<void>>();
+  const loadSky = (wanted: TimeOfDay): Promise<void> | null => {
+    if (!skies[wanted].blank) return null;
+    const list = skyFiles(wanted);
+    const known = skyLoads.get(wanted) ?? files.load(list).then((buffers) => fillSky(skies, wanted, (name) => buffers[list.indexOf(name)]));
+    skyLoads.set(wanted, known);
+    known.catch(() => skyLoads.delete(wanted)); // It may work the next time.
+    return known;
+  };
   return {
     base,
     data,
@@ -96,42 +152,77 @@ export async function loadCampusAssets(
     surfaces,
     skies,
     light,
-    placed: data.models.map((m) => {
+    rooms,
+    walls: rooms.flatMap((m) => {
+      const at = walls.indexOf(m.url);
+      return at < 0 ? [] : [putInPlace(extra[modelUrls.length + shared.length + at].scene.clone(), m)];
+    }),
+    roomMaps: (room) => files.info(room.url)?.maps ?? [],
+    placed: placed.map((m) => {
       const gltf = extra[modelUrls.indexOf(m.url)];
-      const scene = new Group();
       // A model placed more than once shares geometry, but needs its own node.
-      scene.add(gltf.scene.parent ? gltf.scene.clone() : gltf.scene);
-      scene.position.set(...m.position);
-      scene.rotation.y = m.yaw;
-      if (m.scale) scene.scale.set(...m.scale);
-      return { ...gltf, scene };
+      return { ...gltf, scene: putInPlace(gltf.scene.parent ? gltf.scene.clone() : gltf.scene, m) };
     }),
     characters: { student_f: new CharacterAsset(female, 'student_f.glb'), student_m: new CharacterAsset(male, 'student_m.glb') },
-    loadPart: async ({ model, maps }) => {
-      const names = light.mapFiles(maps);
-      const [buffer, ...rest] = await downloadAll([model, ...names].map((name) => base + name), () => {});
-      await light.add(maps, (name) => rest[names.indexOf(name)]);
-      return parseGlb(loader, buffer, model);
+    loadPart: async ({ model, maps: groups }) => {
+      const needed = light.mapFiles(groups);
+      const [buffer, ...rest] = await files.load([model, ...needed.map((map) => half(map, false))]);
+      await light.add(groups, (map) => rest[needed.indexOf(map)]);
+      return parse(buffer, model);
     },
-    finish: () => pictures.dispose(),
-    loadPeople: async (file) => {
-      const [buffer] = await downloadAll([base + file], () => {});
-      const gltf = await parseGlb(loader, buffer, file);
+    boxOf: (model) => files.info(model)?.box ?? null,
+    loadSky,
+    refine: (ranks, use, pause) => {
+      const steps: Step[] = [];
+      const add = <T>(rank: number, what: string, load: () => Promise<T>, put: (loaded: T) => Promise<unknown> | void): void => {
+        steps.push(step<T>({ rank: () => rank, load, use: put, failed: (error) => console.warn(`${what} did not load, so the campus stays plainer there.`, error) }));
+      };
+      const parts = [...models, ...data.later.map((part) => part.model), data.traffic?.model ?? '', MORE_SURFACES];
+      for (const model of parts) {
+        files.tops(model).forEach(({ name, large }, i) => {
+          if (large && smallScreen()) return;
+          const rank = model === SURFACES && i === 0 ? ranks.nearPictures : ranks.pictures;
+          add(rank, name, () => files.load([name]), async ([buffer]) => halves.get(model)?.sharpen(buffer, pictures, pause));
+        });
+      }
+      if (files.has(MORE_SURFACES)) add(ranks.materials, MORE_SURFACES, async () => parse((await files.load([MORE_SURFACES]))[0], MORE_SURFACES), ({ scene }) => use.materials(scene));
+      if (files.has(CLOSE_PROPS)) add(ranks.close, CLOSE_PROPS, async () => parse((await files.load([CLOSE_PROPS]))[0], CLOSE_PROPS), ({ scene }) => use.close(scene));
+      for (const map of maps) if (half(map, true) !== half(map, false)) add(ranks.light, map, () => files.load([map]), async ([buffer]) => light.refine(map, buffer, pause));
+      for (const t of TIMES) if (skies[t].blank) add(ranks.skies, t, async () => loadSky(t), () => undefined);
+      return steps;
+    },
+    finish: () => {
+      pictures.dispose();
+      void files.tidy();
+    },
+    loadPeople: async (name) => {
+      const [buffer] = await files.load([name]);
+      const gltf = await parse(buffer, name);
       // The people of these files stand at a distance or beside the visitor, never right in front of the lens.
       if (smallScreen()) await halvePictures(gltf.scene, 1024);
       if (smallMemory()) picturesOf(gltf.scene).forEach(freePicture);
-      return new CharacterAsset(gltf, file);
+      return new CharacterAsset(gltf, name);
     },
   };
 }
 
-async function parseGlb(loader: GLTFLoader, buffer: ArrayBuffer, file: string): Promise<GLTF> {
+function putInPlace(scene: Object3D, { position, yaw, scale }: PlacedModel): Group {
+  const root = new Group();
+  root.add(scene);
+  root.position.set(...position);
+  root.rotation.y = yaw;
+  if (scale) root.scale.set(...scale);
+  return root;
+}
+
+async function parseGlb(loader: GLTFLoader, buffer: ArrayBuffer, file: string, before: (gltf: GLTF) => void): Promise<GLTF> {
   const name = file.split('/').pop() ?? file;
   if (buffer.byteLength < 12 || new DataView(buffer).getUint32(0, true) !== GLB_MAGIC) {
     throw new AssetError(name, `The file ${name} is not a 3D model. The site may be missing its assets.`);
   }
   try {
     const gltf = await loader.parseAsync(buffer, '');
+    before(gltf);
     // It holds on to the whole file, and nobody asks it for more.
     (gltf as { parser: unknown }).parser = null;
     if (smallScreen()) {
@@ -157,6 +248,7 @@ export class Campus {
   readonly culler: PlacedModelCuller;
   readonly grass: Grass;
   readonly parts = new Parts();
+  private readonly rooms = new Map<PlacedModel, Promise<void>>();
   private readonly sources: Object3D[];
   private disposed = false;
 
@@ -167,7 +259,7 @@ export class Campus {
     const { data, light } = assets;
     const placed = assets.placed.map((g) => g.scene as Object3D);
     this.root.name = 'campus';
-    this.collision = CollisionWorld.extractFrom([assets.campus.scene, ...placed]);
+    this.collision = CollisionWorld.extractFrom([assets.campus.scene, ...placed, ...assets.walls]);
     if (assets.surfaces) this.materials.share(assets.surfaces);
     this.materials.dress(assets.campus.scene);
     eachMesh(assets.campus.scene, (mesh) => light.light(mesh));
@@ -195,11 +287,13 @@ export class Campus {
     if (smallMemory()) freeCopies(this.root);
   }
 
-  /** Adds the other parts of the campus one by one, once the visitor can already walk. */
-  async loadRest(compile: (part: Object3D) => Promise<unknown>): Promise<void> {
-    for (const part of this.assets.data.later) {
-      try {
-        const { scene } = await this.assets.loadPart(part);
+  /** One of the other parts of the campus, for when the visitor can already walk. `compile` makes its shaders. */
+  part(index: number, rank: () => number, compile: (part: Object3D) => Promise<unknown>): Step {
+    const part = this.assets.data.later[index];
+    return step<GLTF>({
+      rank,
+      load: () => this.assets.loadPart(part),
+      use: async ({ scene }) => {
         if (this.disposed) return disposeTree(scene);
         this.materials.dress(scene);
         eachMesh(scene, (mesh) => this.assets.light.light(mesh));
@@ -211,11 +305,59 @@ export class Campus {
         this.outside.add(fixed);
         freeze(fixed);
         this.sources.push(fixed);
-      } catch (error) {
-        console.warn(`${part.model} did not load, so this part of the campus stays empty.`, error);
-      }
-    }
+      },
+      failed: (error) => console.warn(`${part.model} did not load, so this part of the campus stays empty.`, error),
+    });
   }
+
+  /** Brings in the rooms that stand apart, unless they are here or coming. Null when none is missing. */
+  loadRooms(compile: (part: Object3D) => Promise<unknown>): Promise<unknown> | null {
+    const missing = this.assets.rooms.filter((room) => !this.placed.has(room));
+    if (missing.length === 0) return null;
+    return Promise.all(
+      missing.map((room) => {
+        const coming =
+          this.rooms.get(room) ??
+          this.addRoom(room, compile).catch((error: unknown) => {
+            this.rooms.delete(room);
+            console.warn(`${room.url} did not load, so this room stays empty.`, error);
+          });
+        this.rooms.set(room, coming);
+        return coming;
+      }),
+    );
+  }
+  private readonly placed = new Set<PlacedModel>();
+
+  private async addRoom(room: PlacedModel, compile: (part: Object3D) => Promise<unknown>): Promise<void> {
+    const gltf = await this.assets.loadPart({ model: room.url, maps: this.assets.roomMaps(room) });
+    if (this.disposed) return disposeTree(gltf.scene);
+    const root = putInPlace(gltf.scene, room);
+    eachMesh(root, (mesh) => this.assets.light.light(mesh));
+    this.materials.prepare(root, this.anisotropy, true);
+    freeze(root);
+    if (smallMemory()) freeCopies(root);
+    await compile(root);
+    if (this.disposed) return disposeTree(root);
+    this.root.add(root);
+    this.culler.add(root);
+    this.sources.push(root);
+    this.placed.add(room);
+  }
+
+  /** Takes in what CampusAssets.refine() brings. */
+  readonly arrivals = {
+    materials: (surfaces: Object3D): void => {
+      this.materials.share(surfaces);
+      this.sources.push(surfaces);
+    },
+    close: (props: Object3D): void => {
+      this.materials.borrow(props, this.assets.props.scene);
+      const added = this.props.addClose(props);
+      this.sources.push(props);
+      if (smallMemory()) added.forEach(freeCopies);
+    },
+  };
 
   update(dt: number, focus: Vector3, camera: Camera, shadows: ShadowBox, night: number): void {
     const eye = camera.position;

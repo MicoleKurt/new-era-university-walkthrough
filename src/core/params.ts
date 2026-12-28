@@ -1,3 +1,4 @@
+import { isOneOf, load } from './storage';
 import type { Ground, QualityLevel, TimeOfDay } from '../types';
 
 const params = new URLSearchParams(location.search);
@@ -15,3 +16,6 @@ export const PARAMS = {
   time: pick<TimeOfDay>('time', ['morning', 'golden', 'night']),
   ground: pick<Ground>('ground', ['dry', 'wet', 'rain']),
 };
+
+/** The time of day that the walk begins at. */
+export const firstTime = (): TimeOfDay => PARAMS.time ?? load('time', 'morning', isOneOf('morning', 'golden', 'night'));

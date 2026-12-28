@@ -120,6 +120,7 @@ function props() {
     root.add(group);
   };
   const at = (geometry, x, y, z) => geometry.translate(x, y, z);
+  const close = (name, mesh) => Object.assign(mesh, { name });
   const crown = mergeGeometries(
     [[0, 4.4, 0, 1.8], [1.1, 3.9, 0.4, 1.3], [-0.9, 3.8, -0.6, 1.4], [0.1, 5.4, 0.3, 1.2]].map(([x, y, z, r]) =>
       at(new THREE.IcosahedronGeometry(r, 1), x, y, z),
@@ -139,7 +140,7 @@ function props() {
     }),
   );
   node('palm', new THREE.Mesh(at(new THREE.CylinderGeometry(0.12, 0.2, 6, 8), 0, 3, 0), bark), new THREE.Mesh(fronds, palmLeaf));
-  node('bench', new THREE.Mesh(at(new THREE.BoxGeometry(1.8, 0.08, 0.5), 0, 0.45, 0), wood), new THREE.Mesh(at(new THREE.BoxGeometry(1.5, 0.42, 0.3), 0, 0.21, 0), metal));
+  node('bench', new THREE.Mesh(at(new THREE.BoxGeometry(1.8, 0.08, 0.5), 0, 0.45, 0), wood), new THREE.Mesh(at(new THREE.BoxGeometry(1.5, 0.42, 0.3), 0, 0.21, 0), metal), close('close_bench', new THREE.Mesh(at(new THREE.BoxGeometry(1.8, 0.08, 0.5, 6, 1, 3), 0, 0.45, 0), wood)));
   node('lamp', new THREE.Mesh(at(new THREE.CylinderGeometry(0.05, 0.08, 4, 8), 0, 2, 0), metal), new THREE.Mesh(at(new THREE.SphereGeometry(0.2, 12, 8), 0, 4.1, 0), bulb));
   return root;
 }
@@ -256,12 +257,13 @@ const data = {
     bench: [[-5, 0, 8, Math.PI / 2, 1], [5, 0, 4, -Math.PI / 2, 1], [-5, 0, -4, Math.PI / 2, 1]],
     lamp: [[-4.6, 0, 40, 0, 1], [4.6, 0, 24, 0, 1], [-4.6, 0, 10, 0, 1], [4.6, 0, -4, 0, 1], [-4.6, 0, -20, 0, 1], [4.6, 0, -26, 0, 1]],
   },
-  portals: [{ position: [-20, 0, -20], radius: 2, label: 'Go up to the room', to: { position: [-40, 0.1, 24], yaw: 0 } }],
+  portals: [{ position: [-20, 0, -20], radius: 2, label: 'Go up to the room', to: { position: [-40, 0.1, 24], yaw: 0 } },
+    { position: [-28, 0, -20], radius: 2, label: 'Go down to the cellar', to: { position: [-40, -89.9, 24], yaw: 0 } }],
   npcs: [
     { model: 'student_f', path: [[-2.5, 0.04, 30], [-2.5, 0.04, -6], [2, 0.04, -8], [2, 0.04, 28]], speed: 1.3, tint: 0.2 },
     { model: 'student_m', path: [[-12, 0.04, -9], [30, 0.04, -9], [30, 0.04, -11.5], [-12, 0.04, -11.5]], speed: 1.2, tint: 0.7 },
   ],
-  models: [{ url: 'models/room.glb', position: [-40, 0, 30], yaw: 0 }],
+  models: [{ url: 'models/room.glb', position: [-40, 0, 30], yaw: 0 }, { url: 'models/cellar.glb', position: [-40, -90, 30], yaw: 0 }],
   interiors: [{
     name: 'Room', min: [-45, -1, 18], max: [-35, 4, 29.6], exposure: 1, envIntensity: 0.3,
     lights: [{ position: [-40, 3.4, 24], color: '#ffd9a8', intensity: 20, distance: 14 }],
@@ -336,6 +338,7 @@ data.stops[2].render = { around: 'stills/main_around.webp', front: 'stills/main_
 
 await save('models/campus.glb', campus());
 await save('models/room.glb', room());
+await save('models/cellar.glb', room());
 await save('models/props.glb', props());
 await save('models/student_f.glb', ...character({ height: 1.62, skin: '#c98f68', hair: '#1c1412', top: '#f2f0ea', bottom: '#175238', skirt: true }));
 await save('models/student_m.glb', ...character({ height: 1.73, skin: '#b67d57', hair: '#15110f', top: '#f2f0ea', bottom: '#23272b', skirt: false }));

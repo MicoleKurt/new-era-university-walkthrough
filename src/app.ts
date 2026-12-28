@@ -1,4 +1,4 @@
-import { Euler, PerspectiveCamera, Quaternion, Scene, Vector3, type WebGLRenderer } from 'three';
+import { Euler, type Object3D, PerspectiveCamera, Quaternion, Scene, Vector3, type WebGLRenderer } from 'three';
 import type { Character, CharacterAsset } from './actors/character';
 import { faceTime } from './actors/face';
 import { Mover } from './actors/mover';
@@ -7,11 +7,14 @@ import { NpcCrowd } from './actors/npcs';
 import { CharacterStage } from './actors/stage';
 import { Flight, viewFrom } from './camera/flight';
 import { FollowCamera, HIDE_CHARACTER_DISTANCE } from './camera/follow';
+import { AssetError } from './core/campus-data';
 import { Discovery } from './core/discovery';
 import { angleDelta, clamp, damp, lerp, smootherstep, turnToward, yawOf } from './core/math';
-import { PARAMS } from './core/params';
+import { type Step, step, runSteps } from './core/later';
+import { firstTime, PARAMS } from './core/params';
 import { AutoQuality, firstLevel, settingsOf, type Tuning } from './core/quality';
 import { freeCopies, smallMemory } from './core/memory';
+import { renewPage } from './core/renew';
 import { isOneOf, load, save, takePlace, leavePlace } from './core/storage';
 import { type Action, Input } from './input/input';
 import { Joystick } from './input/joystick';
@@ -82,6 +85,7 @@ export class App {
   private volume = load('volume', 0.6, isVolume);
   private musicOn = load('music', true, isBoolean);
   private musicVolume = load('music-volume', 0.4, isVolume);
+  private wantedTime: TimeOfDay | null = null;
   /** Parts of the campus are still on their way. */
   private arriving = false;
   private readonly auto: AutoQuality;
@@ -122,7 +126,7 @@ export class App {
     this.spawn.copy(this.mover.position);
     this.follow = new FollowCamera(this.camera, this.campus.collision);
     this.environment = new Environment(renderer, this.scene, assets.skies, Math.min(this.spawn.y, 0) - 6);
-    this.environment.setTime(PARAMS.time ?? load('time', 'morning', isOneOf('morning', 'golden', 'night')), true);
+    this.environment.setTime(firstTime(), true);
 
     this.npcs = new NpcCrowd(this.campus.collision, (mesh) => assets.light.stand(mesh, true));
     this.scene.add(this.npcs.root);
@@ -197,78 +201,112 @@ export class App {
   }
 
   /** After the page had to start again by itself, the walk goes on where it was. */
-  resume(): void {
+  async resume(): Promise<void> {
     const place = takePlace();
     if (!place) return;
     this.enterWalk();
     this.teleport(...place);
+    await this.placeReady();
   }
 
-  /** Brings in the parts of the campus that are not needed to start. */
+  /** Brings in what the first download left out: the rest of the campus, more people, and finer pictures. */
   async loadRest(): Promise<void> {
     this.arriving = true;
     try {
-      await this.bringRest();
+      const steps = this.stepsToCome().map((s) => ({ ...s, failed: (error: unknown) => this.missed(s, error) }));
+      await runSteps(steps, () => this.disposed);
+      if (this.disposed) return;
+      this.assets.finish();
+      this.complete = true;
+      this.prepareNext();
     } finally {
       this.arriving = false;
       this.auto.hold();
     }
   }
 
-  private async bringRest(): Promise<void> {
-    const { crowd } = this.assets.data;
-    // The first two files hold everybody who walks about. The others only bring more faces to the events.
-    await this.loadPeople(crowd.slice(0, 2));
-    if (this.disposed) return;
-    if (this.crowd.length > 0) this.fillCampus();
-    await this.pipeline.renderer.compileAsync(this.npcs.root, this.camera, this.scene);
+  private missed(part: Step, error: unknown): void {
+    part.failed(error);
+    if (!(error instanceof AssetError && error.outdated)) return;
+    // A new version was published during the visit, and the files of this one are gone.
+    if (this.mode === 'start') void renewPage();
+    else this.ui.hud.say('There is a new version of this page. Load it again to see all of the campus.');
+  }
+
+  private readonly compile = async (part: Object3D): Promise<void> => {
+    await this.pipeline.renderer.compileAsync(part, this.camera, this.scene);
     this.auto.hold();
-    await this.campus.loadRest(async (part) => {
-      await this.pipeline.renderer.compileAsync(part, this.camera, this.scene);
-      this.auto.hold();
-    });
-    if (this.disposed) return;
-    await this.fillRoads();
-    if (this.disposed) return;
-    await this.loadPeople(crowd.slice(2));
-    if (this.disposed) return;
-    this.assets.finish();
-    this.complete = true;
-    this.prepareNext();
+  };
+
+  /**
+   * What is still to come, and when. First what stands out at the start: sharp ground, and people. Then the buildings, the nearest to
+   * the visitor first, the traffic, and the city around. Last what is only seen from close by.
+   */
+  private stepsToCome(): Step[] {
+    const { data } = this.assets;
+    const { crowd, later, traffic } = data;
+    const pause = (): Promise<unknown> => new Promise((resolve) => window.setTimeout(resolve, 30));
+    const steps = this.assets.refine({ nearPictures: 0, materials: 2, light: 3, skies: 6, pictures: 8, close: 9 }, this.campus.arrivals, pause);
+    // The first two files hold everybody who walks about. The others only bring more faces to the events.
+    crowd.forEach((file, i) => steps.push(this.people(file, i, Math.min(2, crowd.length))));
+    later.forEach((part, i) => steps.push(this.campus.part(i, () => 4 + this.partRank(part.model, i), this.compile)));
+    if (traffic) steps.push(this.roads(traffic));
+    if (this.assets.rooms.length > 0) steps.push(step({ rank: () => 7, load: async () => this.campus.loadRooms(this.compile), use: () => undefined, failed: () => undefined }));
+    return steps;
+  }
+
+  /** 0 to 1 for buildings by their distance, more for what surrounds the campus. Without boxes the order of the list counts. */
+  private partRank(model: string, index: number): number {
+    const box = this.assets.boxOf(model);
+    if (!box) return index / 100;
+    const [minX, minZ, maxX, maxZ] = box;
+    if (maxX - minX > 500) return 3 + index / 100;
+    const { x, z } = this.mode === 'tour' ? this.camera.position : this.mover.position;
+    return Math.min(1, Math.hypot(Math.max(minX - x, 0, x - maxX), Math.max(minZ - z, 0, z - maxZ)) / 1000);
+  }
+
+  /** Resolves when the room around the visitor is there. Null when nothing is missing, as nearly always. */
+  private placeReady(): Promise<unknown> | null {
+    const { y } = this.mode === 'tour' ? this.camera.position : this.mover.position;
+    return y < UNDERGROUND ? this.campus.loadRooms(this.compile) : null;
   }
 
   /** Sets the traffic going. Without its file the roads stay empty. */
-  private async fillRoads(): Promise<void> {
-    const { traffic } = this.assets.data;
-    if (!traffic) return;
-    try {
-      const { scene } = await this.assets.loadPart({ model: traffic.model, maps: [] });
-      if (this.disposed) return;
-      const cars = new Traffic(traffic, scene, (mesh) => this.assets.light.stand(mesh), this.coarse.matches ? 0.6 : 1);
-      if (smallMemory()) freeCopies(cars.root);
-      cars.detail = settingsOf(this.tuning).propDetail;
-      await this.pipeline.renderer.compileAsync(cars.root, this.camera, this.scene);
-      this.scene.add(cars.root);
-      this.traffic = cars;
-      this.auto.hold();
-    } catch (error) {
-      console.warn('The roads stay empty.', error);
-    }
+  private roads(traffic: NonNullable<CampusAssets['data']['traffic']>): Step {
+    return step({
+      rank: () => 5.5,
+      load: () => this.assets.loadPart({ model: traffic.model, maps: [] }),
+      use: async ({ scene }) => {
+        const cars = new Traffic(traffic, scene, (mesh) => this.assets.light.stand(mesh), this.coarse.matches ? 0.6 : 1);
+        if (smallMemory()) freeCopies(cars.root);
+        cars.detail = settingsOf(this.tuning).propDetail;
+        await this.compile(cars.root);
+        if (this.disposed) return cars.dispose();
+        this.scene.add(cars.root);
+        this.traffic = cars;
+      },
+      failed: (error) => console.warn('The roads stay empty.', error),
+    });
   }
 
-  private async loadPeople(files: string[]): Promise<void> {
-    for (const file of files) {
-      try {
-        const asset = await this.assets.loadPeople(file);
-        if (this.disposed) return asset.dispose();
+  /** `walkers`: so many files, the first ones, hold those who walk about. */
+  private people(file: string, index: number, walkers: number): Step {
+    return step({
+      rank: () => (index < walkers ? 1 : 7.5) + index / 100,
+      load: () => this.assets.loadPeople(file),
+      use: async (asset) => {
         this.crowd.push(asset);
         this.events.add(asset);
-        await this.pipeline.renderer.compileAsync(this.events.root, this.camera, this.scene);
-        this.auto.hold();
-      } catch (error) {
+        await this.compile(this.events.root);
+        if (index !== walkers - 1) return;
+        this.fillCampus();
+        await this.compile(this.npcs.root);
+      },
+      failed: (error) => {
         console.warn(`${file} did not load, so some people are missing.`, error);
-      }
-    }
+        if (index === walkers - 1 && this.crowd.length > 0) this.fillCampus();
+      },
+    });
   }
 
   /** Puts the other students on the campus. Without crowd files the two main students stand in for them. */
@@ -338,7 +376,16 @@ export class App {
   }
 
   setTime(time: TimeOfDay, instant = false): void {
+    this.wantedTime = time;
     if (time === this.environment.time && !instant) return;
+    const coming = this.assets.loadSky(time);
+    if (coming) {
+      const follow = (): void => {
+        if (this.wantedTime === time && !this.disposed) this.setTime(time, instant);
+      };
+      coming.then(follow, () => this.ui.hud.say('This time of day could not be loaded'));
+      return;
+    }
     this.environment.setTime(time, instant);
     save('time', time);
     this.ui.hud.setTime(time);
@@ -384,6 +431,7 @@ export class App {
     void this.ui.curtain.through(() => {
       this.placeAtStop(stop);
       this.auto.hold();
+      return this.placeReady();
     });
   }
 
@@ -757,6 +805,7 @@ export class App {
       void this.ui.curtain.through(() => {
         this.teleport(...position, yaw);
         this.auto.hold();
+        return this.placeReady();
       });
       return;
     }
@@ -804,7 +853,12 @@ export class App {
         this.camera.position.copy(view.position);
         this.camera.quaternion.copy(view.rotation);
         this.pipeline.cut();
-        this.arriveTour();
+        const ready = this.placeReady();
+        if (!ready) return this.arriveTour();
+        // The time at the stop counts from when there is something to see.
+        return ready.then(() => {
+          if (this.mode === 'tour' && this.tour.stop === stop) this.arriveTour();
+        });
       });
     }
   }
