@@ -126,18 +126,40 @@ def collar(dumps, sex, P, U, Cl, I, J):
     return dict(P=p + n * (0.0014 - 0.010 * lie * (sex == "m")), N=n, U=V, C=c, W=w, Q=np.array([[have.index(a) if a in have else 0 for a in r] for r in q]), tri=tri.reshape(-1, 3)[~((lie[:, 0] > 0.4)[tri.reshape(-1, 3)].any(1) & (sex == "f"))], knot=[int(i) for x in np.unique(mine) if (lambda q: np.abs(q[:, 0]).max() < 0.025 and q[:, 1].min() > J["neck"][1] - 0.13 and q[:, 2].min() > 0.09)(P[I[mine == x]].reshape(-1, 3)) for i in np.unique(I[mine == x])], joints=[names[a] for a in have]), np.nonzero(np.isin(mine, found))[0]
 
 
-def arms(dumps, sex, P, U, Q, W, I, J, bones):
-    """The arms of the player's body without holes, stretched to this person's bones, and the triangles that they replace."""
-    o = f"{dumps}/student_{sex}"; j = json.load(open(o + "/parts.json")); part = next(p for p in j["parts"] if p["mat"] == "SKIN_BODY"); p, n, _, c, q, w, i = load(o, part); names = [b["n"] for b in j["bones"]]; own = {b["n"]: np.linalg.inv(np.array(b["ib"]).reshape(4, 4).T)[:3, 3] for b in j["bones"]}
-    limb = lambda names: np.array([bool(re.match(r"(upperArm|armBend|elbowBend|foreArm|foreArmTwist|hand|thumb|index|middle|ring|pinky|others)", x)) for x in names]); mine = (limb(bones)[Q] * W).sum(1) > 0.5; its = (limb(names)[q] * w).sum(1) > 0.5
-    flesh = (U[:, 0] > 0.4375) & (U[:, 0] < 0.722) & (U[:, 1] < 0.2815); drop = np.nonzero((mine & flesh)[I].all(1))[0]; t = i[its[i].all(1)]; out = np.zeros_like(p); sum_ = np.zeros(len(p)); turned = np.zeros_like(n)
+# How thick an arm is along its bones (0 shoulder, 1 elbow, 2 wrist): across, to front and back, and where its middle lies in front of the bone; in metres for a man
+ARM = np.array([(0.10, .041, .049, .004), (0.45, .038, .045, .006), (0.75, .0345, .0405, .006), (0.92, .034, .038, .003), (1.0, .0345, .0385, .001), (1.12, .0365, .0385, .004), (1.28, .0365, .0365, .005), (1.5, .031, .0325, .004), (1.7, .026, .0275, .002), (1.88, .0215, .0240, .001), (2.12, .0190, .0225, 0)])
+# which bones carry it there: upperArm, elbowBend, foreArm, foreArmTwist, hand
+CARRY = np.array([(0.0, 1, 0, 0, 0, 0), (0.6, .97, .03, 0, 0, 0), (0.75, .9, .1, 0, 0, 0), (0.85, .6, .38, .02, 0, 0), (0.95, .17, .70, .13, 0, 0), (1.05, .03, .30, .67, 0, 0), (1.17, 0, .02, .98, 0, 0), (1.35, 0, 0, .9, .1, 0), (1.5, 0, 0, .77, .23, 0), (1.65, 0, 0, .65, .35, 0), (1.8, 0, 0, .5, .5, 0), (1.9, 0, 0, .32, .52, .16), (2.0, 0, 0, .15, .40, .45), (2.12, 0, 0, .03, .20, .77)])
+
+
+def arms(sex, P, U, Q, W, I, J, bones, around=14):
+    """Smooth arms from inside the sleeve down to the wrist, and the triangles of the old ones, which had holes."""
+    limb = np.array([bool(re.match(r"(upperArm|armBend|elbowBend|foreArm|foreArmTwist|hand|thumb|index|middle|ring|pinky|others)", x)) for x in bones]); mine = (limb[Q] * W).sum(1) > 0.5
+    flesh = (U[:, 0] > 0.4375) & (U[:, 0] < 0.722) & (U[:, 1] < 0.2815); drop = np.nonzero((mine & flesh)[I].all(1))[0]; cloth = np.unique(I[(mine & ~flesh)[I].all(1) & (U[I][:, :, 1] > 0.4375).all(1)]); slim = dict(f=0.80, m=1)[sex]; out = {k: [] for k in "PNUCWQ"}; tris = []; base = 0
     for side in "LR":
-        for a, b, who in (("upperArm", "foreArm", ("upperArm", "armBend")), ("foreArm", "hand", ("foreArm", "foreArmTwist", "elbowBend")), ("hand", "index1", ("hand", "thumb", "index", "middle", "ring", "pinky"))):
-            A, B, A2, B2 = own[f"{a}_{side}"], own[f"{b}_{side}"], J[f"{a}_{side}"], J[f"{b}_{side}"]; R = turn(B - A, B2 - A2); d = unit(B - A); s = np.linalg.norm(B2 - A2) / np.linalg.norm(B - A) if a != "hand" else 1.0
-            m = (np.array([x.endswith("_" + side) and x[:-2].rstrip("123") in who for x in names])[q] * w).sum(1); x = p - A; x = x + d * (x @ d)[:, None] * (s - 1); out += (A2 + x @ R.T) * m[:, None]; turned += (n @ R.T) * m[:, None]; sum_ += m
-    use, tri = np.unique(t, return_inverse=True); q0 = p[use]; V = np.stack([0.197 + q0[:, 2] * 0.10, 0.081 + (q0[:, 1] - 1.1) * 0.03], 1)       # plain skin above the hand in its picture
-    joint = {k: bones.index(x) if x in bones else bones.index(re.sub(r"(middle|ring|pinky)", "others", x).replace("3_", "2_")) if limb([x])[0] else bones.index("chest") for k, x in enumerate(names)}
-    return dict(P=out[use] / sum_[use, None], N=unit(turned[use]), U=V, C=c[use], W=w[use], Q=np.vectorize(joint.get)(q[use]), tri=tri.reshape(-1, 3), joints=bones), drop
+        s = 1 if side == "L" else -1; A, B, C_ = J[f"upperArm_{side}"], J[f"foreArm_{side}"], J[f"hand_{side}"]; d1, d2 = unit(B - A), unit(C_ - B); own = cloth[P[cloth][:, 0] * s > 0.1]; full = np.zeros((len(own), len(bones))); np.add.at(full, (np.arange(len(own))[:, None], Q[own]), W[own]); own = P[own]; ends = (own - A) @ d1 / np.linalg.norm(B - A); hem = np.percentile(ends, 99); print("   sleeve ends at", hem.round(2)); ids = np.array([bones.index(f"{b}_{side}") for b in ("upperArm", "elbowBend", "foreArm", "foreArmTwist", "hand")]); t = np.unique(np.r_[np.linspace(hem - 0.15, hem, 3), np.linspace(hem, 0.86, 3)[1:] if hem < 0.8 else [], (0.86, 0.94, 1.0, 1.06, 1.14), np.linspace(1.26, 2.1, 8)].round(3))
+        rings = []; carry = []
+        for x in t:
+            c = A + (B - A) * x if x < 1 else B + (C_ - B) * (x - 1); d = unit(d1 + (d2 - d1) * H_smooth(0.8, 1.2, x)); z = unit(np.array((0, 0, 1.0)) - d * d[2]); a = unit(np.cross(d, z)) * s; rx, rz, off = (np.interp(x, ARM[:, 0], ARM[:, i]) * slim for i in (1, 2, 3)); w = np.arange(around) / around * 2 * np.pi
+            r = np.stack([np.cos(w), np.sin(w)], 1); r = r * (rx, rz); r[:, 1] += off; r[:, 1] -= 0.005 * slim * np.exp(-((x - 1.0) / 0.07) ** 2) * np.exp(-((w - 1.5 * np.pi) / 0.6) ** 2)
+            if x < hem + 0.06:                    # inside the sleeve it keeps away from the cloth
+                near = np.abs(ends - x) < 0.14; q = (own[near] - c); q2 = np.stack([q @ a, q @ z], 1); wide = np.hypot(*q2.T); to = np.arctan2(q2[:, 1], q2[:, 0])
+                for k in range(around):
+                    m = np.abs((to - w[k] + np.pi) % (2 * np.pi) - np.pi) < 0.5
+                    if m.any(): lim = wide[m].min() * 0.80 - 0.003; l = np.hypot(*r[k]); r[k] *= min(1, max(lim, 0.012) / l)
+            rings.append(c + r[:, :1] * a + r[:, 1:] * z); share = np.zeros((around, len(bones))); share[:, ids] = [np.interp(x, CARRY[:, 0], CARRY[:, i]) for i in range(1, 6)]
+            if x < hem + 0.02 and hem > 0.75:     # and moves along with it
+                far, i = cKDTree(own).query(rings[-1], k=6); g = 1 / (far + 0.004); share += ((full[i] * g[..., None]).sum(1) / g.sum(1, keepdims=True) - share) * (1 - H_smooth(hem - 0.12, hem + 0.04, x))
+            carry.append(share)
+        X = np.array(rings); n, m = X.shape[:2]; along = np.gradient(X, axis=0); round_ = np.roll(X, -1, 1) - np.roll(X, 1, 1); N = unit(np.cross(round_, along)); mid = X.mean(1, keepdims=True); N *= np.sign(((X - mid) * N).sum(2, keepdims=True).mean())
+        share = np.vstack(carry); four = np.argsort(-share, 1)[:, :4]; val = np.take_along_axis(share, four, 1); val /= val.sum(1, keepdims=True)
+        w = np.arange(m) / m * 2 * np.pi; shade = 1 - 0.13 * np.exp(-((t[:, None] - 1.0) / 0.06) ** 2) * np.exp(-((w - 1.5 * np.pi) / 0.7) ** 2) - 0.07 * np.exp(-((t[:, None] - 1.0) / 0.025) ** 2) * np.exp(-((w - 0.5 * np.pi) / 0.8) ** 2) - 0.10 * (1 - H_smooth(hem - 0.22, hem - 0.02, t))[:, None]
+        p = X.reshape(-1, 3); out["P"].append(p); out["N"].append(N.reshape(-1, 3)); out["U"].append(np.stack([0.197 + p[:, 2] * 0.10, 0.081 + (p[:, 1] - J["upperArm_L"][1] + 0.2) * 0.03], 1)); out["C"].append(np.repeat(shade.reshape(-1, 1), 3, 1)); out["W"].append(val); out["Q"].append(four)
+        for i in range(n - 1):
+            for k in range(m): a_, b_ = base + i * m + k, base + i * m + (k + 1) % m; tris += [(a_, b_, a_ + m), (b_, b_ + m, a_ + m)] if s < 0 else [(a_, a_ + m, b_), (b_, a_ + m, b_ + m)]
+        base += n * m
+    out = {k: np.vstack(v) for k, v in out.items()}; tri = np.array(tris); e = np.cross(out["P"][tri[:, 1]] - out["P"][tri[:, 0]], out["P"][tri[:, 2]] - out["P"][tri[:, 0]]); wrong = (e * out["N"][tri[:, 0]]).sum(1) < 0; tri[wrong] = tri[wrong][:, ::-1]
+    return dict(out, tri=tri, joints=bones), drop
 
 
 H_smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -155,8 +177,8 @@ if __name__ == "__main__":
         for part in j["parts"]:
             if part["node"].startswith(("Far_", "Item_")) or not part["mat"].startswith(("BODY", "SKIN_BODY")): continue
             P, N, U, Cl, Q, W, I = load(o, part)
-            if sex == "m" and not file.startswith("student"):
-                new, drop = arms(dumps, sex, P, U, Q, W, I, J, bones); full = I; I = np.vstack([np.delete(I, drop, 0), new["tri"] + len(P)]); P, N, U, Cl, Q, W = (np.vstack([a, new[k].astype(a.dtype)]) for a, k in ((P, "P"), (N, "N"), (U, "U"), (Cl, "C"), (Q, "Q"), (W, "W"))); print(file, who_(part), "arms", len(drop), "->", len(new["tri"])); extra = len(new["P"]); save(new, f"{file}_{who_(part)}_arms"); info[f"{file}_{who_(part)}_arms"] = new | dict(drop=drop.tolist())
+            if not file.startswith("student"):
+                new, drop = arms(sex, P, U, Q, W, I, J, bones); full = I; I = np.vstack([np.delete(I, drop, 0), new["tri"] + len(P)]); P, N, U, Cl, Q, W = (np.vstack([a, new[k].astype(a.dtype)]) for a, k in ((P, "P"), (N, "N"), (U, "U"), (Cl, "C"), (Q, "Q"), (W, "W"))); print(file, who_(part), "arms", len(drop), "->", len(new["tri"])); extra = len(new["P"]); save(new, f"{file}_{who_(part)}_arms"); info[f"{file}_{who_(part)}_arms"] = new | dict(drop=drop.tolist())
             else: full, extra = I, 0
             skin = np.ones(len(P), bool) if part["mat"].startswith("SKIN") else ((U[:, 0] > 0.4375) & (U[:, 0] < 0.722) & (U[:, 1] < 0.2815)) | (np.arange(len(P)) >= len(P) - extra); who = part["node"][6:] if part["node"].startswith("Crowd_") else {"f": "f1", "m": "m1"}[sex]
             for side in "LR":

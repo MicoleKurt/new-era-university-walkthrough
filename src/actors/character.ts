@@ -127,7 +127,12 @@ export class CharacterAsset {
     const model = cloneSkinned(this.gltf.scene);
     if (person) {
       this.others(model, person).forEach((o) => o.removeFromParent());
-      model.scale.multiplyScalar(this.scaleOf(person));
+      // Two walkers with the same look differ in height and build.
+      const grown = this.scaleOf(person) * (0.96 + 0.08 * ((tint * 7.31) % 1));
+      const broad = grown * (0.96 + 0.1 * ((tint * 3.77) % 1));
+      model.scale.x *= broad;
+      model.scale.y *= grown;
+      model.scale.z *= broad;
     }
     return new Character(this, model, tint);
   }
