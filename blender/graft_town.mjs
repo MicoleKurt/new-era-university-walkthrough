@@ -72,6 +72,23 @@ async function graft(file, whole, parts, sedans) {
       node.dispose();
     }
   }
+  // whoever rides has folded the side stand away: nothing of a body, the wheels apart, reaches the road
+  for (const [name, bike] of old) {
+    if (!name.startsWith('drive_motorcycle')) continue;
+    bike.traverse((n) => {
+      if (!/body/.test(n.getName()) && !/body/.test(n.getParentNode()?.getName() ?? '')) return;
+      const m = n.getWorldMatrix();
+      for (const p of n.getMesh()?.listPrimitives() ?? []) {
+        const at = p.getAttribute('POSITION');
+        const index = p.getIndices();
+        const y = (i) => ((v) => m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13])(at.getElement(i, []));
+        const all = index.getArray();
+        const kept = [];
+        for (let i = 0; i < all.length; i += 3) if (Math.min(y(all[i]), y(all[i + 1]), y(all[i + 2])) > 0.07) kept.push(all[i], all[i + 1], all[i + 2]);
+        if (kept.length > 0 && kept.length < all.length) index.setArray(new all.constructor(kept));
+      }
+    });
+  }
   if (sedans) {
     const laid = scene.listChildren().find((n) => n.getName() === 'laid');
     const extras = structuredClone(laid.getExtras());
