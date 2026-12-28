@@ -54,7 +54,7 @@ const colour = (share: string, worn: string): string => /* glsl */ `#include <co
   // Washed cotton is far from white in the sun, and the skin below warms it a little. The camera flattens what is that bright, so the
   // folds and seams of the picture get back the contrast that they lose there.
   float clothLight = dot( diffuseColor.rgb, vec3( 0.3333 ) );
-  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.625, 0.611, 0.598 ) * clamp( pow( clothLight / 0.70, 0.5 ), 0.92, 1.05 ), clothPale );
+  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.530, 0.519, 0.509 ) * clamp( pow( clothLight / 0.70, 0.5 ), 0.92, 1.05 ), clothPale );
 }`;
 
 const NORMAL = /* glsl */ `#include <normal_fragment_maps>
@@ -77,7 +77,7 @@ if ( clothShare > 0.0 ) {
     vec3 r1 = cross( acrossY, normal ), r2 = cross( normal, acrossX );
     float det = dot( acrossX, r1 );
     // Heavy cloth keeps its shape. This may not go into the height, or the edge of a print would count as a fold.
-    vec3 slope = mix( 0.45, 1.0, clothPale ) * sign( det ) * ( dFdx( height ) * r1 + dFdy( height ) * r2 );
+    vec3 slope = mix( 0.45, 1.4, clothPale ) * sign( det ) * ( dFdx( height ) * r1 + dFdy( height ) * r2 );
     normal = normalize( abs( det ) * normal + slope );
   }
 #ifdef USE_MAP
@@ -112,7 +112,7 @@ const LIGHT = /* glsl */ `#include <lights_physical_pars_fragment>
 void RE_Direct_Cloth( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   float facing = dot( geometryNormal, directLight.direction );
-  reflectedLight.directDiffuse += clothPale * ( saturate( ( facing + 0.18 ) / 1.18 ) * 0.76 - saturate( facing ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );
+  reflectedLight.directDiffuse += clothPale * ( saturate( ( facing + 0.18 ) / 1.18 ) * 0.64 - saturate( facing ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Cloth`;
