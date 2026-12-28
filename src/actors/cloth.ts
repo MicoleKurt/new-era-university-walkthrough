@@ -54,35 +54,30 @@ const colour = (share: string, worn: string): string => /* glsl */ `#include <co
   // Washed cotton is far from white in the sun, and the skin below warms it a little. The camera flattens what is that bright, so the
   // folds and seams of the picture get back the contrast that they lose there.
   float clothLight = dot( diffuseColor.rgb, vec3( 0.3333 ) );
-  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.625, 0.611, 0.598 ) * clamp( pow( clothLight / 0.70, 0.8 ), 0.74, 1.08 ), clothPale );
+  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.625, 0.611, 0.598 ) * clamp( pow( clothLight / 0.70, 0.5 ), 0.92, 1.05 ), clothPale );
 }`;
 
-const NORMAL = /* glsl */ `
-#ifdef USE_NORMALMAP_TANGENTSPACE
-  vec3 clothSmooth = normal;
-#endif
-#include <normal_fragment_maps>
-#ifdef USE_NORMALMAP_TANGENTSPACE
-  normal = normalize( clothSmooth + ( normal - clothSmooth ) * ( 1.0 + 0.2 * clothPale ) );
-#endif
+const NORMAL = /* glsl */ `#include <normal_fragment_maps>
 if ( clothShare > 0.0 ) {
   vec3 acrossX = dFdx( vViewPosition ), acrossY = dFdy( vViewPosition );
   float grain = max( length( acrossX ), length( acrossY ) );
   float creaseShare = 1.0 - smoothstep( 0.004, 0.011, grain );
   if ( creaseShare > 0.0 ) {
-    float bend = clamp( vCloth.w * 2.2, 0.0, 1.0 ) * mix( 0.3, 1.0, clothPale ); // heavy cloth keeps its shape
+    float bend = clamp( vCloth.w * 2.2, 0.0, 1.0 );
     vec3 p = vCloth.xyz;
     // Cloth hangs in long soft waves, and is pushed together into short ones across a limb where it bends.
     float wave = clothNoise( p * vec3( 13.0, 4.5, 13.0 ) + p.yzx * 2.0 );
-    float ridge = 2.0 * clothNoise( vec3( p.x * 8.0 + p.y * 10.0, p.y * 30.0 - p.x * 9.0, p.z * 9.0 ) + wave * 2.2 ) - 1.0;
-    ridge = exp( - 7.0 * ridge * ridge );
+    // One side of such a fold is steep. It runs out after a while: a line that closed on itself would look like a stain.
+    float lies = clothNoise( vec3( p.x * 5.0, p.y * 27.0 - p.x * 8.0, p.z * 5.0 ) + wave * 0.9 );
+    float ridge = smoothstep( 0.30, 0.78, lies ) * smoothstep( 0.25, 0.60, clothNoise( p * 6.0 + 11.0 ) );
     // A shirt that is too wide falls in slanted folds a hand apart.
     float drape = clothNoise( vec3( p.x * 9.0 + p.y * 5.0, p.y * 3.2 - p.x * 4.0, p.z * 8.0 ) + 3.0 );
-    float height = creaseShare * ( ( 0.0075 + 0.0035 * clothPale ) * wave + 0.017 * clothPale * drape * drape + ridge * ( 0.0008 + 0.0046 * bend ) );
-    clothCrease = creaseShare * ( 1.0 - ridge ) * ( 0.12 + 0.88 * bend );
+    float height = creaseShare * ( 0.0105 * wave + 0.020 * drape * drape + ridge * ( 0.0012 + 0.0062 * bend ) );
+    clothCrease = creaseShare * ( 1.0 - smoothstep( 0.12, 0.46, lies ) ) * ( 0.10 + 0.42 * bend ) * mix( 0.4, 1.0, clothPale );
     vec3 r1 = cross( acrossY, normal ), r2 = cross( normal, acrossX );
     float det = dot( acrossX, r1 );
-    vec3 slope = sign( det ) * ( dFdx( height ) * r1 + dFdy( height ) * r2 );
+    // Heavy cloth keeps its shape. This may not go into the height, or the edge of a print would count as a fold.
+    vec3 slope = mix( 0.45, 1.0, clothPale ) * sign( det ) * ( dFdx( height ) * r1 + dFdy( height ) * r2 );
     normal = normalize( abs( det ) * normal + slope );
   }
 #ifdef USE_MAP

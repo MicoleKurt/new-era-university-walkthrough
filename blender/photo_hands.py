@@ -135,18 +135,18 @@ CARRY = np.array([(0.0, 1, 0, 0, 0, 0), (0.6, .97, .03, 0, 0, 0), (0.75, .9, .1,
 def arms(sex, P, U, Q, W, I, J, bones, around=14):
     """Smooth arms from inside the sleeve down to the wrist, and the triangles of the old ones, which had holes."""
     limb = np.array([bool(re.match(r"(upperArm|armBend|elbowBend|foreArm|foreArmTwist|hand|thumb|index|middle|ring|pinky|others)", x)) for x in bones]); mine = (limb[Q] * W).sum(1) > 0.5
-    flesh = (U[:, 0] > 0.4375) & (U[:, 0] < 0.722) & (U[:, 1] < 0.2815); drop = np.nonzero((mine & flesh)[I].all(1))[0]; cloth = np.unique(I[(mine & ~flesh)[I].all(1) & (U[I][:, :, 1] > 0.4375).all(1)]); slim = dict(f=0.80, m=1)[sex]; out = {k: [] for k in "PNUCWQ"}; tris = []; base = 0
+    flesh = (U[:, 0] > 0.4375) & (U[:, 0] < 0.722) & (U[:, 1] < 0.2815); drop = np.nonzero((mine & flesh)[I].all(1))[0]; ct = I[(mine & ~flesh)[I].any(1) & (U[I][:, :, 1] > 0.4375).all(1)]; cloth = np.unique(ct); bary = np.array([(i, j, 5 - i - j) for i in range(6) for j in range(6 - i)]) / 5; sheet = np.einsum("bk,tkc->btc", bary, P[ct]).reshape(-1, 3); slim = dict(f=0.80, m=1)[sex]; out = {k: [] for k in "PNUCWQ"}; tris = []; base = 0
     for side in "LR":
-        s = 1 if side == "L" else -1; A, B, C_ = J[f"upperArm_{side}"], J[f"foreArm_{side}"], J[f"hand_{side}"]; d1, d2 = unit(B - A), unit(C_ - B); own = cloth[P[cloth][:, 0] * s > 0.1]; full = np.zeros((len(own), len(bones))); np.add.at(full, (np.arange(len(own))[:, None], Q[own]), W[own]); own = P[own]; ends = (own - A) @ d1 / np.linalg.norm(B - A); hem = np.percentile(ends, 99); print("   sleeve ends at", hem.round(2)); ids = np.array([bones.index(f"{b}_{side}") for b in ("upperArm", "elbowBend", "foreArm", "foreArmTwist", "hand")]); t = np.unique(np.r_[np.linspace(hem - 0.15, hem, 3), np.linspace(hem, 0.86, 3)[1:] if hem < 0.8 else [], (0.86, 0.94, 1.0, 1.06, 1.14), np.linspace(1.26, 2.1, 8)].round(3))
+        s = 1 if side == "L" else -1; A, B, C_ = J[f"upperArm_{side}"], J[f"foreArm_{side}"], J[f"hand_{side}"]; d1, d2 = unit(B - A), unit(C_ - B); own = cloth[P[cloth][:, 0] * s > 0.1]; full = np.zeros((len(own), len(bones))); np.add.at(full, (np.arange(len(own))[:, None], Q[own]), W[own]); own = P[own]; ends = (own - A) @ d1 / np.linalg.norm(B - A); hem = np.percentile(ends, 99); print("   sleeve ends at", hem.round(2)); ids = np.array([bones.index(f"{b}_{side}") for b in ("upperArm", "elbowBend", "foreArm", "foreArmTwist", "hand")]); t = np.unique(np.r_[np.linspace(hem - (0.09 if hem < 0.75 and sex == "f" else 0.15), hem, 3), np.linspace(hem, 0.86, 3)[1:] if hem < 0.8 else [], (0.86, 0.94, 1.0, 1.06, 1.14), np.linspace(1.26, 2.1, 8)].round(3))
         rings = []; carry = []
         for x in t:
             c = A + (B - A) * x if x < 1 else B + (C_ - B) * (x - 1); d = unit(d1 + (d2 - d1) * H_smooth(0.8, 1.2, x)); z = unit(np.array((0, 0, 1.0)) - d * d[2]); a = unit(np.cross(d, z)) * s; rx, rz, off = (np.interp(x, ARM[:, 0], ARM[:, i]) * slim for i in (1, 2, 3)); w = np.arange(around) / around * 2 * np.pi
             r = np.stack([np.cos(w), np.sin(w)], 1); r = r * (rx, rz); r[:, 1] += off; r[:, 1] -= 0.005 * slim * np.exp(-((x - 1.0) / 0.07) ** 2) * np.exp(-((w - 1.5 * np.pi) / 0.6) ** 2)
             if x < hem + 0.06:                    # inside the sleeve it keeps away from the cloth
-                near = np.abs(ends - x) < 0.14; q = (own[near] - c); q2 = np.stack([q @ a, q @ z], 1); wide = np.hypot(*q2.T); to = np.arctan2(q2[:, 1], q2[:, 0])
+                q = sheet[sheet[:, 0] * s > 0.1]; q = q[np.abs((q - A) @ d1 / np.linalg.norm(B - A) - x) < 0.06] - c; q2 = np.stack([q @ a, q @ z], 1); wide = np.hypot(*q2.T); to = np.arctan2(q2[:, 1], q2[:, 0])
                 for k in range(around):
-                    m = np.abs((to - w[k] + np.pi) % (2 * np.pi) - np.pi) < 0.5
-                    if m.any(): lim = wide[m].min() * 0.80 - 0.003; l = np.hypot(*r[k]); r[k] *= min(1, max(lim, 0.012) / l)
+                    m = np.abs((to - w[k] + np.pi) % (2 * np.pi) - np.pi) < 0.35
+                    if m.any(): lim = np.percentile(wide[m], 4) * (0.70 if hem < 0.75 and sex == "f" and x < hem + 0.01 else 0.90) - 0.003; l = np.hypot(*r[k]); r[k] *= min(1, max(lim, 0.012) / l)
             rings.append(c + r[:, :1] * a + r[:, 1:] * z); share = np.zeros((around, len(bones))); share[:, ids] = [np.interp(x, CARRY[:, 0], CARRY[:, i]) for i in range(1, 6)]
             if x < hem + 0.02 and hem > 0.75:     # and moves along with it
                 far, i = cKDTree(own).query(rings[-1], k=6); g = 1 / (far + 0.004); share += ((full[i] * g[..., None]).sum(1) / g.sum(1, keepdims=True) - share) * (1 - H_smooth(hem - 0.12, hem + 0.04, x))
