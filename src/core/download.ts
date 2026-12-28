@@ -1,5 +1,5 @@
 import { AssetError } from './campus-data';
-import { recall, remember } from './keep';
+import { forget, recall, remember } from './keep';
 
 const STALL_MS = 30_000;
 
@@ -50,7 +50,13 @@ export async function downloadAll<T = ArrayBuffer>(
         }).then(async (buffer) => {
           Object.assign(state[i], { total: state[i].loaded, known: true });
           report();
-          return use(await unzip(buffer), i);
+          try {
+            return await use(await unzip(buffer), i);
+          } catch (error) {
+            // A copy that went bad on the disk must not come back at the next try.
+            if (item.size !== null) await forget((kept) => kept === new URL(item.url, location.href).href);
+            throw error;
+          }
         }),
       ),
     );

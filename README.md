@@ -71,6 +71,8 @@ npm run dev
 
 `npm run build` writes a static site to `dist/`. Every push to `main` that changes the page deploys it to GitHub Pages.
 
+The build also packs the campus for the download (`scripts/pack/`): it reads the ordinary files in `public/`, squeezes them, and puts what the first view does not need into files of their own, which the page fetches while the visitor walks. Nothing in `public/` changes, and there is no other step after a model has changed. `node scripts/pack/index.mjs` lists the sizes. `npm run dev` uses the ordinary files; `npm run build && npm run preview` shows what visitors get.
+
 Tests: `npm run test:unit` and `npm run test:e2e`.
 
 ## Rebuild the campus

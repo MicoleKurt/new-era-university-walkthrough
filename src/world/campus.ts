@@ -109,9 +109,10 @@ export async function loadCampusAssets(
   if (smallMemory()) pictures.setWorkerLimit(2);
   loader.setKTX2Loader(pictures);
   const halves = new Map<string, HalfPictures>();
+  const topsOf = (name: string): string[] => files.tops(name).flatMap((t) => (t.large && smallScreen() ? [] : [t.name]));
   const parse = (buffer: ArrayBuffer, name: string): Promise<GLTF> =>
     parseGlb(loader, buffer, name, (gltf) => {
-      if (files.tops(name).length > 0) halves.set(name, new HalfPictures(gltf));
+      if (topsOf(name).length > 0) halves.set(name, new HalfPictures(gltf));
     });
   // Models are unpacked while others are still on their way, and the packed ones are dropped at once.
   const small = new Map<string, ArrayBuffer>();
@@ -179,8 +180,7 @@ export async function loadCampusAssets(
       };
       const parts = [...models, ...data.later.map((part) => part.model), data.traffic?.model ?? '', MORE_SURFACES];
       for (const model of parts) {
-        files.tops(model).forEach(({ name, large }, i) => {
-          if (large && smallScreen()) return;
+        topsOf(model).forEach((name, i) => {
           const rank = model === SURFACES && i === 0 ? ranks.nearPictures : ranks.pictures;
           add(rank, name, () => files.load([name]), async ([buffer]) => halves.get(model)?.sharpen(buffer, pictures, pause));
         });
@@ -193,6 +193,7 @@ export async function loadCampusAssets(
     },
     finish: () => {
       pictures.dispose();
+      halves.clear();
       void files.tidy();
     },
     loadPeople: async (name) => {
