@@ -1559,6 +1559,7 @@ def web_mesh(name, M, kind="", paint=None, origin=(0, 0, 0), number=0, clear=Fal
             m = "VEHICLE_parts"; x, y = uv[:, 0] * 1024, (1 - uv[:, 1]) * 512; rim = np.median(y[T]) > 306; x, y = (i * 204 + x, 1216 + np.clip(y - 308, 1, 203)) if rim else (i % 2 * 1024 + np.clip(x, 1, 1023), i // 2 * 304 + np.clip(y, 1, 303)); uv = np.stack([x, 2048 - y], 1) / 2048
         elif mat in ("plate_car", "plate_bike"): per, n, w, h, top = PLATES[mat == "plate_bike"]; j = number % n; m = "VEHICLE_parts"; uv = np.stack([(j % per + uv[:, 0]) * w, 2048 - top - (j // per + 1 - uv[:, 1]) * h], 1) / 2048
         elif mat == "globe": m = "LAMP_globe"
+        elif mat == "town": m = "VEHICLE_town"      # places in the picture of town_vehicles.py
         elif mat.startswith("img_"): m = "STREET_" + mat[4:]
         elif clear and (mat == "lens_clear" or mat.startswith(("glass", "clear"))): m = "VEHICLE_glass"; c = (1, 1, 1, SEEN[mat]); uv = np.tile(web_cell("tint" if mat.startswith("glass") else "clear"), (len(V), 1))
         else: m = "VEHICLE_parts"; uv = np.tile(web_cell("page_glass" if mat.startswith(("GLASS", "glass")) else mat), (len(V), 1))

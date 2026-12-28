@@ -61,7 +61,12 @@ describe('packed files', () => {
     const props = load('props');
     const count = triangles(props);
     const close = splitClose(props)!;
-    expect(names(props, /^close_/)).toEqual([]);
+    // What stays behind has a material that nothing else in the first file uses.
+    const fine = props.json.nodes.filter((n: { name?: string }) => /^close_/.test(n.name ?? ''));
+    const used = (nodes: { mesh?: number }[]): number[] => nodes.flatMap((n) => (n.mesh === undefined ? [] : props.json.meshes[n.mesh].primitives.map((p: { material: number }) => p.material)));
+    const shared = new Set(used(props.json.nodes.filter((n: { name?: string }) => !fine.includes(n))));
+    expect(fine.filter((n: { mesh?: number }) => used([n]).every((m) => shared.has(m)))).toEqual([]);
+    expect(names(close, /^close_/).length).toBeGreaterThan(fine.length);
     expect(triangles(again(props)) + triangles(again(close))).toBe(count);
     expect(close.json.images).toBeUndefined();
 

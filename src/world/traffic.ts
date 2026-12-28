@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BatchedMesh, BufferAttribute, BufferGeometry, type Camera, Color, DataTexture, Euler, Frustum, Group, LinearFilter, type Material, Matrix4, Mesh, MeshBasicMaterial,
+  AdditiveBlending, BatchedMesh, Box3, BufferAttribute, BufferGeometry, type Camera, Color, DataTexture, Euler, Frustum, Group, LinearFilter, type Material, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, type Object3D, PlaneGeometry, Quaternion, RGBAFormat, Vector3,
 } from 'three';
 import { clamp } from '../core/math';
@@ -461,11 +461,18 @@ export class Drivers {
   }
 }
 
+/** A wheel in one or more materials. `hub`: where it turns, when that follows from the model and not from the size of the kind. */
+interface Wheel {
+  shapes: { batch: BatchedMesh; geometry: number }[];
+  hub: Vector3 | null;
+  radius: number;
+}
+
 /** Shapes of one kind: their place in each of the batches that hold them. */
 interface Look {
   parts: { batch: BatchedMesh; close: number; near: number; far: number; metal: number | null }[];
-  wheels: { batch: BatchedMesh; geometry: number }[];
-  closeWheels: { batch: BatchedMesh; geometry: number }[];
+  wheels: Wheel[];
+  closeWheels: Wheel[];
   glow: Record<Glow, number>;
 }
 type Glow = 'head' | 'tail' | 'left' | 'right';
@@ -510,7 +517,7 @@ export class Traffic {
       return list.push(geometry) - 1;
     };
     type Draft = { material: string; close: number; near: number; far: number; metal: number | null }[];
-    type Wheels = { material: string; geometry: number }[];
+    type Wheels = { shapes: { material: string; geometry: number }[]; hub: Vector3 | null; radius: number }[];
     const drafts = new Map<string, { parts: Draft; wheels: Wheels; closeWheels: Wheels; glow: Record<Glow, number> }[]>();
     for (const [kind, list] of nodes) {
       drafts.set(kind, list.map((node) => {
@@ -530,9 +537,19 @@ export class Traffic {
             parts.push({ material, metal, near: usually, far: far ? shape(material, far) : usually, close: detailed.length > 0 ? shape(material, close) : usually });
           }
         }
-        const wheelsOf = (names: string[]): Wheels => names.flatMap((start) => meshes(start).map((mesh) => ({ material: nameOf(mesh), geometry: add(nameOf(mesh), shapeOf(mesh, node)) })));
-        const wheels = wheelsOf(['wheel0', 'wheel1']);
-        const fine = wheelsOf(['close_wheel0', 'close_wheel1']);
+        const wheelsOf = (start: string): Wheels => [0, 1, 2].flatMap((i) => {
+          const found = meshes(`${start}${i}`).map((mesh) => ({ material: nameOf(mesh), shape: shapeOf(mesh, node) }));
+          if (found.length === 0) return [];
+          const box = new Box3();
+          for (const { shape } of found) box.union(new Box3().setFromBufferAttribute(shape.getAttribute('position') as BufferAttribute));
+          // Most wheels stand at the origin. One that stands elsewhere has its own place, like that of a sidecar.
+          const centre = box.getCenter(new Vector3());
+          const hub = Math.abs(centre.y) > 0.05 ? centre : null;
+          if (hub) for (const { shape } of found) shape.translate(-hub.x, -hub.y, -hub.z);
+          return [{ shapes: found.map(({ material, shape }) => ({ material, geometry: add(material, shape) })), hub, radius: (box.max.y - box.min.y) / 2 }];
+        });
+        const wheels = wheelsOf('wheel');
+        const fine = wheelsOf('close_wheel');
         const glow = Object.fromEntries(GLOWS.map((g) => {
           const mesh = meshes(`glow_${g}`)[0] as Mesh | undefined;
           return [g, mesh ? add('glow', shapeOf(mesh, node)) : -1];
@@ -567,7 +584,7 @@ export class Traffic {
     }
     const id = (material: string, i: number): number => made.get(material)?.ids[i] ?? -1;
     const batchOf = (material: string): BatchedMesh => (made.get(material) as { batch: BatchedMesh }).batch;
-    const placed = (w: Wheels[number]): Look['wheels'][number] => ({ batch: batchOf(w.material), geometry: id(w.material, w.geometry) });
+    const placed = (w: Wheels[number]): Wheel => ({ ...w, shapes: w.shapes.map((s) => ({ batch: batchOf(s.material), geometry: id(s.material, s.geometry) })) });
     for (const [kind, list] of drafts) {
       this.looks.set(kind, list.map(({ parts, wheels, closeWheels, glow }) => ({
         parts: parts.map((p) => ({ batch: batchOf(p.material), close: id(p.material, p.close), near: id(p.material, p.near), far: id(p.material, p.far), metal: p.metal })),
@@ -678,8 +695,18 @@ export class Traffic {
     }
   }
 
-  private roll(c: Vehicle, wheels: Look['wheels'], front: number, rear: number, track: number, radius: number): void {
+  private roll(c: Vehicle, wheels: Wheel[], front: number, rear: number, track: number, radius: number): void {
     if (wheels.length === 0) return;
+    if (wheels[0].hub) {
+      for (const { hub, radius: own, shapes } of wheels) {
+        if (!hub) continue;
+        const ahead = hub.z > 0;
+        Q.setFromEuler(E.set(0, ahead ? c.steer * 1.25 : 0, 0)).multiply(R.setFromAxisAngle(RIGHT, c.turned / own));
+        M.compose(P.set(hub.x, hub.y + hub.x * (ahead ? c.frontLean : c.rearLean), hub.z), Q, ONE).premultiply(STAND);
+        for (const s of shapes) this.write(s.batch, s.geometry, M, WHITE);
+      }
+      return;
+    }
     const angle = c.turned / radius;
     const two = track === 0;
     const base = two ? BODY : STAND;
@@ -693,7 +720,7 @@ export class Traffic {
       if (!two && !left) Q.multiply(R.setFromAxisAngle(UP, Math.PI));
       const x = two ? 0 : left ? track : -track;
       M.compose(P.set(x, radius + x * (ahead ? c.frontLean : c.rearLean), ahead ? front : rear), Q, ONE).premultiply(base);
-      this.write(wheel.batch, wheel.geometry, M, WHITE);
+      for (const s of wheel.shapes) this.write(s.batch, s.geometry, M, WHITE);
     }
   }
 
