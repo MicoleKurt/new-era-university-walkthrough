@@ -211,8 +211,7 @@ if ( uDetailLevel > 0.5 ) {
   detailFine = texture2D( uDetailNoise, mat2( 0.86, 0.51, -0.51, 0.86 ) * detailUv * 0.71 + 0.31 ) - 0.5;
 }
 `;
-// The turned copy shows other parts of the scan, so the eye finds no repeat. Every face of a model has its texture coordinates moved by whole
-// repeats (blender/campus.py), so a turned copy may only use whole numbers. Any other turn would leave a seam along the edge of each face.
+// The turned copy shows other parts of the scan, so the eye finds no repeat.
 const MAP = /* glsl */ `
 #ifdef USE_MAP
   vec4 detailTexel = texture2D( map, vMapUv );
@@ -222,8 +221,8 @@ const MAP = /* glsl */ `
       vec2 detailAt = vMapUv, detailDx = dFdx( vMapUv ), detailDy = dFdy( vMapUv );
       #ifdef DETAIL_UNTILE
         if ( uDetailLevel > 1.5 && detailSlow.b + detailFine.a * 0.35 > 0.0 ) {
-          const mat2 detailTwist = mat2( 0.0, -1.0, 1.0, 0.0 );
-          detailAt = detailTwist * vMapUv + vec2( 0.37, 0.61 );
+          const mat2 detailTwist = mat2( 0.80, -0.53, 0.53, 0.80 ) * 0.81;
+          detailAt = detailTwist * vMapUv + 0.37;
           detailTexel = textureGrad( map, detailAt, detailTwist * detailDx, detailTwist * detailDy );
         }
       #endif
@@ -236,7 +235,7 @@ const MAP = /* glsl */ `
     }
   #elif defined( DETAIL_UNTILE )
     if ( uDetailLevel > 1.5 ) {
-      vec4 detailOther = texture2D( map, mat2( 0.0, -1.0, 1.0, 0.0 ) * vMapUv + vec2( 0.37, 0.61 ) );
+      vec4 detailOther = texture2D( map, mat2( 0.80, -0.53, 0.53, 0.80 ) * vMapUv * 0.81 + 0.37 );
       detailTexel = mix( detailTexel, detailOther, smoothstep( -0.02, 0.02, detailSlow.b + detailFine.a * 0.35 ) );
     }
   #endif
@@ -247,10 +246,10 @@ const TONE = /* glsl */ `
 diffuseColor.rgb *= max( 0.2, 1.0 + detailSlow.r * uDetailTone.x + detailFine.g * uDetailTone.y );
 #if defined( DETAIL_GRAIN ) && defined( USE_NORMALMAP_TANGENTSPACE )
   // Slopes for the choice of the level are taken out here, because inside a branch they are undefined.
-  const mat2 detailTurn = mat2( 0.94868, 0.31623, -0.31623, 0.94868 );
-  vec2 detailFiner = mat2( 3.0, 1.0, -1.0, 3.0 ) * vNormalMapUv + 0.19, detailFinerX = dFdx( detailFiner ), detailFinerY = dFdy( detailFiner );
+  const mat2 detailTurn = mat2( 0.80, 0.60, -0.60, 0.80 );
+  vec2 detailFiner = detailTurn * vNormalMapUv * 3.3 + 0.19, detailFinerX = dFdx( detailFiner ), detailFinerY = dFdy( detailFiner );
   if ( uDetailLevel > 1.5 && detailNear > 0.0 ) {
-    // The relief of the scan, 3.2 times finer and turned. The slopes are turned back.
+    // The relief of the scan, 3.3 times finer and turned. The slopes are turned back.
     vec2 detailTilt = textureGrad( normalMap, detailFiner, detailFinerX, detailFinerY ).xy * 2.0 - 1.0;
     detailGrain = ( detailTilt * detailTurn ) * uDetailGrain * detailNear;
     // Little light gets out of the pores.
