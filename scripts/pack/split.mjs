@@ -96,6 +96,39 @@ export function splitSurfaces(model, wanted) {
   return prune(rest);
 }
 
+/** What of the city stands higher than this over the ground, seen from the start, shows above the trees of the campus. In degrees. */
+const TALL = 3;
+
+/**
+ * Takes out of the city around the campus what shows above the trees, so that it can come first and no visitor sees a bare horizon.
+ * The rest finds the materials that both need in the first file. Small parts of houses, whose groups end in _d, are not seen from the campus.
+ */
+export function splitTall(model, [x, y, z]) {
+  const { json, views } = model;
+  const tall = new Set(json.scenes[0].nodes.filter((n) => {
+    if (/_d(_|@|$)/.test(json.nodes[n].name ?? '')) return false;
+    const { min, max } = boundsOf({ json: { ...json, scenes: [{ nodes: [n] }] }, views });
+    // Lawns and roads go up and down with the land, but nothing of them stands.
+    if (max[0] - min[0] > 0 && names(json, n).every((name) => /^(lawn|soil|road|grass)/.test(name))) return false;
+    const away = Math.hypot((min[0] + max[0]) / 2 - x, (min[2] + max[2]) / 2 - z);
+    return Math.atan2(max[1] - y, Math.max(away, 30)) * (180 / Math.PI) > TALL;
+  }));
+  if (tall.size === 0 || tall.size === json.scenes[0].nodes.length) return null;
+  const first = copyOf(model);
+  first.json.scenes[0].nodes = first.json.scenes[0].nodes.filter((n) => tall.has(n));
+  json.scenes[0].nodes = json.scenes[0].nodes.filter((n) => !tall.has(n));
+  const known = new Set(first.json.scenes[0].nodes.flatMap((n) => names(json, n)));
+  json.materials = json.materials.map((m) => (known.has(m.name) ? { name: m.name } : m));
+  prune(model);
+  return prune(first);
+}
+
+/** The materials that a node and everything below it show. */
+function names(json, n) {
+  const { mesh, children = [] } = json.nodes[n];
+  return [...(mesh === undefined ? [] : json.meshes[mesh].primitives.map((p) => json.materials[p.material]?.name ?? '')), ...children.flatMap((c) => names(json, c))];
+}
+
 /** Moves the collision shapes of a room to a file of their own, because they have to be there before the visitor walks. */
 export function splitWalls(model) {
   const { json } = model;

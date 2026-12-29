@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { type Model, prune, readAccessor, readGlb, ready, writeGlb } from '../../scripts/pack/glb.mjs';
 import { shrinkLight } from '../../scripts/pack/light.mjs';
 import { splitPictures, writeTops } from '../../scripts/pack/pictures.mjs';
-import { boundsOf, placesOnly, splitClose, splitSurfaces, splitWalls } from '../../scripts/pack/split.mjs';
+import { boundsOf, placesOnly, splitClose, splitSurfaces, splitTall, splitWalls } from '../../scripts/pack/split.mjs';
 import { unzip } from '../../src/core/download';
 import { runSteps, step } from '../../src/core/later';
 import { joinPicture, readTops } from '../../src/core/pictures';
@@ -101,6 +101,18 @@ describe('packed files', () => {
     const list = ({ json }: Model): string[] => json.materials.map((m: { name: string }) => m.name.replace(/^S_/, ''));
     for (const name of list(all)) if (wanted.has(name)) expect(list(first)).toContain(name);
     expect([...list(first), ...list(rest)].sort()).toEqual(list(all).sort());
+  });
+
+  it('have the tall houses of the city in a file of their own, with the materials that both files need', () => {
+    const city = load('around');
+    const whole = [triangles(city), city.json.materials.length];
+    const tall = splitTall(city, [4.6, -1.35, 57.5])!;
+    expect(triangles(again(tall)) + triangles(again(city))).toBe(whole[0]);
+    expect(triangles(tall)).toBeLessThan(whole[0] / 3);
+    const list = ({ json }: Model): Record<string, unknown>[] => json.materials;
+    const known = new Set(list(tall).map((m) => m.name));
+    for (const m of list(city)) if (known.has(m.name)) expect(Object.keys(m)).toEqual(['name']);
+    expect(new Set([...list(tall), ...list(city)].map((m) => m.name)).size).toBe(whole[1]);
   });
 
   it('are unzipped by the page, and left alone when they are not zipped', async () => {

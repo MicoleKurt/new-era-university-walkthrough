@@ -63,10 +63,11 @@ export function freeCopies(root: Object3D): void {
     const { geometry, isMesh } = o as Partial<Mesh>;
     if (!isMesh || !geometry || (o as Partial<SkinnedMesh>).isSkinnedMesh) return;
     // Needed later, and they cannot be found without the points.
-    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-    if (!geometry.boundingBox) geometry.computeBoundingBox();
     if ((o as Partial<InstancedMesh>).isInstancedMesh) (o as InstancedMesh).computeBoundingSphere();
-    if ((o as Partial<BatchedMesh>).isBatchedMesh) for (let i = 0; i < shapesIn(o as BatchedMesh); i++) (o as BatchedMesh).getBoundingSphereAt(i, ball);
+    if (!(o as Partial<BatchedMesh>).isBatchedMesh) {
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+    } else for (let i = 0; i < shapesIn(o as BatchedMesh); i++) (o as BatchedMesh).getBoundingSphereAt(i, ball);
     for (const a of [geometry.index, ...Object.values(geometry.attributes)]) if (a && !(a as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute) freeArray(a as BufferAttribute);
   });
 }

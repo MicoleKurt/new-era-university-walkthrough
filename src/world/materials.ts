@@ -31,6 +31,13 @@ export class MaterialLibrary {
     });
   }
 
+  /** Lets models that come later use the materials of this one, where they have the same names. */
+  lend(source: Object3D): void {
+    source.traverse((o) => {
+      if (isMesh(o)) for (const m of materialsOf(o)) if (!this.shared.has(m.name)) this.shared.set(m.name, m);
+    });
+  }
+
   /** Puts shared materials on a model whose own ones carry only a name. */
   dress(root: Object3D): void {
     root.traverse((o) => {

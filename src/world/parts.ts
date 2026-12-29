@@ -1,7 +1,11 @@
-import { BatchedMesh, type Camera, Group, type Material, type Mesh, type Object3D, type OrthographicCamera, Sphere, type Vector3 } from 'three';
+import {
+  BatchedMesh, BufferAttribute, BufferGeometry, type Camera, Group, type InterleavedBufferAttribute, type Material, type Mesh, MeshBasicMaterial, type Object3D, type OrthographicCamera,
+  type Side, Sphere, type TypedArray, type Vector3,
+} from 'three';
+import { atOnce } from '../core/slices';
 import { inGroup, isMesh } from './scene-utils';
 import { isFoliage } from './foliage';
-import type { ShadowReach } from './shadow-reach';
+import { SHADOW_ONLY, type ShadowReach } from './shadow-reach';
 
 /** One part in the list that three.js draws. */
 interface Item {
@@ -12,8 +16,8 @@ interface Item {
 }
 
 interface Fine {
-  batch: BatchedMesh;
-  id: number;
+  /** Its places in the batch that is seen, and in the one that casts shadows. */
+  places: [BatchedMesh, number][];
   sphere: Sphere;
   range: number;
   shown: boolean;
@@ -29,52 +33,184 @@ interface Caster {
 const SMALL_TRIANGLES = 3000;
 const SMALL_RADIUS = 25;
 
-/** Two meshes can share a draw call when material, shadow and vertex layout agree. */
-function kindOf(mesh: Mesh): string {
-  const layout = Object.entries(mesh.geometry.attributes).map(([name, a]) => `${name}:${a.itemSize}:${a.array.constructor.name}:${a.normalized}`);
-  return [(mesh.material as Material).uuid, mesh.castShadow, ...layout.sort()].join('|');
+type Attribute = BufferAttribute | InterleavedBufferAttribute;
+
+/**
+ * Files keep three numbers with a fourth that fills them up to four or eight bytes. The fourth stays, unread: like this the numbers can be
+ * copied in one go, and graphics chips such as those of phones, which want every point to begin at a multiple of four bytes, need not
+ * make a copy of their own.
+ */
+function flat(a: Attribute): BufferAttribute {
+  if (!(a as InterleavedBufferAttribute).isInterleavedBufferAttribute) return a as BufferAttribute;
+  const { data, offset, itemSize, normalized, count } = a as InterleavedBufferAttribute;
+  const { array, stride } = data;
+  const kind = array.constructor as new (length: number) => TypedArray;
+  if (offset === 0 && stride - itemSize <= 1) return new BufferAttribute((array as Uint16Array).subarray(0, count * stride), stride, normalized);
+  const out = new kind(count * itemSize);
+  for (let i = 0, o = 0, at = offset; i < count; i++, at += stride) for (let k = 0; k < itemSize; k++) out[o++] = array[at + k];
+  return new BufferAttribute(out, itemSize, normalized);
+}
+
+/** Closed surfaces look the same to the sun whatever they are made of. Null for those that need their own material. */
+function plainSide(m: Material): Side | null {
+  return m.transparent || m.alphaTest > 0 || m.alphaToCoverage || isFoliage(m) ? null : (m.shadowSide ?? m.side);
+}
+
+interface Piece {
+  mesh: Mesh;
+  /** Number of its shape in the store. */
+  shape: number;
+}
+
+/** All shapes of one layout in one set of lists on the graphics card, from which any number of batches draw. */
+class Store {
+  readonly pieces: Piece[] = [];
+  private readonly shapes = new Map<BufferGeometry, BufferGeometry>();
+  private filled: BatchedMesh | null = null;
+
+  add(mesh: Mesh, geometry: BufferGeometry): Piece {
+    if (!this.shapes.has(mesh.geometry)) this.shapes.set(mesh.geometry, geometry);
+    const piece = { mesh, shape: -1 };
+    this.pieces.push(piece);
+    return piece;
+  }
+
+  /** Copies the shapes, one with each step. */
+  *fill(): Generator<void, void> {
+    const all = [...this.shapes.values()];
+    const count = (size: (g: BufferGeometry) => number): number => all.reduce((sum, g) => sum + size(g), 0);
+    const store = new BatchedMesh(1, count((g) => g.getAttribute('position').count), count((g) => g.index?.count ?? 0));
+    const ids = new Map<BufferGeometry, number>();
+    for (const [source, geometry] of this.shapes) {
+      ids.set(source, store.addGeometry(geometry));
+      yield;
+    }
+    for (const attribute of [store.geometry.index, ...Object.values(store.geometry.attributes)]) (attribute as BufferAttribute | null)?.clearUpdateRanges(); // It goes over whole.
+    for (const piece of this.pieces) piece.shape = ids.get(piece.mesh.geometry) as number;
+    this.filled = store;
+  }
+
+  /** A batch that draws some of the shapes. */
+  batch(pieces: Piece[], material: Material): BatchedMesh {
+    const store = this.filled as unknown as Inside & BatchedMesh;
+    const batch = new BatchedMesh(pieces.length, 0, 0, material);
+    batch.geometry = store.geometry;
+    Object.assign(batch, { _geometryInfo: store._geometryInfo, _geometryCount: store._geometryCount, _geometryInitialized: true } satisfies Inside);
+    for (const { mesh, shape } of pieces) batch.setMatrixAt(batch.addInstance(shape), mesh.matrixWorld);
+    batch.computeBoundingSphere();
+    return batch;
+  }
+}
+/** What three.js keeps about the shapes of a batch, without a way in from outside. */
+interface Inside {
+  _geometryInfo: unknown[];
+  _geometryCount: number;
+  _geometryInitialized: boolean;
+}
+
+/** Two meshes can share lists when their layout agrees. */
+function layoutOf(geometry: BufferGeometry): string {
+  const layout = Object.entries(geometry.attributes).map(([name, a]) => `${name}:${a.itemSize}:${a.array.constructor.name}:${a.normalized}`);
+  return [geometry.index !== null, ...layout.sort()].join('|');
 }
 
 /**
  * The buildings and the ground: thousands of parts, drawn with one call per material. Each part is still skipped when it
- * is out of view, and fine ones, such as window bars and cables, where they would be thinner than a pixel.
+ * is out of view, and fine ones, such as window bars and cables, where they would be thinner than a pixel. For the shadows, to which
+ * most materials are the same, one or two calls draw all of a model.
  */
 export class Parts {
   /** 1 is full detail. Smaller values bring the distances closer. */
   detail = 1;
   private readonly fine: Fine[] = [];
   private readonly casters: Caster[] = [];
+  private readonly darks = new Map<Side, Material>();
   private reach: ShadowReach | null = null;
 
   /** Returns a drawable copy of the model. `ranges`: group of meshes -> distance in metres beyond which it is not drawn. */
   add(model: Object3D, ranges: Record<string, number>): Group {
+    return atOnce(this.build(model, ranges));
+  }
+
+  /** The same in small steps, see core/slices.ts. */
+  *build(model: Object3D, ranges: Record<string, number>): Generator<void, Group> {
     const out = new Group();
-    const kinds = new Map<string, Mesh[]>();
+    const stores = new Map<string, Store>();
+    /** What can share a draw call: same store, material and shadow. */
+    const kinds = new Map<string, { store: Store; pieces: Piece[] }>();
     model.updateMatrixWorld(true);
+    const meshes: Mesh[] = [];
     model.traverse((o) => {
-      if (!isMesh(o) || Array.isArray(o.material)) return;
-      const kind = o.geometry.index && !isFoliage(o.material) ? kindOf(o) : o.uuid;
-      const same = kinds.get(kind);
-      if (same) same.push(o);
-      else kinds.set(kind, [o]);
+      if (isMesh(o) && !Array.isArray(o.material)) meshes.push(o);
     });
+    for (const mesh of meshes) {
+      const geometry = new BufferGeometry().setIndex(mesh.geometry.index);
+      for (const [name, a] of Object.entries(mesh.geometry.attributes)) geometry.setAttribute(name, flat(a as Attribute));
+      geometry.boundingBox = mesh.geometry.boundingBox;
+      geometry.boundingSphere = mesh.geometry.boundingSphere;
+      const layout = layoutOf(geometry);
+      const store = stores.get(layout) ?? new Store();
+      stores.set(layout, store);
+      const material = mesh.material as Material;
+      const kind = geometry.index && !isFoliage(material) ? [layout, material.uuid, mesh.castShadow].join('|') : mesh.uuid;
+      const same = kinds.get(kind) ?? { store, pieces: [] };
+      kinds.set(kind, same);
+      same.pieces.push(store.add(mesh, geometry));
+    }
+    yield;
+    for (const store of stores.values()) yield* store.fill();
+
     const groups = Object.keys(ranges).sort((a, b) => b.length - a.length);
-    for (const meshes of kinds.values()) {
-      const batch = join(meshes);
+    const places = new Map<Mesh, Fine>();
+    const note = (batch: BatchedMesh, pieces: Piece[]): Sphere[] => {
+      const balls = pieces.map(({ mesh, shape }) => (batch.getBoundingSphereAt(shape, new Sphere()) ?? new Sphere()).applyMatrix4(mesh.matrixWorld));
+      pieces.forEach(({ mesh }, id) => {
+        const known = places.get(mesh);
+        if (known) return void known.places.push([batch, id]);
+        const group = groups.find((g) => inGroup(mesh, g));
+        if (!group) return;
+        const fine = { places: [[batch, id]] as Fine['places'], sphere: balls[id], range: ranges[group], shown: true };
+        places.set(mesh, fine);
+        this.fine.push(fine);
+      });
+      return balls;
+    };
+    const dark = new Map<Store, Map<Side, Piece[]>>();
+    for (const { store, pieces } of kinds.values()) {
+      const { material, castShadow, receiveShadow } = pieces[0].mesh as Mesh<BufferGeometry, Material>;
+      const batch = store.batch(pieces, material);
+      const side = castShadow ? plainSide(material) : null;
+      batch.name = material.name;
+      batch.castShadow = castShadow && side === null;
+      batch.receiveShadow = receiveShadow;
       out.add(batch);
-      const balls = meshes.map((mesh, id) => (batch.getBoundingSphereAt(id, new Sphere()) ?? new Sphere()).applyMatrix4(mesh.matrixWorld));
+      const balls = note(batch, pieces);
       if (batch.castShadow && batch.boundingSphere) this.casters.push({ batch, whole: batch.boundingSphere });
-      if (meshes.length === 1 || (batch.geometry.index!.count / 3 < SMALL_TRIANGLES && (batch.boundingSphere?.radius ?? Infinity) < SMALL_RADIUS)) {
+      const triangles = pieces.reduce((sum, { mesh }) => sum + (mesh.geometry.index?.count ?? 0) / 3, 0);
+      if (pieces.length === 1 || (triangles < SMALL_TRIANGLES && (batch.boundingSphere?.radius ?? Infinity) < SMALL_RADIUS)) {
         // Then the list of what to draw stays the same, and need not go to the graphics card twice in every frame.
         batch.perObjectFrustumCulled = batch.sortObjects = false;
       } else {
         this.sortParts(batch, balls);
       }
-      meshes.forEach((mesh, id) => {
-        const group = groups.find((g) => inGroup(mesh, g));
-        if (!group) return;
-        this.fine.push({ batch, id, sphere: balls[id], range: ranges[group], shown: true });
-      });
+      if (side !== null) {
+        const sides = dark.get(store) ?? new Map<Side, Piece[]>();
+        dark.set(store, sides);
+        sides.set(side, [...(sides.get(side) ?? []), ...pieces]);
+      }
+      yield;
+    }
+    for (const [store, sides] of dark) {
+      for (const [side, pieces] of sides) {
+        const batch = store.batch(pieces, this.dark(side));
+        batch.name = 'shadow';
+        batch.castShadow = true;
+        batch.layers.set(SHADOW_ONLY);
+        out.add(batch);
+        this.sortParts(batch, note(batch, pieces));
+        if (batch.boundingSphere) this.casters.push({ batch, whole: batch.boundingSphere });
+        yield;
+      }
     }
     return out;
   }
@@ -87,11 +223,18 @@ export class Parts {
       const shown = eye.distanceTo(part.sphere.center) - part.sphere.radius < part.range * this.detail;
       if (shown === part.shown) continue;
       part.shown = shown;
-      part.batch.setVisibleAt(part.id, shown);
+      for (const [batch, id] of part.places) batch.setVisibleAt(id, shown);
     }
   }
 
-  /** Apart from add(), or the function would hold on to the whole model that add() works on. */
+  /** Only the depth of these is ever drawn. */
+  private dark(side: Side): Material {
+    const known = this.darks.get(side) ?? new MeshBasicMaterial({ name: 'shadow', side });
+    this.darks.set(side, known);
+    return known;
+  }
+
+  /** Apart from build(), or the function would hold on to the whole model that build() works on. */
   private sortParts(batch: BatchedMesh, balls: Sphere[]): void {
     const { transparent } = batch.material as Material;
     batch.setCustomSort((list, camera) => this.arrange(list as Item[], camera, balls, transparent));
@@ -111,21 +254,4 @@ export class Parts {
     }
     list.length = n;
   }
-}
-
-function join(meshes: Mesh[]): BatchedMesh {
-  const [first] = meshes;
-  const count = (size: (mesh: Mesh) => number): number => meshes.reduce((sum, mesh) => sum + size(mesh), 0);
-  const batch = new BatchedMesh(
-    meshes.length,
-    count((m) => m.geometry.getAttribute('position').count),
-    count((m) => m.geometry.index?.count ?? 0),
-    first.material as Material,
-  );
-  batch.name = (first.material as Material).name;
-  batch.castShadow = first.castShadow;
-  batch.receiveShadow = first.receiveShadow;
-  for (const mesh of meshes) batch.setMatrixAt(batch.addInstance(batch.addGeometry(mesh.geometry)), mesh.matrixWorld);
-  batch.computeBoundingSphere();
-  return batch;
 }

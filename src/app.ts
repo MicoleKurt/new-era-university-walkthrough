@@ -1,4 +1,4 @@
-import { Euler, type Object3D, PerspectiveCamera, Quaternion, Scene, Vector3, type WebGLRenderer } from 'three';
+import { Euler, type Object3D, PerspectiveCamera, Quaternion, Scene, type Texture, Vector3, type WebGLRenderer } from 'three';
 import type { Character, CharacterAsset } from './actors/character';
 import { faceTime } from './actors/face';
 import { Mover } from './actors/mover';
@@ -11,6 +11,7 @@ import { AssetError } from './core/campus-data';
 import { Discovery } from './core/discovery';
 import { angleDelta, clamp, damp, lerp, smootherstep, turnToward, yawOf } from './core/math';
 import { type Step, step, runSteps } from './core/later';
+import { slices } from './core/slices';
 import { firstTime, PARAMS } from './core/params';
 import { AutoQuality, firstLevel, settingsOf, type Tuning } from './core/quality';
 import { freeCopies, smallMemory } from './core/memory';
@@ -19,17 +20,19 @@ import { isOneOf, load, save, takePlace, leavePlace } from './core/storage';
 import { type Action, Input } from './input/input';
 import { Joystick } from './input/joystick';
 import { Soundscape } from './sound/soundscape';
-import { Traffic } from './world/traffic';
+import { prepareTraffic, Traffic } from './world/traffic';
 import { graphicsChip, Pipeline } from './render/pipeline';
 import { StillDome } from './render/still-dome';
+import { Warmer } from './render/warm';
 import { Tour } from './tour/tour';
-import type { CharacterId, Ground, Mode, Portal, QualityChoice, Stop, TimeOfDay, Vec3 } from './types';
+import type { CharacterId, Ground, Mode, NpcSpec, Portal, QualityChoice, Stop, TimeOfDay, Vec3 } from './types';
 import type { MapState } from './ui/map-view';
 import { Ui } from './ui/ui';
 import { Campus, type CampusAssets, UNDERGROUND } from './world/campus';
 import { Environment } from './world/environment';
 import { Rain, skyTable } from './world/rain';
 import { windUniforms } from './world/foliage';
+import { SHADOW_ONLY, WAITING, WAITING_SHADOW } from './world/shadow-reach';
 
 const FOV = 50;
 const MAX_FRAME = 0.1;
@@ -71,6 +74,9 @@ export class App {
 
   private character: Character;
   private crowd: CharacterAsset[] = [];
+  /** Numbers of the students who walk about already. */
+  private readonly walkers = new Set<number>();
+  private readonly warmer: Warmer;
   private disposed = false;
   private characterId: CharacterId;
   private quality: QualityChoice;
@@ -130,9 +136,14 @@ export class App {
 
     this.npcs = new NpcCrowd(this.campus.collision, (mesh) => assets.light.stand(mesh, true));
     this.scene.add(this.npcs.root);
-    if (data.crowd.length === 0) this.fillCampus();
     this.events = new EventCrowd(data.events, (mesh) => assets.light.stand(mesh, true), assets.props.scene.getObjectByName('volleyball') ?? null);
     this.scene.add(this.events.root);
+    for (const asset of assets.people) {
+      this.crowd.push(asset);
+      this.events.add(asset);
+    }
+    for (const [i, spec] of this.missing(data.crowd.length === 0)) this.npcs.add([spec], () => this.person(spec), i);
+    this.warmer = new Warmer(renderer, this.camera, this.scene);
     this.rain = new Rain(this.campus.collision, this.openSky);
     this.rain.calm = this.reducedMotion.matches;
     this.rain.onLightning = (metres) => this.sound.thunder(metres);
@@ -189,12 +200,12 @@ export class App {
     return this.follow.distance;
   }
 
-  /** Compiles shaders and draws once behind the loading screen, so the first steps do not stutter. */
+  /** Hands the campus to the graphics card and draws once behind the loading screen, so the first steps do not stutter. */
   async warmUp(): Promise<void> {
     this.enterStart();
     this.advance(1 / 60);
     await Promise.race([
-      this.pipeline.renderer.compileAsync(this.scene, this.camera),
+      slices.hurry(this.warmer.warm(this.scene)),
       new Promise((resolve) => window.setTimeout(resolve, 6000)),
     ]);
     this.draw();
@@ -233,26 +244,27 @@ export class App {
     else this.ui.hud.say('There is a new version of this page. Load it again to see all of the campus.');
   }
 
-  private readonly compile = async (part: Object3D): Promise<void> => {
-    await this.pipeline.renderer.compileAsync(part, this.camera, this.scene);
+  private readonly warm = async (part: Object3D, pictures: Texture[] = []): Promise<void> => {
+    await this.warmer.warm(part, pictures);
     this.auto.hold();
   };
 
   /**
-   * What is still to come, and when. First what stands out at the start: sharp ground, and people. Then the buildings, the nearest to
-   * the visitor first, the traffic, and the city around. Last what is only seen from close by.
+   * What is still to come, and when. First what stands out at the start: the tall houses behind the trees, for which some materials are
+   * needed, and sharp ground. Then the buildings, the nearest to the visitor first, more people, the traffic, and the rest of the city.
+   * Last what is only seen from close by.
    */
   private stepsToCome(): Step[] {
     const { data } = this.assets;
     const { crowd, later, traffic } = data;
-    const pause = (): Promise<unknown> => new Promise((resolve) => window.setTimeout(resolve, 30));
-    const steps = this.assets.refine({ nearPictures: 0, materials: 2, light: 3, skies: 6, pictures: 8, close: 9 }, this.campus.arrivals, pause);
-    // The first two files hold everybody who walks about. The others only bring more faces to the events.
-    crowd.forEach((file, i) => steps.push(this.people(file, i, Math.min(2, crowd.length))));
-    if (data.light) steps.push(this.campus.lampLight(() => 1), this.campus.smallThings(() => 4.5, this.compile));
-    later.forEach((part, i) => steps.push(this.campus.part(i, () => 4 + this.partRank(part.model, i), this.compile)));
+    const steps = this.assets.refine({ nearPictures: 0, materials: -2, light: 3, skies: 6, pictures: 8, close: 9 }, this.campus.arrivals(this.warm), () => slices.next());
+    // The first of them are here already, the next bring everybody else who walks about.
+    crowd.forEach((file, i) => i >= this.assets.people.length && steps.push(this.people(file, i, i === crowd.length - 1)));
+    if (data.light) steps.push(this.campus.lampLight(() => 1), this.campus.smallThings(() => 4.5, this.warm));
+    this.assets.tall.forEach((part) => steps.push(this.campus.part(part, () => -1, this.warm)));
+    later.forEach((part, i) => steps.push(this.campus.part(part, () => 4 + this.partRank(part.model, i), this.warm)));
     if (traffic) steps.push(this.roads(traffic));
-    if (this.assets.rooms.length > 0) steps.push(step({ rank: () => 7, load: async () => this.campus.loadRooms(this.compile), use: () => undefined, failed: () => undefined }));
+    if (this.assets.rooms.length > 0) steps.push(step({ rank: () => 7, load: async () => this.campus.loadRooms(this.warm), use: () => undefined, failed: () => undefined }));
     return steps;
   }
 
@@ -261,7 +273,7 @@ export class App {
     const box = this.assets.boxOf(model);
     if (!box) return index / 100;
     const [minX, minZ, maxX, maxZ] = box;
-    if (maxX - minX > 500) return 3 + index / 100;
+    if (maxX - minX > 500) return 1.1 + index / 100;
     const { x, z } = this.mode === 'tour' ? this.camera.position : this.mover.position;
     return Math.min(1, Math.hypot(Math.max(minX - x, 0, x - maxX), Math.max(minZ - z, 0, z - maxZ)) / 1000);
   }
@@ -269,7 +281,8 @@ export class App {
   /** Resolves when the room around the visitor is there. Null when nothing is missing, as nearly always. */
   private placeReady(): Promise<unknown> | null {
     const { y } = this.mode === 'tour' ? this.camera.position : this.mover.position;
-    return y < UNDERGROUND ? this.campus.loadRooms(this.compile) : null;
+    const coming = y < UNDERGROUND ? this.campus.loadRooms(this.warm) : null;
+    return coming && slices.hurry(coming);
   }
 
   /** Sets the traffic going. Without its file the roads stay empty. */
@@ -278,10 +291,12 @@ export class App {
       rank: () => 5.5,
       load: () => this.assets.loadPart({ model: traffic.model, maps: [] }),
       use: async ({ scene }) => {
+        await slices.run(prepareTraffic(traffic, scene));
         const cars = new Traffic(traffic, scene, (mesh) => this.assets.light.stand(mesh), this.coarse.matches ? 0.6 : 1);
         if (smallMemory()) freeCopies(cars.root);
         cars.detail = settingsOf(this.tuning).propDetail;
-        await this.compile(cars.root);
+        cars.update(0, this.camera, 0, null); // Puts everybody in place, which decides what shaders are needed.
+        await this.warm(cars.root);
         if (this.disposed) return cars.dispose();
         this.scene.add(cars.root);
         this.traffic = cars;
@@ -290,35 +305,60 @@ export class App {
     });
   }
 
-  /** `walkers`: so many files, the first ones, hold those who walk about. */
-  private people(file: string, index: number, walkers: number): Step {
+  /** `last`: nobody else is coming after this file. */
+  private people(file: string, index: number, last: boolean): Step {
     return step({
-      rank: () => (index < walkers ? 1 : 7.5) + index / 100,
+      rank: () => 4.9 + index / 100,
       load: () => this.assets.loadPeople(file),
       use: async (asset) => {
         this.crowd.push(asset);
+        await slices.run(asset.poses().bake);
+        const { children } = this.events.root;
+        const before = children.length;
         this.events.add(asset);
-        await this.compile(this.events.root);
-        if (index !== walkers - 1) return;
-        this.fillCampus();
-        await this.compile(this.npcs.root);
+        // They stay out of sight until the graphics card has them.
+        const held = children.slice(before).map((mesh) => ({ mesh, mask: mesh.layers.mask }));
+        for (const { mesh } of held) mesh.layers.set(mesh.layers.isEnabled(SHADOW_ONLY) ? WAITING_SHADOW : WAITING);
+        for (const { mesh } of held) await this.warm(mesh);
+        for (const { mesh, mask } of held) mesh.layers.mask = mask;
+        await this.fillCampus(last);
       },
-      failed: (error) => {
+      failed: async (error) => {
         console.warn(`${file} did not load, so some people are missing.`, error);
-        if (index === walkers - 1 && this.crowd.length > 0) this.fillCampus();
+        if (last) await this.fillCampus(true);
       },
     });
   }
 
-  /** Puts the other students on the campus. Without crowd files the two main students stand in for them. */
-  private fillCampus(): void {
-    const { characters, data, light } = this.assets;
-    this.npcs.add(data.npcs, (model, tint) => {
-      const crowd = this.crowd.find((asset) => asset.has(model));
-      const person = crowd ? crowd.create(tint, model) : characters[/(^|_)m/.test(model) ? 'student_m' : 'student_f'].create(tint);
-      person.eachMesh((mesh) => light.stand(mesh));
-      return person;
-    });
+  /** Puts those students on the campus whose looks are here. */
+  private async fillCampus(last: boolean): Promise<void> {
+    for (const [i, spec] of this.missing(last)) {
+      await slices.rest();
+      const person = this.person(spec);
+      await this.warm(person.root);
+      if (this.disposed) return person.dispose();
+      this.npcs.add([spec], () => person, i);
+    }
+  }
+
+  /** Students who do not walk about yet, but can. Who follows somebody comes after that one. `last`: also those whose looks nobody brings any more. */
+  private *missing(last: boolean): Generator<[number, NpcSpec]> {
+    for (const [i, spec] of this.assets.data.npcs.entries()) {
+      if (this.walkers.has(i) || (spec.with && !this.walkers.has(spec.with.index))) continue;
+      if (!last && !this.crowd.some((asset) => asset.has(spec.model))) continue;
+      this.walkers.add(i);
+      yield [i, spec];
+    }
+  }
+
+  /** Without a crowd file for this look one of the two main students stands in. */
+  private person({ model, tint: given }: NpcSpec): Character {
+    const { characters, light } = this.assets;
+    const tint = clamp(given, 0.02, 1);
+    const crowd = this.crowd.find((asset) => asset.has(model));
+    const person = crowd ? crowd.create(tint, model) : characters[/(^|_)m/.test(model) ? 'student_m' : 'student_f'].create(tint);
+    person.eachMesh((mesh) => light.stand(mesh));
+    return person;
   }
 
   /** Draws the campus from any point, to compare it with photographs and with Blender. `fov` is the vertical angle in degrees. */
@@ -452,6 +492,7 @@ export class App {
     this.still.dispose();
     this.rain.dispose();
     this.environment.dispose();
+    this.warmer.dispose();
     this.pipeline.dispose();
   }
 

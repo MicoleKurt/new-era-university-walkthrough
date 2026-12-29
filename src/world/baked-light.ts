@@ -305,6 +305,11 @@ export class BakedLight {
     replacePicture([old], full.image);
   }
 
+  /** The maps of these groups that are here. */
+  pictures(groups: string[]): Texture[] {
+    return this.mapFiles(groups).flatMap((name) => this.textures.get(name) ?? []);
+  }
+
   mapFiles(groups: string[]): string[] {
     return [...new Set(groups.map((group) => this.files?.maps[group] ?? ''))].filter((map) => map !== '').flatMap(names);
   }

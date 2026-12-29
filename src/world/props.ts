@@ -19,6 +19,8 @@ const LOD_MIN_TRIANGLES = 100;
 const FAR = /^far_/;
 /** And these the finest one: a car has it up to 26 metres, a motorcycle up to 15, a cup up to 7. */
 const CLOSE = /^close_/;
+/** From this detail on. */
+export const FINEST = 0.5;
 const closeRange = (size: number): number => Math.min(size * 26, 8 + size * 3.5);
 /** The copies are sorted out again when the camera has moved or turned this much. The margins below make up for it. */
 const MOVED = 0.8;
@@ -66,8 +68,8 @@ function settle(row: Row, moves: Extra['settled']): Row {
 }
 
 interface Kind {
-  /** Adds the parts of the finest version, which can come later. */
-  refine: (parts: Mesh[], toNode: Matrix4) => InstancedMesh[];
+  /** Makes the parts of the finest version, which can come later. */
+  refine: (parts: Mesh[], toNode: Matrix4) => Layer[];
   /** Centre and radius of every copy. */
   spheres: Float32Array;
   /** Which version each copy gets now. */
@@ -128,20 +130,25 @@ export class Props {
     }
   }
 
-  /** Brings in the finest versions from a file that holds nothing else, under the same names. Returns what is new. */
-  addClose(source: Object3D): InstancedMesh[] {
+  /** Brings in the finest versions from a file that holds nothing else, under the same names. Returns what is new, which is drawn from `show` on. */
+  addClose(source: Object3D): { meshes: InstancedMesh[]; show: () => void } {
     source.updateMatrixWorld(true);
-    const added: InstancedMesh[] = [];
+    const added: { kind: Kind; layers: Layer[] }[] = [];
     for (const [name, kind] of this.byName) {
       const node = source.getObjectByName(name);
       const parts: Mesh[] = [];
       node?.traverse((o) => {
         if (isMesh(o)) parts.push(o);
       });
-      if (node && parts.length > 0) added.push(...kind.refine(parts, new Matrix4().copy(node.matrixWorld).invert()));
+      if (node && parts.length > 0) added.push({ kind, layers: kind.refine(parts, new Matrix4().copy(node.matrixWorld).invert()) });
     }
-    this.eye.set(Infinity, Infinity, Infinity); // Sorts everything again.
-    return added;
+    return {
+      meshes: added.flatMap(({ layers }) => layers.map(({ mesh }) => mesh)),
+      show: () => {
+        for (const { kind, layers } of added) kind.close.push(...layers);
+        this.eye.set(Infinity, Infinity, Infinity); // Sorts everything again.
+      },
+    };
   }
 
   /** 1 is full detail. Smaller values bring the switch distances closer. */
@@ -178,7 +185,7 @@ export class Props {
     const limit = Math.min(this.detail < 0.5 ? 110 : Infinity, kind.range * (0.4 + 0.6 * this.detail));
     const lod = far.length > 0 ? LOD_RANGE * this.detail : Infinity;
     // Weak devices leave out the finest version, which only shows from right beside a thing.
-    const fine = close.length > 0 && this.detail >= 0.5 ? kind.closeRange * this.detail : -Infinity;
+    const fine = close.length > 0 && this.detail >= FINEST ? kind.closeRange * this.detail : -Infinity;
     const reach = box.range + MOVED * 3;
     kind.roles.fill(HIDDEN);
     let c = 0;
@@ -287,11 +294,12 @@ export class Props {
 
     // The sun hardly reaches what stands in rooms, so nothing there needs a shadow.
     const indoors = list.length > 0 && list.every((row) => brightness(row) !== 1);
-    const refine = (some: Mesh[], inverse: Matrix4): InstancedMesh[] => {
-      const layers = some.map((part) => layer(part, part.geometry, false, inverse));
-      kind.close.push(...layers);
-      return layers.map(({ mesh }) => mesh);
-    };
+    const refine = (some: Mesh[], inverse: Matrix4): Layer[] =>
+      some.map((part) => {
+        const made = layer(part, part.geometry, false, inverse);
+        made.mesh.visible = false; // Until it is wanted.
+        return made;
+      });
     const kind: Kind = { refine, spheres, roles: new Uint8Array(list.length), range: indoors ? Math.min(size * SIGHT, ROOM_SIGHT) : size * SIGHT, closeRange: closeRange(size), close: [], near: [], far: [], shadow: [] };
     let lighter = simple.length > 0;
     const thin = new Map<Mesh, BufferGeometry>();

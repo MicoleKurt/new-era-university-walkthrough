@@ -60,9 +60,10 @@ export class NpcCrowd {
     this.root.name = 'npcs';
   }
 
-  /** `create` makes the person for a spec. */
-  add(specs: NpcSpec[], create: (model: string, tint: number) => Character): void {
-    specs.forEach((spec, i) => {
+  /** `create` makes the person for a spec. `first`: the place of these in the list of all, where they come one by one. */
+  add(specs: NpcSpec[], create: (model: string, tint: number) => Character, first = 0): void {
+    specs.forEach((spec, k) => {
+      const i = first + k;
       const path = new LoopPath(spec.path);
       const character = create(spec.model, clamp(spec.tint, 0.02, 1));
       // Golden-ratio offsets spread students who share a path.
@@ -79,7 +80,7 @@ export class NpcCrowd {
         leader, left: spec.with?.left ?? 0, behind: spec.with?.behind ?? 0, party: [],
       };
       leader?.party.push(npc);
-      this.npcs.push(npc);
+      this.npcs[i] = npc;
       // Nobody walks in step with the others.
       character.update((i * 0.37) % 1.1, spec.speed);
     });
@@ -92,7 +93,7 @@ export class NpcCrowd {
   }
 
   get count(): number {
-    return this.npcs.length;
+    return this.npcs.reduce((n) => n + 1, 0); // Some may still be missing.
   }
 
   /** The nearest student the player could greet, or -1. */
@@ -142,7 +143,7 @@ export class NpcCrowd {
   }
 
   dispose(): void {
-    for (const npc of this.npcs) npc.character.dispose();
+    this.npcs.forEach((npc) => npc.character.dispose());
     this.root.removeFromParent();
   }
 

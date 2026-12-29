@@ -3,6 +3,7 @@ import {
   MeshStandardMaterial, type Object3D, RGBADepthPacking, type SkinnedMesh, SphereGeometry, Vector3,
 } from 'three';
 import { angleDelta, clamp, yawOf } from '../core/math';
+import { atOnce } from '../core/slices';
 import type { CampusEvent } from '../types';
 import type { ShadowBox } from '../world/environment';
 import { drawOnlyInShadows } from '../world/props';
@@ -147,6 +148,7 @@ export class EventCrowd {
     this.lend(asset);
     if (wanted.size === 0) return;
     const atlas = asset.poses();
+    atOnce(atlas.bake); // Nothing to do if it has been worked out before.
     if (!this.atlases.includes(atlas)) this.atlases.push(atlas);
     for (const [model, list] of wanted) {
       const layers = (parts: SkinnedMesh[], shadow = false): Layer[] => parts.map((part) => this.layer(part, atlas, list.length, shadow, model));

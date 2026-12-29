@@ -33,17 +33,20 @@ export const skyFiles = (time: TimeOfDay): string[] => [`sky/${time}.webp`, `sky
 
 type Bytes = (name: string) => ArrayBuffer;
 
-/** `file` returns the downloaded bytes of SKY_INFO, and of the skyFiles() of `times`. The other skies stay blank until fillSky(). */
-export async function readSkies(times: readonly TimeOfDay[], file: Bytes): Promise<SkySet> {
+/**
+ * `file` returns the downloaded bytes of SKY_INFO, and of the skyFiles() of `times`. The other skies stay blank until fillSky().
+ * `small`: the pictures come in the size for phones.
+ */
+export async function readSkies(times: readonly TimeOfDay[], file: Bytes, small = false): Promise<SkySet> {
   const info = JSON.parse(new TextDecoder().decode(file(SKY_INFO))) as Record<TimeOfDay, SkyInfo>;
   const skies = Object.fromEntries(TIMES.map((time) => [time, { info: info[time], picture: new Texture(), light: new Texture(), blank: true }])) as SkySet;
-  await Promise.all(times.map((time) => fillSky(skies, time, file)));
+  await Promise.all(times.map((time) => fillSky(skies, time, file, small)));
   return skies;
 }
 
-export async function fillSky(skies: SkySet, time: TimeOfDay, file: Bytes): Promise<void> {
+export async function fillSky(skies: SkySet, time: TimeOfDay, file: Bytes, small = false): Promise<void> {
   const [image, glow] = skyFiles(time);
-  const halve = smallMemory() ? 1 : 0; // Phones have little graphics memory.
+  const halve = smallMemory() && !small ? 1 : 0; // Phones have little graphics memory.
   const picture = await imageTexture(file(image), `${time}.webp`, { wrap: true, halve });
   if (smallMemory()) freePicture(picture);
   const raw = new HDRLoader().parse(file(glow));
@@ -59,6 +62,7 @@ varying vec3 vDirection;
 void main() {
   vDirection = position;
   gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+  gl_Position.z = gl_Position.w; // Behind everything, however far that is.
 }`;
 
 const FRAGMENT = /* glsl */ `
@@ -158,7 +162,7 @@ export class SkyDome {
     });
     this.mesh = new Mesh(new SphereGeometry(radius, 48, 24), material);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -10;
+    this.mesh.renderOrder = 10; // Last, so that only the sky that is really seen gets worked out.
     this.mesh.name = 'sky';
   }
 

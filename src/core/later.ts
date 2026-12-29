@@ -6,7 +6,7 @@ export interface Step<T = unknown> {
   rank: () => number;
   load: () => Promise<T>;
   use: (loaded: T) => Promise<unknown> | void;
-  failed: (error: unknown) => void;
+  failed: (error: unknown) => Promise<unknown> | void;
 }
 export const step = <T>(s: Step<T>): Step => s as Step;
 
@@ -46,7 +46,7 @@ export async function runSteps(steps: Step[], stopped: () => boolean, waits: rea
       if (stopped()) return;
       await now.step.use(loaded);
     } catch (error) {
-      now.step.failed(error);
+      await now.step.failed(error);
     }
     now = next;
   }
