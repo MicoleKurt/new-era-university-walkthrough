@@ -12,6 +12,7 @@ import {
   type SkinnedMesh,
   Vector3,
   ZeroFactor,
+  Quaternion,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -94,6 +95,22 @@ export function dress(material: Material): void {
   else if (isWorn(material)) dressCloth(material);
 }
 
+/**
+ * The clips drop the jaw much further than people do when they speak, and face.ts moves the lips as well. So talking is left to the lips,
+ * and laughing and eating keep part of it.
+ */
+export function calmJaw(clips: AnimationClip[], jaw: Object3D | undefined): void {
+  if (!jaw) return;
+  const turn = new Quaternion();
+  for (const { name, tracks } of clips) {
+    const share = /Talk|Speak/.test(name) ? 0 : 0.4;
+    for (const track of tracks) {
+      if (track.name !== `${jaw.name}.quaternion`) continue;
+      for (let i = 0; i < track.values.length; i += 4) turn.copy(jaw.quaternion).slerp(new Quaternion().fromArray(track.values, i), share).toArray(track.values, i);
+    }
+  }
+}
+
 type ClipName = 'Idle' | 'Walk' | 'Run' | 'Wave';
 /** How the crowd file names its people. */
 const PERSON = 'Crowd_';
@@ -107,6 +124,7 @@ export class CharacterAsset {
     private readonly gltf: GLTF,
     file: string,
   ) {
+    calmJaw(gltf.animations, gltf.scene.getObjectByName('jaw'));
     const find = (name: ClipName): AnimationClip => {
       const clip = AnimationClip.findByName(gltf.animations, name);
       if (!clip) throw new AssetError(file, `${file} has no "${name}" animation.`);

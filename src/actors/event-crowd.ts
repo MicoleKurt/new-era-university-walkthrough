@@ -444,7 +444,7 @@ function write(layers: Layer[], person: Person): void {
   const a = fading ? from : clip.first + first;
   const b = clip.first + (fading ? first : (first + 1) % clip.rows);
   const mix = fading ? 1 - fade * fade * (3 - 2 * fade) : row - first;
-  const face = (name.includes('Talk') ? TALKS : 0) + (name.includes('Wave') || name.includes('Cheer') || name.includes('Clap') ? SMILES : 0) + (/^(Sit|Eat)/.test(name) ? SITS : 0)
+  const face = (/Talk|Speak/.test(name) ? TALKS : 0) + (name.includes('Wave') || name.includes('Cheer') || name.includes('Clap') ? SMILES : 0) + (/^(Sit|Eat)/.test(name) ? SITS : 0)
     + (spec.acts.length > 0 ? 0 : LOOSE + (name === 'Idle' || name === 'Wave' || name === 'Talk' ? HANGS : 0)) + Math.max(0, LOOKS.indexOf(person.head)) * HEADS;
   const s = Math.sin(yaw) * scale * build;
   const c = Math.cos(yaw) * scale * build;
