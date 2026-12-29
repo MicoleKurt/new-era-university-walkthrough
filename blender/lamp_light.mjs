@@ -17,7 +17,7 @@ const POWER = [
   [/^props lamp_globe/, 20], [/^props lamp_twin/, 11], [/^props lamp_/, 34],
   [/cc_lamp/, 30], [/stage_flood/, 60], [/stage_tube/, 5], [/rec_spot/, 7],
   [/LAMP_bulb/, 0.9], [/hall_bulb/, 0.1], [/hall_tube/, 2.6], [/utc_tube/, 2.6], [/utc_lamp/, 1.3], [/cafe_cove/, 0.9], [/cafe_down/, 1.2],
-  [/entrance_tube/, 2.6], [/tube_light/, 4], [/g_lamp/, 0.7], [/main_strip/, 1.6], [/main_cove/, 1.4], [/main_spot/, 2.4], [/main_tube/, 2.4], [/main_gold/, 0.25],
+  [/entrance_tube/, 2.6], [/tube_light/, 4], [/g_lamp/, 0.7], [/main_strip/, 0.3], [/main_cove/, 1.4], [/main_spot/, 2.4], [/main_tube/, 2.4], [/main_gold/, 0.25],
   [/som_lantern/, 2], [/LAMP_lamp/, 6], [/management_panel/, 1.6], [/management_spot/, 1.2], [/management_strip/, 0.8], [/psb_tube/, 4],
   [/library_panel/, 6], [/library_spot/, 3], [/library_glow/, 0.6], [/lib_spot/, 5], [/rec_lamp/, 6], [/rec_soft/, 2],
   [/coal/, 0.12],

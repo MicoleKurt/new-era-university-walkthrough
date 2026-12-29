@@ -34,7 +34,7 @@ const SOFT = /* glsl */ `
 					high += 1.0 - texture( shadowMap, at - vec3( 0.0, 0.0, 4.0 * metre ) );
 					if ( rich ) high += 1.0 - texture( shadowMap, at - vec3( 0.0, 0.0, 11.0 * metre ) );
 				}
-				radius = texelSize * clamp( shadowRadius * ( 1.0 + high * ( rich ? 1.75 : 3.0 ) ), 1.0, 7.0 );
+				radius = texelSize * clamp( shadowRadius * ( 1.0 + high * ( rich ? 1.75 : 3.0 ) ), rich ? 1.6 : 1.0, 7.0 ); // less, and the edge of a thin ledge shows the steps of the map
 				int reads = rich ? 8 : 5;
 				shadow = 0.0;
 				for ( int i = 0; i < 8; i ++ ) {
