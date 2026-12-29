@@ -65,7 +65,7 @@ export class Warmer {
     }
     // The graphics card builds them beside everything else, where the browser lets it.
     for (const program of programs) {
-      while (!program.isReady()) await new Promise((resolve) => window.setTimeout(resolve, 20));
+      while (!program.isReady() && !this.renderer.getContext().isContextLost()) await new Promise((resolve) => window.setTimeout(resolve, 20));
       await slices.rest();
       program.getUniforms();
       program.getAttributes();

@@ -22,10 +22,10 @@ export async function halfMap(file) {
   return halve(sharp, file, LEAST + 1);
 }
 
-/** Half of what the page starts with, where phones would halve that once more after the download: big light maps, and skies. */
-export async function phoneMap(file, quality) {
+/** What phones show of a big picture, which they would otherwise halve after the download: a sky at half its size, a light map at a quarter. */
+export async function phoneMap(file, by) {
   const sharp = await findSharp();
-  return sharp && halve(sharp, file, LEAST + 1, quality);
+  return sharp && halve(sharp, file, (LEAST * by) / 2 + 1, { quality: 92, alphaQuality: 88, by });
 }
 
 /**
@@ -47,10 +47,10 @@ export async function halfPictures({ json, views }, from) {
   return any ? { json, views: out } : null;
 }
 
-async function halve(sharp, file, from, { quality = 84, alphaQuality = 72 } = {}) {
+async function halve(sharp, file, from, { quality = 84, alphaQuality = 72, by = 2 } = {}) {
   const { width, height, hasAlpha } = await sharp(file).metadata();
   if (width < from) return null;
-  const size = { width: width >> 1, height: height >> 1 };
+  const size = { width: width / by, height: height / by };
   const shrink = (image) => image.resize(size.width, size.height, { kernel: 'linear' }).raw().toBuffer();
   // The fourth channel is the wear of a surface and not how clear it is, so it must not touch the others.
   const colour = await shrink(sharp(file).removeAlpha());

@@ -5,6 +5,8 @@
  * - Shapes are packed tighter and the whole file is compressed once more. Points stay as they are.
  * - What the first view does not need goes to files of its own: the largest size of big pictures, the finest version of cars and
  *   tableware, materials that only the other buildings use.
+ * - What of the city stands above the trees goes to a file that comes first.
+ * - People, light maps and skies come a second time as .small, in the size that phones show.
  * - Every file has a name made from its content, so a browser can keep it for good and never mixes two versions of the campus.
  */
 import { createHash } from 'node:crypto';
@@ -169,7 +171,7 @@ export async function pack(publicDir, log = () => {}) {
     if (manifest.files[name]) continue;
     put(name, bytes);
     if (name.startsWith('sky/') && name.endsWith('.webp')) {
-      const small = await phoneMap(bytes, { quality: 90 });
+      const small = await phoneMap(bytes, 2);
       if (small) put(name.replace('.webp', '.small.webp'), small);
     }
     if (!name.startsWith('light/')) continue;
@@ -179,7 +181,7 @@ export async function pack(publicDir, log = () => {}) {
       console.warn('sharp is not installed (npm install), so the first download holds the light maps at full size.');
     }
     if (half) put(name.replace('.webp', '.half.webp'), half);
-    const small = half && (await phoneMap(half));
+    const small = half && (await phoneMap(bytes, 4));
     if (small) put(name.replace('.webp', '.small.webp'), small);
   }
   delete manifest.whole;
