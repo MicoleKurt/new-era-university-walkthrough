@@ -19,6 +19,8 @@ const LOD_MIN_TRIANGLES = 100;
 const FAR = /^far_/;
 /** And these the finest one: a car has it up to 26 metres, a motorcycle up to 15, a cup up to 7. */
 const CLOSE = /^close_/;
+/** From this detail on. */
+export const FINEST = 0.5;
 const closeRange = (size: number): number => Math.min(size * 26, 8 + size * 3.5);
 /** The copies are sorted out again when the camera has moved or turned this much. The margins below make up for it. */
 const MOVED = 0.8;
@@ -183,7 +185,7 @@ export class Props {
     const limit = Math.min(this.detail < 0.5 ? 110 : Infinity, kind.range * (0.4 + 0.6 * this.detail));
     const lod = far.length > 0 ? LOD_RANGE * this.detail : Infinity;
     // Weak devices leave out the finest version, which only shows from right beside a thing.
-    const fine = close.length > 0 && this.detail >= 0.5 ? kind.closeRange * this.detail : -Infinity;
+    const fine = close.length > 0 && this.detail >= FINEST ? kind.closeRange * this.detail : -Infinity;
     const reach = box.range + MOVED * 3;
     kind.roles.fill(HIDDEN);
     let c = 0;

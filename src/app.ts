@@ -32,6 +32,7 @@ import { Campus, type CampusAssets, UNDERGROUND } from './world/campus';
 import { Environment } from './world/environment';
 import { Rain, skyTable } from './world/rain';
 import { windUniforms } from './world/foliage';
+import { SHADOW_ONLY, WAITING, WAITING_SHADOW } from './world/shadow-reach';
 
 const FOV = 50;
 const MAX_FRAME = 0.1;
@@ -317,7 +318,7 @@ export class App {
         this.events.add(asset);
         // They stay out of sight until the graphics card has them.
         const held = children.slice(before).map((mesh) => ({ mesh, mask: mesh.layers.mask }));
-        for (const { mesh } of held) mesh.layers.disableAll();
+        for (const { mesh } of held) mesh.layers.set(mesh.layers.isEnabled(SHADOW_ONLY) ? WAITING_SHADOW : WAITING);
         for (const { mesh } of held) await this.warm(mesh);
         for (const { mesh, mask } of held) mesh.layers.mask = mask;
         await this.fillCampus(last);

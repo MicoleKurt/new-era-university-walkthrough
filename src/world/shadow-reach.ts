@@ -2,6 +2,9 @@ import { type Camera, Frustum, Matrix4, Plane, Vector3 } from 'three';
 
 /** Things on this layer are drawn into the shadow map only. */
 export const SHADOW_ONLY = 1;
+/** Nothing looks at these layers. Things wait there until the graphics card has them, those for the shadow map on the second. */
+export const WAITING = 2;
+export const WAITING_SHADOW = 3;
 
 /**
  * Tells whether the shadow of a thing can fall into the picture. The space from which it can is the view itself, drawn out towards the

@@ -1,6 +1,7 @@
 import { BackSide, type BufferGeometry, DoubleSide, FrontSide, type Material, Mesh, MeshBasicMaterial, MeshDepthMaterial, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, Scene, Texture, type WebGLRenderer, WebGLRenderTarget } from 'three';
 import { slices } from '../core/slices';
 import { isMesh, materialsOf } from '../world/scene-utils';
+import { SHADOW_ONLY, WAITING_SHADOW } from '../world/shadow-reach';
 
 /*
  * What has just been loaded meets the graphics card for the first time when it is drawn: shaders are built, pictures and shapes go over.
@@ -50,7 +51,9 @@ export class Warmer {
     const done = new Set<string>();
     for (const mesh of meshes) {
       const kind = kindOf(mesh);
-      for (const material of [mesh.material, depthOf(mesh)]) {
+      // Students change between the layers all the time.
+      const unseen = (mesh.layers.isEnabled(SHADOW_ONLY) || mesh.layers.isEnabled(WAITING_SHADOW)) && !(mesh as { isSkinnedMesh?: boolean }).isSkinnedMesh;
+      for (const material of [unseen ? null : mesh.material, depthOf(mesh)]) {
         if (!material) continue;
         const key = `${kind}|${(Array.isArray(material) ? material : [material]).map((m) => m.uuid).join()}${material === mesh.material ? '' : shadeOf(material as MeshDepthMaterial)}`;
         if (done.has(key)) continue;
@@ -92,6 +95,8 @@ export class Warmer {
   private build(mesh: Mesh, material: Material | Material[]): void {
     const own = mesh.material;
     const { children } = mesh;
+    const { fog } = this.scene;
+    if (material !== own) this.scene.fog = null; // There is none in a shadow map.
     mesh.material = material;
     mesh.children = []; // They have a turn of their own.
     try {
@@ -99,6 +104,7 @@ export class Warmer {
     } finally {
       mesh.material = own;
       mesh.children = children;
+      this.scene.fog = fog;
     }
   }
 

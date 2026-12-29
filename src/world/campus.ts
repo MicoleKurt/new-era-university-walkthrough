@@ -21,7 +21,7 @@ import { disposeLampLight, loadLampLight } from './lamp-light';
 import { LightPool } from './lights';
 import { MaterialLibrary } from './materials';
 import { Parts } from './parts';
-import { Props } from './props';
+import { FINEST, Props } from './props';
 import { disposeTree, isMesh } from './scene-utils';
 import { fillSky, readSkies, SKY_INFO, skyFiles, type SkySet, TIMES } from './sky';
 
@@ -405,7 +405,7 @@ export class Campus {
       this.sources.push(props);
       for (const mesh of meshes) {
         if (smallMemory()) freeCopies(mesh);
-        await warm(mesh);
+        if (this.props.detail >= FINEST) await warm(mesh); // Weak devices do not draw them.
       }
       show();
     },
