@@ -19,6 +19,7 @@ uniform float uKey, uExposure, uGlare, uNight, uAspect;
   uniform vec2 uHalf;
   uniform vec2 uRange;
   uniform float uOcclusion;
+  uniform float uPixel;
 
   /** Occlusion was found at half the size. Takes it from the neighbours that lie on the same surface. */
   float occlusion( float light ) {
@@ -40,6 +41,29 @@ uniform float uKey, uExposure, uGlare, uNight, uAspect;
     float amount = uOcclusion * ( 1.0 - 0.6 * smoothstep( 0.25, 1.0, light ) ) * ( 1.0 - smoothstep( 50.0, 90.0, z ) );
     return mix( 1.0, sum / total, amount );
   }
+
+  /**
+   * Edges of walls, steps and frames are worn round and catch the light. Depth values run straight over a flat face, so what is left of
+   * their second difference shows where a face turns away. Strands and leaves in front of something far away do not count.
+   */
+  float wornEdge() {
+    ivec2 at = ivec2( gl_FragCoord.xy );
+    float depth = texelFetch( tDepth, at, 0 ).x;
+    if ( depth >= 0.99999 ) return 1.0;
+    float z = uRange.x * uRange.y / ( uRange.y - depth * ( uRange.y - uRange.x ) );
+    if ( z > 14.0 ) return 1.0;
+    ivec2 size = textureSize( tDepth, 0 );
+    float pixel = z * uPixel; // metres
+    int r = int( clamp( 0.006 / pixel + 0.5, 1.0, 5.0 ) );
+    float toMetres = z * z * ( uRange.y - uRange.x ) / ( uRange.x * uRange.y ), most = 0.0;
+    for ( int k = 0; k < 2; k ++ ) {
+      ivec2 way = k == 0 ? ivec2( r, 0 ) : ivec2( 0, r );
+      ivec2 a = clamp( at - way, ivec2( 0 ), size - 1 ), b = clamp( at + way, ivec2( 0 ), size - 1 );
+      float bend = ( texelFetch( tDepth, a, 0 ).x + texelFetch( tDepth, b, 0 ).x - 2.0 * depth ) * toMetres / ( 2.0 * float( r ) * pixel );
+      most = max( most, smoothstep( 0.12, 0.6, bend ) * ( 1.0 - smoothstep( 2.0, 4.0, bend ) ) );
+    }
+    return 1.0 + 0.2 * most * ( 1.0 - smoothstep( 6.0, 14.0, z ) );
+  }
 #endif
 
 const vec3 LUMA = vec3( 0.2126, 0.7152, 0.0722 );
@@ -52,7 +76,7 @@ vec3 curve( vec3 c ) { return mix( c, c * c * ( 3.0 - 2.0 * c ), 0.86 ); }
 void main() {
   vec3 x = texture( tScene, vUv ).rgb;
   #ifdef OCCLUSION
-    x *= occlusion( dot( x, LUMA ) );
+    x *= occlusion( dot( x, LUMA ) ) * wornEdge();
   #endif
   vec3 meter = texture( tMeter, vec2( 0.5 ) ).rgb;
   // Dark places are brightened more than bright ones are dimmed: a white corridor stays white, and midday runs a little hot.
@@ -106,6 +130,8 @@ export interface Contact {
   size: [number, number];
   range: [number, number];
   strength: number;
+  /** Metres that one pixel covers at a distance of one metre. */
+  pixel: number;
 }
 
 /** Develops linear light into the picture of a phone. */
@@ -138,6 +164,7 @@ export class Grade {
       u.uHalf.value = [1 / contact.size[0], 1 / contact.size[1]];
       u.uRange.value = contact.range;
       u.uOcclusion.value = contact.strength;
+      u.uPixel.value = contact.pixel;
     }
     screen.draw(renderer, target);
   }
@@ -150,6 +177,6 @@ export class Grade {
   private step(contact: boolean): Screen {
     const uniforms = { tScene: null, tMeter: null, tGlare: null, tAreas: null, uKey: KEY, uExposure: 1, uGlare: 0, uNight: 0, uAspect: 1 };
     if (!contact) return new Screen('grade', FRAGMENT, uniforms);
-    return new Screen('grade-contact', FRAGMENT, { ...uniforms, tOcclusion: null, tDepth: null, uHalf: [1, 1], uRange: [0.1, 1000], uOcclusion: 0 }, { OCCLUSION: 1 });
+    return new Screen('grade-contact', FRAGMENT, { ...uniforms, tOcclusion: null, tDepth: null, uHalf: [1, 1], uRange: [0.1, 1000], uOcclusion: 0, uPixel: 0.001 }, { OCCLUSION: 1 });
   }
 }

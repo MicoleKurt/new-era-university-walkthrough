@@ -3,6 +3,7 @@ import { isMesh, isStandard, materialsOf } from './scene-utils';
 import { kindle } from './grill';
 import { createFoliageDepthMaterial, dressFoliage, isFoliage } from './foliage';
 import type { QualityLevel } from '../types';
+import { lightUniforms } from './baked-light';
 import { polish, SurfaceDetail } from './surface-detail';
 
 const LAMP_GAIN = 2.4;
@@ -74,6 +75,11 @@ export class MaterialLibrary {
   /** How much detail surfaces show. */
   setQuality(quality: QualityLevel): void {
     this.detail.setQuality(quality);
+    lightUniforms.uBakeFine.value = quality === 'low' ? 0 : 1;
+  }
+
+  setOutside(outside: boolean): void {
+    this.detail.setOutside(outside);
   }
 
   /** 0 dry, 1 after rain. */
@@ -84,7 +90,8 @@ export class MaterialLibrary {
   /** `level`: 0 by day, 1 at night. */
   setNight(level: number): void {
     for (const [m, base] of this.lamps) m.emissiveIntensity = base * level;
-    for (const [m, base] of this.glass) m.emissiveIntensity = base + level * 0.09;
+    // Each window has its own lamps, see surface-detail.ts. A trace of light keeps the rest from turning black.
+    for (const [m, base] of this.glass) m.emissiveIntensity = base + level * 0.012;
   }
 
   dispose(): void {

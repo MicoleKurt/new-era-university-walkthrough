@@ -35,6 +35,8 @@ export const lightUniforms = {
   uBakeBounds: { value: new Vector4(0, 0, 1, 1) },
   /** Light of an open sky on level ground, to turn baked light into a share. */
   uBakeOpen: { value: new Color(1, 1, 1) },
+  /** 1 reads the light maps with a smoother filter. */
+  uBakeFine: { value: 1 },
   /** 1 where surfaces reflect the sky, 0 in rooms, where they reflect the light of the room. */
   uBakeSky: { value: 1 },
 };
@@ -92,6 +94,7 @@ uniform vec3 uBakeOpen;
 uniform float uBakeSun;
 uniform float uBakeScale;
 uniform float uBakeSky;
+uniform float uBakeFine;
 // Deep under a roof the traced light falls to one or two hundredths of the open sky, and a screen shows that as black, while eyes
 // get used to it. A few hundredths more there, fading out where there is light enough.
 vec3 bakeSeen( vec3 light ) {
@@ -99,6 +102,33 @@ vec3 bakeSeen( vec3 light ) {
   return light + uBakeOpen * BAKE_DIM * exp( - 9.0 * share );
 }
 ${LAMP_GLSL}
+/**
+ * A light map from close by. Its points are a hand wide, and packing has given neighbours slightly different colours, which shows as
+ * pink and green clouds and as little squares. So the strength is read with a rounder filter, and the colour from a wider neighbourhood.
+ */
+vec4 bakeRead( sampler2D map, vec2 uv ) {
+  vec2 size = vec2( textureSize( map, 0 ) ), dx = dFdx( uv ) * size, dy = dFdy( uv ) * size;
+  float level = 0.5 * log2( max( max( dot( dx, dx ), dot( dy, dy ) ), 1e-8 ) );
+  vec4 texel = texture2D( map, uv );
+  if ( uBakeFine < 0.5 || level > 2.0 ) return texel;
+  if ( level < 0.0 ) {
+    vec2 at = uv * size - 0.5, f = fract( at ), i = at - f + 0.5;
+    vec2 g0 = ( 1.0 - f ) * ( 1.0 - f ) * ( 1.0 - f ) / 6.0, g1 = ( 4.0 - 6.0 * f * f + 3.0 * f * f * f ) / 6.0;
+    vec2 g3 = f * f * f / 6.0, low = g0 + g1, high = 1.0 - low;
+    vec2 a = ( i - 1.0 + g1 / low ) / size, b = ( i + 1.0 + g3 / high ) / size;
+    vec4 smoothed = low.y * ( low.x * textureLod( map, a, 0.0 ) + high.x * textureLod( map, vec2( b.x, a.y ), 0.0 ) )
+      + high.y * ( low.x * textureLod( map, vec2( a.x, b.y ), 0.0 ) + high.x * textureLod( map, b, 0.0 ) );
+    texel = mix( texel, smoothed, min( 1.0, - level ) );
+  }
+  const vec3 eye = vec3( 0.3, 0.55, 0.15 );
+  vec3 wide = textureLod( map, uv, 3.2 ).rgb;
+  float bright = dot( texel.rgb, eye ), around = max( dot( wide, eye ), 0.01 );
+  // Next to the edge of a patch the wide look meets other walls, and there it counts for less.
+  float same = 1.0 - smoothstep( 0.25, 0.6, abs( bright - around ) / max( bright, around ) );
+  vec3 even = mix( wide / around, vec3( 1.0 ), 0.25 ) * bright;
+  texel.rgb = mix( mix( texel.rgb, vec3( bright ), 0.5 ), even, same );
+  return texel;
+}
 vec3 lampsAt() { return cameraPosition - vViewPosition * mat3( viewMatrix ); }
 /** The light of the lamps on the point that is being drawn. */
 vec3 lampsHere( vec3 normal ) { return lampLight( lampsAt(), inverseTransformDirection( normal, viewMatrix ) ); }
@@ -127,7 +157,7 @@ void findRoom() {
 
 // Dirt is brown, so what darkens a surface also warms it.
 const WEAR = /* glsl */ `#include <color_fragment>
-bakeTexel = texture2D( lightMap, vLightMapUv );
+bakeTexel = bakeRead( lightMap, vLightMapUv );
 float bakeWear = bakeTexel.a * 2.0;
 diffuseColor.rgb *= bakeWear * mix( vec3( 1.0, 0.93, 0.82 ), vec3( 1.0 ), smoothstep( 0.35, 0.95, bakeWear ) );`;
 
