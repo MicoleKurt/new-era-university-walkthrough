@@ -1,14 +1,15 @@
 import {
-  BufferGeometry, type Camera, Color, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, Mesh, MeshDepthMaterial,
-  MeshStandardMaterial, type Object3D, RGBADepthPacking, type SkinnedMesh, SphereGeometry, type Vector3,
+  BufferAttribute, BufferGeometry, type Camera, Color, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, Mesh, MeshDepthMaterial,
+  MeshStandardMaterial, type Object3D, RGBADepthPacking, type SkinnedMesh, SphereGeometry, Vector3,
 } from 'three';
 import { angleDelta, clamp, yawOf } from '../core/math';
-import type { CampusEvent, EventPerson } from '../types';
+import type { CampusEvent } from '../types';
 import type { ShadowBox } from '../world/environment';
 import { drawOnlyInShadows } from '../world/props';
 import { isMesh, materialsOf } from '../world/scene-utils';
+import { type Actor, cast, TONES } from './cast';
 import { type CharacterAsset, dress, isHair } from './character';
-import { dressFace, HANGS, hasFace, LOOSE, SITS, SMILES, TALKS } from './face';
+import { dressFace, HANGS, HEADS, hasFace, LOOSE, SITS, SMILES, TALKS } from './face';
 import { mingle } from './mingle';
 import { followPoses, PoseAtlas, type PoseClip } from './pose-atlas';
 
@@ -27,22 +28,32 @@ interface Layer {
   mesh: InstancedMesh;
   pose: InstancedBufferAttribute;
   tint: InstancedBufferAttribute;
+  /** How many people stand in it in this frame. */
+  count: number;
 }
 
-/** One look, shared by everybody who has it. */
-interface Body {
-  atlas: PoseAtlas;
+/** The same thing for people nearby, for those further away, and for the shadows of all. */
+interface Level {
   near: Layer[];
   far: Layer[];
   shadow: Layer[];
+}
+
+/** One look, shared by everybody who has it. */
+interface Body extends Level {
+  model: string;
+  asset: CharacterAsset;
+  atlas: PoseAtlas;
   /** What somebody holds during one clip, by the name of the clip. */
   items: Map<string, Layer[]>;
   people: Person[];
 }
 
 interface Person {
-  spec: EventPerson;
+  spec: Actor;
   scene: Scene;
+  /** Whose head it is now. The one that belongs to the body stands in until the file of the other has arrived. */
+  head: string;
   scale: number;
   /** How broad, against the height. */
   build: number;
@@ -68,6 +79,7 @@ interface Scene {
   /** Somebody is close enough to see it. */
   running: boolean;
   event: CampusEvent;
+  people: Actor[];
   x: number;
   y: number;
   z: number;
@@ -92,6 +104,11 @@ export class EventCrowd {
   private readonly atlases: PoseAtlas[] = [];
   private readonly scenes: Scene[];
   private readonly people: Person[] = [];
+  /** Heads by the skeleton that moves them and the look they come from. */
+  private readonly heads = new Map<PoseAtlas, Map<string, Level>>();
+  private readonly spectacles = new Map<PoseAtlas, Layer[]>();
+  private readonly assets: CharacterAsset[] = [];
+  private readonly layers: Layer[] = [];
   private readonly frustum = new Frustum();
   private readonly projection = new Matrix4();
 
@@ -101,13 +118,13 @@ export class EventCrowd {
     ball: Object3D | null = null,
   ) {
     this.root.name = 'events';
-    this.scenes = events.map((given) => {
+    this.scenes = events.map((given, salt) => {
       const event = { ...given, people: mingle(given.people) };
       const n = Math.max(1, event.people.length);
       const mean = (axis: 0 | 1 | 2): number => event.people.reduce((sum, p) => sum + p.position[axis], 0) / n;
       const [x, y, z] = [mean(0), mean(1), mean(2)];
       const radius = Math.max(0, ...event.people.map((p) => Math.hypot(p.position[0] - x, p.position[1] - y, p.position[2] - z))) + REACH;
-      return { event, x, y, z, radius, clock: 0, running: false, ball: event.ball.length > 1 ? this.addBall(ball) : null };
+      return { event, people: cast(event.people, salt), x, y, z, radius, clock: 0, running: false, ball: event.ball.length > 1 ? this.addBall(ball) : null };
     });
   }
 
@@ -123,28 +140,77 @@ export class EventCrowd {
 
   /** Brings in the people whose looks this file holds. */
   add(asset: CharacterAsset): void {
-    const wanted = new Map<string, { spec: EventPerson; scene: Scene }[]>();
+    const wanted = new Map<string, { spec: Actor; scene: Scene }[]>();
     for (const scene of this.scenes)
-      for (const spec of scene.event.people) if (asset.has(spec.model)) wanted.set(spec.model, [...(wanted.get(spec.model) ?? []), { spec, scene }]);
+      for (const spec of scene.people) if (asset.has(spec.model)) wanted.set(spec.model, [...(wanted.get(spec.model) ?? []), { spec, scene }]);
+    this.assets.push(asset);
+    this.lend(asset);
     if (wanted.size === 0) return;
     const atlas = asset.poses();
     if (!this.atlases.includes(atlas)) this.atlases.push(atlas);
     for (const [model, list] of wanted) {
-      const layers = (parts: SkinnedMesh[], shadow = false): Layer[] => parts.map((part) => this.layer(part, atlas, list.length, shadow));
-      const near = asset.parts(`Crowd_${model}`);
-      const simple = asset.parts(`Far_${model}`);
-      const far = simple.length > 0 ? simple : near;
+      const layers = (parts: SkinnedMesh[], shadow = false): Layer[] => parts.map((part) => this.layer(part, atlas, list.length, shadow, model));
+      const { near, far } = levels(asset, model, (part) => !isHead(part));
       const body: Body = {
+        model,
+        asset,
         atlas,
-        near: layers(near),
-        far: layers(far),
+        near: layers(near.map(withoutGlasses)),
+        far: layers(far.map(withoutGlasses)),
         shadow: layers(far, true),
         items: new Map(asset.itemNames.map((name) => [name.slice('Item_'.length), layers(asset.parts(name))])),
         people: [],
       };
-      for (const { spec, scene } of list) body.people.push(this.join(spec, scene, atlas, asset.scaleOf(model)));
+      for (const { spec, scene } of list) body.people.push(this.join(spec, scene, atlas, model, asset.scaleOf(model)));
       this.people.push(...body.people);
       this.bodies.push(body);
+    }
+    // Heads: first everybody's own, then those that other files have brought already.
+    for (const body of this.bodies) if (body.atlas === atlas) this.fit(body, asset, body.model);
+    this.assets.forEach((from) => this.lend(from));
+    this.spectaclesOf(asset, atlas);
+  }
+
+  /** Puts the heads of a file onto everybody who waits for one of them. */
+  private lend(from: CharacterAsset): void {
+    for (const body of this.bodies) {
+      for (const person of body.people) {
+        const { head } = person.spec;
+        if (person.head === head || !from.has(head) || !this.fit(body, from, head)) continue;
+        person.head = head;
+      }
+    }
+  }
+
+  /** Makes the layers of a head for the skeleton of a body, if they are not there. */
+  private fit(body: Body, from: CharacterAsset, head: string): boolean {
+    const { atlas } = body;
+    const own = this.heads.get(atlas) ?? new Map<string, Level>();
+    this.heads.set(atlas, own);
+    if (own.has(head)) return true;
+    const { near, far } = levels(from, head, isHead);
+    if (near.length === 0) return false;
+    const many = this.bodies.reduce((n, b) => (b.atlas === atlas ? n + b.people.filter((p) => p.spec.head === head || b.model === head).length : n), 0);
+    const made = new Map<SkinnedMesh, SkinnedMesh>();
+    const fitted = (part: SkinnedMesh): SkinnedMesh => {
+      const known = made.get(part) ?? (from === body.asset && head === body.model ? part : onNeckOf(part, body.asset));
+      made.set(part, known);
+      return known;
+    };
+    const layers = (parts: SkinnedMesh[], shadow = false): Layer[] => parts.map((part) => this.layer(fitted(part), atlas, many, shadow));
+    own.set(head, { near: layers(near), far: layers(far), shadow: layers(far, true) });
+    return true;
+  }
+
+  /** One pair of glasses for all who wear some in a file. */
+  private spectaclesOf(asset: CharacterAsset, atlas: PoseAtlas): void {
+    if (this.spectacles.has(atlas)) return;
+    const people = this.bodies.reduce((n, b) => (b.atlas === atlas ? n + b.people.length : n), 0);
+    for (const part of asset.allParts()) {
+      const only = glassesOf(part);
+      if (!only) continue;
+      this.spectacles.set(atlas, [this.layer(only, atlas, people, false)]);
+      return;
     }
   }
 
@@ -165,13 +231,9 @@ export class EventCrowd {
       if (scene.ball) fly(event.ball, scene.clock, scene.ball.position);
     }
     for (const body of this.bodies) {
-      const counts = { near: 0, far: 0, shadow: 0, items: new Map<string, number>() };
-      for (const person of body.people) if (seen.has(person.scene) && !this.away(person)) this.show(person, body, dt, eye, box, player, counts);
-      finish(body.near, counts.near);
-      finish(body.far, counts.far);
-      finish(body.shadow, counts.shadow);
-      for (const [name, layers] of body.items) finish(layers, counts.items.get(name) ?? 0);
+      for (const person of body.people) if (seen.has(person.scene) && !this.away(person)) this.show(person, body, dt, eye, box, player);
     }
+    this.layers.forEach(finish);
   }
 
   /** True when somebody stands close enough to greet. */
@@ -201,13 +263,12 @@ export class EventCrowd {
   }
 
   dispose(): void {
-    for (const { near, far, shadow, items } of this.bodies)
-      for (const { mesh } of [...near, ...far, ...shadow, ...[...items.values()].flat()]) {
-        mesh.dispose();
-        mesh.geometry.dispose();
-        mesh.customDepthMaterial?.dispose();
-        (mesh.material as Material).dispose();
-      }
+    for (const { mesh } of this.layers) {
+      mesh.dispose();
+      mesh.geometry.dispose();
+      mesh.customDepthMaterial?.dispose();
+      (mesh.material as Material).dispose();
+    }
     for (const { ball } of this.scenes) ball?.geometry.dispose();
     this.root.removeFromParent();
   }
@@ -232,29 +293,32 @@ export class EventCrowd {
 
   private show(
     person: Person, body: Body, dt: number, eye: Vector3, box: ShadowBox, player: Vector3 | null,
-    counts: { near: number; far: number; shadow: number; items: Map<string, number> },
   ): void {
     this.act(person, body.atlas, dt, player);
     const [x, y, z] = person.spec.position;
     const cy = y + WAIST;
     const distance = Math.hypot(x - eye.x, cy - eye.y, z - eye.z);
     if (distance > this.range + REACH) return;
+    const head = this.heads.get(body.atlas)?.get(person.head);
+    const put = (level: keyof Level): void => {
+      write(body[level], person);
+      if (head) write(head[level], person);
+    };
     if (this.shadows) {
       const dx = x - box.center.x;
       const dy = cy - box.center.y;
       const dz = z - box.center.z;
       const across = Math.abs(dx * box.right.x + dy * box.right.y + dz * box.right.z);
       const along = Math.abs(dx * box.up.x + dy * box.up.y + dz * box.up.z);
-      if (across < box.range + REACH && along < box.range + REACH && (box.reach?.touches(x, cy, z, REACH) ?? true)) write(body.shadow, counts.shadow++, person);
+      if (across < box.range + REACH && along < box.range + REACH && (box.reach?.touches(x, cy, z, REACH) ?? true)) put('shadow');
     }
     if (this.frustum.planes.some(({ normal, constant }) => normal.x * x + normal.y * cy + normal.z * z + constant < -REACH)) return;
-    if (distance > this.fullRange) return write(body.far, counts.far++, person);
-    write(body.near, counts.near++, person);
+    if (distance > this.fullRange) return put('far');
+    put('near');
+    const glasses = person.spec.glasses && this.spectacles.get(body.atlas);
+    if (glasses) write(glasses, person);
     const held = body.items.get(person.name);
-    if (!held) return;
-    const n = counts.items.get(person.name) ?? 0;
-    write(held, n, person);
-    counts.items.set(person.name, n + 1);
+    if (held) write(held, person);
   }
 
   /** Decides what somebody does now. */
@@ -292,7 +356,7 @@ export class EventCrowd {
     person.yaw += clamp(angleDelta(person.yaw, turn), -dt * 2.6, dt * 2.6);
   }
 
-  private join(spec: EventPerson, scene: Scene, atlas: PoseAtlas, scale: number): Person {
+  private join(spec: Actor, scene: Scene, atlas: PoseAtlas, model: string, scale: number): Person {
     const random = randomFrom(spec.position[0] * 13.7 + spec.position[2] * 7.3 + spec.position[1]);
     const name = spec.clips[0];
     const clip = atlas.clip(name, 'Idle');
@@ -303,12 +367,12 @@ export class EventCrowd {
     const grown = 1 + (random() - 0.5) * spread;
     const build = plays ? 1 : 0.95 + random() ** 1.5 * 0.14;
     return {
-      spec, scene, scale: scale * grown, build, shade: 0.88 + random() * 0.17, tint: new Color(spec.tint ?? '#ffffff'), name, clip, time: random() * clip.duration, pace: 0.86 + random() * 0.28, left: random() * 9, from: 0, fade: 0,
+      spec, scene, head: model, scale: scale * grown, build, shade: shadeOf(spec.head, random()), tint: new Color(spec.tint ?? '#ffffff'), name, clip, time: random() * clip.duration, pace: 0.86 + random() * 0.28, left: random() * 9, from: 0, fade: 0,
       yaw: spec.yaw, cooldown: 0, random,
     };
   }
 
-  private layer(part: SkinnedMesh, atlas: PoseAtlas, capacity: number, shadow: boolean): Layer {
+  private layer(part: SkinnedMesh, atlas: PoseAtlas, capacity: number, shadow: boolean, look = ''): Layer {
     // Each layer has its own list of people, and shares the shape itself with the others.
     const geometry = new BufferGeometry();
     geometry.setIndex(part.geometry.index);
@@ -321,7 +385,7 @@ export class EventCrowd {
     const material = source.clone();
     if (!shadow) dress(material);
     if (!shadow && hasFace(geometry)) dressFace(material, null);
-    followPoses(material, atlas, isHair(material) ? 'hair' : /^skin/i.test(material.name) ? 'skin' : 'body');
+    followPoses(material, atlas, isHair(material) ? 'hair' : /^skin/i.test(material.name) ? 'skin' : 'body', look);
     const mesh = new InstancedMesh(geometry, material, capacity);
     mesh.name = part.name;
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -336,7 +400,9 @@ export class EventCrowd {
     }
     this.light(mesh);
     this.root.add(mesh);
-    return { mesh, pose, tint };
+    const layer = { mesh, pose, tint, count: 0 };
+    this.layers.push(layer);
+    return layer;
   }
 
   private addBall(model: Object3D | null): Mesh {
@@ -367,7 +433,7 @@ function begin(person: Person, atlas: PoseAtlas, name: string, seconds: number):
 
 const rowOf = ({ clip, time }: Person): number => ((time / clip.duration) % 1) * clip.rows;
 
-function write(layers: Layer[], n: number, person: Person): void {
+function write(layers: Layer[], person: Person): void {
   const { name, clip, fade, from, yaw, scale, build, shade, tint, spec } = person;
   const row = rowOf(person);
   const first = Math.floor(row);
@@ -377,11 +443,13 @@ function write(layers: Layer[], n: number, person: Person): void {
   const b = clip.first + (fading ? first : (first + 1) % clip.rows);
   const mix = fading ? 1 - fade * fade * (3 - 2 * fade) : row - first;
   const face = (name.includes('Talk') ? TALKS : 0) + (name.includes('Wave') || name.includes('Cheer') || name.includes('Clap') ? SMILES : 0) + (/^(Sit|Eat)/.test(name) ? SITS : 0)
-    + (spec.acts.length > 0 ? 0 : LOOSE + (name === 'Idle' || name === 'Wave' || name === 'Talk' ? HANGS : 0));
+    + (spec.acts.length > 0 ? 0 : LOOSE + (name === 'Idle' || name === 'Wave' || name === 'Talk' ? HANGS : 0)) + Math.max(0, LOOKS.indexOf(person.head)) * HEADS;
   const s = Math.sin(yaw) * scale * build;
   const c = Math.cos(yaw) * scale * build;
   const [x, y, z] = spec.position;
-  for (const { mesh, pose, tint: tints } of layers) {
+  for (const layer of layers) {
+    const { mesh, pose, tint: tints } = layer;
+    const n = layer.count++;
     const m = mesh.instanceMatrix.array;
     const i = n * 16;
     m[i] = c; m[i + 1] = 0; m[i + 2] = -s; m[i + 3] = 0;
@@ -399,16 +467,99 @@ function send(attribute: InstancedBufferAttribute, count: number): void {
   attribute.needsUpdate = true;
 }
 
-function finish(layers: Layer[], count: number): void {
-  for (const { mesh, pose, tint } of layers) {
-    mesh.visible = count > 0;
-    mesh.count = count;
-    if (count === 0) continue;
-    send(mesh.instanceMatrix, count * 16);
-    send(pose, count * 4);
-    send(tint, count * 3);
-  }
+/** Sends what write() has put into a layer, and empties it for the next frame. */
+function finish(layer: Layer): void {
+  const { mesh, pose, tint, count } = layer;
+  layer.count = 0;
+  mesh.visible = count > 0;
+  mesh.count = count;
+  if (count === 0) return;
+  send(mesh.instanceMatrix, count * 16);
+  send(pose, count * 4);
+  send(tint, count * 3);
 }
+
+const LOOKS = Object.keys(TONES);
+/** Fair skin may be a little darker, brown skin a little fairer: from chinita to morena, and nobody beyond either end. */
+const shadeOf = (head: string, chance: number): number => ((TONES[head]?.[0] ?? 0.3) < 0.24 ? 1.02 + chance * 0.18 : 0.88 + chance * 0.18);
+const isHead = (part: SkinnedMesh): boolean => /^(skin|hair)/i.test(materialsOf(part)[0].name);
+
+/** The full and the simple shapes of a look, or of its head alone. */
+function levels(asset: CharacterAsset, model: string, wanted: (part: SkinnedMesh) => boolean): { near: SkinnedMesh[]; far: SkinnedMesh[] } {
+  const near = asset.parts(`Crowd_${model}`).filter(wanted);
+  const far = asset.parts(`Far_${model}`).filter(wanted);
+  return { near, far: far.length > 0 ? far : near };
+}
+
+/** A copy of a mesh with another shape. The copy keeps its material and its place among the bones. */
+function reshaped(part: SkinnedMesh, geometry: BufferGeometry): SkinnedMesh {
+  const copy = part.clone();
+  copy.geometry = geometry;
+  return copy;
+}
+
+function shareOf(geometry: BufferGeometry): BufferGeometry {
+  const out = new BufferGeometry();
+  out.setIndex(geometry.index);
+  for (const [name, attribute] of Object.entries(geometry.attributes)) out.setAttribute(name, attribute);
+  return out;
+}
+
+/** A head for the body of another look, maybe from another file: bones are found by their names, and it moves to where the neck of this file is. */
+function onNeckOf(part: SkinnedMesh, asset: CharacterAsset): SkinnedMesh {
+  const to = asset.parts(`Crowd_${asset.people[0]}`)[0].skeleton;
+  const { bones } = part.skeleton;
+  const neck = (skeleton: SkinnedMesh['skeleton']): Vector3 => {
+    const i = skeleton.bones.findIndex((b) => b.name === 'neck');
+    return new Vector3().setFromMatrixPosition(skeleton.boneInverses[i].clone().invert());
+  };
+  const shift = neck(to).sub(neck(part.skeleton));
+  const names = new Map(to.bones.map((b, i) => [b.name, i]));
+  const chest = names.get('chest') ?? 0;
+  const geometry = shareOf(part.geometry);
+  const from = geometry.getAttribute('position');
+  const at = new Float32Array(from.count * 3);
+  const normal = geometry.getAttribute('normal');
+  const base = neck(part.skeleton).y;
+  for (let i = 0; i < from.count; i++) {
+    // Collars were cut for another chest, so the skin below them draws back by up to eight millimetres.
+    const sink = 0.008 * clamp((base + 0.03 - from.getY(i)) / 0.04, 0, 1);
+    at.set([from.getX(i) + shift.x - normal.getX(i) * sink, from.getY(i) + shift.y - normal.getY(i) * sink, from.getZ(i) + shift.z - normal.getZ(i) * sink], i * 3);
+  }
+  geometry.setAttribute('position', new BufferAttribute(at, 3));
+  const old = geometry.getAttribute('skinIndex');
+  const index = new Uint16Array(old.count * 4);
+  for (let i = 0; i < old.count; i++) for (let k = 0; k < 4; k++) index[i * 4 + k] = names.get(bones[old.getComponent(i, k)]?.name ?? '') ?? chest;
+  geometry.setAttribute('skinIndex', new BufferAttribute(index, 4));
+  return reshaped(part, geometry);
+}
+
+/** Which triangles of a body are glasses: dark wire that hangs on the head and nowhere else. A cap is higher up. */
+function wire(part: SkinnedMesh): ((i: number) => boolean) | null {
+  const { geometry, skeleton } = part;
+  if (!/^BODY_(f6|m4|m11)$/.test(materialsOf(part)[0].name)) return null;
+  const head = skeleton.bones.findIndex((b) => b.name === 'head');
+  const [uv, bone, weight] = ['uv', 'skinIndex', 'skinWeight'].map((name) => geometry.getAttribute(name));
+  return (i) => Math.abs(uv.getX(i) - 0.762) < 0.006 && Math.abs(uv.getY(i) - 0.064) < 0.006 && bone.getX(i) === head && weight.getX(i) > 0.6;
+}
+function cut(part: SkinnedMesh, keep: (i: number) => boolean): SkinnedMesh | null {
+  const { index } = part.geometry;
+  if (!index) return null;
+  const kept: number[] = [];
+  for (let i = 0; i < index.count; i += 3) if (keep(index.getX(i))) kept.push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+  if (kept.length === 0) return null;
+  const geometry = shareOf(part.geometry);
+  geometry.setIndex(kept);
+  return reshaped(part, geometry);
+}
+const glassesOf = (part: SkinnedMesh): SkinnedMesh | null => {
+  const is = wire(part);
+  return is && cut(part, is);
+};
+const withoutGlasses = (part: SkinnedMesh): SkinnedMesh => {
+  const is = wire(part);
+  return (is && cut(part, (i) => !is(i))) ?? part;
+};
 
 /** Where a ball is that is hit at the given moments: straight on, and up and down as it falls. Between two equal points somebody holds it. */
 export function fly(hits: CampusEvent['ball'], time: number, out: Vector3): Vector3 {

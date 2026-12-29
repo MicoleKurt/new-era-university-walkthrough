@@ -1,5 +1,6 @@
 import { type AnimationClip, AnimationMixer, DataTexture, DataUtils, HalfFloatType, type Material, Matrix4, type Object3D, RGBAFormat, type Skeleton, Vector3, Vector4 } from 'three';
-import { faceTime, HANGS, LOOSE, SITS } from './face';
+import { TONES } from './cast';
+import { faceTime, HANGS, HEADS, LOOSE, SITS } from './face';
 
 const POSES_PER_SECOND = 15;
 
@@ -20,6 +21,8 @@ export class PoseAtlas {
   readonly shares: Vector4[];
   /** Where those turns have their middle: neck, waist, left and right shoulder. */
   readonly pivots: Vector3[];
+  /** Where the head sits on the neck, for the shape of a face. */
+  readonly head: Vector3;
   private readonly clips = new Map<string, PoseClip>();
 
   /** `root`: the model that holds the skeleton. Its people stand at its origin. */
@@ -29,6 +32,8 @@ export class PoseAtlas {
       const i = skeleton.bones.findIndex((b) => b.name === name);
       return i < 0 ? new Vector3() : new Vector3().setFromMatrixPosition(skeleton.boneInverses[i].clone().invert());
     });
+    const skull = skeleton.bones.findIndex((b) => b.name === 'head');
+    this.head = skull < 0 ? new Vector3(0, -9, 0) : new Vector3().setFromMatrixPosition(skeleton.boneInverses[skull].clone().invert());
     let rows = 0;
     for (const { name, duration } of clips) {
       const clip = { first: rows, rows: Math.max(2, Math.round(duration * POSES_PER_SECOND)), duration };
@@ -101,10 +106,13 @@ attribute vec4 skinWeight;
 attribute vec4 aPose;
 attribute vec3 aTint;
 varying vec4 vTint;
+varying vec3 vTone;
+uniform vec3 uTones[ TONES ];
 uniform highp sampler2D uPoses;
 uniform float uPoseTime;
 uniform vec4 uShares[ ${bones} ];
 uniform vec3 uPivots[ 4 ];
+uniform vec3 uHead;
 mat4 poseOfBone( const in int row, const in float bone ) {
   int x = int( bone + 0.5 ) * 3;
   vec4 a = texelFetch( uPoses, ivec2( x, row ), 0 );
@@ -119,6 +127,25 @@ mat4 poseOfRow( const in int row, inout float bend ) {
   return x * skinWeight.x + y * skinWeight.y + poseOfBone( row, skinIndex.z ) * skinWeight.z + poseOfBone( row, skinIndex.w ) * skinWeight.w;
 }
 float mannerHash( float n ) { return fract( sin( n * 78.233 ) * 43758.5453 ); }
+float mannerBell( float x, float wide ) { return exp( - x * x / ( wide * wide ) ); }
+/**
+ * No two people who share a look have the same face: head, jaw, cheeks, nose, eyes and lips are a little wider, longer or fuller. Hair and
+ * glasses follow, because the same ways hold for everything around the head. The share of the head keeps the shoulders out of it.
+ */
+vec3 faceOf( vec3 at, float seed ) {
+  vec3 p = at - uHead;
+  float all = smoothstep( -0.115, -0.045, p.y ), front = smoothstep( 0.0, 0.07, p.z ) * all;
+  if ( all <= 0.0 ) return at;
+  vec4 a = vec4( mannerHash( seed + 20.0 ), mannerHash( seed + 21.0 ), mannerHash( seed + 22.0 ), mannerHash( seed + 23.0 ) ) * 2.0 - 1.0;
+  vec4 b = vec4( mannerHash( seed + 24.0 ), mannerHash( seed + 25.0 ), mannerHash( seed + 26.0 ), mannerHash( seed + 27.0 ) ) * 2.0 - 1.0;
+  float side = sign( p.x ), nose = mannerBell( p.x, 0.021 ) * mannerBell( p.y - 0.006, 0.020 ) * smoothstep( 0.075, 0.105, p.z );
+  float eye = mannerBell( abs( p.x ) - 0.032, 0.020 ) * front, lips = mannerBell( p.x, 0.030 ) * mannerBell( p.y + 0.030, 0.014 ) * front;
+  p.x *= 1.0 + all * 0.040 * a.x + front * ( 0.085 * a.y * mannerBell( p.y + 0.045, 0.034 ) + 0.045 * a.z * mannerBell( p.y - 0.008, 0.024 ) ) + 0.24 * b.x * nose;
+  p.z += 0.0045 * b.y * nose + 0.0022 * b.w * lips;
+  // Longer or shorter below the eyes, and eyes that are more open or drawn up at their outer ends.
+  p.y += all * 0.075 * a.w * min( p.y - 0.045, 0.0 ) + eye * mannerBell( p.y - 0.045, 0.017 ) * ( -0.16 * ( 0.5 + 0.5 * b.z ) * ( p.y - 0.045 ) + 0.09 * b.z * ( abs( p.x ) - 0.030 ) ) + lips * 0.28 * b.w * ( p.y + 0.030 );
+  return p + uHead;
+}
 /** Turns that rest in between, from -1 to 1. */
 float mannerGlance( float seed, float span ) {
   float t = uPoseTime / span + seed * 61.0, n = floor( t );
@@ -155,9 +182,15 @@ export type Surface = 'body' | 'skin' | 'hair' | 'shadow';
 const COLOURS: Record<Surface, string> = {
   // Where the picture is opaque in its alpha channel the cloth takes the person's colour. All else is a little lighter or darker.
   // Darker skin is only a little warmer: more than that reads as red on faces of a few pixels.
-  body: 'diffuseColor.rgb *= mix( pow( vec3( vTint.w ), vec3( 1.0, 1.2, 1.4 ) ), vTint.rgb, diffuseColor.a );\ndiffuseColor.a = 1.0;',
+  // Arms and legs take the tone of the head. Where they are in the picture is the same for everybody, see cloth.ts.
+  body: `{
+  bool bodySkin = vMapUv.y < 0.4385 && vMapUv.y > 0.058 && vMapUv.x < 0.4385 || vMapUv.x > 0.4385 && vMapUv.x < 0.722 && vMapUv.y < 0.28;
+  diffuseColor.rgb *= mix( bodySkin ? pow( vec3( vTint.w ), vec3( 1.0, 1.2, 1.4 ) ) * vTone : vec3( mix( 1.0, vTint.w, 0.6 ) ), vTint.rgb, diffuseColor.a );
+  diffuseColor.a = 1.0;
+}`,
   skin: 'diffuseColor.rgb *= pow( vec3( vTint.w ), vec3( 1.0, 1.2, 1.4 ) );',
-  hair: 'diffuseColor.rgb *= mix( vec3( 1.9, 1.35, 1.0 ), vec3( 0.75 ), smoothstep( 0.88, 0.98, vTint.w ) );',
+  // Black for most, dark brown for some.
+  hair: 'diffuseColor.rgb *= mix( vec3( 0.75 ), vec3( 2.1, 1.42, 1.0 ), smoothstep( 0.55, 1.0, vTint.x ) );',
   shadow: '',
 };
 
@@ -165,7 +198,9 @@ const COLOURS: Record<Surface, string> = {
  * Makes a material follow the atlas. Each copy brings `aPose`: two rows, how far to blend from the first to the second, and how
  * light the person's skin is with what the person does added to it (see face.ts), and `aTint`, the colour of the T-shirt.
  */
-export function followPoses(material: Material, atlas: PoseAtlas, surface: Surface): void {
+export function followPoses(material: Material, atlas: PoseAtlas, surface: Surface, look = ''): void {
+  const own = TONES[look];
+  const tones = Object.values(TONES).map((tone) => (own ? new Vector3(...tone).divide(new Vector3(...own)) : new Vector3(1, 1, 1)));
   const before = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
@@ -174,20 +209,30 @@ export function followPoses(material: Material, atlas: PoseAtlas, surface: Surfa
     shader.uniforms.uPoseTime = faceTime;
     shader.uniforms.uShares = { value: atlas.shares };
     shader.uniforms.uPivots = { value: atlas.pivots };
+    shader.uniforms.uTones = { value: tones };
+    shader.uniforms.uHead = { value: atlas.head };
     shader.vertexShader =
-      PARS(atlas.shares.length) +
+      PARS(atlas.shares.length).replace('TONES', String(tones.length)) +
       shader.vertexShader
         .replace('#include <skinbase_vertex>', `float poseBend = 0.0;\nmat4 pose = poseOfRow( int( aPose.x + 0.5 ), poseBend ) * ( 1.0 - aPose.z ) + poseOfRow( int( aPose.y + 0.5 ), poseBend ) * aPose.z;
-mannerOf( fract( instanceMatrix[ 3 ].x * 3.7 + instanceMatrix[ 3 ].z * 2.3 ), mod( floor( aPose.w / ${LOOSE}.0 ), 2.0 ), mod( floor( aPose.w / ${HANGS}.0 ), 2.0 ) );
-vTint = vec4( aTint, mod( aPose.w, 2.0 ) );`)
+float poseSeed = fract( instanceMatrix[ 3 ].x * 3.7 + instanceMatrix[ 3 ].z * 2.3 );
+mannerOf( poseSeed, mod( floor( aPose.w / ${LOOSE}.0 ), 2.0 ), mod( floor( aPose.w / ${HANGS}.0 ), 2.0 ) );
+vTone = uTones[ int( floor( aPose.w / ${HEADS}.0 ) ) ];
+vTint = vec4( aTint, mod( aPose.w, 2.0 ) );${surface === 'hair' ? '\nvTint.x = mannerHash( poseSeed + 30.0 );' : ''}`)
         .replace('#include <skinnormal_vertex>', 'objectNormal = mat3( pose ) * ( mannerSpin * objectNormal );\n#ifdef USE_TANGENT\nobjectTangent = mat3( pose ) * ( mannerSpin * objectTangent );\n#endif')
         .replace('#include <skinning_vertex>', `#ifdef USE_MAP
 // A bag would go through the back of a chair. Its points gather inside the body.
-if ( mod( floor( aPose.w / ${SITS}.0 ), 2.0 ) > 0.5 && vMapUv.x > 0.945 && vMapUv.y > 0.05 && vMapUv.y < 0.07 && position.y > 0.6 && position.z < -0.06 ) transformed = vec3( 0.0, 1.15, 0.0 );
+if ( mod( floor( aPose.w / ${SITS}.0 ), 2.0 ) > 0.5 && vMapUv.y > 0.05 && vMapUv.y < 0.07 ) {
+  if ( vMapUv.x > 0.945 && position.y > 0.6 && position.z < -0.06 ) transformed = vec3( 0.0, 1.15, 0.0 );
+  #ifdef USE_COLOR
+    // So would its straps: the only black things on the trunk that are not in its middle.
+    if ( vMapUv.x > 0.755 && vMapUv.x < 0.769 && max( max( color.r, color.g ), color.b ) < 0.034 && abs( position.x ) > 0.026 && abs( position.x ) < 0.205 && position.y > 0.80 && position.y < uHead.y - 0.05 ) transformed = vec3( 0.0, 1.15, 0.0 );
+  #endif
+}
 #endif
-transformed = ( pose * vec4( mannerSpin * transformed + mannerMove, 1.0 ) ).xyz;`);
+${surface === 'shadow' ? '' : 'transformed = faceOf( transformed, poseSeed );\n'}transformed = ( pose * vec4( mannerSpin * transformed + mannerMove, 1.0 ) ).xyz;`);
     if (surface !== 'shadow')
-      shader.fragmentShader = `varying vec4 vTint;\n${shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${COLOURS[surface]}`)}`;
+      shader.fragmentShader = `varying vec4 vTint;\nvarying vec3 vTone;\n${shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${COLOURS[surface]}`)}`;
   };
   material.customProgramCacheKey = () => `${key}|poses-${surface}-${atlas.shares.length}`;
   material.needsUpdate = true;

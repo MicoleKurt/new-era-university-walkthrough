@@ -150,6 +150,21 @@ export class CharacterAsset {
     return out;
   }
 
+  /** The names of the people in the file. */
+  get people(): string[] {
+    const out: string[] = [];
+    this.gltf.scene.traverse((o) => {
+      const found = /^Crowd_([a-z]+\d+)$/.exec(o.name);
+      if (found) out.push(found[1]);
+    });
+    return out;
+  }
+
+  /** The finest shapes of everybody. */
+  allParts(): SkinnedMesh[] {
+    return this.people.flatMap((person) => this.parts(PERSON + person));
+  }
+
   /** Everybody in a file shares a skeleton, so a person's height comes as a factor. */
   scaleOf(person: string): number {
     const { scale } = (this.gltf.scene.getObjectByName(PERSON + person)?.userData ?? {}) as { scale?: unknown };

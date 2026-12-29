@@ -18,6 +18,8 @@ export const LOOSE = 8;
 export const HANGS = 16;
 /** Somebody on a chair has put the school bag down. */
 export const SITS = 32;
+/** So many times this: the place in `TONES` of the look whose head somebody has. */
+export const HEADS = 64;
 
 /** What one person's face does, 0 to 1 each. `seed` sets the rhythm. */
 export interface Mood {

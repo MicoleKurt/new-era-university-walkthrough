@@ -1,7 +1,7 @@
 import type { EventPerson } from '../types';
 
 /** Looks that stand for a role: players, sellers and the cook. They and whoever plays stay where they are. */
-const ROLES = new Set(['f8', 'm8', 'm9', 'm10', 'f11', 'f12', 'm12']);
+export const ROLES = new Set(['f8', 'm8', 'm9', 'm10', 'f11', 'f12', 'm12']);
 /** People further apart than this are not compared by anybody. */
 const REACH = 4;
 

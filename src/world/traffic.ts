@@ -58,6 +58,11 @@ const FULL = 42;
 /** Up to here they have real lamps, rims and a cabin behind the glass, where the file brings them. */
 const CLOSE = 22;
 const SIGHT = 420;
+/** Passengers are drawn up to here, and at most so many people at once. Whoever rides or drives in the open shows as far as the vehicle. */
+const PASSENGERS = 130;
+const MAX_PEOPLE = 240;
+/** Shirts of people who are not in uniform. */
+const SHIRTS = ['#e9e7e1', '#2f4a63', '#7c2f30', '#33383d', '#59704f', '#c9a13f', '#8fa3b3', '#b4573a', '#54476a', '#d8c9ae', '#1f6a68', '#a7a39b'];
 const MAX_VEHICLES = 90;
 /** How metallic a metallic paint is, as in vehicles.py. */
 const METAL = 0.35;
@@ -474,6 +479,32 @@ interface Look {
   wheels: Wheel[];
   closeWheels: Wheel[];
   glow: Record<Glow, number>;
+  seats: Seat[];
+}
+
+/** Somebody in a vehicle: how they sit, and three shapes of them, finest first. */
+interface Figure {
+  pose: string;
+  who: string;
+  shapes: [number, number, number];
+}
+/** A place in a vehicle, as blender/ride_people.mjs writes it. */
+interface Seat {
+  pose: string[];
+  share: number;
+  at: [number, number, number];
+  yaw?: number;
+  size?: number;
+  /** Behind glass that is dark from afar. */
+  close?: boolean;
+}
+/** Who sits where in one vehicle. */
+interface Rider {
+  figure: Figure;
+  place: Matrix4;
+  shirt: string;
+  close: boolean;
+  passenger: boolean;
 }
 type Glow = 'head' | 'tail' | 'left' | 'right';
 const GLOWS: Glow[] = ['head', 'tail', 'left', 'right'];
@@ -493,6 +524,9 @@ export class Traffic {
   private readonly projection = new Matrix4();
   private readonly paints = new Map<string, Color>();
   private readonly lastSeen = new WeakMap<Object3D, Vector3>();
+  private readonly figures: Figure[] = [];
+  private people: BatchedMesh | null = null;
+  private readonly riders = new WeakMap<Vehicle, Rider[]>();
   private clock = 0;
 
   /** `model`: traffic.glb. `light` gives a mesh the light of the ground. */
@@ -518,7 +552,7 @@ export class Traffic {
     };
     type Draft = { material: string; close: number; near: number; far: number; metal: number | null }[];
     type Wheels = { shapes: { material: string; geometry: number }[]; hub: Vector3 | null; radius: number }[];
-    const drafts = new Map<string, { parts: Draft; wheels: Wheels; closeWheels: Wheels; glow: Record<Glow, number> }[]>();
+    const drafts = new Map<string, { parts: Draft; wheels: Wheels; closeWheels: Wheels; glow: Record<Glow, number>; seats: Seat[] }[]>();
     for (const [kind, list] of nodes) {
       drafts.set(kind, list.map((node) => {
         const meshes = (start: string): Mesh[] => partsOf(node, start);
@@ -554,19 +588,27 @@ export class Traffic {
           const mesh = meshes(`glow_${g}`)[0] as Mesh | undefined;
           return [g, mesh ? add('glow', shapeOf(mesh, node)) : -1];
         })) as Record<Glow, number>;
-        return { parts, wheels, closeWheels: fine.length > 0 ? fine : wheels, glow };
+        return { parts, wheels, closeWheels: fine.length > 0 ? fine : wheels, glow, seats: (node.userData as { seats?: Seat[] }).seats ?? [] };
       }));
+    }
+    const drawn: { node: Object3D; shapes: number[] }[] = [];
+    for (let i = 0; ; i++) {
+      const node = model.getObjectByName(`rider_${i}`);
+      if (!node) break;
+      const shapes = ['close_', 'near_', 'far_'].map((start) => partsOf(node, start)[0] as Mesh | undefined);
+      if (shapes.every((mesh) => mesh !== undefined)) drawn.push({ node, shapes: shapes.map((mesh) => add(PEOPLE, shapeOf(mesh as Mesh, node))) });
     }
     const made = new Map<string, { batch: BatchedMesh; ids: number[] }>();
     for (const [name, list] of shapes) {
       const material = name === 'glow' ? new MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2 }) : ((known.get(name) ?? known.get('CARPAINT_0') ?? new MeshStandardMaterial()).clone() as MeshStandardMaterial);
       material.name = name;
+      if (name === PEOPLE) dressRiders(material);
       if (name === 'CARPAINT_1') (material as MeshStandardMaterial).metalness = METAL;
       for (const map of [(material as MeshStandardMaterial).map, (material as MeshStandardMaterial).roughnessMap]) if (map) map.anisotropy = 4;
       for (const g of list) if ((material as MeshStandardMaterial).vertexColors && !g.getAttribute('color')) g.setAttribute('color', new BufferAttribute(new Float32Array(g.getAttribute('position').count * 4).fill(1), 4));
       const shared = ['position', 'normal', 'uv', ...(list.every((g) => g.getAttribute('color')) && (material as MeshStandardMaterial).vertexColors ? ['color'] : [])];
       for (const g of list) for (const a of Object.keys(g.attributes)) if (!shared.includes(a)) g.deleteAttribute(a);
-      const batch = new BatchedMesh(name === 'VEHICLE_parts' ? MAX_VEHICLES * 5 : name === 'glow' ? MAX_VEHICLES * 3 : MAX_VEHICLES, sum(list, (g) => g.getAttribute('position').count), sum(list, (g) => g.index?.count ?? 0), material);
+      const batch = new BatchedMesh(name === 'VEHICLE_parts' ? MAX_VEHICLES * 5 : name === 'glow' ? MAX_VEHICLES * 3 : name === PEOPLE ? MAX_PEOPLE : MAX_VEHICLES, sum(list, (g) => g.getAttribute('position').count), sum(list, (g) => g.index?.count ?? 0), material);
       batch.name = `traffic_${name}`;
       batch.castShadow = name !== 'glow' && !material.transparent;
       batch.receiveShadow = name !== 'glow';
@@ -586,12 +628,18 @@ export class Traffic {
     const batchOf = (material: string): BatchedMesh => (made.get(material) as { batch: BatchedMesh }).batch;
     const placed = (w: Wheels[number]): Wheel => ({ ...w, shapes: w.shapes.map((s) => ({ batch: batchOf(s.material), geometry: id(s.material, s.geometry) })) });
     for (const [kind, list] of drafts) {
-      this.looks.set(kind, list.map(({ parts, wheels, closeWheels, glow }) => ({
+      this.looks.set(kind, list.map(({ parts, wheels, closeWheels, glow, seats }) => ({
+        seats,
         parts: parts.map((p) => ({ batch: batchOf(p.material), close: id(p.material, p.close), near: id(p.material, p.near), far: id(p.material, p.far), metal: p.metal })),
         wheels: wheels.map(placed),
         closeWheels: closeWheels.map(placed),
         glow: Object.fromEntries(GLOWS.map((g) => [g, id('glow', glow[g])])) as Record<Glow, number>,
       })));
+    }
+    this.people = made.get(PEOPLE)?.batch ?? null;
+    for (const { node, shapes } of drawn) {
+      const { pose = '', who = '' } = node.userData as { pose?: string; who?: string };
+      this.figures.push({ pose, who, shapes: shapes.map((g) => id(PEOPLE, g)) as Figure['shapes'] });
     }
     this.shine = made.get('glow')?.batch ?? this.batches[0];
     this.beams = beams();
@@ -685,6 +733,12 @@ export class Traffic {
         if (p.metal !== null && p.metal !== (metal > 0.3 ? 1 : 0)) continue;
         this.write(p.batch, close ? p.close : near ? p.near : p.far, BODY, p.metal === null ? WHITE : this.colour(hue));
       }
+      if (this.people) {
+        for (const { figure, place, shirt, close: only, passenger } of this.ridersOf(c, look)) {
+          if (only ? !close : passenger && distance > PASSENGERS * this.detail) continue;
+          this.write(this.people, figure.shapes[close ? 0 : near ? 1 : 2], M.multiplyMatrices(BODY, place), this.colour(shirt));
+        }
+      }
       if (distance < FULL * 2.2 * this.detail + 12) this.roll(c, close ? look.closeWheels : look.wheels, front, rear, track, radius);
       this.shineOn(c, look, night, flash);
       if (night > 0.02 && distance < 160 && look.glow.head >= 0) this.write(this.beams, 0, T.makeTranslation(0, 0.05, c.length / 2 + 0.3).premultiply(STAND), G.setRGB(0.075, 0.069, 0.053).multiplyScalar(night * (c.moto ? 0.5 : 1)));
@@ -693,6 +747,24 @@ export class Traffic {
       slot.ids.forEach((id, i) => batch.setVisibleAt(id, i < slot.used));
       batch.visible = slot.used > 0;
     }
+  }
+
+  /** The people in a vehicle: always the same ones, and nobody twice. */
+  private ridersOf(c: Vehicle, look: Look): Rider[] {
+    const known = this.riders.get(c);
+    if (known) return known;
+    const random = randomFrom(Math.floor(c.pace * 1e7) + c.look * 31 + c.paint);
+    const out: Rider[] = [];
+    for (const { pose, share, at, yaw = 0, size = 1, close = false } of look.seats) {
+      if (random() >= share) continue;
+      const wanted = pose[Math.floor(random() * pose.length)];
+      const free = this.figures.filter((f) => f.pose === wanted && !out.some((r) => r.figure.who === f.who));
+      if (free.length === 0) continue;
+      const place = new Matrix4().compose(new Vector3(...at), new Quaternion().setFromAxisAngle(UP, yaw), new Vector3(size, size, size));
+      out.push({ figure: free[Math.floor(random() * free.length)], place, shirt: SHIRTS[Math.floor(random() * SHIRTS.length)], close, passenger: wanted === 'sit' || wanted === 'phone' });
+    }
+    this.riders.set(c, out);
+    return out;
   }
 
   private roll(c: Vehicle, wheels: Wheel[], front: number, rear: number, track: number, radius: number): void {
@@ -802,6 +874,20 @@ function shapeOf(mesh: Mesh, node: Object3D): BufferGeometry {
   const index = geometry.index;
   out.setIndex(new BufferAttribute(Uint32Array.from({ length: index?.count ?? count }, (_, i) => index?.getX(i) ?? i), 1));
   return out.applyMatrix4(new Matrix4().copy(node.matrixWorld).invert().multiply(mesh.matrixWorld));
+}
+
+/** The material of the people in vehicles. */
+const PEOPLE = 'VEHICLE_people';
+/** Only their shirts take the colour of a copy: points whose own colour has no alpha. */
+function dressRiders(material: Material): void {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', `#if defined( USE_COLOR_ALPHA ) && defined( USE_BATCHING_COLOR )
+vColor = vec4( color.rgb * mix( getBatchingColor( getIndirectIndex( gl_DrawID ) ).rgb, vec3( 1.0 ), color.a ), 1.0 );
+#else
+#include <color_vertex>
+#endif`);
+  };
+  material.customProgramCacheKey = () => 'riders';
 }
 
 /** The light of the ground is looked up where a copy stands. In a batch that place comes from the batch. */
