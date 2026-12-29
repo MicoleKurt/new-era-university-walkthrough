@@ -100,10 +100,14 @@ async function downloadOne({ name, url, size }: Item, signal: AbortSignal, onByt
     timer = window.setTimeout(() => stall.abort(), STALL_MS);
   };
   arm();
+  // One signal for both reasons. AbortSignal.any() came to Safari only in 2024.
+  const quit = (): void => stall.abort();
+  signal.addEventListener('abort', quit);
+  if (signal.aborted) quit();
   try {
     // Packed files are kept by remember(), and one copy on the disk is enough.
     const keep = size !== null && 'caches' in window;
-    const response = await fetch(url, { signal: AbortSignal.any([signal, stall.signal]), cache: keep ? 'no-store' : 'default' });
+    const response = await fetch(url, { signal: stall.signal, cache: keep ? 'no-store' : 'default' });
     // Static hosts and dev servers often answer a missing file with their HTML page.
     const isHtml = response.headers.get('content-type')?.includes('text/html') ?? false;
     if (!response.ok || isHtml) throw new AssetError(name, `The file ${name} is missing from this site.`, size !== null && (isHtml || response.status === 404));
@@ -140,6 +144,7 @@ async function downloadOne({ name, url, size }: Item, signal: AbortSignal, onByt
         : `The file ${name} could not be downloaded. Check your connection.`,
     );
   } finally {
+    signal.removeEventListener('abort', quit);
     window.clearTimeout(timer);
   }
 }

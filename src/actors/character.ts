@@ -165,7 +165,7 @@ export class CharacterAsset {
     return out;
   }
 
-  /** All movements as a picture for the graphics card, made when they are first needed. */
+  /** All movements as a picture for the graphics card. Its `bake` has to run before it is drawn. */
   poses(): PoseAtlas {
     if (!this.atlas) {
       let skinned: SkinnedMesh | undefined;

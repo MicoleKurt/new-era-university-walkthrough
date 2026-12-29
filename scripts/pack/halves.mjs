@@ -19,13 +19,42 @@ async function findSharp() {
 export async function halfMap(file) {
   const sharp = await findSharp();
   if (!sharp) return false;
+  return halve(sharp, file, LEAST + 1);
+}
+
+/** Half of what the page starts with, where phones would halve that once more after the download: big light maps, and skies. */
+export async function phoneMap(file, quality) {
+  const sharp = await findSharp();
+  return sharp && halve(sharp, file, LEAST + 1, quality);
+}
+
+/**
+ * The same for the pictures inside a model that are at least `from` pixels wide, which phones would halve after the download. Returns null
+ * when there are none, and `false` without sharp. The model stays as it is; the result is a new one.
+ */
+export async function halfPictures({ json, views }, from) {
+  const sharp = await findSharp();
+  if (!sharp) return false;
+  const out = [...views];
+  let any = false;
+  for (const image of json.images ?? []) {
+    if (image.mimeType !== 'image/webp' || image.bufferView === undefined) continue;
+    const half = await halve(sharp, views[image.bufferView], from, { quality: 86, alphaQuality: 90 });
+    if (!half) continue;
+    out[image.bufferView] = half;
+    any = true;
+  }
+  return any ? { json, views: out } : null;
+}
+
+async function halve(sharp, file, from, { quality = 84, alphaQuality = 72 } = {}) {
   const { width, height, hasAlpha } = await sharp(file).metadata();
-  if (width <= LEAST) return null;
+  if (width < from) return null;
   const size = { width: width >> 1, height: height >> 1 };
   const shrink = (image) => image.resize(size.width, size.height, { kernel: 'linear' }).raw().toBuffer();
   // The fourth channel is the wear of a surface and not how clear it is, so it must not touch the others.
   const colour = await shrink(sharp(file).removeAlpha());
   let half = sharp(colour, { raw: { ...size, channels: colour.length / size.width / size.height } });
   if (hasAlpha) half = half.joinChannel(await shrink(sharp(file).extractChannel(3)), { raw: { ...size, channels: 1 } });
-  return half.webp({ quality: 84, alphaQuality: 72, effort: 6, smartSubsample: true, exact: true }).toBuffer();
+  return half.webp({ quality, alphaQuality, effort: 6, smartSubsample: true, exact: true }).toBuffer();
 }

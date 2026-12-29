@@ -13,18 +13,22 @@ import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { prune, readGlb, ready, writeGlb } from './glb.mjs';
-import { halfMap } from './halves.mjs';
+import { halfMap, halfPictures, phoneMap } from './halves.mjs';
 import { shrinkLight } from './light.mjs';
 import { splitPictures, writeTops } from './pictures.mjs';
-import { boundsOf, placesOnly, splitClose, splitSurfaces, splitWalls } from './split.mjs';
+import { boundsOf, placesOnly, splitClose, splitSurfaces, splitTall, splitWalls } from './split.mjs';
 
 /** From this width on phones do without the largest size of a picture. */
 const LARGE = 2048;
 /** The first download should stay below this. */
 const MOST = 25_000_000;
 const TOPS_BYTES = 2_200_000;
+/** So many files of people come at once, as in world/campus.ts. */
+const FIRST_PEOPLE = 2;
 /** Rooms below this height are out of sight from the campus, see world/campus.ts. */
 const UNDERGROUND = -40;
+/** The streets around the campus. */
+const CITY = 'models/around.glb';
 
 const listFiles = (dir, ending) => (existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(ending)).sort() : []);
 const hashOf = (...parts) => parts.reduce((h, p) => h.update(p), createHash('sha256')).digest('hex').slice(0, 12);
@@ -147,13 +151,27 @@ export async function pack(publicDir, log = () => {}) {
     shrinkLight(model);
     placesOnly(model);
     prune(model);
+    const tall = name === CITY && splitTall(model, data.spawn.position);
+    if (tall) {
+      const first = name.replace('.glb', '.tall.glb');
+      putTops(first, splitPictures(tall, LARGE));
+      putModel(first, tall);
+    }
     if (!place) putTops(name, splitPictures(model, LARGE));
     putModel(name, model, extra);
+    // Phones get people with pictures of half the size. The page would halve them there anyway, see world/campus.ts.
+    const from = data.crowd?.includes(name) ? LARGE / 2 : /models\/student_[fm]\.glb$/.test(name) ? LARGE : null;
+    const small = from && (await halfPictures(model, from));
+    if (small) putModel(name.replace('.glb', '.small.glb'), small);
   }
 
   for (const [name, bytes] of source) {
     if (manifest.files[name]) continue;
     put(name, bytes);
+    if (name.startsWith('sky/') && name.endsWith('.webp')) {
+      const small = await phoneMap(bytes, { quality: 90 });
+      if (small) put(name.replace('.webp', '.small.webp'), small);
+    }
     if (!name.startsWith('light/')) continue;
     const half = await halfMap(bytes);
     if (half === false && !manifest.whole) {
@@ -161,23 +179,29 @@ export async function pack(publicDir, log = () => {}) {
       console.warn('sharp is not installed (npm install), so the first download holds the light maps at full size.');
     }
     if (half) put(name.replace('.webp', '.half.webp'), half);
+    const small = half && (await phoneMap(half));
+    if (small) put(name.replace('.webp', '.small.webp'), small);
   }
   delete manifest.whole;
   const first = firstBytes(manifest.files, data);
-  log(`Before the first step visitors download ${(first / 1e6).toFixed(1)} MB.`);
+  log(`Before the first step visitors download ${(first / 1e6).toFixed(1)} MB, on a phone ${(firstBytes(manifest.files, data, true) / 1e6).toFixed(1)} MB.`);
   if (first > MOST) console.warn(`That is more than ${MOST / 1e6} MB, which is too long a wait on mobile data. See what grew above.`);
   return { files, manifest };
 }
 
 /** What loadCampusAssets() in src/world/campus.ts asks for before the campus shows. */
-function firstBytes(files, data) {
+function firstBytes(files, data, phone = false) {
   const { maps = {} } = data.light ?? {};
   const late = new Set([...(data.later ?? []).flatMap((part) => part.maps ?? []), ...Object.values(files).flatMap((f) => f.maps ?? [])]);
   const light = new Set(Object.keys(maps).filter((group) => !late.has(group)).map((group) => maps[group]));
-  const models = ['campus', 'props', 'surfaces', 'student_f', 'student_m'].map((n) => `models/${n}.glb`);
+  const sized = (n) => {
+    const small = n.replace(/\.(glb|webp)$/, '.small.$1');
+    return phone && files[small] ? small : n;
+  };
+  const models = [...['campus', 'props', 'surfaces', 'student_f', 'student_m'].map((n) => `models/${n}.glb`), ...(data.crowd ?? []).slice(0, FIRST_PEOPLE)].map(sized);
   const placed = (data.models ?? []).map(({ url }) => (files[url]?.later ? url.replace('.glb', '.walls.glb') : url));
-  const pictures = [...light].flatMap((m) => [`light/${m}`, `light/${m}_sun`]).map((m) => (files[`${m}.half.webp`] ? `${m}.half.webp` : `${m}.webp`));
-  const names = new Set(['data/campus.json', ...models, ...placed, ...pictures, 'sky/sky.json', 'sky/morning.webp', 'sky/morning.hdr']);
+  const pictures = [...light].flatMap((m) => [`light/${m}`, `light/${m}_sun`]).map((m) => (phone && files[`${m}.small.webp`] ? `${m}.small.webp` : files[`${m}.half.webp`] ? `${m}.half.webp` : `${m}.webp`));
+  const names = new Set(['data/campus.json', ...models, ...placed, ...pictures, 'sky/sky.json', sized('sky/morning.webp'), 'sky/morning.hdr']);
   return [...names].reduce((sum, n) => sum + (files[n]?.size ?? 0), 0);
 }
 

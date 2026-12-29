@@ -26,8 +26,12 @@ import { buffer, type Screen } from './screen';
 import { Temporal } from './temporal';
 
 /** The canvas only shows the finished picture. Samples and depth belong to the target that the scene is drawn into. */
-export const createRenderer = (canvas: HTMLCanvasElement): WebGLRenderer =>
-  new WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+export function createRenderer(canvas: HTMLCanvasElement): WebGLRenderer {
+  const renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+  // Asking for the messages of a shader makes the page wait for the graphics card. Only somebody who writes shaders needs them.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
+  return renderer;
+}
 
 /** Name of the graphics chip, as far as the browser tells it. */
 export function graphicsChip(renderer: WebGLRenderer): string {

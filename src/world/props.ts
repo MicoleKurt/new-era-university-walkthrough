@@ -66,8 +66,8 @@ function settle(row: Row, moves: Extra['settled']): Row {
 }
 
 interface Kind {
-  /** Adds the parts of the finest version, which can come later. */
-  refine: (parts: Mesh[], toNode: Matrix4) => InstancedMesh[];
+  /** Makes the parts of the finest version, which can come later. */
+  refine: (parts: Mesh[], toNode: Matrix4) => Layer[];
   /** Centre and radius of every copy. */
   spheres: Float32Array;
   /** Which version each copy gets now. */
@@ -128,20 +128,25 @@ export class Props {
     }
   }
 
-  /** Brings in the finest versions from a file that holds nothing else, under the same names. Returns what is new. */
-  addClose(source: Object3D): InstancedMesh[] {
+  /** Brings in the finest versions from a file that holds nothing else, under the same names. Returns what is new, which is drawn from `show` on. */
+  addClose(source: Object3D): { meshes: InstancedMesh[]; show: () => void } {
     source.updateMatrixWorld(true);
-    const added: InstancedMesh[] = [];
+    const added: { kind: Kind; layers: Layer[] }[] = [];
     for (const [name, kind] of this.byName) {
       const node = source.getObjectByName(name);
       const parts: Mesh[] = [];
       node?.traverse((o) => {
         if (isMesh(o)) parts.push(o);
       });
-      if (node && parts.length > 0) added.push(...kind.refine(parts, new Matrix4().copy(node.matrixWorld).invert()));
+      if (node && parts.length > 0) added.push({ kind, layers: kind.refine(parts, new Matrix4().copy(node.matrixWorld).invert()) });
     }
-    this.eye.set(Infinity, Infinity, Infinity); // Sorts everything again.
-    return added;
+    return {
+      meshes: added.flatMap(({ layers }) => layers.map(({ mesh }) => mesh)),
+      show: () => {
+        for (const { kind, layers } of added) kind.close.push(...layers);
+        this.eye.set(Infinity, Infinity, Infinity); // Sorts everything again.
+      },
+    };
   }
 
   /** 1 is full detail. Smaller values bring the switch distances closer. */
@@ -287,11 +292,12 @@ export class Props {
 
     // The sun hardly reaches what stands in rooms, so nothing there needs a shadow.
     const indoors = list.length > 0 && list.every((row) => brightness(row) !== 1);
-    const refine = (some: Mesh[], inverse: Matrix4): InstancedMesh[] => {
-      const layers = some.map((part) => layer(part, part.geometry, false, inverse));
-      kind.close.push(...layers);
-      return layers.map(({ mesh }) => mesh);
-    };
+    const refine = (some: Mesh[], inverse: Matrix4): Layer[] =>
+      some.map((part) => {
+        const made = layer(part, part.geometry, false, inverse);
+        made.mesh.visible = false; // Until it is wanted.
+        return made;
+      });
     const kind: Kind = { refine, spheres, roles: new Uint8Array(list.length), range: indoors ? Math.min(size * SIGHT, ROOM_SIGHT) : size * SIGHT, closeRange: closeRange(size), close: [], near: [], far: [], shadow: [] };
     let lighter = simple.length > 0;
     const thin = new Map<Mesh, BufferGeometry>();

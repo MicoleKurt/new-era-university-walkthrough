@@ -36,7 +36,14 @@ export class PoseAtlas {
       rows += clip.rows;
     }
     const width = skeleton.bones.length * 3;
-    const data = new Uint16Array(width * rows * 4);
+    this.texture = new DataTexture(new Uint16Array(width * rows * 4), width, rows, RGBAFormat, HalfFloatType);
+    this.bake = this.fill(root, skeleton, clips);
+  }
+
+  /** Works the poses out, in small steps. */
+  readonly bake: Generator<void, void>;
+  private *fill(root: Object3D, skeleton: Skeleton, clips: AnimationClip[]): Generator<void, void> {
+    const { data, width } = this.texture.image as { data: Uint16Array; width: number };
     const mixer = new AnimationMixer(root);
     const fromWorld = new Matrix4();
     const pose = new Matrix4();
@@ -54,11 +61,11 @@ export class PoseAtlas {
           for (let line = 0; line < 3; line++)
             for (let column = 0; column < 4; column++) data[at + line * 4 + column] = DataUtils.toHalfFloat(elements[column * 4 + line]);
         });
+        if (row % 4 === 3) yield;
       }
       action.stop();
     }
     mixer.uncacheRoot(root);
-    this.texture = new DataTexture(data, width, rows, RGBAFormat, HalfFloatType);
     this.texture.needsUpdate = true;
   }
 

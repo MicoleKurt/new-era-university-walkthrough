@@ -787,8 +787,30 @@ function partsOf(node: Object3D, start: string): Mesh[] {
   return out;
 }
 
+/** Shapes that shapeOf() has worked out in advance. */
+const prepared = new WeakMap<Mesh, BufferGeometry>();
+
+/** Does the longest part of new Traffic() beforehand, in small steps, see core/slices.ts. */
+export function* prepareTraffic({ kinds }: TrafficData, model: Object3D): Generator<void, void> {
+  model.updateMatrixWorld(true);
+  for (const kind of Object.keys(kinds)) {
+    for (const node of variants(model, `drive_${kind}`)) {
+      for (const mesh of partsOf(node, '')) {
+        const shape = shapeOf(mesh, node);
+        // The batch asks for them later, and finds them quickest here.
+        shape.computeBoundingBox();
+        shape.computeBoundingSphere();
+        prepared.set(mesh, shape);
+        yield;
+      }
+    }
+  }
+}
+
 /** The shape of a mesh as its node sees it, in plain numbers, because packed ones cannot be moved. */
 function shapeOf(mesh: Mesh, node: Object3D): BufferGeometry {
+  const ready = prepared.get(mesh);
+  if (ready) return ready.clone();
   const { geometry } = mesh;
   const out = new BufferGeometry();
   const count = geometry.getAttribute('position').count;
