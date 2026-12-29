@@ -1,4 +1,4 @@
-import { Color, FrontSide, type Material, type Mesh, type MeshDepthMaterial, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { Color, DoubleSide, FrontSide, type Material, type Mesh, type MeshDepthMaterial, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { isMesh, isStandard, materialsOf } from './scene-utils';
 import { kindle } from './grill';
 import { createFoliageDepthMaterial, dressFoliage, isFoliage } from './foliage';
@@ -107,6 +107,7 @@ export class MaterialLibrary {
     this.detail.apply(m);
     polish(m);
     if (m.name === 'GOODS_parts') kindle(m);
+    if (m.name === 'fabric') m.side = DoubleSide; // Parasols and awnings are one sheet, and people stand under them.
     if (m.name.startsWith('paint')) {
       // Lines on the road lie 3 mm above it, which is less than the depth buffer tells apart from far away.
       m.polygonOffset = true;
