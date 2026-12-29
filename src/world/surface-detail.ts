@@ -318,9 +318,9 @@ const BEHIND = /* glsl */ `#include <color_fragment>
       if ( uDetailLevel < 0.5 ) {
         // Weak machines get an even glow where a lamp is on.
         #ifdef DETAIL_PANE
-          detailLit = vColor.rgb * lampTone * lampLevel * 0.28;
+          detailLit = vColor.rgb * lampTone * lampLevel * ( 0.09 + 0.14 * vWindow.z / window.y );
         #else
-          detailLit = vec3( 0.17, 0.16, 0.14 ) * lampTone * lampLevel;
+          detailLit = vec3( 0.17, 0.16, 0.14 ) * lampTone * lampLevel * ( 0.4 + 0.5 * vWindow.z / window.y );
         #endif
       } else {
       #ifdef DETAIL_PANE
@@ -475,12 +475,12 @@ roughnessFactor += ( detailSlow.g + detailFine.b ) * uDetailTone.z + 0.5 * lengt
     #endif
   }
 #endif
-#if defined( DETAIL_PAINTED ) && defined( BAKE_FIXED )
-  // The undersides of roofs and floors have wall paint, which does not shine.
-  if ( vDetailNormal.y < -0.6 * length( vDetailNormal ) ) roughnessFactor = max( roughnessFactor, 0.62 );
+#ifdef DETAIL_WEATHERED
+  // The undersides of roofs and floors have dull paint, and walls shine only a little.
+  roughnessFactor = max( roughnessFactor, detailFloor ? ( vDetailPos.y > cameraPosition.y ? 0.66 : 0.0 ) : 0.4 );
 #endif
 #ifdef DETAIL_TROD
-  if ( uDetailLevel > 0.5 && detailFloor ) {
+  if ( uDetailLevel > 0.5 && detailFloor && vDetailPos.y < cameraPosition.y ) {
     // Polished by feet in broad bands, dull and dusty between them, with the scuffs of shoes and chairs.
     vec4 detailWide = texture2D( uDetailNoise, vDetailPos.xz * 0.031 + 0.4 ) - 0.5;
     float detailTrod = smoothstep( -0.14, 0.16, detailWide.r + detailSlow.b * 0.3 );
