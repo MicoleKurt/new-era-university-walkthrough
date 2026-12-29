@@ -481,7 +481,7 @@ function finish(layer: Layer): void {
 
 const LOOKS = Object.keys(TONES);
 /** Fair skin may be a little darker, brown skin a little fairer: from chinita to morena, and nobody beyond either end. */
-const shadeOf = (head: string, chance: number): number => ((TONES[head]?.[0] ?? 0.3) < 0.24 ? 1.02 + chance * 0.18 : 0.88 + chance * 0.18);
+const shadeOf = (head: string, chance: number): number => ((TONES[head]?.[0] ?? 0.3) < 0.24 ? 1.02 + chance * 0.18 : 0.92 + chance * 0.16);
 const isHead = (part: SkinnedMesh): boolean => /^(skin|hair)/i.test(materialsOf(part)[0].name);
 
 /** The full and the simple shapes of a look, or of its head alone. */
@@ -522,8 +522,8 @@ function onNeckOf(part: SkinnedMesh, asset: CharacterAsset): SkinnedMesh {
   const normal = geometry.getAttribute('normal');
   const base = neck(part.skeleton).y;
   for (let i = 0; i < from.count; i++) {
-    // Collars were cut for another chest, so the skin below them draws back by up to eight millimetres.
-    const sink = 0.008 * clamp((base + 0.03 - from.getY(i)) / 0.04, 0, 1);
+    // Collars were cut for another chest, so the skin below them draws back by up to twelve millimetres.
+    const sink = 0.012 * clamp((base + 0.03 - from.getY(i)) / 0.05, 0, 1);
     at.set([from.getX(i) + shift.x - normal.getX(i) * sink, from.getY(i) + shift.y - normal.getY(i) * sink, from.getZ(i) + shift.z - normal.getZ(i) * sink], i * 3);
   }
   geometry.setAttribute('position', new BufferAttribute(at, 3));

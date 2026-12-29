@@ -186,7 +186,7 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
     float bakeLamps = vGround.z > 1.001 ? 1.3 : 1.0 - uLampNear;
     if ( uLampNight * bakeLamps > 0.0 ) irradiance += lampsHere( geometryNormal ) * bakeLamps;
     // What the lamps throw on the floor and on others comes back from below and from the sides. Faces live on it.
-    if ( uLampNight * uBakePerson > 0.0 ) irradiance += lampLight( lampsAt(), vec3( 0.0, 1.0, 0.0 ) ) * ( 0.30 + 0.22 * bakeSide ) * mix( 0.35, 1.0, uLampNear ) * uBakePerson * vec3( 1.0, 0.95, 0.88 );`,
+    if ( uLampNight * uBakePerson > 0.0 ) irradiance += lampLight( lampsAt(), vec3( 0.0, 1.0, 0.0 ) ) * ( 0.42 + 0.30 * bakeSide ) * mix( 0.35, 1.0, uLampNear ) * uBakePerson * vec3( 1.0, 0.95, 0.88 );`,
 )
     // Under a roof there is no sky to mirror, or dark cars turn pale there.
     .replace('radiance += iblRadiance;', 'radiance += iblRadiance * clamp( bakeFloor * 1.2 + 0.1, 0.0, 1.0 );')

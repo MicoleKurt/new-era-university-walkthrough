@@ -1,0 +1,13 @@
+// node blender/ride_dump.mjs FILE.glb OUTDIR : raw arrays and pictures of everybody in a people file, its skeleton, and moments of its clips, for ride_people.py
+// Needs @gltf-transform/core, /extensions and meshoptimizer.
+import {NodeIO} from '@gltf-transform/core'; import {ALL_EXTENSIONS} from '@gltf-transform/extensions'; import {MeshoptDecoder} from 'meshoptimizer'; import fs from 'fs';
+await MeshoptDecoder.ready; const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder});
+const [,,f,o]=process.argv;fs.mkdirSync(o,{recursive:true});const d=await io.read(f),r=d.getRoot(),J=[];const T=r.listTextures();T.forEach((t,i)=>fs.writeFileSync(`${o}/t${i}.webp`,t.getImage()));
+r.listNodes().filter(n=>n.getMesh()).forEach((n,ni)=>n.getMesh().listPrimitives().forEach((p,k)=>{const e={node:n.getName(),mat:p.getMaterial().getName(),k,scale:n.getExtras().scale,m:n.getMatrix(),attrs:p.listSemantics(),joints:n.getSkin().listJoints().map(j=>j.getName()),tex:T.indexOf(p.getMaterial().getBaseColorTexture()),rough:T.indexOf(p.getMaterial().getMetallicRoughnessTexture()),nor:T.indexOf(p.getMaterial().getNormalTexture()),count:p.getAttribute('POSITION').getCount()};
+ for(const s of p.listSemantics()){const a=p.getAttribute(s),z=a.getElementSize(),A=new Float32Array(a.getCount()*z),v=[];for(let i=0;i<a.getCount();i++){a.getElement(i,v);A.set(v,i*z)}fs.writeFileSync(`${o}/${ni}_${k}_${s}.f32`,Buffer.from(A.buffer))}
+ fs.writeFileSync(`${o}/${ni}_${k}_I.u32`,Buffer.from(Uint32Array.from(p.getIndices().getArray()).buffer));e.id=`${ni}_${k}`;J.push(e)}));
+const sk=r.listSkins()[0],ib=sk.getInverseBindMatrices(),v=[];fs.writeFileSync(o+'/parts.json',JSON.stringify({parts:J,bones:sk.listJoints().map((j,i)=>({n:j.getName(),w:j.getWorldTranslation(),ib:[...ib.getElement(i,[])]}))}));
+const nodes=r.listNodes(),par=new Map();for(const n of nodes)for(const c of n.listChildren())par.set(c,n);const joints=r.listSkins()[0].listJoints();
+const pose={bones:joints.map(j=>({n:j.getName(),p:joints.indexOf(par.get(j)),t:j.getTranslation(),r:j.getRotation(),s:j.getScale()})),clips:{}};
+for(const a of r.listAnimations()){const name=a.getName();if(!/^(Sit|SitTalk|Idle|Phone|SitClap|Talk|Wave)$/.test(name))continue;pose.clips[name]={};for(const t of [0,.5,1,2,3,4,5,6]){const f={};for(const c of a.listChannels()){const n=c.getTargetNode()?.getName();if(!n)continue;const s=c.getSampler(),I=s.getInput().getArray(),O=s.getOutput(),i=Math.max(0,I.findLastIndex(x=>x<=t+1e-6));(f[n]??={})[c.getTargetPath()]=O.getElement(i,[])}pose.clips[name][t]=f}}
+fs.writeFileSync(o+'/pose.json',JSON.stringify(pose));
