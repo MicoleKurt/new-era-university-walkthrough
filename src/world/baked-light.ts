@@ -121,7 +121,10 @@ vec4 bakeRead( sampler2D map, vec2 uv ) {
     texel = mix( texel, smoothed, min( 1.0, - level ) );
   }
   const vec3 eye = vec3( 0.3, 0.55, 0.15 );
-  vec3 wide = textureLod( map, uv, 3.2 ).rgb;
+  vec4 nearby = textureLod( map, uv, 2.8 );
+  vec3 wide = nearby.rgb;
+  // The wear comes in a few steps only, which show as squares. Around each patch the map is clean, and that must not brighten its edge.
+  texel.a = min( mix( texel.a, nearby.a, 0.6 * ( 1.0 - max( level, 0.0 ) * 0.5 ) ), max( texel.a, 0.53 ) );
   float bright = dot( texel.rgb, eye ), around = max( dot( wide, eye ), 0.01 );
   // Next to the edge of a patch the wide look meets other walls, and there it counts for less.
   float same = 1.0 - smoothstep( 0.25, 0.6, abs( bright - around ) / max( bright, around ) );

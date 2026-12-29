@@ -307,7 +307,7 @@ const BEHIND = /* glsl */ `#include <color_fragment>
     vec2 window = vec2( vWindow.x + vWindow.y, vWindow.z + vWindow.w );
     vec3 detailOut = normalize( vDetailNormal ), detailLook = normalize( vDetailPos - cameraPosition );
     float detailInto = - dot( detailLook, detailOut );
-    if ( uDetailLevel > 0.5 && min( window.x, window.y ) > 0.12 && detailInto > 0.0 ) {
+    if ( min( window.x, window.y ) > 0.12 && detailInto > 0.0 ) {
       vec3 along = normalize( vec3( - detailOut.z, 0.0, detailOut.x ) );
       // One number for each window: from its middle, its head and the plane it lies in.
       float id = mod( floor( ( dot( vDetailPos, along ) + ( vWindow.y - vWindow.x ) * 0.5 ) * 3.0 + 0.3717 ) + 71.0 * floor( ( vDetailPos.y + vWindow.w ) * 3.0 + 0.3717 ) + 37.0 * floor( dot( vDetailPos, detailOut ) + 0.3717 ), 4093.0 );
@@ -315,6 +315,14 @@ const BEHIND = /* glsl */ `#include <color_fragment>
       bool lamps = detailHash( id + 4.7 ) < mix( 0.16, 0.34, uLampNight );
       vec3 lampTone = detailHash( id + 6.1 ) < 0.6 ? vec3( 0.88, 1.0, 1.06 ) : vec3( 1.12, 0.96, 0.7 );
       float lampLevel = lamps ? 1.0 : 0.0;
+      if ( uDetailLevel < 0.5 ) {
+        // Weak machines get an even glow where a lamp is on.
+        #ifdef DETAIL_PANE
+          detailLit = vColor.rgb * lampTone * lampLevel * 0.28;
+        #else
+          detailLit = vec3( 0.17, 0.16, 0.14 ) * lampTone * lampLevel;
+        #endif
+      } else {
       #ifdef DETAIL_PANE
         // Figured glass scatters what is behind it: brighter towards the ceiling, darker where furniture stands against it.
         float low = smoothstep( 0.0, 0.7, vWindow.z + detailSlow.g * 0.6 );
@@ -387,6 +395,7 @@ const BEHIND = /* glsl */ `#include <color_fragment>
         float rim = min( min( vPane.x, vPane.y ), min( vPane.z * 0.7, vPane.w ) );
         float film = ( 0.06 + 0.5 * exp( - max( rim, 0.0 ) * 55.0 ) ) * clamp( 0.75 + detailFine.r * 1.6 + detailSlow.g, 0.1, 1.4 );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.36, 0.33, 0.28 ), film * 0.42 );
+      }
     }
   }
 #endif
@@ -414,8 +423,8 @@ roughnessFactor += ( detailSlow.g + detailFine.b ) * uDetailTone.z + 0.5 * lengt
     }
   #elif defined( DETAIL_PAINTED )
     if ( uDetailLevel > 1.5 ) {
-      // On paint the same points show as little bricks. Smoothed, and a third fainter, they are the dirt they stand for.
-      float detailWear = mix( 1.0, textureLod( lightMap, vLightMapUv, 1.3 ).a * 2.0, 0.65 );
+      // On paint the same dirt is a third fainter.
+      float detailWear = mix( 1.0, bakeWear, 0.65 );
       diffuseColor.rgb *= detailWear / max( bakeWear, 0.2 );
       bakeWear = detailWear;
     }
