@@ -526,6 +526,10 @@ const WAVES = /* glsl */ `#include <normal_fragment_maps>
     normal = normalize( normal + tbn * vec3( detailGrain, 0.0 ) );
   #endif
   normal = normalize( mix( normal, nonPerturbedNormal, detailPuddle ) );
+  #ifdef DETAIL_PAINTED
+    // Packed relief comes in small squares, which a lamp close to the face shows as blisters. Paint fills most of it, above all under a roof.
+    normal = normalize( mix( normal, nonPerturbedNormal, detailFloor && vDetailPos.y > cameraPosition.y ? 0.85 : 0.45 ) );
+  #endif
   if ( uDetailRain.x > 0.02 && detailPuddle > 0.02 && length( vViewPosition ) < 16.0 ) {
     vec2 rings = detailRings( vDetailPos.xz ) * detailPuddle * uDetailRain.x * 0.34;
     normal = normalize( normal + ( viewMatrix * vec4( rings.x, 0.0, rings.y, 0.0 ) ).xyz );
