@@ -13,6 +13,7 @@ import type { CampusData, CharacterId, PlacedModel, TimeOfDay } from '../types';
 import { BakedLight, lightFiles } from './baked-light';
 import { CollisionWorld } from './collision';
 import type { ShadowBox } from './environment';
+import { Fittings, type FittingPlaces, loadFittings } from './fittings';
 import { Grill } from './grill';
 import { Grass, LawnMap } from './grass';
 import { Interiors, PlacedModelCuller } from './interiors';
@@ -22,6 +23,7 @@ import { MaterialLibrary } from './materials';
 import { Parts } from './parts';
 import { Props } from './props';
 import { disposeTree, isMesh } from './scene-utils';
+import { markWindows } from './windows';
 import { fillSky, readSkies, SKY_INFO, skyFiles, type SkySet, TIMES } from './sky';
 
 const GLB_MAGIC = 0x46546c67;
@@ -254,6 +256,7 @@ export class Campus {
   private readonly rooms = new Map<PlacedModel, Promise<void>>();
   private readonly grill: Grill;
   private readonly sources: Object3D[];
+  private fittings: Fittings | null = null;
   private disposed = false;
 
   constructor(
@@ -266,6 +269,7 @@ export class Campus {
     this.collision = CollisionWorld.extractFrom([assets.campus.scene, ...placed, ...assets.walls]);
     if (assets.surfaces) this.materials.share(assets.surfaces);
     this.materials.dress(assets.campus.scene);
+    markWindows(assets.campus.scene);
     eachMesh(assets.campus.scene, (mesh) => light.light(mesh));
     this.materials.prepare(assets.campus.scene, anisotropy);
     this.materials.prepare(assets.props.scene, anisotropy);
@@ -304,6 +308,27 @@ export class Campus {
     });
   }
 
+  /** Handles, louvres and switches for whoever stands right in front of them. */
+  smallThings(rank: () => number, compile: (part: Object3D) => Promise<unknown>): Step {
+    return step<FittingPlaces | null>({
+      rank,
+      load: () => loadFittings(`${this.assets.base}data/fittings.json`),
+      use: async (places) => {
+        if (!places || this.disposed) return;
+        const fittings = new Fittings(places);
+        this.materials.dress(fittings.root);
+        eachMesh(fittings.root, (mesh) => this.assets.light.light(mesh));
+        this.materials.prepare(fittings.root, this.anisotropy);
+        fittings.settle();
+        await compile(fittings.root);
+        if (this.disposed) return fittings.dispose();
+        this.outside.add(fittings.root);
+        this.fittings = fittings;
+      },
+      failed: (error) => console.warn('The small fittings did not load, so doors stay plainer.', error),
+    });
+  }
+
   /** One of the other parts of the campus, for when the visitor can already walk. `compile` makes its shaders. */
   part(index: number, rank: () => number, compile: (part: Object3D) => Promise<unknown>): Step {
     const part = this.assets.data.later[index];
@@ -313,6 +338,7 @@ export class Campus {
       use: async ({ scene }) => {
         if (this.disposed) return disposeTree(scene);
         this.materials.dress(scene);
+        markWindows(scene);
         eachMesh(scene, (mesh) => this.assets.light.light(mesh));
         this.materials.prepare(scene, this.anisotropy);
         const fixed = this.parts.add(scene, this.assets.data.detail);
@@ -382,12 +408,17 @@ export class Campus {
     if (this.outside.visible) {
       this.props.update(camera, shadows);
       this.parts.update(eye, shadows.reach);
+      if (this.fittings) {
+        this.fittings.detail = this.props.detail;
+        this.fittings.update(eye);
+      }
       this.grass.update(focus);
     }
     this.culler.update(eye);
     this.lights.update(dt, focus, night, this.interiors.lights);
     this.grill.update(dt, camera, night, sky);
     this.materials.setNight(night);
+    this.materials.setOutside(this.interiors.current === null);
   }
 
   dispose(): void {
@@ -395,6 +426,7 @@ export class Campus {
     this.props.dispose();
     this.grass.dispose();
     this.grill.dispose();
+    this.fittings?.dispose();
     this.lights.dispose();
     disposeLampLight();
     this.materials.dispose();

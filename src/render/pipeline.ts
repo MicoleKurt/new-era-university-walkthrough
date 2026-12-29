@@ -139,7 +139,7 @@ export class Pipeline {
     p.meter.measure(renderer, p.glare.small, dt);
     p.grade.render(
       renderer, p.picture, { scene, meter: p.meter.texture, glare: p.glare.texture, areas: p.areas.texture }, exposure, night,
-      contact && { texture: contact.texture, depth: p.view.depthTexture!, size: contact.size, range: [camera.near, camera.far], strength: 0.8 },
+      contact && { texture: contact.texture, depth: p.view.depthTexture!, size: contact.size, range: [camera.near, camera.far], strength: 0.8, pixel: 2 / (camera.projectionMatrix.elements[5] * p.view.height) },
     );
     if (p.temporal && p.view.depthTexture) {
       p.temporal.steady(camera);

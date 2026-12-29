@@ -11,13 +11,15 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import type { QualityLevel } from '../types';
+import { WINDOW_REACH } from './windows';
 
 /*
  * A small picture of four noises, made here instead of downloaded, varies the gloss and relief of walls, floors and windows
  * and breaks the repeat of the scans. It hardly touches the tone: clouds of light and dark are what gives a drawn surface
  * away. Colour comes from the scans, dirt from the traced maps; where they are dark, the gloss goes as well.
  * Close to the eye the relief of each scan is read once more at a finer scale, poured ground has a few hairline cracks,
- * and behind dark glazing hang curtains.
+ * and behind dark glazing lie rooms with curtains and blinds, some of them lit at night. Painted walls get what weather does to them:
+ * thin runs of dirt where the traced maps are dark, patches painted over, and a tone of its own for each face.
  */
 
 interface Recipe {
@@ -46,7 +48,7 @@ const RECIPES: [RegExp, Recipe][] = [
   [/texasphalt_04/, make([0.04, 0], 0.18, 0.012, true, true, 1.1, 0.0022, 0.85)],
   [/^GLASS_mirror/, make([0.1, 0], 0.05, 0.014)],
   [/^GLASS_/, make([0.45, 0.1], 0.1, 0.022)],
-  [/^pane/, make([0.2, 0.1], 0.18, 0.02)],
+  [/^pane/, make([0.07, 0.03], 0.1, 0.012)],
   [/^(stucco|smooth)/, make([0.03, 0], 0.18, 0.010, true, false, 0.7)],
   [/^(concrete|castcrete|slab|roadconc)/, make([0.05, 0], 0.2, 0.012, true, true, 1.4, 0.0011, 0.75)],
   [/^asphalt/, make([0.06, 0], 0.18, 0.012, true, true, 1.1, 0.0022, 0.8)],
@@ -148,7 +150,15 @@ export function crackPixels(side = 512): Uint8Array {
   return out;
 }
 
-const VERTEX_PARS = 'varying vec3 vDetailPos;\nvarying vec3 vDetailNormal;\n';
+const VERTEX_PARS = /* glsl */ `varying vec3 vDetailPos;
+varying vec3 vDetailNormal;
+#ifdef DETAIL_WINDOW
+  attribute vec4 aWindow;
+  attribute vec4 aPane;
+  varying vec4 vWindow;
+  varying vec4 vPane;
+#endif
+`;
 const VERTEX = /* glsl */ `#include <project_vertex>
 {
   vec4 detailPlace = vec4( transformed, 1.0 );
@@ -164,6 +174,10 @@ const VERTEX = /* glsl */ `#include <project_vertex>
   #endif
   vDetailPos = ( modelMatrix * detailPlace ).xyz;
   vDetailNormal = mat3( modelMatrix ) * detailFacing;
+  #ifdef DETAIL_WINDOW
+    vWindow = aWindow * ${WINDOW_REACH.toFixed(1)};
+    vPane = aPane * ${WINDOW_REACH.toFixed(1)};
+  #endif
 }
 `;
 const FRAGMENT_PARS = /* glsl */ `
@@ -187,11 +201,20 @@ vec2 detailRings( vec2 at ) {
   }
   return slope;
 }
+uniform float uDetailOut; // 1 while the visitor is under the open sky
 uniform float uDetailLevel; // 0 off, 1 noises, 2 also the second look at each scan
 uniform float uDetailGrain;
 uniform float uDetailCalm;
 uniform float uDetailCrackWidth;
 uniform sampler2D uDetailCracks;
+#ifdef DETAIL_WINDOW
+  varying vec4 vWindow; // metres to the left, right, lower and upper edge of the window
+  varying vec4 vPane; // and of the pane
+  float detailCover = 0.0; // how much of a curtain or blind stands in the way
+  vec3 detailCloth = vec3( 0.0 );
+  vec3 detailRoom = vec3( 0.0 ); // how much of the light outside comes back out of the room
+  vec3 detailLit = vec3( 0.0 ); // what its own lamps send out
+#endif
 float detailHash( float n ) { return fract( sin( n * 12.9898 ) * 43758.5453 ); }
 `;
 const PLANE = /* glsl */ `
@@ -272,28 +295,119 @@ diffuseColor.rgb *= max( 0.2, 1.0 + detailSlow.r * uDetailTone.x + detailFine.g 
   }
 #endif
 `;
-// Dark glazing: every pane has a tone of its own, which also tells what is behind it. Curtains hang a hand's breadth behind the glass, so
-// they move against the frame when one walks past.
+// Glazing. Behind dark glass lies a room of its own for each window: walls, floor, ceiling with its tubes, and the outlines of furniture, all found by
+// following the view through the pane, so that they move against the frame when one walks past. Curtains and blinds hang a hand's breadth
+// behind the glass. Obscured glass shows only whether there is light behind it. The dirt that no cloth reaches stays along the frame.
 const BEHIND = /* glsl */ `#include <color_fragment>
-#if defined( DETAIL_GLASS ) && defined( BAKE_FIXED ) && ( defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) )
-  if ( uDetailLevel > 0.5 && ! detailFloor ) {
+#ifdef DETAIL_CLEAR
+  detailPane = 7.0;
+#elif defined( DETAIL_WINDOW ) && defined( BAKE_FIXED ) && ( defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) )
+  if ( ! detailFloor ) {
     detailPane = floor( dot( vColor.rgb, vec3( 65535.0 ) ) + 0.5 );
+    vec2 window = vec2( vWindow.x + vWindow.y, vWindow.z + vWindow.w );
     vec3 detailOut = normalize( vDetailNormal ), detailLook = normalize( vDetailPos - cameraPosition );
-    float detailInto = max( - dot( detailLook, detailOut ), 0.12 );
-    vec3 detailAlong = normalize( vec3( - detailOut.z, 0.0, detailOut.x ) );
-    if ( detailHash( detailPane ) < 0.4 ) {
-      float s = dot( vDetailPos + detailLook * ( 0.12 / detailInto ), detailAlong );
-      float bend = s * 52.0 + sin( s * 9.0 + detailPane ) * 2.2;
-      float folds = mix( 0.62 + 0.38 * sin( bend ), 0.62, smoothstep( 0.02, 0.07, detailPixel ) );
-      diffuseColor.rgb += vec3( 0.105, 0.098, 0.084 ) * folds * ( 0.5 + 0.7 * detailHash( detailPane + 3.1 ) );
+    float detailInto = - dot( detailLook, detailOut );
+    if ( min( window.x, window.y ) > 0.12 && detailInto > 0.0 ) {
+      vec3 along = normalize( vec3( - detailOut.z, 0.0, detailOut.x ) );
+      // One number for each window: from its middle, its head and the plane it lies in.
+      float id = mod( floor( ( dot( vDetailPos, along ) + ( vWindow.y - vWindow.x ) * 0.5 ) * 3.0 + 0.3717 ) + 71.0 * floor( ( vDetailPos.y + vWindow.w ) * 3.0 + 0.3717 ) + 37.0 * floor( dot( vDetailPos, detailOut ) + 0.3717 ), 4093.0 );
+      vec3 way = vec3( dot( detailLook, along ), detailLook.y, max( detailInto, 0.06 ) );
+      bool lamps = detailHash( id + 4.7 ) < mix( 0.16, 0.34, uLampNight );
+      vec3 lampTone = detailHash( id + 6.1 ) < 0.6 ? vec3( 0.88, 1.0, 1.06 ) : vec3( 1.12, 0.96, 0.7 );
+      float lampLevel = lamps ? 1.0 : 0.0;
+      if ( uDetailLevel < 0.5 ) {
+        // Weak machines get an even glow where a lamp is on.
+        #ifdef DETAIL_PANE
+          detailLit = vColor.rgb * lampTone * lampLevel * ( 0.09 + 0.14 * vWindow.z / window.y );
+        #else
+          detailLit = vec3( 0.17, 0.16, 0.14 ) * lampTone * lampLevel * ( 0.4 + 0.5 * vWindow.z / window.y );
+        #endif
+      } else {
+      #ifdef DETAIL_PANE
+        // Figured glass scatters what is behind it: brighter towards the ceiling, darker where furniture stands against it.
+        float low = smoothstep( 0.0, 0.7, vWindow.z + detailSlow.g * 0.6 );
+        detailLit = vColor.rgb * lampTone * lampLevel * mix( 0.45, 1.0, low ) * 0.5
+          // The nearest tube is a soft patch of its own, somewhere in the upper half.
+          * ( 0.22 + 0.4 * smoothstep( 0.1, 1.0, vWindow.z / window.y ) + 0.75 * exp( - pow( ( vWindow.w - window.y * 0.18 ) * 2.6, 2.0 ) - pow( ( vWindow.x - window.x * ( 0.25 + 0.5 * detailHash( id + 14.9 ) ) ) * 0.95, 2.0 ) ) );
+        diffuseColor.rgb *= mix( 0.84, 1.0, low );
+      #else
+        float deep = 3.4 + 3.0 * detailHash( id + 1.3 );
+        float up = 0.3 + 0.35 * detailHash( id + 2.9 ), down = window.y > 2.1 ? 0.06 : 0.85;
+        vec2 beside = 0.25 + 2.2 * vec2( detailHash( id + 3.3 ), detailHash( id + 7.7 ) );
+        vec3 start = vec3( vWindow.x, vWindow.z + down, 0.0 );
+        float tx = ( way.x > 0.0 ? vWindow.y + beside.y : vWindow.x + beside.x ) / max( abs( way.x ), 1e-4 );
+        float ty = ( way.y > 0.0 ? vWindow.w + up : vWindow.z + down ) / max( abs( way.y ), 1e-4 );
+        float t = min( deep / way.z, min( tx, ty ) );
+        vec3 paint = mix( vec3( 0.62, 0.57, 0.48 ), vec3( 0.52, 0.58, 0.54 ), detailHash( id + 5.9 ) );
+        float tube = 0.0;
+        if ( t == ty ) {
+          paint = way.y > 0.0 ? vec3( 0.66 ) : vec3( 0.3, 0.26, 0.22 );
+          if ( way.y > 0.0 ) {
+            vec2 cell = abs( fract( ( start.xz + way.xz * t ) / vec2( 2.4, 1.7 ) + 0.37 ) - 0.5 ) * vec2( 2.4, 1.7 );
+            float soft = 0.02 + detailPixel;
+            tube = ( 1.0 - smoothstep( 0.58, 0.58 + soft, cell.x ) ) * ( 1.0 - smoothstep( 0.05, 0.05 + soft, cell.y ) );
+          }
+        }
+        // Chairs, tables and cupboards as plain shapes in two rows, the far row first.
+        for ( int k = 0; k < 2; k ++ ) {
+          float far = k == 0 ? deep - 0.5 : 0.9 + 1.1 * detailHash( id + 8.3 ), tf = far / way.z;
+          if ( tf < t ) {
+            vec3 at = start + way * tf;
+            float place = at.x / ( k == 0 ? 0.95 : 0.7 ), n = floor( place ), edge = abs( place - n - 0.5 );
+            float high = ( k == 0 ? 0.8 + 1.1 * detailHash( n + id * 1.7 ) : 0.5 + 0.45 * detailHash( n + id * 2.3 ) ) * step( 0.3, detailHash( n * 3.1 + id ) );
+            if ( at.y < high && edge < 0.44 ) {
+              t = tf;
+              tube = 0.0;
+              paint = mix( vec3( 0.17, 0.12, 0.08 ), vec3( 0.2, 0.23, 0.26 ), detailHash( n * 5.3 + id ) ) * ( 0.7 + 0.5 * at.y / high );
+            }
+          }
+        }
+        float back = way.z * t;
+        detailRoom = paint * ( 0.02 + 0.17 * exp( - back * 0.55 ) );
+        // Lamps under the ceiling light the upper walls most, and the corners least.
+        vec3 found = start + way * t;
+        float aloft = clamp( found.y / ( window.y + up + down ), 0.0, 1.0 ), nook = min( min( found.x + beside.x, window.x + beside.y - found.x ), deep - back );
+        detailLit = lampTone * lampLevel * ( paint * ( 0.13 + 0.34 * aloft * aloft ) * ( 0.55 + 0.45 * smoothstep( 0.0, 1.1, nook ) ) + tube * 2.4 );
+        // Narrow panes in doors have nothing in front of the room.
+        if ( window.x > 0.9 && window.y > 0.7 ) {
+          float s = dot( vDetailPos + detailLook * ( 0.12 / way.z ), along ), kind = detailHash( id + 9.1 ), size = detailHash( id + 10.7 );
+          vec2 across = vec2( vWindow.x + way.x * 0.12 / way.z, vWindow.w - way.y * 0.12 / way.z );
+          vec3 cloth = detailHash( id + 11.3 ) < 0.5 ? mix( vec3( 0.66, 0.6, 0.48 ), vec3( 0.6, 0.6, 0.56 ), size ) : mix( vec3( 0.4, 0.5, 0.56 ), vec3( 0.5, 0.56, 0.44 ), size );
+          if ( kind < 0.62 ) {
+            // Curtains, drawn to the sides or almost shut.
+            vec2 open = kind < 0.42 ? vec2( 0.1 + 0.3 * size, 0.1 + 0.3 * detailHash( id + 12.1 ) ) : vec2( 0.47, 0.5 );
+            float fold = s * 52.0 + sin( s * 9.0 + id ) * 2.2;
+            float hem = sin( fold * 0.5 ) * 0.02;
+            detailCover = max( 1.0 - smoothstep( 0.0, 0.02 + detailPixel, across.x - window.x * open.x + hem ), 1.0 - smoothstep( 0.0, 0.02 + detailPixel, window.x * ( 1.0 - open.y ) - across.x + hem ) );
+            detailCloth = cloth * mix( 0.62 + 0.38 * sin( fold ), 0.62, smoothstep( 0.02, 0.07, detailPixel ) );
+          } else if ( kind < 0.82 ) {
+            // A blind, let down part of the way.
+            float drop = window.y * ( 0.2 + 0.8 * size ), slat = fract( across.y / 0.028 );
+            detailCover = 1.0 - smoothstep( 0.0, 0.01 + detailPixel, across.y - drop );
+            detailCloth = vec3( 0.62, 0.6, 0.55 ) * mix( 0.55 + 0.45 * slat, 0.78, smoothstep( 0.005, 0.014, detailPixel ) );
+          }
+          detailLit = mix( detailLit, detailCloth * lampTone * lampLevel * ( 0.16 + 0.24 * smoothstep( 0.0, 1.0, vWindow.z / window.y ) ), detailCover );
+          detailRoom *= 1.0 - detailCover;
+          diffuseColor.rgb += detailCloth * detailCover * 0.27;
+        }
+      #endif
+        // Dust and old putty along the frame, more of it at the bottom.
+        float rim = min( min( vPane.x, vPane.y ), min( vPane.z * 0.7, vPane.w ) );
+        float film = ( 0.06 + 0.5 * exp( - max( rim, 0.0 ) * 55.0 ) ) * clamp( 0.75 + detailFine.r * 1.6 + detailSlow.g, 0.1, 1.4 );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.36, 0.33, 0.28 ), film * 0.42 );
+      }
     }
   }
 #endif
 `;
 // Both faces of a pane mirror, and most office glass has a film. One face alone looks like black card.
 const PANE = /* glsl */ `#include <lights_physical_fragment>
-#ifdef DETAIL_GLASS
-  material.specularColor = vec3( 0.1 );
+#ifdef DETAIL_WINDOW
+  #ifdef DETAIL_PANE
+    material.specularColor = vec3( 0.075 );
+  #else
+    material.specularColor = vec3( 0.1 );
+  #endif
   material.specularColorBlended = mix( material.specularColor, diffuseColor.rgb, metalnessFactor );
 #endif
 `;
@@ -309,13 +423,73 @@ roughnessFactor += ( detailSlow.g + detailFine.b ) * uDetailTone.z + 0.5 * lengt
     }
   #elif defined( DETAIL_PAINTED )
     if ( uDetailLevel > 1.5 ) {
-      // On paint the same points show as little bricks. Smoothed, and a third fainter, they are the dirt they stand for.
-      float detailWear = mix( 1.0, textureLod( lightMap, vLightMapUv, 1.3 ).a * 2.0, 0.65 );
+      // On paint the same dirt is a third fainter.
+      float detailWear = mix( 1.0, bakeWear, 0.65 );
       diffuseColor.rgb *= detailWear / max( bakeWear, 0.2 );
       bakeWear = detailWear;
     }
   #endif
   roughnessFactor += 0.22 * ( 1.0 - clamp( bakeWear, 0.0, 1.0 ) );
+#endif
+#ifdef DETAIL_WEATHERED
+  if ( uDetailLevel > 0.5 && ! detailFloor && detailSide.y < 0.4 ) {
+    float detailSoil = 0.3;
+    #ifdef BAKE_SUN_MAP
+      detailSoil = clamp( 1.05 - bakeWear, 0.0, 0.7 );
+    #endif
+    // Every face was painted at another time. The tone follows from the plane it lies in.
+    float detailPlaneAt = dot( vDetailPos, normalize( vDetailNormal ) );
+    diffuseColor.rgb *= 1.0 + 0.03 * sin( detailPlaneAt * 23.0 ) + 0.010 * sin( detailPlaneAt * 9.0 + vec3( 0.0, 0.8, 1.9 ) );
+    // Rain has left thin runs: many where the traced map is dark, a few elsewhere.
+    float detailSky = 1.0;
+    #ifdef BAKE_FIXED
+      detailSky = dot( bakedLight().rgb, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) );
+    #endif
+    // Only where the sky is in sight, not in corridors, and each run has an end.
+    float detailRain = smoothstep( 0.2, 0.42, detailSky + detailSlow.r * 0.3 ) * smoothstep( -0.22, 0.12, texture2D( uDetailNoise, detailUv * vec2( 0.31, 0.19 ) + 0.7 ).b - 0.5 );
+    float detailRunA = texture2D( uDetailNoise, vec2( detailUv.x * 0.83, detailUv.y * 0.022 ) ).r - 0.5;
+    float detailRunB = texture2D( uDetailNoise, vec2( detailUv.x * 2.9 + 0.3, detailUv.y * 0.05 + 0.6 ) ).g - 0.5;
+    float detailRun = smoothstep( 0.02, 0.32, detailRunA * 0.8 + detailRunB * 0.75 + detailSlow.g * 0.35 );
+    float detailGrime = detailRun * detailRain * ( 0.05 + 0.62 * detailSoil ) + detailSoil * 0.35 * max( 0.0, detailFine.r + detailFine.b );
+    // A roller has gone over some spots with paint from another tin.
+    vec2 detailCell = detailUv / vec2( 3.7, 2.3 ), detailTile = floor( detailCell );
+    float detailMend = detailHash( detailTile.x * 7.3 + detailTile.y * 31.7 + floor( detailPlaneAt * 0.5 ) );
+    if ( detailMend < 0.24 ) {
+      vec2 apart = abs( ( detailCell - detailTile - 0.5 ) * vec2( 3.7, 2.3 ) ) - vec2( 0.3 + detailMend * 2.6, 0.75 - detailMend * 2.0 );
+      float inside = 1.0 - smoothstep( -0.03, 0.03, max( apart.x, apart.y ) + ( detailFine.a + detailSlow.a ) * 0.22 );
+      diffuseColor.rgb *= 1.0 + inside * ( detailMend < 0.12 ? 0.045 : -0.05 );
+      detailGrime *= 1.0 - 0.6 * inside;
+      roughnessFactor -= 0.08 * inside;
+    }
+    diffuseColor.rgb *= 1.0 - detailGrime * vec3( 0.80, 0.90, 1.0 );
+    roughnessFactor += 0.15 * detailGrime;
+    #ifdef DETAIL_PAINTED
+      if ( uDetailLevel > 1.5 && detailPixel < 0.006 ) {
+        // Hairlines in the plaster.
+        vec2 plan = detailUv.yx / 7.0 + 0.23;
+        float open = smoothstep( 0.05, 0.16, detailSlow.a + detailSlow.r * 0.4 );
+        vec2 line = textureLod( uDetailCracks, plan, 0.0 ).rg;
+        float apart = max( abs( line.g - 0.50196 ) * 2.0, line.r - 0.2 ) * 0.047;
+        diffuseColor.rgb *= 1.0 - 0.28 * open * ( 1.0 - smoothstep( 0.0004, 0.0012 + detailPixel * 0.6, apart ) ) * ( 1.0 - smoothstep( 0.003, 0.006, detailPixel ) );
+      }
+    #endif
+  }
+#endif
+#ifdef DETAIL_WEATHERED
+  // The undersides of roofs and floors have dull paint, and walls shine only a little.
+  roughnessFactor = max( roughnessFactor, detailFloor ? ( vDetailPos.y > cameraPosition.y ? 0.66 : 0.0 ) : 0.4 );
+#endif
+#ifdef DETAIL_TROD
+  if ( uDetailLevel > 0.5 && detailFloor && vDetailPos.y < cameraPosition.y ) {
+    // Polished by feet in broad bands, dull and dusty between them, with the scuffs of shoes and chairs.
+    vec4 detailWide = texture2D( uDetailNoise, vDetailPos.xz * 0.031 + 0.4 ) - 0.5;
+    float detailTrod = smoothstep( -0.14, 0.16, detailWide.r + detailSlow.b * 0.3 );
+    roughnessFactor += mix( 0.13, -0.05, detailTrod );
+    vec2 detailDrag = mat2( 0.62, 0.78, -0.78, 0.62 ) * vDetailPos.xz;
+    float detailScuff = smoothstep( 0.17, 0.32, texture2D( uDetailNoise, detailDrag * vec2( 0.5, 5.0 ) ).a - 0.5 ) * smoothstep( 0.0, 0.2, detailSlow.r + detailFine.g * 0.5 );
+    diffuseColor.rgb *= ( 1.0 - 0.10 * detailScuff * detailNear ) * mix( vec3( 0.93, 0.915, 0.89 ), vec3( 1.0 ), detailTrod );
+    roughnessFactor += 0.16 * detailScuff;
+  }
 #endif
 #ifdef BAKE_FIXED
   if ( uDetailWet > 0.0 && detailFloor && uBakeSky > 0.5 ) {
@@ -335,15 +509,27 @@ const WAVES = /* glsl */ `#include <normal_fragment_maps>
 {
   vec2 detailSlope = ( detailSlow.ba + detailFine.ra * 0.35 ) * uDetailWaves * 2.0;
   vec3 detailLean = detailFloor ? vec3( detailSlope.x, 0.0, detailSlope.y ) : ( detailSide.x > detailSide.z ? vec3( 0.0, detailSlope.y, detailSlope.x ) : vec3( detailSlope, 0.0 ) );
-  #ifdef DETAIL_GLASS
+  #ifdef DETAIL_WINDOW
     // No two panes hang alike in their frames.
     if ( detailPane > 0.0 ) detailLean += vec3( detailHash( detailPane + 1.7 ) - 0.5, detailHash( detailPane + 5.3 ) - 0.5, detailHash( detailPane + 8.9 ) - 0.5 ) * 0.045;
+    // Each one is a little hollow or full, which bends what it mirrors.
+    vec2 detailBow = clamp( vec2( vPane.x - vPane.y, vPane.z - vPane.w ), -1.2, 1.2 ) * ( detailHash( detailPane + 13.7 ) - 0.35 ) * 0.03;
+    detailLean += vec3( - vDetailNormal.z * detailBow.x, detailBow.y, vDetailNormal.x * detailBow.x );
+    #ifdef DETAIL_PANE
+      // The figure rolled into obscured glass.
+      vec2 detailFigure = ( texture2D( uDetailNoise, detailUv * 14.0 ).rg - 0.5 ) * 0.035 * detailNear;
+      detailLean += detailSide.x > detailSide.z ? vec3( 0.0, detailFigure.y, detailFigure.x ) : vec3( detailFigure, 0.0 );
+    #endif
   #endif
   normal = normalize( normal + ( viewMatrix * vec4( detailLean, 0.0 ) ).xyz );
   #if defined( DETAIL_GRAIN ) && defined( USE_NORMALMAP_TANGENTSPACE )
     normal = normalize( normal + tbn * vec3( detailGrain, 0.0 ) );
   #endif
   normal = normalize( mix( normal, nonPerturbedNormal, detailPuddle ) );
+  #ifdef DETAIL_PAINTED
+    // Packed relief comes in small squares, which a lamp close to the face shows as blisters. Paint fills most of it, above all under a roof.
+    normal = normalize( mix( normal, nonPerturbedNormal, detailFloor && vDetailPos.y > cameraPosition.y ? 0.85 : 0.45 ) );
+  #endif
   if ( uDetailRain.x > 0.02 && detailPuddle > 0.02 && length( vViewPosition ) < 16.0 ) {
     vec2 rings = detailRings( vDetailPos.xz ) * detailPuddle * uDetailRain.x * 0.34;
     normal = normalize( normal + ( viewMatrix * vec4( rings.x, 0.0, rings.y, 0.0 ) ).xyz );
@@ -358,17 +544,33 @@ const MIRROR = /* glsl */ `#include <dithering_fragment>
 // A pane mirrors what stands across the yard, also under a canopy, where little light falls on it: trees and houses up to a ragged line,
 // the sky above and the sunlit ground below. Added at the end of the lights, because the traced light rewrites the part before.
 const YARD = /* glsl */ `
-#if defined( DETAIL_GLASS ) && defined( BAKE_FIXED ) && defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )
-  if ( detailPane > 0.0 && uBakeSky > 0.5 ) {
+#if defined( DETAIL_WINDOW ) && defined( BAKE_FIXED ) && defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )
+  #ifdef DETAIL_CLEAR
+    float detailOpenAir = max( uBakeSky, uDetailOut );
+  #else
+    float detailOpenAir = uBakeSky;
+  #endif
+  if ( detailPane > 0.0 && detailOpenAir > 0.5 ) {
     vec3 detailMirror = inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
     float detailRise = detailMirror.y / max( length( detailMirror.xz ), 0.05 );
     vec3 detailAcross = vDetailPos + detailMirror * 25.0;
     vec4 detailTrees = textureLod( uDetailNoise, vec2( detailAcross.x + detailAcross.z, detailAcross.x - detailAcross.z ) * 0.011, 0.0 ) - 0.5;
     float detailSkyline = smoothstep( 0.0, 0.05, detailRise - 0.13 - detailTrees.r * 0.4 - detailTrees.g * 0.12 );
+    #ifdef DETAIL_PANE
+      detailSkyline = smoothstep( -0.25, 0.3, detailRise - 0.13 - detailTrees.r * 0.4 );
+    #endif
     radiance = max( radiance, iblRadiance * 0.8 ) * mix( vec3( 0.36, 0.39, 0.32 ) * ( 1.0 + detailTrees.b * 1.4 ), vec3( 1.0 ), max( detailSkyline, 1.0 - smoothstep( -0.12, -0.02, detailRise ) ) );
   }
 #endif
-#include <lights_fragment_end>`;
+#include <lights_fragment_end>
+#if defined( DETAIL_WINDOW ) && defined( BAKE_FIXED )
+  reflectedLight.indirectDiffuse += detailRoom * ( bakeLight.rgb * bakeTint + lampsHere( geometryNormal ) * 0.3 ) + detailLit * mix( 0.14, 0.36, uLampNight );
+#endif`;
+// Clear glass lets the room behind it through, but what it mirrors is as bright as on any other pane.
+const CLEAR = /* glsl */ `#ifdef DETAIL_CLEAR
+  outgoingLight += ( reflectedLight.directSpecular + reflectedLight.indirectSpecular ) * ( 1.0 / max( diffuseColor.a, 0.05 ) - 1.0 );
+#endif
+#include <opaque_fragment>`;
 
 /** Floors with a picture or paint of their own, which the recipes above do not know. */
 const POLISHED = /^(hunters_floor|court_floor|ri_court|floorwood|stagewood|maple|marble|tiles|travertine)$/;
@@ -406,6 +608,7 @@ export class SurfaceDetail {
   private readonly cracks: DataTexture;
   private readonly level = { value: LEVEL.high };
   private readonly wet = { value: 0 };
+  private readonly out = { value: 1 };
   private readonly rain = { value: new Vector2() };
   /** Phones skip the second look at each scan. */
   private readonly simple = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
@@ -423,6 +626,11 @@ export class SurfaceDetail {
     this.level.value = LEVEL[quality];
   }
 
+  /** Whether the visitor stands outside: then shop windows mirror the yard. */
+  setOutside(outside: boolean): void {
+    this.out.value = outside ? 1 : 0;
+  }
+
   setWet(share: number, rain = 0, seconds = 0): void {
     this.rain.value.set(rain, seconds % 1000);
     this.wet.value = share;
@@ -434,12 +642,18 @@ export class SurfaceDetail {
     if (this.off || !recipe || material.userData.detail === true) return;
     material.userData.detail = true;
     const untile = recipe.untile && !this.simple;
+    const clear = material.name.startsWith('GLASS_') && material.transparent;
     const flags = [
       ['UNTILE', untile],
       ['GRAIN', recipe.grain > 0 && !this.simple],
       ['POURED', recipe.cracks > 0],
       ['PAINTED', /^(stucco|smooth)/.test(material.name)],
-      ['GLASS', material.name === 'GLASS_glass'],
+      // Three kinds of panes: dark ones with a room behind, obscured ones, and clear ones before rooms that are really there.
+      ['WINDOW', /^(GLASS_glass|pane)/.test(material.name) || clear],
+      ['PANE', /^pane/.test(material.name)],
+      ['CLEAR', clear],
+      ['WEATHERED', /^(stucco|smooth|castcrete|concrete|slab)/.test(material.name)],
+      ['TROD', /^(tile|granite|terrazzo|smooth)/.test(material.name)],
     ].filter(([, on]) => on).map(([name]) => `#define DETAIL_${name}\n`).join('');
     const before = material.onBeforeCompile;
     const key = material.customProgramCacheKey();
@@ -449,6 +663,7 @@ export class SurfaceDetail {
       uDetailWaves: { value: recipe.waves },
       uDetailLevel: this.level,
       uDetailWet: this.wet,
+      uDetailOut: this.out,
       uDetailRain: this.rain,
       uDetailPuddles: { value: recipe.puddles ? 1 : 0 },
       uDetailGrain: { value: recipe.grain },
@@ -459,12 +674,13 @@ export class SurfaceDetail {
     material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
       before.call(material, shader, renderer);
       Object.assign(shader.uniforms, uniforms);
-      shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <project_vertex>', VERTEX);
+      shader.vertexShader = flags + VERTEX_PARS + shader.vertexShader.replace('#include <project_vertex>', VERTEX);
       shader.fragmentShader = (flags + FRAGMENT_PARS + shader.fragmentShader)
         .replace('#include <map_fragment>', PLANE + MAP + TONE)
         .replace('#include <color_fragment>', BEHIND)
         .replace('#include <lights_physical_fragment>', PANE)
         .replace('#include <lights_fragment_end>', YARD)
+        .replace('#include <opaque_fragment>', CLEAR)
         .replace('#include <roughnessmap_fragment>', GLOSS)
         .replace('#include <normal_fragment_maps>', WAVES)
         .replace('#include <dithering_fragment>', MIRROR);
