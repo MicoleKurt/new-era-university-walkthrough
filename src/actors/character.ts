@@ -164,6 +164,9 @@ export class CharacterAsset {
     addStances(gltf.scene, gltf.animations);
     const head = gltf.scene.getObjectByName('head');
     const at = head && new Vector3().setFromMatrixPosition(head.matrixWorld);
+    gltf.scene.traverse((o) => {
+      if (isMesh(o) && /^skin/i.test(materialsOf(o)[0].name)) closeSeam(o);
+    });
     for (const m of collectMaterials(gltf.scene)) {
       if (at && isHair(m)) m.userData.crown = [at.y + 0.07, at.z];
       dress(m);
@@ -297,6 +300,14 @@ const headOf = (person: Object3D | undefined): Object3D[] => {
   person?.traverse((o) => isMesh(o) && /^(skin|hair)/i.test(materialsOf(o)[0].name) && out.push(o));
   return out;
 };
+/**
+ * The picture of a face is cut open above the brows. The two sides of the cut lie a few hundredths of a millimetre apart, and the sky shone through as a
+ * bright hair in the middle of the forehead.
+ */
+function closeSeam({ geometry }: Mesh): void {
+  const at = geometry.getAttribute('position');
+  for (let i = 0; i < at.count; i++) if (Math.abs(at.getX(i)) < 0.0006) at.setX(i, 0);
+}
 const isSkinned = (o: Object3D): o is SkinnedMesh => (o as Partial<SkinnedMesh>).isSkinnedMesh === true;
 
 const WAVE_FADE = 0.25;

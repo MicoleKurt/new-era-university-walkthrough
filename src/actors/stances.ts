@@ -219,7 +219,7 @@ const CURL = new Vector3(0.58, 0.25, 0.77).normalize();
 export const LEFT_ARM = /^(upperArm|armBend|foreArm|elbowBend|foreArmTwist|hand|thumb\d|index\d|middle\d|ring\d|pinky\d|others\d)_L\./;
 const FINGER = /^(index|middle|ring|pinky|others)([123])_([LR])\.quaternion$/;
 const mirrored = (v: Vector3, side: Side): Vector3 => (side === 'R' ? v : new Vector3(v.x, -v.y, -v.z));
-const curled = (degrees: number, joint: number, side: Side): Quaternion => new Quaternion().setFromAxisAngle(mirrored(CURL.clone(), side), degrees * (joint === 1 ? 0.9 : 1.25) * RAD);
+const curled = (degrees: number, joint: number, side: Side): Quaternion => new Quaternion().setFromAxisAngle(mirrored(CURL.clone(), side), degrees * (joint === 1 ? 0.6 : 1.4) * RAD);
 
 /** The turns of all bones of an arm, against their parents, for something the hand does. */
 function hold(rig: Rig, side: Side, what: Hold): Map<string, Quaternion> {
@@ -306,7 +306,7 @@ export function ready(clip: AnimationClip): AnimationClip {
 }
 
 /** Hands of a clip are stiff as boards. A hand that does nothing is half closed. */
-const LIMP: Record<string, number> = { Idle: 17, Walk: 18, Run: 34, Talk: 15, Speak: 13, Sit: 14, SitTalk: 14, Wave: 8 };
+const LIMP: Record<string, number> = { Idle: 14, Walk: 16, Run: 34, Talk: 15, Speak: 13, Sit: 14, SitTalk: 14, Wave: 8 };
 function loosen({ name, tracks }: AnimationClip, rig: Rig): void {
   const by = LIMP[name];
   if (!by) return;
