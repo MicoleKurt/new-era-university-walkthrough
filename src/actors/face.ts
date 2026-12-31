@@ -74,7 +74,7 @@ float skinGrain( vec2 p ) {
 const GAZE = /* glsl */ `#include <map_fragment>
 #ifdef USE_MAP
   float eyeBall = 1.0 - smoothstep( 0.036, 0.044, length( vMapUv - vec2( 0.2647, 0.9307 ) ) );
-  if ( eyeBall > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * texture2D( map, vMapUv - vGaze * eyeBall ).rgb, eyeBall );
+  if ( eyeBall > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * texture2D( map, vMapUv - vGaze * eyeBall ).rgb * vec3( 0.80, 0.76, 0.74 ), eyeBall ); // The lids shade the ball, so its white is never white.
 #endif`;
 /** Pores and fine lines, only as long as they are larger than a pixel. */
 const PORES = /* glsl */ `#include <normal_fragment_maps>
@@ -97,6 +97,8 @@ const DARK = /* glsl */ `#include <aomap_fragment>
   // Brows and lashes are matt as well: on something that dark any shine looks grey.
   float faceHair = max( smoothstep( 0.52, 0.80, roughnessFactor ), step( 0.24, roughnessFactor ) * ( 1.0 - smoothstep( 0.015, 0.075, diffuseColor.g ) ) ), faceMouth = step( 0.895, roughnessFactor );
   reflectedLight.directSpecular *= mix( 1.0, 0.22, faceHair ) * ( 1.0 - faceMouth );
+  // Pores swallow most of what a smooth cheek would mirror.
+  reflectedLight.indirectSpecular *= 0.62;
   reflectedLight.indirectSpecular *= mix( 1.0, 0.35, faceHair ) * ( 1.0 - faceMouth );
   reflectedLight.directDiffuse *= 1.0 - 0.45 * faceMouth;
   reflectedLight.indirectDiffuse *= 1.0 - 0.25 * faceMouth;
@@ -112,7 +114,7 @@ void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryP
     // A thin film of oil shines sharper than the skin below it.
     PhysicalMaterial film = material;
     film.roughness = material.roughness * 0.58;
-    own.directSpecular = own.directSpecular * 0.66 + 0.22 * saturate( facing ) * directLight.color * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, film );
+    own.directSpecular = own.directSpecular * 0.5 + 0.10 * saturate( facing ) * directLight.color * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, film );
   }
   reflectedLight.directDiffuse += own.directDiffuse;
   reflectedLight.directSpecular += own.directSpecular;

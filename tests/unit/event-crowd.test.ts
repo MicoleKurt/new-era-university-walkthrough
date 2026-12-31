@@ -89,12 +89,14 @@ describe('people at an event', () => {
     expect(row()).toBeLessThan(210 + 20);
   });
 
-  it('turn to the visitor and wave', () => {
+  it('look at the visitor and wave, without turning the feet', () => {
     const all = crowd(event([person(0, -6)]));
     const camera = eye();
     for (let t = 0; t < 12; t++) all.update(0.1, camera, box, new Vector3(2, 0, -6));
     const m = (all.root.children[0] as InstancedMesh).instanceMatrix.array;
-    expect(Math.atan2(m[8], m[0])).toBeCloseTo(Math.PI / 2, 1);
+    expect(Math.atan2(m[8], m[0])).toBeCloseTo(0, 5);
+    // Neck and shoulders together, see crowdLook() in pose-atlas.ts.
+    expect(m[3] + m[11]).toBeGreaterThan(1.2);
     expect(m[5]).toBeGreaterThan(1.05 * 0.95 - 1e-5); // everybody has a height of their own
     expect(m[5]).toBeLessThan(1.05 * 1.05 + 1e-5);
   });

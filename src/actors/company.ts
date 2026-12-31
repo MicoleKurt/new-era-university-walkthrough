@@ -75,14 +75,14 @@ export function memberOf(p: EventPerson, random: () => number): Member {
     if (BAGS.has(p.model) && random() < 0.7) rests.push('Strap', 'Strap');
     if (SKIRTS.has(p.model) || random() < 0.35) rests.push('Clasp');
     if (p.model[0] === 'f' && random() < 0.5) rests.push('Across');
-    if (!SKIRTS.has(p.model) && !SHORTS.has(p.model) && p.model !== 'm12' && random() < 0.7) rests.push('Pocket');
+    if (!SKIRTS.has(p.model) && !SHORTS.has(p.model) && p.model !== 'm12' && p.model !== 'm11' && random() < 0.7) rests.push('Pocket');
   }
   // A long skirt hides no knee that is far behind the other.
   const stance = !stands ? null : SKIRTS.has(p.model) ? oneOf(random, ['StandClose', 'StandClose', 'StandOpen'] as const) : oneOf(random, STANCES);
   const leg = random() < 0.5 ? 0 : 1;
   return {
     at: p.position, yaw: p.yaw, model: p.model, clips: p.clips, random, group: null, rests, stance, weight: leg, look: [0, 0, 0], speaks: false,
-    clip: stands ? oneOf(random, rests) : first, left: random() * 9, eyes: [0, 0], eyesLeft: random() * 2, leg, legLeft: random() * 9, nod: 0, pace: [0, 0, 0], legPace: 0, clock: random() * 50,
+    clip: stands && first !== 'Phone' ? oneOf(random, rests) : first, left: random() * 9, eyes: [0, 0], eyesLeft: random() * 2, leg, legLeft: random() * 9, nod: 0, pace: [0, 0, 0], legPace: 0, clock: random() * 50,
   };
 }
 
