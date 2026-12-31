@@ -21,7 +21,9 @@ import { Grass, LawnMap } from './grass';
 import { Interiors, PlacedModelCuller } from './interiors';
 import { disposeLampLight, loadLampLight } from './lamp-light';
 import { LedWall } from './led-wall';
+import { disposeWear, loadWear } from './ground-wear';
 import { LightPool } from './lights';
+import { Litter } from './litter';
 import { MaterialLibrary } from './materials';
 import { Parts } from './parts';
 import { FINEST, Props } from './props';
@@ -283,6 +285,7 @@ export class Campus {
   readonly props: Props;
   readonly culler: PlacedModelCuller;
   readonly grass: Grass;
+  readonly litter: Litter;
   readonly parts = new Parts();
   private readonly rooms = new Map<PlacedModel, Promise<void>>();
   private readonly grill: Grill;
@@ -317,10 +320,13 @@ export class Campus {
     const [minX, minZ, maxX, maxZ] = data.map.bounds;
     this.grass = new Grass(new LawnMap(assets.campus.scene, minX, minZ, maxX, maxZ));
     light.stand(this.grass.mesh);
+    this.litter = new Litter(this.collision);
+    light.stand(this.litter.mesh);
     const fixed = this.parts.add(assets.campus.scene, data.detail);
     this.grill = new Grill(assets.props.scene);
     if (marks) this.outside.add(marks);
     this.outside.add(fixed, this.props.root, this.grass.mesh, this.grill.root);
+    this.outside.add(fixed, this.props.root, this.grass.mesh, this.litter.mesh, this.grill.root);
     this.root.add(this.outside, ...placed);
     [fixed, this.props.root, ...placed].forEach(freeze);
     this.lights = new LightPool(this.props.lampPositions, data.lamps);
@@ -339,6 +345,18 @@ export class Campus {
       load: () => loadLampLight(`${this.assets.base}light/lamps.bin`),
       use: (field) => {
         if (field && !this.disposed) this.lights.setField(field);
+      },
+      failed: () => undefined, // It has told so itself.
+    });
+  }
+
+  /** Lanes, dust at the kerbs and what falls from the trees. */
+  wear(rank: () => number): Step {
+    return step({
+      rank,
+      load: async () => (this.assets.data.light ? loadWear(`${this.assets.base}light/wear.webp`, this.assets.data.light.bounds) : null),
+      use: (map) => {
+        if (!this.disposed) this.litter.strew(map);
       },
       failed: () => undefined, // It has told so itself.
     });
@@ -462,6 +480,7 @@ export class Campus {
       }
       this.grass.update(focus);
       this.led?.update(dt, night);
+      this.litter.update(focus);
     }
     this.culler.update(eye);
     this.lights.update(dt, focus, night, this.interiors.lights);
@@ -474,11 +493,13 @@ export class Campus {
     this.disposed = true;
     this.props.dispose();
     this.grass.dispose();
+    this.litter.dispose();
     this.grill.dispose();
     this.led?.dispose();
     this.fittings?.dispose();
     this.lights.dispose();
     disposeLampLight();
+    disposeWear();
     this.materials.dispose();
     this.assets.light.dispose();
     this.collision.dispose();

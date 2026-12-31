@@ -262,7 +262,7 @@ export class App {
     const steps = this.assets.refine({ nearPictures: 0, materials: -2, light: 3, skies: 6, pictures: 8, close: 9, hair: -1.5 }, { ...this.campus.arrivals(this.warm), hair: (hair) => this.groom(hair) }, () => slices.next());
     // The first of them are here already, the next bring everybody else who walks about.
     crowd.forEach((file, i) => i >= this.assets.people.length && steps.push(this.people(file, i, i === crowd.length - 1)));
-    if (data.light) steps.push(this.campus.lampLight(() => 1), this.campus.smallThings(() => 4.5, this.warm));
+    if (data.light) steps.push(this.campus.wear(() => -3), this.campus.lampLight(() => 1), this.campus.smallThings(() => 4.5, this.warm));
     this.assets.tall.forEach((part) => steps.push(this.campus.part(part, () => -1, this.warm)));
     later.forEach((part, i) => steps.push(this.campus.part(part, () => 4 + this.partRank(part.model, i), this.warm)));
     if (traffic) steps.push(this.roads(traffic));
@@ -1017,6 +1017,7 @@ export class App {
     this.pipeline.configure(settings, scale);
     this.campus.lights.setCount(settings.lampLights);
     this.campus.grass.configure(settings.grassDensity, settings.grassRadius);
+    this.campus.litter.configure(settings.litterReach);
     this.campus.materials.setQuality(level);
     this.rain.setQuality(level);
     this.campus.props.detail = settings.propDetail;

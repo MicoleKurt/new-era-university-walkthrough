@@ -137,8 +137,10 @@ function tuftGeometry(): BufferGeometry {
   const color: number[] = [];
   const index: number[] = [];
   const random = randoms(7, 11);
-  const root = new Color(0.62, 0.68, 0.6);
+  const root = new Color(0.44, 0.48, 0.42);
   const tip = new Color(1.32, 1.33, 1.06);
+  // Among the green ones stand dry blades of last month.
+  const straw = new Color(2.0, 1.42, 2.6);
   const shade = new Color();
   for (let b = 0; b < BLADES; b++) {
     const angle = random.next().value * Math.PI * 2;
@@ -149,13 +151,14 @@ function tuftGeometry(): BufferGeometry {
     const z0 = (random.next().value - 0.5) * 0.24;
     const wide = 0.0035 + random.next().value * 0.003;
     const start = position.length / 3;
+    const end = random.next().value < 0.2 ? straw : tip;
     for (let i = 0; i <= HAIR; i++) {
       const t = i / HAIR;
       const reach = lean * t * t;
       const half = wide * (1 - t * 0.95);
       for (const side of [-1, 1]) {
         position.push(x0 + Math.cos(angle) * reach - Math.sin(angle) * half * side, height * t, z0 + Math.sin(angle) * reach + Math.cos(angle) * half * side);
-        shade.lerpColors(root, tip, t).multiplyScalar(0.92 + random.next().value * 0.16);
+        shade.lerpColors(root, end, t).multiplyScalar(0.92 + random.next().value * 0.16);
         color.push(shade.r, shade.g, shade.b);
       }
       if (i > 0) {

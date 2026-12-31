@@ -14,6 +14,8 @@ export interface QualitySettings {
   /** Tufts of real grass per square metre, and how far from the player they reach. */
   grassDensity: number;
   grassRadius: number;
+  /** Fallen leaves and grit lie this far around the player, in metres. */
+  litterReach: number;
   /** How far away students are drawn, and how far they cast shadows, in metres. */
   crowdRange: number;
   crowdShadows: number;
@@ -24,13 +26,13 @@ export interface QualitySettings {
 }
 
 export const QUALITY: Record<QualityLevel, QualitySettings> = {
-  low: { pixelRatio: 1.25, shadowSize: 1024, shadowRange: 40, ao: false, bloom: false, layers: false, lampLights: 2, grassDensity: 0, grassRadius: 0, crowdRange: 45, crowdShadows: 0, crowdFull: 6, propDetail: 0.35 },
-  medium: { pixelRatio: 1.5, shadowSize: 2048, shadowRange: 60, ao: true, bloom: true, layers: false, lampLights: 4, grassDensity: 13, grassRadius: 13, crowdRange: 80, crowdShadows: 14, crowdFull: 11, propDetail: 0.65 },
-  high: { pixelRatio: 2, shadowSize: 4096, shadowRange: 60, ao: true, bloom: true, layers: true, lampLights: 6, grassDensity: 22, grassRadius: 18, crowdRange: 130, crowdShadows: 28, crowdFull: 17, propDetail: 1 },
+  low: { pixelRatio: 1.25, shadowSize: 1024, shadowRange: 40, ao: false, bloom: false, layers: false, lampLights: 2, grassDensity: 0, grassRadius: 0, litterReach: 0, crowdRange: 45, crowdShadows: 0, crowdFull: 6, propDetail: 0.35 },
+  medium: { pixelRatio: 1.5, shadowSize: 2048, shadowRange: 60, ao: true, bloom: true, layers: false, lampLights: 4, grassDensity: 13, grassRadius: 13, litterReach: 9, crowdRange: 80, crowdShadows: 14, crowdFull: 11, propDetail: 0.65 },
+  high: { pixelRatio: 2, shadowSize: 4096, shadowRange: 60, ao: true, bloom: true, layers: true, lampLights: 6, grassDensity: 22, grassRadius: 18, litterReach: 15, crowdRange: 130, crowdShadows: 28, crowdFull: 17, propDetail: 1 },
 };
 
 /** Between medium and high: the light of high with the shadow map and the sharpness of medium. */
-const BRIDGE: QualitySettings = { ...QUALITY.medium, ao: true, layers: true, grassDensity: 17, grassRadius: 15, crowdRange: 100, crowdShadows: 20, crowdFull: 13, propDetail: 0.8 };
+const BRIDGE: QualitySettings = { ...QUALITY.medium, ao: true, layers: true, grassDensity: 17, grassRadius: 15, litterReach: 12, crowdRange: 100, crowdShadows: 20, crowdFull: 13, propDetail: 0.8 };
 
 export interface Tuning {
   level: QualityLevel;
