@@ -39,6 +39,11 @@ export class LightPool {
     this.root.add(light);
     return { light, source: null, level: 0 };
   });
+  /** Places of the lamps that shine at the moment and are not in a room. */
+  *shining(): Generator<Vector3> {
+    for (const { light, source } of this.slots) if (source?.isLamp && light.intensity > 0) yield light.position;
+  }
+
   /** How many of them may be lit. */
   private count = SLOTS;
   private timer = 0;

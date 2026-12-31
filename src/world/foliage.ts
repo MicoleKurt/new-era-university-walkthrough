@@ -4,47 +4,9 @@ import {
   MeshDepthMaterial,
   OneFactor,
   ShaderChunk,
-  type WebGLProgramParametersWithUniforms,
   ZeroFactor,
 } from 'three';
-
-/** Shared by every foliage material, so one write per frame moves all leaves. */
-export const windUniforms = { uWindTime: { value: 0 }, uWindStrength: { value: 1 } };
-
-const HEAD = /* glsl */ `
-uniform float uWindTime;
-uniform float uWindStrength;
-`;
-
-// The models arrive in packed units, about a third of a millimetre each, so every size here is worked out in metres first.
-// Displacement grows with height, so trunks and hedges stay rooted. The world position offsets the phase, which makes a
-// gust travel across the campus. The crown sways as one, every branch swings in its own time, and the leaves at its end tremble.
-const BODY = /* glsl */ `
-#include <begin_vertex>
-#ifdef USE_INSTANCING
-  mat4 leafPlant = modelMatrix * instanceMatrix;
-#else
-  mat4 leafPlant = modelMatrix;
-#endif
-vec3 leafPlace = ( leafPlant * vec4( position, 1.0 ) ).xyz;
-float leafUnit = length( leafPlant[ 0 ].xyz );
-// The packed box of all plants begins a little below the ground.
-float leafHeight = max( position.y * leafUnit - 0.4, 0.0 );
-{
-  float windPhase = dot( leafPlant[ 3 ].xz, vec2( 0.11, 0.07 ) );
-  float windGust = 0.45 + 0.4 * sin( uWindTime * 0.37 + windPhase * 0.6 ) + 0.25 * sin( uWindTime * 0.91 + windPhase * 1.7 );
-  float windReach = min( leafHeight * 0.011, 0.11 ) * uWindStrength * max( windGust, 0.08 );
-  float windSway = sin( uWindTime * 1.1 + windPhase * 3.0 );
-  float windBranch = sin( uWindTime * 2.3 + dot( leafPlace, vec3( 0.9, 0.5, 1.1 ) ) );
-  float windFlutter = sin( uWindTime * 6.1 + dot( leafPlace, vec3( 7.3, 5.7, 8.9 ) ) );
-  vec3 windPush = windReach * vec3(
-    0.6 * windSway + 0.45 * windBranch + 0.16 * windFlutter,
-    0.4 * windBranch + 0.14 * windFlutter,
-    0.3 * windSway - 0.4 * windBranch + 0.16 * windFlutter );
-  // From the world back into the packed units of the plant.
-  transformed += ( windPush * mat3( leafPlant ) ) / ( leafUnit * leafUnit );
-}
-`;
+import { bendPlant, SHIVER_FRAGMENT, SHIVER_PLACE, SHIVER_VERTEX } from './wind';
 
 // No two plants have the same green. Every copy gets a hue and a brightness from the place where it stands. Within a crown,
 // boughs a metre or two wide differ a little, and the bunches of leaves on them more: some young and yellow, some old and dull.
@@ -63,7 +25,7 @@ const TINT = /* glsl */ `
 `;
 
 // Distant leaves keep their shape: the picture is read one step sharper than usual, and multisampling smooths the edges.
-const LEAF_MAP = ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, -1.0 )');
+const LEAF_MAP = ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv + leafShiver( vMapUv ), -1.0 )').replace('diffuseColor *= sampledDiffuseColor;', 'diffuseColor *= sampledDiffuseColor;\n\tdiffuseColor.rgb *= leafGlint( vMapUv );');
 // A mask with a hard edge turns the comb of a palm frond into a paddle as soon as its leaflets are thinner than a pixel. From there on
 // the picture's own average says how much of a pixel the leaves cover, so the sky shows between them.
 const LEAF_EDGE = /* glsl */ `
@@ -145,11 +107,6 @@ const LEAF_COLOR = /* glsl */ `float leafRim = 0.0;
 
 const LEAF_PARS = 'varying vec3 vLeafTint;\nvarying float vLeafHigh;\n';
 
-function sway(shader: WebGLProgramParametersWithUniforms): void {
-  Object.assign(shader.uniforms, windUniforms);
-  shader.vertexShader = HEAD + shader.vertexShader.replace('#include <begin_vertex>', BODY);
-}
-
 export const isFoliage = (m: Material): boolean => m.name.startsWith('LEAF_');
 
 /** Turns a material into leaves, once: they sway, let light through, and have soft edges. */
@@ -167,9 +124,9 @@ export function dressFoliage(material: Material): void {
   const spray = material.name.startsWith('LEAF_spray');
   const own = palm ? '#define LEAF_PALM\n' : spray ? '#define LEAF_SPRAY\n' : '';
   material.onBeforeCompile = (shader) => {
-    sway(shader);
-    shader.vertexShader = `${LEAF_PARS}${shader.vertexShader.replace('#include <project_vertex>', `${TINT}\n#include <project_vertex>`)}`;
-    shader.fragmentShader = (own + LEAF_PARS + shader.fragmentShader)
+    bendPlant(shader);
+    shader.vertexShader = `${LEAF_PARS}${SHIVER_VERTEX}${shader.vertexShader.replace('#include <project_vertex>', `${TINT}\n${SHIVER_PLACE}#include <project_vertex>`)}`;
+    shader.fragmentShader = (own + LEAF_PARS + SHIVER_FRAGMENT + shader.fragmentShader)
       .replace('#include <color_fragment>', LEAF_COLOR)
       .replace('#include <map_fragment>', LEAF_MAP)
       .replace('#include <alphatest_fragment>', LEAF_EDGE)
@@ -183,7 +140,7 @@ export function dressFoliage(material: Material): void {
 /** Depth material that sways the same way, so shadows follow their leaves. */
 export function createFoliageDepthMaterial(): MeshDepthMaterial {
   const depth = new MeshDepthMaterial();
-  depth.onBeforeCompile = sway;
+  depth.onBeforeCompile = bendPlant;
   depth.customProgramCacheKey = () => 'foliage';
   return depth;
 }

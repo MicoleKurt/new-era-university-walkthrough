@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { BatchedMesh, BoxGeometry, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { Drivers, readTraffic, Traffic, type TrafficData, type TrafficRoute, type Vehicle } from '../../src/world/traffic';
+import { Drivers, readTraffic, ride, Traffic, type TrafficData, type TrafficRoute, type Vehicle } from '../../src/world/traffic';
 
 const kind = { size: [4.4, 1.8, 1.5, 1.3, -1.3, 0.75, 0.3], share: 1, pull: 1.5, pace: 1, paint: [['#ffffff', 0, 1], ['#53585c', 0.7, 1]] } as unknown as TrafficData['kinds'][string];
 /** A straight road to the south, 390 m long, at 10 m/s. */
@@ -75,6 +75,33 @@ describe('drivers', () => {
     d.walkers = [{ x: 3, y: 0, z: 92, vx: -1.4, vz: 0 }];
     run(d, 1);
     expect(c.v).toBeLessThan(7);
+  });
+
+  it('keep a safe distance to the one in front, and stop behind it', () => {
+    const d = new Drivers({ model: '', kinds: { car: kind }, routes: [straight({ every: 3 })] });
+    let least = Infinity;
+    run(d, 40, () => {
+      const row = [...d.vehicles].sort((a, b) => b.at - a.at);
+      // Bumper to bumper: never closer than a second and a half metre less than a second behind.
+      row.slice(1).forEach((c, i) => c.at > 40 && (least = Math.min(least, row[i].at - row[i].length / 2 - c.at - c.length / 2 - c.v * 0.6)));
+    });
+    expect(least).toBeGreaterThan(0.5);
+    d.walkers = [{ x: 0, y: 0, z: 300, vx: 0, vz: 0 }];
+    run(d, 45);
+    const queue = d.vehicles.filter((c) => c.v < 0.05).sort((a, b) => b.at - a.at);
+    expect(queue.length).toBeGreaterThan(2);
+    const gap = queue[0].at - queue[1].at - (queue[0].length + queue[1].length) / 2;
+    expect(gap).toBeGreaterThan(1);
+    expect(gap).toBeLessThan(4);
+  });
+
+  it('are shaken by the road while they move, and only by their engine at rest', () => {
+    const car = { at: 0, v: 10, pace: 1, name: 'sedan', moto: false };
+    const heave = Array.from({ length: 200 }, (_, i) => ride({ ...car, at: i * 0.2 }, i / 60, [0, 0, 0])[0]);
+    expect(Math.max(...heave)).toBeGreaterThan(0.005);
+    expect(Math.max(...heave.map(Math.abs))).toBeLessThan(0.025);
+    expect(ride({ ...car, v: 0 }, 3, [0, 0, 0]).every((v) => v === 0)).toBe(true);
+    expect(ride({ ...car, v: 0, name: 'jeepney' }, 3.01, [0, 0, 0])[2]).not.toBe(0);
   });
 
   it('wait at the gate for the guard', () => {

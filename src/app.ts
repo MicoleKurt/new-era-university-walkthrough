@@ -31,7 +31,8 @@ import { Ui } from './ui/ui';
 import { Campus, type CampusAssets, UNDERGROUND } from './world/campus';
 import { Environment } from './world/environment';
 import { Rain, skyTable } from './world/rain';
-import { windUniforms } from './world/foliage';
+import { SmallLife } from './world/small-life';
+import { gustAt, setWind } from './world/wind';
 import { SHADOW_ONLY, WAITING, WAITING_SHADOW } from './world/shadow-reach';
 
 const FOV = 50;
@@ -86,6 +87,8 @@ export class App {
   /** How wet the ground is, 0 to 1. */
   private wet = 0;
   private traffic: Traffic | null = null;
+  private readonly smallLife: SmallLife;
+  private readonly foot = new Vector3();
   private readonly sound: Soundscape;
   private soundOn = load('sound', true, isBoolean);
   private volume = load('volume', 0.6, isVolume);
@@ -150,6 +153,7 @@ export class App {
     this.rain.target = this.rain.share = this.ground === 'rain' ? 1 : 0;
     this.wet = this.ground === 'dry' ? 0 : 1;
     this.scene.add(this.rain.root);
+    this.smallLife = new SmallLife(this.campus.collision, data.instances, (mesh) => assets.light.stand(mesh));
     this.sound = new Soundscape(assets.base, data);
     this.sound.setVolume(this.soundOn ? this.volume : 0);
     this.sound.setMusic(this.musicOn ? this.musicVolume : 0);
@@ -264,6 +268,15 @@ export class App {
     this.assets.tall.forEach((part) => steps.push(this.campus.part(part, () => -1, this.warm)));
     later.forEach((part, i) => steps.push(this.campus.part(part, () => 4 + this.partRank(part.model, i), this.warm)));
     if (traffic) steps.push(this.roads(traffic));
+    steps.push(step({
+      rank: () => 5.6,
+      load: async () => undefined,
+      use: async () => {
+        await this.warm(this.smallLife.root);
+        if (!this.disposed) this.scene.add(this.smallLife.root);
+      },
+      failed: () => undefined,
+    }));
     if (this.assets.rooms.length > 0) steps.push(step({ rank: () => 7, load: async () => this.campus.loadRooms(this.warm), use: () => undefined, failed: () => undefined }));
     return steps;
   }
@@ -392,8 +405,8 @@ export class App {
   /** Moves the simulation on by `dt` seconds without drawing. */
   advance(dt: number): void {
     this.clock += dt;
-    windUniforms.uWindTime.value = faceTime.value = this.clock;
-    windUniforms.uWindStrength.value = this.reducedMotion.matches ? 0 : 1;
+    faceTime.value = this.clock;
+    setWind(this.clock, this.reducedMotion.matches ? 0 : 1 + 0.4 * this.rain.share); // A shower brings wind.
     if (this.mode === 'start') this.updateStart(dt);
     else if (this.mode === 'walk') this.updateWalk(dt);
     else this.updateTour(dt);
@@ -491,6 +504,7 @@ export class App {
     for (const c of this.crowd) c.dispose();
     this.still.dispose();
     this.rain.dispose();
+    this.smallLife.dispose();
     this.environment.dispose();
     this.warmer.dispose();
     this.pipeline.dispose();
@@ -709,6 +723,10 @@ export class App {
     this.npcs.update(dt, player, camera.position, environment.reach);
     this.events.update(dt, camera, environment, player);
     this.traffic?.update(dt, camera, environment.state.night, player, this.npcs.root.children);
+    this.smallLife.update(dt, {
+      camera, visitor: this.mode === 'walk' ? this.mover.position : this.foot.copy(camera.position).setY(camera.position.y - 1.6), people: this.npcs.root.children, vehicles: this.traffic?.drivers.vehicles ?? [],
+      lamps: campus.lights.shining(), night: environment.state.night, rain: this.rain.share, indoors: campus.interiors.current !== null, pixels: this.pipeline.renderer.domElement.height,
+    });
     if (this.mode !== 'start') this.hear(dt);
   }
 
@@ -753,6 +771,8 @@ export class App {
       stride: this.character.stride,
       vehicles: this.traffic?.drivers.vehicles,
       clock: (id) => this.events.clock(id),
+      gust: gustAt(x, z, this.clock),
+      birds: this.smallLife.flock,
     });
   }
 

@@ -13,7 +13,8 @@ import {
   Vector3,
 } from 'three';
 import { isMesh, materialsOf } from './scene-utils';
-import { LEAF_NORMAL, windUniforms } from './foliage';
+import { LEAF_NORMAL } from './foliage';
+import { GUST, windUniforms } from './wind';
 
 const CELL = 0.5;
 const TILE = 3;
@@ -197,7 +198,7 @@ export class Grass {
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, windUniforms, { uCenter: this.center, uFade: this.fade });
       shader.vertexShader =
-        'uniform float uWindTime;\nuniform float uWindStrength;\nuniform vec3 uCenter;\nuniform float uFade;\n' +
+        `${GUST}uniform vec3 uCenter;\nuniform float uFade;\n` +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           /* glsl */ `#include <begin_vertex>
@@ -206,8 +207,13 @@ export class Grass {
           transformed.y *= grown;
           // Towards the rim root and tip take the same colour, that of the lawn, so that nothing shows where the blades end.
           vColor.rgb *= mix( vec3( 0.85 ) / color, vec3( 1.0 ), smoothstep( 0.0, 0.9, grown ) );
-          float gust = sin( uWindTime * 1.7 + dot( anchor.xz, vec2( 0.9, 0.6 ) ) ) + 0.5 * sin( uWindTime * 3.9 + anchor.x * 2.7 );
-          transformed.xz += vec2( 0.9, 0.5 ) * gust * uWindStrength * position.y * 0.16;`,
+// The tuft lies down before the gust and nods back. A bent blade turns more of its light side up, so puffs show as waves on the lawn.
+          float gust = windGustAt( anchor.xz );
+          float nod = sin( uWindTime * 5.3 + dot( anchor.xz, vec2( 2.9, 2.1 ) ) ) + 0.5 * sin( uWindTime * 8.9 + anchor.x * 7.7 + position.x * 30.0 );
+          vec2 bow = ( WIND_AIM * gust * ( 0.62 + 0.22 * nod ) + vec2( - WIND_AIM.y, WIND_AIM.x ) * 0.12 * gust * nod ) * position.y * grown;
+          transformed.xz += ( vec3( bow.x, 0.0, bow.y ) * mat3( instanceMatrix ) ).xz / dot( instanceMatrix[ 0 ].xyz, instanceMatrix[ 0 ].xyz );
+          transformed.y *= 1.0 - 0.28 * gust * gust;
+          vColor.rgb *= 1.0 + 0.16 * ( gust - 0.4 ) * grown;`,
         );
       // Both sides of a blade take the light of the ground. Flipped normals would make every second blade black.
       shader.fragmentShader = shader.fragmentShader
