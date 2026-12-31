@@ -4,6 +4,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { AssetError, parseCampusData } from '../core/campus-data';
 import { CharacterAsset } from '../actors/character';
+import { FineHair } from '../actors/fine-hair';
 import type { DownloadProgress } from '../core/download';
 import { Files } from '../core/files';
 import { type Step, step } from '../core/later';
@@ -61,7 +62,7 @@ export interface CampusAssets {
   /** Null when the sky of this time is here already. */
   loadSky: (time: TimeOfDay) => Promise<void> | null;
   /** Steps that bring in what the first download left out, apart from whole parts of the campus. */
-  refine: (ranks: Refinements, use: { materials: (surfaces: Object3D) => void; close: (props: Object3D) => Promise<unknown> | void }, pause: () => Promise<unknown>) => Step[];
+  refine: (ranks: Refinements, use: { materials: (surfaces: Object3D) => void; close: (props: Object3D) => Promise<unknown> | void; hair: (hair: FineHair) => Promise<unknown> | void }, pause: () => Promise<unknown>) => Step[];
   /** Nothing more is coming. Ends the helpers that unpack pictures, each of which holds tens of megabytes. */
   finish: () => void;
 }
@@ -74,12 +75,14 @@ export interface Refinements {
   materials: number;
   light: number;
   close: number;
+  hair: number;
   skies: number;
 }
 
 const SURFACES = 'models/surfaces.glb';
 const MORE_SURFACES = 'models/surfaces.rest.glb';
 const CLOSE_PROPS = 'models/props.close.glb';
+const HAIR = 'models/hair.glb';
 /** So many files of `data.crowd` come before the first picture. */
 const FIRST_PEOPLE = 2;
 /** The same with smaller pictures, for phones. */
@@ -214,6 +217,7 @@ export async function loadCampusAssets(
         });
       }
       if (files.has(MORE_SURFACES)) add(ranks.materials, MORE_SURFACES, async () => parse((await files.load([MORE_SURFACES]))[0], MORE_SURFACES), ({ scene }) => use.materials(scene));
+      if (files.packed ? files.has(HAIR) : data.crowd.length > 0) add(ranks.hair, HAIR, async () => new FineHair(await parse((await files.load([HAIR]))[0], HAIR)), use.hair);
       if (files.has(CLOSE_PROPS)) add(ranks.close, CLOSE_PROPS, async () => parse((await files.load([CLOSE_PROPS]))[0], CLOSE_PROPS), ({ scene }) => use.close(scene));
       for (const map of maps) if (half(map, true) !== half(map, false)) add(ranks.light, map, () => files.load([map]), async ([buffer]) => light.refine(map, buffer, pause));
       for (const t of TIMES) if (skies[t].blank) add(ranks.skies, t, async () => loadSky(t), () => undefined);

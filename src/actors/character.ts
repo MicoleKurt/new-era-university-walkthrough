@@ -2,16 +2,13 @@ import {
   type AnimationAction,
   AnimationClip,
   AnimationMixer,
-  CustomBlending,
   Group,
   LoopOnce,
   type Material,
   type Mesh,
   type Object3D,
-  OneFactor,
   type SkinnedMesh,
   Vector3,
-  ZeroFactor,
   Quaternion,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
@@ -22,6 +19,7 @@ import { collectMaterials, disposeTree, isMesh, isStandard, materialsOf } from '
 import { headsFor, TONES } from './cast';
 import { dressCloth, isWorn } from './cloth';
 import { dressFace, hasFace, type Mood } from './face';
+import { coverSamples, dressStrands, FINE_RANGE, type FineHair, isStrands, strandsFor } from './fine-hair';
 import { gaitFor } from './locomotion';
 import { Manner } from './manner';
 import { PoseAtlas } from './pose-atlas';
@@ -91,12 +89,7 @@ void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryP
 
 /** Hair is made of cards with strands on them. Soft edges and a shine that follows the strands keep them from looking like paper. */
 export function dressHair(material: Material): void {
-  material.alphaToCoverage = true;
-  material.blending = CustomBlending;
-  material.blendSrc = OneFactor;
-  material.blendDst = ZeroFactor;
-  material.blendSrcAlpha = ZeroFactor;
-  material.blendDstAlpha = OneFactor;
+  coverSamples(material);
   // Cards point in all directions. Hair as a whole is round, so each one takes most of its light from where it is on the head.
   const { crown = [1.6, 0.03] } = material.userData as { crown?: [number, number] };
   material.onBeforeCompile = (shader) => {
@@ -119,7 +112,8 @@ export function dressHair(material: Material): void {
 
 /** Hair and clothes have shaders of their own, which a copy of a material does not take along. */
 export function dress(material: Material): void {
-  if (isHair(material)) dressHair(material);
+  if (isStrands(material)) dressStrands(material);
+  else if (isHair(material)) dressHair(material);
   else if (isWorn(material)) dressCloth(material);
 }
 
@@ -170,6 +164,8 @@ export class CharacterAsset {
     for (const m of collectMaterials(gltf.scene)) {
       if (at && isHair(m)) m.userData.crown = [at.y + 0.07, at.z];
       dress(m);
+      // Its letters are read at a slant.
+      if (/^LACE/.test(m.name) && isStandard(m) && m.map) m.map.anisotropy = 4;
     }
   }
 
@@ -327,6 +323,7 @@ export class Character {
   private waving = false;
   private raining = false;
   private umbrella: Umbrella | null = null;
+  private hair: { fine: SkinnedMesh; plain: Mesh[] } | null = null;
   private readonly mood: Mood = { seed: Math.random(), talk: 0, smile: 0 };
   private readonly manner: Manner;
 
@@ -440,6 +437,25 @@ export class Character {
     this.root.traverse((o) => (o as Partial<SkinnedMesh>).skeleton?.dispose());
   }
 
+  /** Takes on hair in single strands. `light` fits it into the light of the place. */
+  groom(hair: FineHair, light: (mesh: Mesh) => void): Mesh | null {
+    if (this.hair) return null;
+    this.hair = strandsFor(this.root, hair);
+    if (!this.hair) return null;
+    light(this.hair.fine);
+    this.seenFrom(0);
+    return this.hair.fine;
+  }
+
+  /** How far away the eye is, or Infinity for somebody who is not in the picture: strands are only for nearby. */
+  seenFrom(range: number): void {
+    if (!this.hair) return;
+    const near = range < FINE_RANGE;
+    if (this.hair.fine.visible === near && this.hair.plain[0]?.visible !== near) return;
+    this.hair.fine.visible = near;
+    for (const mesh of this.hair.plain) mesh.visible = !near;
+  }
+
   eachMesh(run: (mesh: Mesh) => void): void {
     this.root.traverse((o) => {
       if (isMesh(o)) run(o);
@@ -488,7 +504,7 @@ export class Character {
     model.traverse((o) => {
       if (!isMesh(o)) return;
       const tinted = materialsOf(o).map((source) => {
-        if (/skin|face|eye|teeth|lip|mouth/i.test(source.name) || !isStandard(source)) return source;
+        if (/skin|face|eye|teeth|lip|mouth|lace/i.test(source.name) || !isStandard(source)) return source;
         let copy = cache.get(source);
         if (!copy) {
           const own = source.clone();
