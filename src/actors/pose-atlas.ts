@@ -241,7 +241,7 @@ const COLOURS: Record<Surface, string> = {
   skin: 'diffuseColor.rgb *= pow( vec3( vTint.w ), vec3( 1.0, 1.2, 1.4 ) );',
   // Black for most, dark brown for some.
   hair: 'diffuseColor.rgb *= mix( vec3( 0.75 ), vec3( 2.1, 1.42, 1.0 ), smoothstep( 0.55, 1.0, vTint.x ) );',
-  strands: 'diffuseColor.rgb *= mix( vec3( 0.88 ), vec3( 1.7, 1.25, 0.95 ), smoothstep( 0.55, 1.0, vTint.x ) );',
+  strands: 'diffuseColor.rgb *= mix( vec3( 0.88 ), vec3( 1.45, 1.14, 0.95 ), smoothstep( 0.55, 1.0, vTint.x ) );',
   // The ID lace has a picture of its own.
   plain: '',
   shadow: '',

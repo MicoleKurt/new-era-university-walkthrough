@@ -141,13 +141,13 @@ class Grower:
         lum = lin @ [.21, .72, .07]; lin = lin * .75 + lum * np.array([1.12, .98, .90]) * .25; J = J.astype(int)
         np.savez(f'{K}/made/{me.k}.npz', v=V, n=N, uv=U, c=np.clip(C[:, None] * lin[None] * st.get('light', 2.9), 0, 1), t=T, rows=np.array([p[6] for p in me.parts]), j=s['j'][J], w=s['w'][J], names=np.array(s['joints'])); print(me.k, len(me.parts), 'cards', len(V), 'points', len(T), 'triangles; base', np.round(me.base, 3), 'skin', round(float(me.Ls), 2), 'hair', round(float(me.Lh), 2))
     def short(me):
-        r, st = me.r, me.st; tone = lambda s=.14: float(np.clip(r.normal(1, s), .6, 1.5)); brow = me.eye + .062
+        r, st = me.r, me.st; tone = lambda s=.10: float(np.clip(r.normal(1, s * .6), .7, 1.3)); brow = me.eye + .062
         cap = st.get('cap'); on_top = lambda P, N: (not cap) & (N[:, 1] > .45) & (P[:, 1] > brow - .01); beside = lambda P, N: ~on_top(P, N) & ((not cap) | (P[:, 1] < me.eye + .030)); L = st['top']; big = L > .02
         for p in me.seeds(150 if big else 190, .0085 if big else .007, .55, where=on_top): me.card(p, 'dense', L * r.uniform(.8, 1.2), r.uniform(.010, .014), .0004, .001, tone() * .85, .006, .001, steps=3, lift=st['lift'] * .2, turn=r.normal(0, .3))
         for p in me.seeds(230 if big else 170, .0060, .55, where=on_top): me.card(p, 'tuft', L * r.uniform(.8, 1.35), r.uniform(.006, .010), .0008, .002, tone(.18), .008, .002, steps=4 if big else 3, lift=st['lift'] * r.uniform(.2, .8), turn=r.normal(0, .38), tip=.2)
         S = st['side']
-        for p in me.seeds(230, .0078, .6, where=beside): me.card(p, 'dense', max(S, .010) * r.uniform(.9, 1.4), r.uniform(.009, .013), .0002, .0007, tone(.1) * .85, .004, .0005, steps=3 if S > .015 else 2, lift=.06, turn=r.normal(0, .18))
-        for p in me.seeds(170 if S > .008 else 90, .0085, .7, where=beside): me.card(p, 'tuft', S * r.uniform(.9, 1.4), r.uniform(.006, .009), .0004, .0012, tone(.16), .006, .0008, steps=3 if S > .015 else 2, lift=.16, turn=r.normal(0, .25))
+        for p in me.seeds(230, .0078, .8, where=beside): me.card(p, 'dense', max(S, .010) * r.uniform(.9, 1.4), r.uniform(.009, .013), .0002, .0007, tone(.1) * .85, .004, .0005, steps=3 if S > .015 else 2, lift=.06, turn=r.normal(0, .18))
+        for p in me.seeds(170 if S > .008 else 90, .0085, .85, where=beside): me.card(p, 'tuft', S * r.uniform(.9, 1.4), r.uniform(.006, .009), .0004, .0012, tone(.16), .006, .0008, steps=3 if S > .015 else 2, lift=.16, turn=r.normal(0, .25))
         # the sides fade into the skin, and the hair line in front is soft
         for p in me.seeds(260, .0044, .22, .72, where=lambda P, N: (P[:, 1] > me.eye - .07) & ((not cap) | (P[:, 1] < me.eye + .03))): me.card(p, 'line', r.uniform(.011, .019), r.uniform(.004, .007), .0002, .0006, tone(.1) * .95, .008, .0004, steps=2, turn=r.normal(0, .3))
         for p in me.seeds(10, .02, .6, where=on_top): me.card(p, 'fly', L * r.uniform(1, 1.5), .007, .001, .003, tone(.2), .015, .003, steps=4, lift=.2, turn=r.normal(0, .7), tip=0)

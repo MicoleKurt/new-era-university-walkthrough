@@ -121,8 +121,8 @@ float strandLight = 0.5;
 vec3 strandShine( const in vec3 halfway, const in vec3 tint, const in vec3 normal ) {
   // Two rings: what the outside of a hair mirrors, and further towards the tips what has been through it.
   float a = dot( normalize( strandWay - normal * 0.10 ), halfway ), b = dot( normalize( strandWay + normal * 0.16 ), halfway );
-  float streak = smoothstep( 0.18, 0.95, strandLight );
-  return ( 0.10 + 0.90 * streak ) * ( vec3( 0.055 ) * pow( max( 0.0, 1.0 - a * a ), 70.0 ) + tint * 2.0 * pow( max( 0.0, 1.0 - b * b ), 18.0 ) );
+  float streak = smoothstep( 0.25, 1.05, strandLight );
+  return ( 0.10 + 0.90 * streak ) * ( vec3( 0.040 ) * pow( max( 0.0, 1.0 - a * a ), 70.0 ) + tint * 2.0 * pow( max( 0.0, 1.0 - b * b ), 18.0 ) );
 }
 void RE_Direct_Strands( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   float facing = dot( geometryNormal, directLight.direction ), along = dot( strandWay, directLight.direction );
