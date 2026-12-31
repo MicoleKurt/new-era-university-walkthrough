@@ -21,7 +21,7 @@ describe('foliage', () => {
   it('finds every place in the shaders that it changes', () => {
     const { vertexShader, fragmentShader } = compile(leaves('LEAF_trees'), 'physical');
     for (const part of ['windPush', 'vLeafTint =', 'vLeafHigh =']) expect(vertexShader).toContain(part);
-    for (const part of ['leafSharp', 'leafGreen', 'leafSky', 'vMapUv, -1.0']) expect(fragmentShader).toContain(part);
+    for (const part of ['leafSharp', 'leafGreen', 'leafSky', 'leafShiver( vMapUv ), -1.0', 'leafGlint( vMapUv );']) expect(fragmentShader).toContain(part);
     expect(fragmentShader).not.toContain('#include <alphatest_fragment>');
   });
 

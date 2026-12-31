@@ -724,8 +724,8 @@ export class Traffic {
       const [, , height, front, rear, track, radius] = c.kind.size;
       STAND.compose(P.set(c.x, c.y, c.z), Q.setFromEuler(E.set(-c.climb, c.yaw, c.roll, 'YXZ')), ONE);
       // The body moves on its springs above the wheels.
-      const shake = c.v > 1 ? Math.sin(this.clock * 23 + c.pace * 900) * 0.0016 * Math.min(1, c.v / 8) : 0;
-      BODY.compose(P.set(0, shake, 0), Q.setFromEuler(E.set(c.nod, 0, c.lean, 'YXZ')), ONE);
+      const [heave, tip, rock] = ride(c, this.clock, RIDE);
+      BODY.compose(P.set(0, heave, 0), Q.setFromEuler(E.set(c.nod + tip, 0, c.lean + rock, 'YXZ')), ONE);
       const pivot = c.moto ? 0 : height * 0.25;
       BODY.premultiply(T.makeTranslation(0, pivot, 0)).multiply(T.makeTranslation(0, -pivot, 0)).premultiply(STAND);
       const [hue, metal] = c.kind.paint[c.paint];
@@ -822,6 +822,22 @@ export class Traffic {
     return c;
   }
 }
+
+/**
+ * How the road shakes a body on its springs: up, nose down, to the side. Bumps lie on the road, so they come faster at speed and end with
+ * the last metre. Old diesels and small engines shake at rest instead.
+ */
+export function ride(c: Pick<Vehicle, 'at' | 'v' | 'pace' | 'name' | 'moto'>, seconds: number, out: [number, number, number]): [number, number, number] {
+  const rough = Math.min(1, c.v / 7) * (c.moto ? 0.6 : c.name === 'jeepney' || c.name === 'truck' || c.name === 'tricycle' ? 1.7 : 1);
+  const s = c.at;
+  const own = c.pace * 90;
+  const engine = c.v < 0.3 && (c.name === 'jeepney' || c.name === 'truck' || c.name === 'tricycle' || c.moto) ? 1 : 0;
+  out[0] = rough * (0.0065 * Math.sin(s * 0.83) + 0.0045 * Math.sin(s * 1.9 + own) + 0.0012 * Math.sin(s * 5.3));
+  out[1] = rough * (0.0035 * Math.sin(s * 0.71 + own) + 0.002 * Math.sin(s * 2.1));
+  out[2] = rough * (0.0045 * Math.sin(s * 0.57 + own * 2) + 0.003 * Math.sin(s * 1.7)) + engine * 0.0011 * Math.sin(seconds * 58 + own);
+  return out;
+}
+const RIDE: [number, number, number] = [0, 0, 0];
 
 const P = new Vector3();
 const Q = new Quaternion();

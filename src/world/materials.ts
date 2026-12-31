@@ -1,10 +1,13 @@
 import { Color, DoubleSide, FrontSide, type Material, type Mesh, type MeshDepthMaterial, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { isMesh, isStandard, materialsOf } from './scene-utils';
 import { kindle } from './grill';
-import { createFoliageDepthMaterial, dressFoliage, isFoliage } from './foliage';
+import { createFoliageDepthMaterial, dressBark, dressFoliage, isFoliage } from './foliage';
+import { dressHanging } from './hanging';
+import { dressStem, isStem } from './wind';
 import type { QualityLevel } from '../types';
 import { lightUniforms } from './baked-light';
 import { polish, SurfaceDetail } from './surface-detail';
+import { drawMarks, type Mark } from './wall-wear';
 
 const LAMP_GAIN = 2.4;
 const WARM = new Color('#ffcf94');
@@ -85,6 +88,11 @@ export class MaterialLibrary {
     lightUniforms.uBakeFine.value = quality === 'low' ? 0 : 1;
   }
 
+  /** Lays soft marks where the shapes of stains were, see wall-wear.ts. */
+  marks(places: Mark[]): Mesh | null {
+    return this.detail.off ? null : drawMarks(places, this.detail.noise);
+  }
+
   setOutside(outside: boolean): void {
     this.detail.setOutside(outside);
   }
@@ -110,8 +118,11 @@ export class MaterialLibrary {
     if (this.seen.has(m)) return;
     this.seen.add(m);
     if (isFoliage(m)) dressFoliage(m);
+    dressBark(m);
+    if (isStem(m)) dressStem(m);
     if (!isStandard(m)) return;
     this.detail.apply(m);
+    dressHanging(m);
     polish(m);
     if (m.name === 'GOODS_parts') kindle(m);
     if (m.name === 'fabric') m.side = DoubleSide; // Parasols and awnings are one sheet, and people stand under them.

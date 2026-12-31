@@ -2,16 +2,13 @@ import {
   type AnimationAction,
   AnimationClip,
   AnimationMixer,
-  CustomBlending,
   Group,
   LoopOnce,
   type Material,
   type Mesh,
   type Object3D,
-  OneFactor,
   type SkinnedMesh,
   Vector3,
-  ZeroFactor,
   Quaternion,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
@@ -19,11 +16,14 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { AssetError } from '../core/campus-data';
 import { clamp, damp, lerp } from '../core/math';
 import { collectMaterials, disposeTree, isMesh, isStandard, materialsOf } from '../world/scene-utils';
+import { headsFor, TONES } from './cast';
 import { dressCloth, isWorn } from './cloth';
 import { dressFace, hasFace, type Mood } from './face';
+import { coverSamples, dressStrands, FINE_RANGE, type FineHair, isStrands, strandsFor } from './fine-hair';
 import { gaitFor } from './locomotion';
 import { Manner } from './manner';
 import { PoseAtlas } from './pose-atlas';
+import { addStances, LEFT_ARM, ready } from './stances';
 import { Umbrella } from './umbrella';
 
 const HAIR = /^hair/i;
@@ -37,10 +37,32 @@ const HAIR_EDGE = /* glsl */ `
   diffuseColor.a = clamp( ( diffuseColor.a - 0.16 ) / hairSoft, 0.0, 1.0 );
   // A half covered pixel in front of a white shirt looks far too light, so the curve bends.
   diffuseColor.a *= 2.0 - diffuseColor.a;
+  // At the outline there is one strand next to the other with air between them, not the edge of a helmet.
+  float hairRim = 1.0 - abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) );
+  diffuseColor.a *= 1.0 - smoothstep( 0.80, 1.0, hairRim ) * smoothstep( 0.46, 0.72, hairFine * 0.65 + hairThick * 0.35 );
   if ( diffuseColor.a < 0.1 ) discard;
 #else
   #include <alphatest_fragment>
-#endif`;
+#endif
+diffuseColor.rgb *= 0.62 + 0.46 * hairFine + 0.34 * hairThick;`;
+
+/** Single strands and the locks they gather in, which are thinner than the picture on the cards can show. */
+const HAIR_STRANDS = /* glsl */ `
+varying vec3 vStrand;
+float strandCell( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
+float strandNoise( vec3 p ) {
+  // Too far away to tell them apart, so nothing may flicker.
+  float seen = 1.0 - smoothstep( 0.35, 1.1, max( length( dFdx( p.xz ) ), length( dFdy( p.xz ) ) ) );
+  vec3 i = floor( p ), f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  const vec2 e = vec2( 0.0, 1.0 );
+  float n = mix(
+    mix( mix( strandCell( i ), strandCell( i + e.yxx ), f.x ), mix( strandCell( i + e.xyx ), strandCell( i + e.yyx ), f.x ), f.y ),
+    mix( mix( strandCell( i + e.xxy ), strandCell( i + e.yxy ), f.x ), mix( strandCell( i + e.xyy ), strandCell( i + 1.0 ), f.x ), f.y ), f.z );
+  return mix( 0.5, n, seen );
+}
+float hairFine = 0.5, hairThick = 0.5;
+`;
 
 /*
  * Light runs along a strand rather than off a flat card: a ring of shine lies across the hair, with a second one in its own colour behind it,
@@ -50,7 +72,9 @@ const HAIR_PARS = /* glsl */ `#include <lights_physical_pars_fragment>
 float hairLock = 0.0;
 vec3 hairRing( const in vec3 strand, const in vec3 halfway, const in vec3 tint ) {
   float a = dot( normalize( strand ), halfway ), b = dot( normalize( strand + halfway * 0.16 ), halfway );
-  return vec3( 0.026 ) * pow( max( 0.0, 1.0 - a * a ), 90.0 ) + tint * 1.1 * pow( max( 0.0, 1.0 - b * b ), 22.0 );
+  // Strand by strand: some shine and the ones beside them do not.
+  float streak = smoothstep( 0.25, 0.85, hairFine ) * ( 0.35 + 1.3 * hairThick );
+  return streak * ( vec3( 0.030 ) * pow( max( 0.0, 1.0 - a * a ), 60.0 ) + tint * 1.1 * pow( max( 0.0, 1.0 - b * b ), 22.0 ) );
 }
 void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   vec3 down = - viewMatrix[ 1 ].xyz;
@@ -65,33 +89,31 @@ void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryP
 
 /** Hair is made of cards with strands on them. Soft edges and a shine that follows the strands keep them from looking like paper. */
 export function dressHair(material: Material): void {
-  material.alphaToCoverage = true;
-  material.blending = CustomBlending;
-  material.blendSrc = OneFactor;
-  material.blendDst = ZeroFactor;
-  material.blendSrcAlpha = ZeroFactor;
-  material.blendDstAlpha = OneFactor;
+  coverSamples(material);
   // Cards point in all directions. Hair as a whole is round, so each one takes most of its light from where it is on the head.
   const { crown = [1.6, 0.03] } = material.userData as { crown?: [number, number] };
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <beginnormal_vertex>',
-      `#include <beginnormal_vertex>\nvec3 fromCrown = vec3( position.x, max( 0.0, position.y - ${crown[0].toFixed(3)} ), position.z - ${crown[1].toFixed(3)} );\nobjectNormal = normalize( objectNormal * 0.2 + normalize( fromCrown + vec3( 0.0, 0.004, 0.0 ) ) );`,
+      `#include <beginnormal_vertex>\nvStrand = position - vec3( 0.0, ${crown[0].toFixed(3)}, ${(crown[1] - 0.03).toFixed(3)} );\nvec3 fromCrown = vec3( position.x, max( 0.0, position.y - ${crown[0].toFixed(3)} ), position.z - ${crown[1].toFixed(3)} );\nobjectNormal = normalize( objectNormal * 0.2 + normalize( fromCrown + vec3( 0.0, 0.004, 0.0 ) ) );`,
     );
-    shader.fragmentShader = shader.fragmentShader
+    shader.vertexShader = `varying vec3 vStrand;\n${shader.vertexShader}`;
+    shader.fragmentShader = (HAIR_STRANDS + shader.fragmentShader)
+      .replace('#include <map_fragment>', '#include <map_fragment>\n// They run from the crown outwards and then down.\nvec3 hairRun = vec3( normalize( vStrand.xz + 1e-4 ), length( vStrand ) ).xzy;\nhairFine = strandNoise( hairRun * vec3( 34.0, 11.0, 34.0 ) );\nhairThick = strandNoise( hairRun * vec3( 8.0, 6.0, 8.0 ) + 9.0 );')
       .replace('#include <alphatest_fragment>', HAIR_EDGE)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif')
       .replace('#include <lights_physical_pars_fragment>', HAIR_PARS)
       // Light strands of the picture lie a little higher than dark ones, which breaks the ring up.
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nhairLock = clamp( ( sqrt( dot( diffuseColor.rgb, vec3( 0.3333 ) ) ) - 0.15 ) * 1.6, -0.2, 0.25 );')
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 0.18;');
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 0.10 + 0.75 * hairFine * hairThick;');
   };
   material.customProgramCacheKey = () => `hair-${crown.join()}`;
 }
 
 /** Hair and clothes have shaders of their own, which a copy of a material does not take along. */
 export function dress(material: Material): void {
-  if (isHair(material)) dressHair(material);
+  if (isStrands(material)) dressStrands(material);
+  else if (isHair(material)) dressHair(material);
   else if (isWorn(material)) dressCloth(material);
 }
 
@@ -119,6 +141,7 @@ const PERSON = 'Crowd_';
 export class CharacterAsset {
   readonly clips: Record<ClipName, AnimationClip>;
   private atlas: PoseAtlas | null = null;
+  private readonly arms = new Map<string, AnimationClip>();
 
   constructor(
     private readonly gltf: GLTF,
@@ -132,18 +155,38 @@ export class CharacterAsset {
     };
     this.clips = { Idle: find('Idle'), Walk: find('Walk'), Run: find('Run'), Wave: find('Wave') };
     gltf.scene.updateMatrixWorld(true);
+    addStances(gltf.scene, gltf.animations);
     const head = gltf.scene.getObjectByName('head');
     const at = head && new Vector3().setFromMatrixPosition(head.matrixWorld);
+    gltf.scene.traverse((o) => {
+      if (isMesh(o) && /^skin/i.test(materialsOf(o)[0].name)) closeSeam(o);
+    });
     for (const m of collectMaterials(gltf.scene)) {
       if (at && isHair(m)) m.userData.crown = [at.y + 0.07, at.z];
       dress(m);
+      // Its letters are read at a slant.
+      if (/^LACE/.test(m.name) && isStandard(m) && m.map) m.map.anisotropy = 4;
     }
   }
 
   /** `person`: in a file with several people, the one to keep. */
   create(tint = 0, person: string | null = null): Character {
     const model = cloneSkinned(this.gltf.scene);
+    let tone: number[] | null = null;
     if (person) {
+      // Walkers wear the heads of the others in their file, too, so that nobody meets the same student twice.
+      const heads = headsFor(person).filter((name) => this.has(name));
+      const head = heads[Math.floor(((tint * 91.7) % 1) * heads.length)] ?? person;
+      if (head !== person) {
+        const body = model.getObjectByName(PERSON + person);
+        const [mine, theirs] = [person, head].map((name) => headOf(model.getObjectByName(PERSON + name)));
+        if (body && mine.length > 0 && theirs.length > 0) {
+          mine.forEach((o) => o.removeFromParent());
+          theirs.forEach((o) => body.add(o));
+          const [from, to] = [TONES[person], TONES[head]];
+          if (from && to) tone = to.map((v, i) => v / from[i]);
+        }
+      }
       this.others(model, person).forEach((o) => o.removeFromParent());
       // Two walkers with the same look differ in height and build.
       const grown = this.scaleOf(person) * (0.96 + 0.08 * ((tint * 7.31) % 1));
@@ -152,7 +195,24 @@ export class CharacterAsset {
       model.scale.y *= grown;
       model.scale.z *= broad;
     }
-    return new Character(this, model, tint);
+    return new Character(this, model, tint, person, tone);
+  }
+
+  /** One of the clips from stances.ts, if this file has bones for it. */
+  stance(name: string): AnimationClip | null {
+    const clip = AnimationClip.findByName(this.gltf.animations, name);
+    return clip ? ready(clip) : null;
+  }
+
+  /** Only the left arm of a clip. */
+  arm(name: string): AnimationClip | null {
+    const known = this.arms.get(name);
+    if (known) return known;
+    const clip = this.stance(name);
+    if (!clip) return null;
+    const only = new AnimationClip(`${name}Arm`, clip.duration, clip.tracks.filter((t) => LEFT_ARM.test(t.name)));
+    this.arms.set(name, only);
+    return only;
   }
 
   has(person: string): boolean {
@@ -230,9 +290,25 @@ export class CharacterAsset {
   }
 }
 
+/** The parts of a person that belong to the head. */
+const headOf = (person: Object3D | undefined): Object3D[] => {
+  const out: Object3D[] = [];
+  person?.traverse((o) => isMesh(o) && /^(skin|hair)/i.test(materialsOf(o)[0].name) && out.push(o));
+  return out;
+};
+/**
+ * The picture of a face is cut open above the brows. The two sides of the cut lie a few hundredths of a millimetre apart, and the sky shone through as a
+ * bright hair in the middle of the forehead.
+ */
+function closeSeam({ geometry }: Mesh): void {
+  const at = geometry.getAttribute('position');
+  for (let i = 0; i < at.count; i++) if (Math.abs(at.getX(i)) < 0.0006) at.setX(i, 0);
+}
 const isSkinned = (o: Object3D): o is SkinnedMesh => (o as Partial<SkinnedMesh>).isSkinnedMesh === true;
 
 const WAVE_FADE = 0.25;
+/** Looks that carry a school bag, which one can hold by its strap. */
+const BAGS = new Set(['f2', 'm2', 'm5']);
 
 /** One animated student: blends Idle, Walk and Run from ground speed, with a wave on top when standing. */
 export class Character {
@@ -247,10 +323,19 @@ export class Character {
   private waving = false;
   private raining = false;
   private umbrella: Umbrella | null = null;
+  private hair: { fine: SkinnedMesh; plain: Mesh[] } | null = null;
   private readonly mood: Mood = { seed: Math.random(), talk: 0, smile: 0 };
   private readonly manner: Manner;
 
-  constructor(asset: CharacterAsset, model: Object3D, tint: number) {
+  /** How the legs stand, with the weight on the left one at 0 and on the right one at the end. */
+  private readonly legs: AnimationAction | null;
+  private readonly legSeconds: number = 0;
+  /** Large people take long steps. */
+  private readonly size: number;
+  private turning = 0;
+
+  constructor(asset: CharacterAsset, model: Object3D, tint: number, person: string | null = null, tone: number[] | null = null) {
+    this.size = model.scale.y;
     this.root.add(model);
     model.traverse((o) => {
       if (!isMesh(o)) return;
@@ -259,7 +344,7 @@ export class Character {
       // Skinned bounds follow the bind pose, so a waving arm could be culled at the screen edge.
       o.frustumCulled = false;
     });
-    if (tint > 0) this.applyTint(model, tint);
+    if (tint > 0) this.applyTint(model, tint, tone);
     this.liven(model);
 
     this.manner = new Manner(model, asset.clips.Walk, this.mood.seed);
@@ -273,6 +358,15 @@ export class Character {
     Walk.timeScale = Run.timeScale = 0;
     Idle.time = Math.random() * asset.clips.Idle.duration;
     Idle.timeScale = this.manner.habit.slow;
+    const seed = this.mood.seed;
+    const stance = asset.stance(person && /^f[2-6]$/.test(person) ? 'StandClose' : person && seed < 0.35 ? 'StandOpen' : 'StandClose');
+    this.legs = stance && this.mixer.clipAction(stance).play().setEffectiveWeight(0);
+    if (this.legs) this.legs.timeScale = 0;
+    this.legSeconds = stance ? stance.duration / 2 : 0;
+    const arm = !person ? null : BAGS.has(person) && seed < 0.62 ? 'Strap' : null;
+    // This hand does not swing while the legs walk.
+    const held = arm && asset.arm(arm);
+    if (held) this.mixer.clipAction(held).play().setEffectiveWeight(12);
     Wave.setLoop(LoopOnce, 1);
     Wave.clampWhenFinished = true;
   }
@@ -292,10 +386,13 @@ export class Character {
     this.actions.Wave.reset().play().setEffectiveWeight(this.waveWeight);
   }
 
-  update(dt: number, groundSpeed: number): void {
+  /** `turn`: how fast the body turns, in radians a second. Who turns on one spot steps around. */
+  update(dt: number, groundSpeed: number, turn = 0): void {
+    this.turning += (Math.min(1, Math.abs(turn) / 1.1) - this.turning) * damp(8, dt);
     this.speed += (groundSpeed - this.speed) * damp(14, dt);
     if (groundSpeed === 0 && this.speed < 0.01) this.speed = 0;
-    const gait = gaitFor(this.speed, this.durations);
+    const pivot = this.turning * clamp(1 - this.speed / 0.7, 0, 1);
+    const gait = gaitFor(Math.max(this.speed / this.size, pivot * 0.42), this.durations);
     const { Idle, Walk, Run, Wave } = this.actions;
 
     if (this.waving) {
@@ -303,6 +400,12 @@ export class Character {
       if (ending || this.speed > 0.3) this.waving = false;
     }
     this.waveWeight += ((this.waving ? 1 : 0) - this.waveWeight) * damp(10, dt);
+    if (this.legs) {
+      // On top of the others, so that it has the legs for itself while somebody stands.
+      const still = gait.idle ** 2;
+      this.legs.setEffectiveWeight(Math.min(60, still / (1.0001 - still)));
+      this.legs.time = ((1 - this.manner.over) / 2) * this.legSeconds;
+    }
     if (this.waveWeight < 0.002 && !this.waving) {
       this.waveWeight = 0;
       Wave.stop();
@@ -316,12 +419,12 @@ export class Character {
     this.mood.smile = this.waveWeight;
     // Who takes longer steps takes fewer of them.
     const step = lerp(1, this.manner.habit.step, gait.walk);
-    this.phase = (this.phase + (gait.cadence / step) * dt) % 1;
+    this.phase = (this.phase + Math.max(gait.cadence / step, pivot * 0.85) * dt) % 1;
     Walk.time = this.phase * this.durations.walk;
     Run.time = this.phase * this.durations.run;
     this.manner.release();
     this.mixer.update(dt);
-    this.manner.apply(dt, gait.walk * rest, gait.idle * rest, this.phase, this.waveWeight);
+    this.manner.apply(dt, gait.walk * rest, gait.idle * rest, this.phase, this.waveWeight, this.legs !== null, pivot);
     this.umbrella?.update(dt, this.raining);
   }
 
@@ -332,6 +435,25 @@ export class Character {
     this.umbrella?.dispose();
     for (const m of this.ownMaterials) m.dispose();
     this.root.traverse((o) => (o as Partial<SkinnedMesh>).skeleton?.dispose());
+  }
+
+  /** Takes on hair in single strands. `light` fits it into the light of the place. */
+  groom(hair: FineHair, light: (mesh: Mesh) => void): Mesh | null {
+    if (this.hair) return null;
+    this.hair = strandsFor(this.root, hair);
+    if (!this.hair) return null;
+    light(this.hair.fine);
+    this.seenFrom(0);
+    return this.hair.fine;
+  }
+
+  /** How far away the eye is, or Infinity for somebody who is not in the picture: strands are only for nearby. */
+  seenFrom(range: number): void {
+    if (!this.hair) return;
+    const near = range < FINE_RANGE;
+    if (this.hair.fine.visible === near && this.hair.plain[0]?.visible !== near) return;
+    this.hair.fine.visible = near;
+    for (const mesh of this.hair.plain) mesh.visible = !near;
   }
 
   eachMesh(run: (mesh: Mesh) => void): void {
@@ -348,6 +470,11 @@ export class Character {
     this.umbrella.root.traverse((o) => {
       if (isMesh(o)) light(o);
     });
+  }
+
+  /** Looks at something: how far to the left and down it is, against where the body points. `share`: 0 for nothing. */
+  regard(left: number, down: number, share: number): void {
+    Object.assign(this.manner.regard, { left, down, share });
   }
 
   /** Whether this person is in a conversation. */
@@ -370,17 +497,18 @@ export class Character {
   }
 
   /** Small colour shifts, so students who share a model do not look like copies. Skin is left alone. */
-  private applyTint(model: Object3D, tint: number): void {
+  private applyTint(model: Object3D, tint: number, tone: number[] | null): void {
     const cache = new Map<Material, Material>();
     const hsl = { h: 0, s: 0, l: 0 };
     const shift = tint - 0.5;
     model.traverse((o) => {
       if (!isMesh(o)) return;
       const tinted = materialsOf(o).map((source) => {
-        if (/skin|face|eye|teeth|lip|mouth/i.test(source.name) || !isStandard(source)) return source;
+        if (/skin|face|eye|teeth|lip|mouth|lace/i.test(source.name) || !isStandard(source)) return source;
         let copy = cache.get(source);
         if (!copy) {
           const own = source.clone();
+          if (tone && isWorn(own)) own.userData.tone = tone;
           dress(own);
           own.color.getHSL(hsl);
           own.color.setHSL((hsl.h + shift * 0.05 + 1) % 1, hsl.s, clamp(hsl.l * (1 + shift * 0.3), 0, 1));

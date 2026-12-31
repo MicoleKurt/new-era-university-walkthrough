@@ -1,6 +1,7 @@
 import { Euler, type Object3D, PerspectiveCamera, Quaternion, Scene, type Texture, Vector3, type WebGLRenderer } from 'three';
 import type { Character, CharacterAsset } from './actors/character';
 import { faceTime } from './actors/face';
+import type { FineHair } from './actors/fine-hair';
 import { Mover } from './actors/mover';
 import { EventCrowd } from './actors/event-crowd';
 import { NpcCrowd } from './actors/npcs';
@@ -31,7 +32,8 @@ import { Ui } from './ui/ui';
 import { Campus, type CampusAssets, UNDERGROUND } from './world/campus';
 import { Environment } from './world/environment';
 import { Rain, skyTable } from './world/rain';
-import { windUniforms } from './world/foliage';
+import { SmallLife } from './world/small-life';
+import { gustAt, setWind } from './world/wind';
 import { SHADOW_ONLY, WAITING, WAITING_SHADOW } from './world/shadow-reach';
 
 const FOV = 50;
@@ -74,6 +76,7 @@ export class App {
 
   private character: Character;
   private crowd: CharacterAsset[] = [];
+  private hair: FineHair | null = null;
   /** Numbers of the students who walk about already. */
   private readonly walkers = new Set<number>();
   private readonly warmer: Warmer;
@@ -86,6 +89,9 @@ export class App {
   /** How wet the ground is, 0 to 1. */
   private wet = 0;
   private traffic: Traffic | null = null;
+  private readonly smallLife: SmallLife;
+  private readonly foot = new Vector3();
+  private readonly lampsAround = (place: Vector3, count: number): Vector3[] => this.campus.lights.around(place, count);
   private readonly sound: Soundscape;
   private soundOn = load('sound', true, isBoolean);
   private volume = load('volume', 0.6, isVolume);
@@ -150,6 +156,7 @@ export class App {
     this.rain.target = this.rain.share = this.ground === 'rain' ? 1 : 0;
     this.wet = this.ground === 'dry' ? 0 : 1;
     this.scene.add(this.rain.root);
+    this.smallLife = new SmallLife(this.campus.collision, data.instances, (mesh) => assets.light.stand(mesh));
     this.sound = new Soundscape(assets.base, data);
     this.sound.setVolume(this.soundOn ? this.volume : 0);
     this.sound.setMusic(this.musicOn ? this.musicVolume : 0);
@@ -257,13 +264,22 @@ export class App {
   private stepsToCome(): Step[] {
     const { data } = this.assets;
     const { crowd, later, traffic } = data;
-    const steps = this.assets.refine({ nearPictures: 0, materials: -2, light: 3, skies: 6, pictures: 8, close: 9 }, this.campus.arrivals(this.warm), () => slices.next());
+    const steps = this.assets.refine({ nearPictures: 0, materials: -2, light: 3, skies: 6, pictures: 8, close: 9, hair: -1.5 }, { ...this.campus.arrivals(this.warm), hair: (hair) => this.groom(hair) }, () => slices.next());
     // The first of them are here already, the next bring everybody else who walks about.
     crowd.forEach((file, i) => i >= this.assets.people.length && steps.push(this.people(file, i, i === crowd.length - 1)));
-    if (data.light) steps.push(this.campus.lampLight(() => 1), this.campus.smallThings(() => 4.5, this.warm));
+    if (data.light) steps.push(this.campus.wear(() => -3), this.campus.lampLight(() => 1), this.campus.smallThings(() => 4.5, this.warm));
     this.assets.tall.forEach((part) => steps.push(this.campus.part(part, () => -1, this.warm)));
     later.forEach((part, i) => steps.push(this.campus.part(part, () => 4 + this.partRank(part.model, i), this.warm)));
     if (traffic) steps.push(this.roads(traffic));
+    steps.push(step({
+      rank: () => 5.6,
+      load: async () => undefined,
+      use: async () => {
+        await this.warm(this.smallLife.root);
+        if (!this.disposed) this.scene.add(this.smallLife.root);
+      },
+      failed: () => undefined,
+    }));
     if (this.assets.rooms.length > 0) steps.push(step({ rank: () => 7, load: async () => this.campus.loadRooms(this.warm), use: () => undefined, failed: () => undefined }));
     return steps;
   }
@@ -305,6 +321,29 @@ export class App {
     });
   }
 
+  /** Hair in single strands for everybody who comes close. */
+  private async groom(hair: FineHair): Promise<void> {
+    this.hair = hair;
+    const { light } = this.assets;
+    for (const character of Object.values(this.stage.characters)) {
+      const mesh = character.groom(hair, (made) => light.stand(made));
+      if (mesh) await this.warm(mesh);
+    }
+    this.npcs.groom(hair);
+    await this.addWaiting(() => this.events.groom(hair));
+  }
+
+  /** What `add` puts among the people of the events stays out of sight until the graphics card has it. */
+  private async addWaiting(add: () => void): Promise<void> {
+    const { children } = this.events.root;
+    const before = children.length;
+    add();
+    const held = children.slice(before).map((mesh) => ({ mesh, mask: mesh.layers.mask }));
+    for (const { mesh } of held) mesh.layers.set(mesh.layers.isEnabled(SHADOW_ONLY) ? WAITING_SHADOW : WAITING);
+    for (const { mesh } of held) await this.warm(mesh);
+    for (const { mesh, mask } of held) mesh.layers.mask = mask;
+  }
+
   /** `last`: nobody else is coming after this file. */
   private people(file: string, index: number, last: boolean): Step {
     return step({
@@ -313,14 +352,7 @@ export class App {
       use: async (asset) => {
         this.crowd.push(asset);
         await slices.run(asset.poses().bake);
-        const { children } = this.events.root;
-        const before = children.length;
-        this.events.add(asset);
-        // They stay out of sight until the graphics card has them.
-        const held = children.slice(before).map((mesh) => ({ mesh, mask: mesh.layers.mask }));
-        for (const { mesh } of held) mesh.layers.set(mesh.layers.isEnabled(SHADOW_ONLY) ? WAITING_SHADOW : WAITING);
-        for (const { mesh } of held) await this.warm(mesh);
-        for (const { mesh, mask } of held) mesh.layers.mask = mask;
+        await this.addWaiting(() => this.events.add(asset));
         await this.fillCampus(last);
       },
       failed: async (error) => {
@@ -392,8 +424,8 @@ export class App {
   /** Moves the simulation on by `dt` seconds without drawing. */
   advance(dt: number): void {
     this.clock += dt;
-    windUniforms.uWindTime.value = faceTime.value = this.clock;
-    windUniforms.uWindStrength.value = this.reducedMotion.matches ? 0 : 1;
+    faceTime.value = this.clock;
+    setWind(this.clock, this.reducedMotion.matches ? 0 : 1 + 0.4 * this.rain.share); // A shower brings wind.
     if (this.mode === 'start') this.updateStart(dt);
     else if (this.mode === 'walk') this.updateWalk(dt);
     else this.updateTour(dt);
@@ -489,8 +521,10 @@ export class App {
     this.campus.dispose();
     for (const c of Object.values(this.assets.characters)) c.dispose();
     for (const c of this.crowd) c.dispose();
+    this.hair?.dispose();
     this.still.dispose();
     this.rain.dispose();
+    this.smallLife.dispose();
     this.environment.dispose();
     this.warmer.dispose();
     this.pipeline.dispose();
@@ -711,6 +745,10 @@ export class App {
     this.npcs.update(dt, player, camera.position, environment.reach);
     this.events.update(dt, camera, environment, player);
     this.traffic?.update(dt, camera, environment.state.night, player, this.npcs.root.children);
+    this.smallLife.update(dt, {
+      camera, visitor: this.mode === 'walk' ? this.mover.position : this.foot.copy(camera.position).setY(camera.position.y - 1.6), people: this.npcs.root.children, vehicles: this.traffic?.drivers.vehicles ?? [],
+      lamps: this.lampsAround, night: environment.state.night, rain: this.rain.share, indoors: campus.interiors.current !== null, pixels: this.pipeline.renderer.domElement.height,
+    });
     if (this.mode !== 'start') this.hear(dt);
   }
 
@@ -755,6 +793,8 @@ export class App {
       stride: this.character.stride,
       vehicles: this.traffic?.drivers.vehicles,
       clock: (id) => this.events.clock(id),
+      gust: gustAt(x, z, this.clock),
+      birds: this.smallLife.flock,
     });
   }
 
@@ -1000,6 +1040,7 @@ export class App {
     this.pipeline.configure(settings, scale);
     this.campus.lights.setCount(settings.lampLights);
     this.campus.grass.configure(settings.grassDensity, settings.grassRadius);
+    this.campus.litter.configure(settings.litterReach);
     this.campus.materials.setQuality(level);
     this.rain.setQuality(level);
     this.campus.props.detail = settings.propDetail;

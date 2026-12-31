@@ -1,8 +1,7 @@
 import { type AnimationClip, AnimationMixer, DataTexture, DataUtils, HalfFloatType, type Material, Matrix4, type Object3D, RGBAFormat, type Skeleton, Vector3, Vector4 } from 'three';
 import { TONES } from './cast';
 import { faceTime, HANGS, HEADS, LOOSE, SITS } from './face';
-
-const POSES_PER_SECOND = 15;
+import { ready, rowsOf } from './stances';
 
 /** Where a clip stands in the atlas: its first row and how many follow. */
 export interface PoseClip {
@@ -12,8 +11,8 @@ export interface PoseClip {
 }
 
 /**
- * Every movement of one skeleton as a picture, with a row for each moment and three pixels for each bone. The graphics card reads
- * the poses from it, so a hundred people need one draw call and no work per bone on the processor.
+ * Every movement of one skeleton as a picture, with a row for each moment and three pixels for each bone. One more says where the waist is, so that
+ * the legs may do something else than the body above them. The graphics card reads the poses from it, so a hundred people need one draw call and no work per bone on the processor.
  */
 export class PoseAtlas {
   readonly texture: DataTexture;
@@ -35,12 +34,12 @@ export class PoseAtlas {
     const skull = skeleton.bones.findIndex((b) => b.name === 'head');
     this.head = skull < 0 ? new Vector3(0, -9, 0) : new Vector3().setFromMatrixPosition(skeleton.boneInverses[skull].clone().invert());
     let rows = 0;
-    for (const { name, duration } of clips) {
-      const clip = { first: rows, rows: Math.max(2, Math.round(duration * POSES_PER_SECOND)), duration };
-      this.clips.set(name, clip);
+    for (const source of clips) {
+      const clip = { first: rows, rows: rowsOf(source), duration: source.duration };
+      this.clips.set(source.name, clip);
       rows += clip.rows;
     }
-    const width = skeleton.bones.length * 3;
+    const width = skeleton.bones.length * 3 + 1;
     this.texture = new DataTexture(new Uint16Array(width * rows * 4), width, rows, RGBAFormat, HalfFloatType);
     this.bake = this.fill(root, skeleton, clips);
   }
@@ -52,8 +51,11 @@ export class PoseAtlas {
     const mixer = new AnimationMixer(root);
     const fromWorld = new Matrix4();
     const pose = new Matrix4();
+    const place = new Vector3();
     for (const clip of clips) {
       const { first, rows: count } = this.clips.get(clip.name) as PoseClip;
+      ready(clip);
+      yield;
       const action = mixer.clipAction(clip).play();
       for (let row = 0; row < count; row++) {
         action.time = (clip.duration * row) / count;
@@ -66,6 +68,12 @@ export class PoseAtlas {
           for (let line = 0; line < 3; line++)
             for (let column = 0; column < 4; column++) data[at + line * 4 + column] = DataUtils.toHalfFloat(elements[column * 4 + line]);
         });
+        const waist = skeleton.bones.findIndex((b) => b.name === 'spine');
+        if (waist >= 0) {
+          const at = ((first + row) * width + skeleton.bones.length * 3) * 4;
+          place.setFromMatrixPosition(skeleton.bones[waist].matrixWorld).applyMatrix4(fromWorld);
+          data.set([place.x, place.y, place.z, 1].map((v) => DataUtils.toHalfFloat(v)), at);
+        }
         if (row % 4 === 3) yield;
       }
       action.stop();
@@ -127,11 +135,42 @@ mat4 poseOfBone( const in int row, const in float bone ) {
   vec4 c = texelFetch( uPoses, ivec2( x + 2, row ), 0 );
   return mat4( a.x, b.x, c.x, 0.0, a.y, b.y, c.y, 0.0, a.z, b.z, c.z, 0.0, a.w, b.w, c.w, 1.0 );
 }
+/** The last places of the matrix of a copy are free, so they bring what this person does: see write() in event-crowd.ts. */
+mat4 crowdPlace() {
+  mat4 m = instanceMatrix;
+  m[ 0 ].yw = m[ 1 ].xz = m[ 2 ].yw = vec2( 0.0 );
+  m[ 1 ].w = 0.0;
+  return m;
+}
+float crowdStance() { return instanceMatrix[ 0 ].y; }
+float crowdWeight() { return instanceMatrix[ 2 ].y; }
+/** To the left, down, and how far the shoulders turn along. */
+vec3 crowdLook() { return vec3( instanceMatrix[ 0 ].w, instanceMatrix[ 1 ].w, instanceMatrix[ 2 ].w ); }
+#define instanceMatrix crowdPlace()
+int poseLegs = -1;
+vec3 poseLift = vec3( 0.0 );
+vec3 poseWaist( const in int row ) { return texelFetch( uPoses, ivec2( ${bones} * 3, row ), 0 ).xyz; }
+/** Hips and legs stand in their own way while the rest of the body follows the clip, on top of where the hips are. */
+mat4 poseOf( const in float bone ) {
+  bool legs = poseLegs >= 0 && uShares[ int( bone + 0.5 ) ].y == 0.0;
+  int a = legs ? poseLegs : int( aPose.x + 0.5 ), b = legs ? poseLegs + 1 : int( aPose.y + 0.5 );
+  float k = legs ? crowdWeight() : aPose.z;
+  mat4 m = poseOfBone( a, bone ) * ( 1.0 - k ) + poseOfBone( b, bone ) * k;
+  if ( ! legs ) m[ 3 ].xyz += poseLift;
+  return m;
+}
 /** Also tells how sharply the body bends here, for the folds of the clothes. */
-mat4 poseOfRow( const in int row, inout float bend ) {
-  mat4 x = poseOfBone( row, skinIndex.x ), y = poseOfBone( row, skinIndex.y );
+mat4 poseNow( out float bend ) {
+  if ( crowdStance() > 0.5 ) {
+    poseLegs = int( crowdStance() - 0.5 );
+    poseLift = mix( poseWaist( poseLegs ), poseWaist( poseLegs + 1 ), crowdWeight() ) - mix( poseWaist( int( aPose.x + 0.5 ) ), poseWaist( int( aPose.y + 0.5 ) ), aPose.z );
+  }
+  mat4 x = poseOf( skinIndex.x ), y = poseOf( skinIndex.y );
   bend = 2.0 * min( skinWeight.x, 1.0 - skinWeight.x ) * length( x[ 1 ].xyz - y[ 1 ].xyz );
-  return x * skinWeight.x + y * skinWeight.y + poseOfBone( row, skinIndex.z ) * skinWeight.z + poseOfBone( row, skinIndex.w ) * skinWeight.w;
+  mat4 all = x * skinWeight.x + y * skinWeight.y;
+  if ( skinWeight.z > 0.0 ) all += poseOf( skinIndex.z ) * skinWeight.z;
+  if ( skinWeight.w > 0.0 ) all += poseOf( skinIndex.w ) * skinWeight.w;
+  return all;
 }
 float mannerHash( float n ) { return fract( sin( n * 78.233 ) * 43758.5453 ); }
 float mannerBell( float x, float wide ) { return exp( - x * x / ( wide * wide ) ); }
@@ -175,29 +214,36 @@ void mannerOf( float seed, float loose, float hangs ) {
   float drift = sin( uPoseTime * ( 0.3 + 0.2 * seed ) + seed * 50.0 );
   if ( hangs > 0.0 && share.z + share.w > 0.0 ) {
     float left = step( share.w, share.z );
-    vec3 hang = vec3( ( mannerHash( seed + 2.0 + left ) - 0.65 ) * 0.22, 0.0, ( 0.015 + 0.085 * mannerHash( seed + 4.0 + left ) ) * ( left * 2.0 - 1.0 ) );
+    vec3 hang = vec3( ( mannerHash( seed + 2.0 + left ) - 0.65 ) * 0.16 + 0.02 * drift, 0.0, ( -0.045 + 0.06 * mannerHash( seed + 4.0 + left ) ) * ( left * 2.0 - 1.0 ) );
     mannerAdd( mannerTurn( hang * max( share.z, share.w ) ), left > 0.5 ? uPivots[ 2 ] : uPivots[ 3 ] );
   }
-  float look = mannerGlance( seed, 3.4 + 3.0 * mannerHash( seed + 6.0 ) );
-  if ( share.x > 0.0 ) mannerAdd( mannerTurn( vec3( ( mannerHash( seed + 7.0 ) - 0.4 ) * 0.16 + 0.05 * drift, look * ( 0.12 + 0.26 * mannerHash( seed + 8.0 ) ), ( mannerHash( seed + 9.0 ) - 0.5 ) * 0.13 - 0.04 * look ) * share.x ), uPivots[ 0 ] );
-  mannerAdd( mannerTurn( vec3( ( mannerHash( seed + 10.0 ) - 0.4 ) * 0.07, 0.05 * drift + 0.06 * look, ( mannerHash( seed + 11.0 ) - 0.5 ) * 0.07 + 0.02 * mannerGlance( seed + 0.3, 8.0 ) ) * share.y ), uPivots[ 1 ] );
+  vec3 look = crowdLook();
+  if ( share.x > 0.0 ) mannerAdd( mannerTurn( vec3( ( mannerHash( seed + 7.0 ) - 0.4 ) * 0.12 + 0.02 * drift + look.y, look.x, ( mannerHash( seed + 9.0 ) - 0.5 ) * 0.11 - 0.09 * look.x + 0.03 * mannerGlance( seed + 0.6, 6.0 ) ) * share.x ), uPivots[ 0 ] );
+  // Above the hip that is pushed out the back bends the other way.
+  float over = poseLegs >= 0 ? 1.0 - 2.0 * crowdWeight() : 0.0;
+  mannerAdd( mannerTurn( vec3( ( mannerHash( seed + 10.0 ) - 0.4 ) * 0.07 + 0.012 * drift, look.z + 0.03 * drift, ( mannerHash( seed + 11.0 ) - 0.5 ) * 0.05 - 0.055 * over + 0.02 * mannerGlance( seed + 0.3, 8.0 ) ) * share.y ), uPivots[ 1 ] );
 }
 `;
 
 /** What a part is made of, which decides how it takes the colours of the person who wears it. */
-export type Surface = 'body' | 'skin' | 'hair' | 'shadow';
+export type Surface = 'body' | 'skin' | 'hair' | 'strands' | 'plain' | 'shadow';
 const COLOURS: Record<Surface, string> = {
   // Where the picture is opaque in its alpha channel the cloth takes the person's colour. All else is a little lighter or darker.
   // Darker skin is only a little warmer: more than that reads as red on faces of a few pixels.
   // Arms and legs take the tone of the head. Where they are in the picture is the same for everybody, see cloth.ts.
   body: `{
   bool bodySkin = vMapUv.y < 0.4385 && vMapUv.y > 0.058 && vMapUv.x < 0.4385 || vMapUv.x > 0.4385 && vMapUv.x < 0.722 && vMapUv.y < 0.28;
-  diffuseColor.rgb *= mix( bodySkin ? pow( vec3( vTint.w ), vec3( 1.0, 1.2, 1.4 ) ) * vTone : vec3( mix( 1.0, vTint.w, 0.6 ) ), vTint.rgb, diffuseColor.a );
+  // White shoes stay white below a red shirt.
+  bool bodyShoe = vMapUv.x > 0.945 && vMapUv.y > 0.05 && vMapUv.y < 0.07;
+  diffuseColor.rgb *= mix( bodySkin ? pow( vec3( vTint.w ), vec3( 1.0, 1.2, 1.4 ) ) * vTone : vec3( mix( 1.0, vTint.w, 0.6 ) ), vTint.rgb, bodyShoe ? 0.0 : diffuseColor.a );
   diffuseColor.a = 1.0;
 }`,
   skin: 'diffuseColor.rgb *= pow( vec3( vTint.w ), vec3( 1.0, 1.2, 1.4 ) );',
   // Black for most, dark brown for some.
   hair: 'diffuseColor.rgb *= mix( vec3( 0.75 ), vec3( 2.1, 1.42, 1.0 ), smoothstep( 0.55, 1.0, vTint.x ) );',
+  strands: 'diffuseColor.rgb *= mix( vec3( 0.88 ), vec3( 1.45, 1.14, 0.95 ), smoothstep( 0.55, 1.0, vTint.x ) );',
+  // The ID lace has a picture of its own.
+  plain: '',
   shadow: '',
 };
 
@@ -221,19 +267,19 @@ export function followPoses(material: Material, atlas: PoseAtlas, surface: Surfa
     shader.vertexShader =
       PARS(atlas.shares.length).replace('TONES', String(tones.length)) +
       shader.vertexShader
-        .replace('#include <skinbase_vertex>', `float poseBend = 0.0;\nmat4 pose = poseOfRow( int( aPose.x + 0.5 ), poseBend ) * ( 1.0 - aPose.z ) + poseOfRow( int( aPose.y + 0.5 ), poseBend ) * aPose.z;
+        .replace('#include <skinbase_vertex>', `float poseBend = 0.0;\nmat4 pose = poseNow( poseBend );
 float poseSeed = fract( instanceMatrix[ 3 ].x * 3.7 + instanceMatrix[ 3 ].z * 2.3 );
 mannerOf( poseSeed, mod( floor( aPose.w / ${LOOSE}.0 ), 2.0 ), mod( floor( aPose.w / ${HANGS}.0 ), 2.0 ) );
 vTone = uTones[ int( floor( aPose.w / ${HEADS}.0 ) ) ];
-vTint = vec4( aTint, mod( aPose.w, 2.0 ) );${surface === 'hair' ? '\nvTint.x = mannerHash( poseSeed + 30.0 );' : ''}`)
+vTint = vec4( aTint, mod( aPose.w, 2.0 ) );${surface === 'hair' || surface === 'strands' ? '\nvTint.x = mannerHash( poseSeed + 30.0 );' : ''}`)
         .replace('#include <skinnormal_vertex>', 'objectNormal = mat3( pose ) * ( mannerSpin * objectNormal );\n#ifdef USE_TANGENT\nobjectTangent = mat3( pose ) * ( mannerSpin * objectTangent );\n#endif')
         .replace('#include <skinning_vertex>', `#ifdef USE_MAP
 // A bag would go through the back of a chair. Its points gather inside the body.
 if ( mod( floor( aPose.w / ${SITS}.0 ), 2.0 ) > 0.5 && vMapUv.y > 0.05 && vMapUv.y < 0.07 ) {
   if ( vMapUv.x > 0.945 && position.y > 0.6 && position.z < -0.06 ) transformed = vec3( 0.0, 1.15, 0.0 );
   #ifdef USE_COLOR
-    // So would its straps: the only black things on the trunk that are not in its middle.
-    if ( vMapUv.x > 0.755 && vMapUv.x < 0.769 && max( max( color.r, color.g ), color.b ) < 0.034 && abs( position.x ) > 0.026 && abs( position.x ) < 0.205 && position.y > 0.80 && position.y < uHead.y - 0.05 ) transformed = vec3( 0.0, 1.15, 0.0 );
+    // So would its straps: the only black things on the trunk that are not in its middle. A watch hangs on an arm.
+    if ( vMapUv.x > 0.755 && vMapUv.x < 0.769 && max( max( color.r, color.g ), color.b ) < 0.034 && abs( position.x ) > 0.026 && abs( position.x ) < 0.205 && position.y > 0.80 && position.y < uHead.y - 0.05 && uShares[ int( skinIndex.x + 0.5 ) ].z + uShares[ int( skinIndex.x + 0.5 ) ].w < 0.5 ) transformed = vec3( 0.0, 1.15, 0.0 );
   #endif
 }
 #endif

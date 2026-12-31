@@ -32,6 +32,10 @@ export interface Listener {
   /** How far the visitor is through a stride, 0 to 1. The heels land at 0 and at 0.5. Without it, steps follow the speed. */
   stride?: number;
   vehicles?: readonly Engine[];
+  /** How strong the wind is around the visitor, 0 to about 1.1, as in world/wind.ts. Without it the leaves have a wind of their own. */
+  gust?: number;
+  /** Where birds sit on the ground. */
+  birds?: Point | null;
   /** Seconds since an event began, or null while nobody can see it. */
   clock?: (event: string) => number | null;
 }
@@ -152,6 +156,8 @@ export class Soundscape {
   private gust = 0.5;
   private gustAim = 0.5;
   private gustLeft = 0;
+  private wind: number | undefined;
+  private flock: Point | null = null;
   private nextBird = 1;
   private nextHorn = 14;
   private nextPlate = 1;
@@ -345,6 +351,8 @@ export class Soundscape {
     this.walk(dt, listener);
     this.follows(listener.clock ?? null, dt);
     this.drive(dt, listener.vehicles ?? []);
+    this.wind = listener.gust;
+    this.flock = listener.birds ?? null;
     this.chirp(dt, night);
     this.court(dt);
     this.plan -= dt;
@@ -465,6 +473,11 @@ export class Soundscape {
     this.nextBird -= dt;
     if (this.nextBird <= 0) {
       this.nextBird = 0.5 + this.random() ** 2 * 5;
+      const { flock } = this;
+      if (flock && distance(this.ear, flock.x, flock.y, flock.z) < 30 && this.random() < 0.5) {
+        this.play('sparrow', flock, LEVEL.bird * (0.35 + this.random() * 0.4), 4, this.vary(0.06));
+        return;
+      }
       const near = night < 0.4 && this.room !== 'hall' ? this.crowns.filter(([x, , z]) => { const d = Math.hypot(x - this.ear.x, z - this.ear.z); return d > 5 && d < 50; }) : [];
       if (near.length > 0) {
         const [x, y, z] = near[Math.floor(this.random() * near.length)];
@@ -489,7 +502,9 @@ export class Soundscape {
       this.gustLeft = 2 + this.random() * 5;
       this.gustAim = 0.25 + this.random() ** 1.6;
     }
-    this.gust += (this.gustAim - this.gust) * 0.12;
+    // A crown goes on rustling for a moment after the gust has passed.
+    if (this.wind === undefined) this.gust += (this.gustAim - this.gust) * 0.12;
+    else this.gust += (0.12 + 1.15 * this.wind ** 1.4 - this.gust) * (this.wind > this.gust ? 0.5 : 0.22);
     const [ax, az] = nearestOn(AVENUE, ear.x, ear.z);
     const far = Math.hypot(ax - ear.x, az - ear.z);
     // To the right of a view along +Z lies -X.

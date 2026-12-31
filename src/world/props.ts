@@ -3,6 +3,7 @@ import type { CampusData } from '../types';
 import type { ShadowBox } from './environment';
 import { isFoliage } from './foliage';
 import { thinFoliage } from './foliage-lod';
+import { learnPacking } from './wind';
 import type { MaterialLibrary } from './materials';
 import { SHADOW_ONLY } from './shadow-reach';
 import { isMesh, matchesName, materialsOf } from './scene-utils';
@@ -15,6 +16,8 @@ const LOD_RANGE = 48;
 const ROOM_SIGHT = 45;
 const LOD_KEEP = 0.4;
 const LOD_MIN_TRIANGLES = 100;
+/** Palms stand alone against the sky, where a change of shape shows. Any farther away their thin leaflets would dissolve. */
+const PALM_RANGE = 62;
 /** Parts whose names start like this are the simpler version of the same thing. */
 const FAR = /^far_/;
 /** And these the finest one: a car has it up to 26 metres, a motorcycle up to 15, a cup up to 7. */
@@ -76,6 +79,7 @@ interface Kind {
   roles: Uint8Array;
   range: number;
   closeRange: number;
+  lodRange: number;
   close: Layer[];
   near: Layer[];
   far: Layer[];
@@ -183,7 +187,7 @@ export class Props {
     const { x: ex, y: ey, z: ez } = this.eye;
     const { planes } = this.frustum;
     const limit = Math.min(this.detail < 0.5 ? 110 : Infinity, kind.range * (0.4 + 0.6 * this.detail));
-    const lod = far.length > 0 ? LOD_RANGE * this.detail : Infinity;
+    const lod = far.length > 0 ? kind.lodRange * this.detail : Infinity;
     // Weak devices leave out the finest version, which only shows from right beside a thing.
     const fine = close.length > 0 && this.detail >= FINEST ? kind.closeRange * this.detail : -Infinity;
     const reach = box.range + MOVED * 3;
@@ -278,6 +282,7 @@ export class Props {
     const layer = (part: Mesh, geometry: BufferGeometry, shadow: boolean, inverse = toNode): Layer => {
       const all = new Float32Array(list.length * 16);
       local.multiplyMatrices(inverse, part.matrixWorld);
+      if (materialsOf(part).some(isFoliage)) learnPacking(local);
       matrices.forEach((m, i) => world.multiplyMatrices(m, local).toArray(all, i * 16));
       const mesh = new InstancedMesh(geometry, part.material, list.length);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -300,7 +305,7 @@ export class Props {
         made.mesh.visible = false; // Until it is wanted.
         return made;
       });
-    const kind: Kind = { refine, spheres, roles: new Uint8Array(list.length), range: indoors ? Math.min(size * SIGHT, ROOM_SIGHT) : size * SIGHT, closeRange: closeRange(size), close: [], near: [], far: [], shadow: [] };
+    const kind: Kind = { refine, spheres, roles: new Uint8Array(list.length), range: indoors ? Math.min(size * SIGHT, ROOM_SIGHT) : size * SIGHT, closeRange: closeRange(size), lodRange: node.name.startsWith('palm_') ? PALM_RANGE : LOD_RANGE, close: [], near: [], far: [], shadow: [] };
     let lighter = simple.length > 0;
     const thin = new Map<Mesh, BufferGeometry>();
     for (const part of simple.length > 0 ? [] : parts) {

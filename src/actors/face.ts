@@ -74,7 +74,26 @@ float skinGrain( vec2 p ) {
 const GAZE = /* glsl */ `#include <map_fragment>
 #ifdef USE_MAP
   float eyeBall = 1.0 - smoothstep( 0.036, 0.044, length( vMapUv - vec2( 0.2647, 0.9307 ) ) );
-  if ( eyeBall > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * texture2D( map, vMapUv - vGaze * eyeBall ).rgb, eyeBall );
+  if ( eyeBall > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * texture2D( map, vMapUv - vGaze * eyeBall ).rgb * vec3( 0.80, 0.76, 0.74 ), eyeBall ); // The lids shade the ball, so its white is never white.
+#endif`;
+/**
+ * Blood shows through living skin in patches a finger wide, more in some than in others, and a cheek is never one colour. Lips have fine lines from top to
+ * bottom and are a little moist.
+ */
+const TONE = /* glsl */ `#include <roughnessmap_fragment>
+float lipShare = 0.0;
+#ifdef USE_MAP
+{
+  float flesh = step( 0.24, roughnessFactor ) * step( roughnessFactor, 0.62 );
+  float red = ( diffuseColor.r - diffuseColor.g ) / max( diffuseColor.r, 0.02 );
+  float patches = skinGrain( vMapUv * 26.0 ) + 0.6 * skinGrain( vMapUv * 61.0 ) - 0.8;
+  float spots = skinGrain( vMapUv * 170.0 ) - 0.5;
+  diffuseColor.rgb *= 1.0 + flesh * ( vec3( 0.035, -0.055, -0.050 ) * patches - 0.045 * spots );
+  lipShare = flesh * smoothstep( 0.49, 0.58, red ) * step( 0.36, vMapUv.y ) * step( vMapUv.y, 0.46 ) * ( 1.0 - smoothstep( 0.06, 0.09, abs( vMapUv.x - 0.5 ) ) );
+  float lines = skinGrain( vec2( vMapUv.x * 620.0, vMapUv.y * 34.0 ) );
+  diffuseColor.rgb *= 1.0 - 0.16 * lipShare * smoothstep( 0.45, 0.9, lines ) * ( 1.0 - smoothstep( 0.4, 1.0, fwidth( vMapUv.x * 620.0 ) ) );
+  roughnessFactor = mix( roughnessFactor, 0.40 + 0.16 * lines, lipShare * 0.7 );
+}
 #endif`;
 /** Pores and fine lines, only as long as they are larger than a pixel. */
 const PORES = /* glsl */ `#include <normal_fragment_maps>
@@ -97,6 +116,8 @@ const DARK = /* glsl */ `#include <aomap_fragment>
   // Brows and lashes are matt as well: on something that dark any shine looks grey.
   float faceHair = max( smoothstep( 0.52, 0.80, roughnessFactor ), step( 0.24, roughnessFactor ) * ( 1.0 - smoothstep( 0.015, 0.075, diffuseColor.g ) ) ), faceMouth = step( 0.895, roughnessFactor );
   reflectedLight.directSpecular *= mix( 1.0, 0.22, faceHair ) * ( 1.0 - faceMouth );
+  // Pores swallow most of what a smooth cheek would mirror.
+  reflectedLight.indirectSpecular *= 0.62;
   reflectedLight.indirectSpecular *= mix( 1.0, 0.35, faceHair ) * ( 1.0 - faceMouth );
   reflectedLight.directDiffuse *= 1.0 - 0.45 * faceMouth;
   reflectedLight.indirectDiffuse *= 1.0 - 0.25 * faceMouth;
@@ -112,7 +133,7 @@ void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryP
     // A thin film of oil shines sharper than the skin below it.
     PhysicalMaterial film = material;
     film.roughness = material.roughness * 0.58;
-    own.directSpecular = own.directSpecular * 0.66 + 0.22 * saturate( facing ) * directLight.color * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, film );
+    own.directSpecular = own.directSpecular * 0.42 + 0.065 * saturate( facing ) * directLight.color * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, film );
   }
   reflectedLight.directDiffuse += own.directDiffuse;
   reflectedLight.directSpecular += own.directSpecular;
@@ -138,6 +159,7 @@ export function dressFace(material: Material, mood: Mood | null): void {
     if (!skin) return;
     shader.fragmentShader = (FRAGMENT_PARS + shader.fragmentShader)
       .replace('#include <map_fragment>', GAZE)
+      .replace('#include <roughnessmap_fragment>', TONE)
       .replace('#include <normal_fragment_maps>', PORES)
       .replace('#include <aomap_fragment>', DARK)
       .replace('#include <lights_physical_pars_fragment>', SKIN_LIGHT);
