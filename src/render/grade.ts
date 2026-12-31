@@ -111,10 +111,12 @@ void main() {
   float vivid = day * smoothstep( 0.45, 1.0, ( most - least ) / max( most, 1e-3 ) );
   float leaf = day * smoothstep( 0.0, 0.25, ( c.g - max( c.r, c.b ) ) / max( most, 1e-3 ) );
   float strong = ( most - least ) / max( most, 1e-3 );
+  // Blue paint is calmer in every photo than its pure colour. The sky is brighter and stays.
+  float tarp = day * smoothstep( 0.3, 0.55, strong ) * smoothstep( 0.0, 0.15, c.b - max( c.r, c.g ) ) * ( 1.0 - smoothstep( 0.4, 0.6, dot( c, LUMA ) ) );
   // Red paint in the sun leans towards orange.
   float red = 0.08 * day * smoothstep( 0.12, 0.5, ( c.r - max( c.g, c.b ) ) / max( most, 1e-3 ) ) * ( c.r - c.b );
   c.gb += red * vec2( 1.0, 0.4 );
-  c = clamp( mix( vec3( dot( c, LUMA ) ), c, 0.92 - 0.18 * vivid - 0.16 * leaf ) * ( 1.0 - 0.1 * vivid ), 0.0, 1.0 );
+  c = clamp( mix( vec3( dot( c, LUMA ) ), c, 0.92 - 0.18 * vivid - 0.16 * leaf - 0.24 * tarp ) * ( 1.0 - 0.1 * vivid ), 0.0, 1.0 );
   // A clear sky gets its blue, and bright walls keep the tint that the way to white would take from them. In the dark a phone sees little colour.
   float luma = dot( c, LUMA );
   float azure = day * smoothstep( 0.04, 0.3, ( c.b - c.r ) / max( most, 1e-3 ) ) * smoothstep( -0.02, 0.04, c.b - c.g );
