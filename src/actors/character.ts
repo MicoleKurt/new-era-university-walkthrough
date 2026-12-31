@@ -25,7 +25,7 @@ import { dressFace, hasFace, type Mood } from './face';
 import { gaitFor } from './locomotion';
 import { Manner } from './manner';
 import { PoseAtlas } from './pose-atlas';
-import { addStances, ready } from './stances';
+import { addStances, LEFT_ARM, ready } from './stances';
 import { Umbrella } from './umbrella';
 
 const HAIR = /^hair/i;
@@ -41,7 +41,7 @@ const HAIR_EDGE = /* glsl */ `
   diffuseColor.a *= 2.0 - diffuseColor.a;
   // At the outline there is one strand next to the other with air between them, not the edge of a helmet.
   float hairRim = 1.0 - abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) );
-  diffuseColor.a *= 1.0 - smoothstep( 0.62, 0.99, hairRim ) * smoothstep( 0.30, 0.62, hairFine * 0.65 + hairThick * 0.35 );
+  diffuseColor.a *= 1.0 - smoothstep( 0.80, 1.0, hairRim ) * smoothstep( 0.46, 0.72, hairFine * 0.65 + hairThick * 0.35 );
   if ( diffuseColor.a < 0.1 ) discard;
 #else
   #include <alphatest_fragment>
@@ -112,7 +112,7 @@ export function dressHair(material: Material): void {
       .replace('#include <lights_physical_pars_fragment>', HAIR_PARS)
       // Light strands of the picture lie a little higher than dark ones, which breaks the ring up.
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nhairLock = clamp( ( sqrt( dot( diffuseColor.rgb, vec3( 0.3333 ) ) ) - 0.15 ) * 1.6, -0.2, 0.25 );')
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 0.18;');
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 0.10 + 0.75 * hairFine * hairThick;');
   };
   material.customProgramCacheKey = () => `hair-${crown.join()}`;
 }
@@ -302,9 +302,6 @@ const isSkinned = (o: Object3D): o is SkinnedMesh => (o as Partial<SkinnedMesh>)
 const WAVE_FADE = 0.25;
 /** Looks that carry a school bag, which one can hold by its strap. */
 const BAGS = new Set(['f2', 'm2', 'm5']);
-const POCKETS = new Set(['m3', 'm4', 'm6', 'm7', 'f7', 'f9', 'f10']);
-/** The bones of the arm that does something else while the legs walk. */
-const LEFT_ARM = /^(upperArm|armBend|foreArm|elbowBend|foreArmTwist|hand|thumb\d|index\d|middle\d|ring\d|pinky\d|others\d)_L\./;
 
 /** One animated student: blends Idle, Walk and Run from ground speed, with a wave on top when standing. */
 export class Character {
@@ -354,11 +351,11 @@ export class Character {
     Idle.time = Math.random() * asset.clips.Idle.duration;
     Idle.timeScale = this.manner.habit.slow;
     const seed = this.mood.seed;
-    const stance = asset.stance(person && /^f[2-6]$/.test(person) ? 'StandClose' : seed < 0.5 ? 'StandOpen' : 'StandClose');
+    const stance = asset.stance(person && /^f[2-6]$/.test(person) ? 'StandClose' : person && seed < 0.35 ? 'StandOpen' : 'StandClose');
     this.legs = stance && this.mixer.clipAction(stance).play().setEffectiveWeight(0);
     if (this.legs) this.legs.timeScale = 0;
     this.legSeconds = stance ? stance.duration / 2 : 0;
-    const arm = !person ? null : BAGS.has(person) && seed < 0.62 ? 'Strap' : POCKETS.has(person) && seed < 0.24 ? 'Pocket' : null;
+    const arm = !person ? null : BAGS.has(person) && seed < 0.62 ? 'Strap' : null;
     // This hand does not swing while the legs walk.
     const held = arm && asset.arm(arm);
     if (held) this.mixer.clipAction(held).play().setEffectiveWeight(12);

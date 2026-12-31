@@ -84,7 +84,7 @@ interface Feet {
   over: number;
 }
 const FEET: Record<(typeof STANCES)[number], Feet> = {
-  StandOpen: { left: [0.115, 0.0, 13], right: [-0.12, 0.045, -17], over: 0.052 },
+  StandOpen: { left: [0.1, 0.0, 13], right: [-0.105, 0.045, -17], over: 0.05 },
   StandLeft: { left: [0.1, 0.12, 9], right: [-0.085, -0.045, -24], over: 0.045 },
   StandRight: { left: [0.085, -0.05, 26], right: [-0.1, 0.11, -8], over: 0.045 },
   StandClose: { left: [0.075, 0.0, 7], right: [-0.07, 0.03, -12], over: 0.034 },
@@ -131,8 +131,12 @@ function stand(name: (typeof STANCES)[number], rig: Rig, idle: AnimationClip): A
   }
   const second = 1 / POSES_PER_SECOND;
   const tracks = [...values].filter(([bone]) => rig.names.has(bone)).map(([bone, v]) => new QuaternionKeyframeTrack(`${bone}.quaternion`, [0, second], v));
-  // Skirts hang as they do in the clip.
-  const rest = idle.tracks.filter((t) => t.name.startsWith('skirt')).map((t) => t.clone());
+  // Skirts hang straight down and stay behind when the hips move over, or a knee would come out at the hem.
+  const rest = idle.tracks.filter((t) => t.name.startsWith('skirt')).map((t) => {
+    if (!/^skirt\d+a\.quaternion$/.test(t.name)) return t.clone();
+    const hung = [1, -1].flatMap((weight) => new Quaternion().setFromAxisAngle(Z, -weight * (4.6 * RAD + (over * 0.75) / 0.42)).multiply(new Quaternion().fromArray(t.values)).toArray());
+    return new QuaternionKeyframeTrack(t.name, [0, second], hung);
+  });
   return new AnimationClip(name, second * 2, [new VectorKeyframeTrack('hips.position', [0, second], places), ...tracks, ...rest]);
 }
 
@@ -177,7 +181,7 @@ const HOLDS = {
   lapUnder: { wrist: [0.17, -0.65, 0.58], elbow: [-1, -0.5, -0.5], fingers: [0.85, -0.2, 0.4], palm: [0.1, 0.8, -0.4], curl: 30 },
   fold: { wrist: [0.44, -0.47, 0.5], elbow: [-0.8, -1, 0.1], fingers: [1, 0.15, -0.5], palm: [-0.4, 0.1, -1], curl: 28 },
   foldUnder: { wrist: [0.42, -0.54, 0.43], elbow: [-0.8, -1, 0.1], fingers: [1, 0.1, -0.5], palm: [-0.4, 0.1, -1], curl: 28 },
-  pocket: { wrist: [-0.07, -0.86, 0.04], elbow: [-0.6, 0, -1], fingers: [0.1, -1, 0.06], palm: [0.7, 0, -0.7], curl: 14 },
+  pocket: { wrist: [-0.07, -0.87, 0.0], elbow: [-0.6, 0, -1], fingers: [0.1, -1, 0.0], palm: [0.7, 0, -0.7], curl: 14 },
   low: { wrist: [0.06, -0.63, 0.52], elbow: [-0.85, -1, -0.5], fingers: [0.35, 0.0, 1], palm: [1, 0.25, -0.1], curl: 30 },
   open: { wrist: [0.04, -0.47, 0.6], elbow: [-0.85, -1, -0.3], fingers: [0.2, 0.3, 1], palm: [0.75, 0.75, 0], curl: 20 },
   point: { wrist: [0.16, -0.36, 0.56], elbow: [-0.85, -1, -0.1], fingers: [0.35, 0.6, 0.8], palm: [0.9, -0.25, -0.3], curl: 42 },
@@ -199,7 +203,7 @@ const GESTURES: readonly Gesture[] = [
   { name: 'Clasp', seconds: 6, right: [[0, 'clasp']], left: [[0, 'under']] },
   { name: 'Strap', seconds: 6, right: [[0, 'hang']], left: [[0, 'strap']] },
   { name: 'Across', seconds: 6, right: [[0, 'across']], left: [[0, 'hang']] },
-  { name: 'Pocket', seconds: 6, right: [[0, 'hang']], left: [[0, 'pocket']] },
+  { name: 'Pocket', seconds: 6, right: [[0, 'pocket']], left: [[0, 'hang']] },
   { name: 'SitLap', on: 'Sit', seconds: 8, right: [[0, 'lap']], left: [[0, 'lapUnder']] },
   { name: 'SitFold', on: 'Sit', seconds: 8, right: [[0, 'fold']], left: [[0, 'foldUnder']] },
   { name: 'SitHalf', on: 'Sit', seconds: 8, right: [[0, 'hang']], left: [[0, 'lap']] },
@@ -211,6 +215,8 @@ const GESTURES: readonly Gesture[] = [
 
 /** Around which way the fingers of the right hand close. */
 const CURL = new Vector3(0.58, 0.25, 0.77).normalize();
+/** The bones of the left arm. */
+export const LEFT_ARM = /^(upperArm|armBend|foreArm|elbowBend|foreArmTwist|hand|thumb\d|index\d|middle\d|ring\d|pinky\d|others\d)_L\./;
 const FINGER = /^(index|middle|ring|pinky|others)([123])_([LR])\.quaternion$/;
 const mirrored = (v: Vector3, side: Side): Vector3 => (side === 'R' ? v : new Vector3(v.x, -v.y, -v.z));
 const curled = (degrees: number, joint: number, side: Side): Quaternion => new Quaternion().setFromAxisAngle(mirrored(CURL.clone(), side), degrees * (joint === 1 ? 0.9 : 1.25) * RAD);
@@ -313,6 +319,25 @@ function loosen({ name, tracks }: AnimationClip, rig: Rig): void {
   }
 }
 
+/** People in a crowd lift their hands, but few stretch them to the sky, where no shirt can follow. */
+function calmCheer(clips: AnimationClip[], idle: AnimationClip): void {
+  const cheer = AnimationClip.findByName(clips, 'Cheer');
+  if (!cheer) return;
+  const q = new Quaternion();
+  for (const track of cheer.tracks) {
+    if (!/^(upperArm|armBend)_[LR]\.quaternion$/.test(track.name)) continue;
+    for (let i = 0; i < track.values.length; i += 4) NONE.clone().slerp(q.fromArray(track.values, i), 0.68).toArray(track.values, i);
+  }
+  // Every other one lifts one arm only.
+  const slower = cheer.duration / idle.duration;
+  const left = idle.tracks.filter((t) => LEFT_ARM.test(t.name)).map((t) => {
+    const copy = t.clone();
+    copy.times = Float32Array.from(t.times, (x) => x * slower);
+    return copy;
+  });
+  clips.push(new AnimationClip('CheerOne', cheer.duration, [...cheer.tracks.filter((t) => !LEFT_ARM.test(t.name)), ...left]));
+}
+
 /** Adds ways to stand and gestures to the clips of a file. `root`: the model at rest. */
 export function addStances(root: Object3D, clips: AnimationClip[]): void {
   const idle = AnimationClip.findByName(clips, 'Idle');
@@ -320,6 +345,7 @@ export function addStances(root: Object3D, clips: AnimationClip[]): void {
   const rig = new Rig(root);
   if (!['hips', 'thigh_L', 'foot_R', 'upperArm_L', 'hand_R', 'index1_L'].every((bone) => rig.names.has(bone))) return;
   clips.forEach((clip) => loosen(clip, rig));
+  calmCheer(clips, idle);
   clips.push(...STANCES.map((name) => stand(name, rig, idle)), ...GESTURES.flatMap((g) => {
     const base = AnimationClip.findByName(clips, g.on ?? 'Idle');
     if (!base) return [];

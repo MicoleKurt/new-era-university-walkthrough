@@ -83,9 +83,9 @@ export function memberOf(p: EventPerson, random: () => number): Member {
     if (p.model[0] === 'f' && random() < 0.5) rests.push('Across');
     if (!SKIRTS.has(p.model) && !SHORTS.has(p.model) && p.model !== 'm12' && p.model !== 'm11' && random() < 0.7) rests.push('Pocket');
   }
-  // A long skirt hides no knee that is far behind the other.
+  // Below a skirt the knees stay together.
   const upright = stands || (p.acts.length === 0 && (first === 'Clap' || first === 'Cheer'));
-  const stance = !upright ? null : SKIRTS.has(p.model) ? oneOf(random, ['StandClose', 'StandClose', 'StandOpen'] as const) : oneOf(random, STANCES);
+  const stance = !upright ? null : SKIRTS.has(p.model) ? 'StandClose' : oneOf(random, STANCES);
   const leg = random() < 0.5 ? 0 : 1;
   return {
     at: p.position, yaw: p.yaw, model: p.model, clips: p.clips, random, group: null, rests, free: stands, stance, seat, weight: stance ? leg : 0.5, look: [0, 0, 0], speaks: false,

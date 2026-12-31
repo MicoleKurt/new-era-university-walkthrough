@@ -369,8 +369,8 @@ export class EventCrowd {
     } else if (person.left <= 0) {
       // The first of the clips is what somebody mostly does.
       const { clips } = spec;
-      const next = clips.length > 1 && (person.name === clips[0] || mind.rests.includes(person.name)) ? clips[1 + Math.floor(mind.random() * (clips.length - 1))] : clips[0] === 'Sit' ? mind.rests[Math.floor(mind.random() * mind.rests.length)] : clips[0];
-      begin(person, atlas, next, 3 + mind.random() * 7);
+      const next = clips.length > 1 && (person.name === clips[0] || person.name.startsWith(clips[0]) || mind.rests.includes(person.name)) ? clips[1 + Math.floor(mind.random() * (clips.length - 1))] : clips[0] === 'Sit' ? mind.rests[Math.floor(mind.random() * mind.rests.length)] : clips[0];
+      begin(person, atlas, next === 'Cheer' && mind.random() < 0.55 && atlas.has('CheerOne') ? 'CheerOne' : next, 3 + mind.random() * 7);
     }
   }
 
