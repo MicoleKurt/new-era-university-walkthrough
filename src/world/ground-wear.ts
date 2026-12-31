@@ -152,6 +152,24 @@ if ( uDetailLevel > 0.5 && detailFloor && vDetailNormal.y > 0.0 ) {
     groundRelief = 0.20;
   #endif
   diffuseColor.rgb = max( diffuseColor.rgb, vec3( 0.012 ) );
+} else if ( detailFloor && vDetailNormal.y > 0.0 ) {
+  // Phones get the same stains, lanes and edges in broad strokes, for two looks at a picture.
+  vec3 use = texture2D( uDetailUse, ( vDetailPos.xz - uDetailBounds.xy ) / ( uDetailBounds.zw - uDetailBounds.xy ) ).rgb;
+  vec4 blot = texture2D( uDetailNoise, mat2( 0.62, 0.78, -0.78, 0.62 ) * vDetailPos.xz * 0.19 ) - 0.5;
+  #ifdef GROUND_HARD
+    diffuseColor.rgb *= ( 1.0 - vec3( 0.24, 0.25, 0.28 ) * smoothstep( 0.0, 0.3, blot.r ) + 0.10 * smoothstep( 0.05, 0.3, blot.g ) ) * ( 1.0 - 0.36 * clamp( use.r * ( 1.0 + 2.0 * blot.b ), 0.0, 1.0 ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.25, 0.21, 0.15 ), 0.42 * smoothstep( 0.45, 1.1, use.g + blot.a * 0.9 ) );
+    diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.66, 0.60, 0.50 ), use.b * smoothstep( -0.3, 0.3, blot.b ) );
+  #else
+    float bare = 0.5 + blot.a * 2.2;
+    #ifdef GROUND_EARTH
+      diffuseColor.rgb = mix( vec3( 0.150, 0.192, 0.044 ), diffuseColor.rgb, clamp( bare + ( 1.0 - use.g ) * 3.4, 0.0, 1.0 ) );
+    #else
+      diffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 + 0.6 * blot.g ), dot( diffuseColor.rgb, vec3( 0.4, 0.5, 0.1 ) ) * vec3( 1.62, 1.36, 0.62 ), 0.38 * smoothstep( 0.0, 0.35, blot.r ) );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.185, 0.146, 0.098 ), 0.8 * clamp( bare - ( 1.0 - use.g ) * 3.4, 0.0, 1.0 ) );
+    #endif
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.185, 0.112, 0.050 ), 0.35 * use.b );
+  #endif
 }
 #elif defined( GROUND_PAINT )
 if ( uDetailLevel > 0.5 ) {
