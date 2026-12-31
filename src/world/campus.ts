@@ -27,6 +27,7 @@ import { Parts } from './parts';
 import { FINEST, Props } from './props';
 import { disposeTree, isMesh } from './scene-utils';
 import { markWindows } from './windows';
+import { takeStains } from './wall-wear';
 import { fillSky, readSkies, SKY_INFO, skyFiles, type SkySet, TIMES } from './sky';
 
 const GLB_MAGIC = 0x46546c67;
@@ -302,6 +303,7 @@ export class Campus {
     if (this.led) this.outside.add(this.led.mesh);
     if (assets.surfaces) this.materials.share(assets.surfaces);
     this.materials.dress(assets.campus.scene);
+    const marks = this.materials.marks(takeStains(assets.campus.scene));
     markWindows(assets.campus.scene);
     eachMesh(assets.campus.scene, (mesh) => light.light(mesh));
     this.materials.prepare(assets.campus.scene, anisotropy);
@@ -317,6 +319,7 @@ export class Campus {
     light.stand(this.grass.mesh);
     const fixed = this.parts.add(assets.campus.scene, data.detail);
     this.grill = new Grill(assets.props.scene);
+    if (marks) this.outside.add(marks);
     this.outside.add(fixed, this.props.root, this.grass.mesh, this.grill.root);
     this.root.add(this.outside, ...placed);
     [fixed, this.props.root, ...placed].forEach(freeze);
@@ -324,7 +327,7 @@ export class Campus {
     this.root.add(this.lights.root);
     this.interiors = new Interiors(data.interiors);
     this.culler = new PlacedModelCuller(placed);
-    this.sources = [fixed, assets.props.scene, ...placed, ...(assets.surfaces ? [assets.surfaces] : [])];
+    this.sources = [fixed, ...(marks ? [marks] : []), assets.props.scene, ...placed, ...(assets.surfaces ? [assets.surfaces] : [])];
     assets.campus.scene.clear(); // The batches have copies of all its shapes.
     if (smallMemory()) freeCopies(this.root);
   }
@@ -371,6 +374,7 @@ export class Campus {
         if (this.disposed) return disposeTree(scene);
         if (this.assets.tall.includes(part)) this.materials.lend(scene);
         this.materials.dress(scene);
+        const marks = this.materials.marks(takeStains(scene));
         markWindows(scene);
         for (const mesh of meshesOf(scene)) {
           await slices.rest();
@@ -383,6 +387,7 @@ export class Campus {
         // Without this the picture would freeze while the graphics card takes it all in.
         await warm(fixed, this.assets.light.pictures(part.maps));
         if (this.disposed) return disposeTree(fixed);
+        if (marks) fixed.add(marks);
         this.outside.add(fixed);
         freeze(fixed);
         this.sources.push(fixed);

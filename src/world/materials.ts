@@ -5,6 +5,7 @@ import { createFoliageDepthMaterial, dressFoliage, isFoliage } from './foliage';
 import type { QualityLevel } from '../types';
 import { lightUniforms } from './baked-light';
 import { polish, SurfaceDetail } from './surface-detail';
+import { drawMarks, type Mark } from './wall-wear';
 
 const LAMP_GAIN = 2.4;
 const WARM = new Color('#ffcf94');
@@ -83,6 +84,11 @@ export class MaterialLibrary {
   setQuality(quality: QualityLevel): void {
     this.detail.setQuality(quality);
     lightUniforms.uBakeFine.value = quality === 'low' ? 0 : 1;
+  }
+
+  /** Lays soft marks where the shapes of stains were, see wall-wear.ts. */
+  marks(places: Mark[]): Mesh | null {
+    return this.detail.off ? null : drawMarks(places, this.detail.noise);
   }
 
   setOutside(outside: boolean): void {
