@@ -7,7 +7,7 @@ import { EventCrowd } from './actors/event-crowd';
 import { NpcCrowd } from './actors/npcs';
 import { CharacterStage } from './actors/stage';
 import { Flight, viewFrom } from './camera/flight';
-import { FollowCamera, HIDE_CHARACTER_DISTANCE } from './camera/follow';
+import { FollowCamera, HIDE_CHARACTER_DISTANCE, swayAt } from './camera/follow';
 import { AssetError } from './core/campus-data';
 import { Discovery } from './core/discovery';
 import { angleDelta, clamp, damp, lerp, smootherstep, turnToward, yawOf } from './core/math';
@@ -438,14 +438,14 @@ export class App {
     const { state } = this.environment;
     const indoors = interiors.blend;
     this.pipeline.air = {
-      sun: this.environment.sun, mist: state.fogColor, ground: this.focus.y,
-      density: state.mist * (1 + 0.8 * this.wet) * (1 - 0.75 * indoors) + 0.0016 * this.rain.share * (1 - indoors),
+      sun: this.environment.sun, mist: this.environment.fog.color, ground: this.focus.y,
+      density: state.mist * (1 + 0.8 * this.wet) * (1 - 0.75 * indoors) + 0.0007 * this.rain.share * (1 - indoors),
     };
     this.pipeline.moving = { player: this.mode === 'walk' ? this.mover.position : null, vehicles: this.traffic?.drivers.vehicles ?? [] };
     this.scene.environmentIntensity = lerp(state.envIntensity, interiors.envIntensity, interiors.blend);
     // Under rain clouds the picture stays a little dark, as it feels.
     const gloom = 1 - 0.24 * this.rain.share * (1 - indoors) * (1 - state.night);
-    this.pipeline.render(lerp(state.exposure * gloom, interiors.exposure, interiors.blend), state.night, this.still.opacity);
+    this.pipeline.render(lerp(state.exposure * gloom, interiors.exposure, interiors.blend), state.night, this.still.opacity, indoors);
   }
 
   setTime(time: TimeOfDay, instant = false): void {
@@ -724,7 +724,9 @@ export class App {
     } else if (!this.tour.paused && !this.reducedMotion.matches) {
       g.pan += dt;
     }
-    this.camera.rotation.set(g.pitch, g.own ? g.yaw : g.yaw + sway(), 0, 'YXZ');
+    // Somebody holds this camera as well. `pan` stays 0 for people who ask for less motion.
+    const [dip, turn, roll] = swayAt(g.pan, 0, 0.45 * Math.min(1, g.pan), 0);
+    this.camera.rotation.set(g.pitch + dip, (g.own ? g.yaw : g.yaw + sway()) + turn, roll, 'YXZ');
   }
 
   private updateWorld(dt: number): void {

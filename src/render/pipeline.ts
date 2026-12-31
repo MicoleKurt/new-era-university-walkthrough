@@ -14,6 +14,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import type { QualitySettings } from '../core/quality';
+import { windUniforms } from '../world/wind';
 import { Areas } from './areas';
 import { Finish } from './finish';
 import { Glare } from './glare';
@@ -39,6 +40,14 @@ export function graphicsChip(renderer: WebGLRenderer): string {
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
 }
+
+/**
+ * Walking through a door on a sunny day the exposure is wrong by about a quarter of these stops at most, half a second in, because the look
+ * of a room fades in over that time. The light meter then takes back about half of it.
+ */
+const SURPRISE = 5;
+/** Share of the way that the exposure catches up in a second, as a rate: two thirds after 0.7 seconds. */
+const CATCH_UP = 1.5;
 
 /** Everything that was ever built. */
 interface Kept {
@@ -69,6 +78,9 @@ export class Pipeline {
   private width = 1;
   private height = 1;
   private last = 0;
+  private wind = 0;
+  /** How far the camera has got used to being indoors, 0 to 1. Unknown after a cut. */
+  private used: number | null = null;
   /** Haze and sun of the place, set before each frame. Without it the air is clear. */
   air: Air | null = null;
   /** Who walks with the camera, and what drives by. */
@@ -118,13 +130,22 @@ export class Pipeline {
     this.applySize();
   }
 
-  /** `still`: how far a finished picture covers the scene, 0 to 1. Contact shadows are already in it. */
-  render(exposure: number, night: number, still = 0): void {
+  /**
+   * `still`: how far a finished picture covers the scene, 0 to 1. Contact shadows are already in it. `indoors`: how far the camera is in a
+   * room, 0 to 1. Rooms are lit here almost as bright as the day outside. A phone comes in from the sun with the wrong exposure: the room
+   * is dark for a moment, and on the way out everything is burnt, until it has caught up.
+   */
+  render(exposure: number, night: number, still = 0, indoors = 0): void {
     const { parts: p, renderer, camera } = this;
     if (!p) return;
     const now = performance.now();
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
+    this.used = this.used === null ? indoors : this.used + (indoors - this.used) * (1 - Math.exp(-dt * CATCH_UP));
+    exposure *= 2 ** (SURPRISE * (1 - night) * (this.used - indoors));
+    const wind = windUniforms.uWindTime.value;
+    const blown = Math.min(0.2, Math.max(0, wind - this.wind)) * windUniforms.uWindStrength.value;
+    this.wind = wind;
     renderer.info.reset();
     // The matrices the camera has now belong to this frame: three.js would refresh them only while drawing.
     camera.updateMatrixWorld();
@@ -147,7 +168,7 @@ export class Pipeline {
     );
     if (p.temporal && p.view.depthTexture) {
       p.temporal.steady(camera);
-      p.temporal.render(renderer, p.picture, p.view.depthTexture, camera, still >= 0.5);
+      p.temporal.render(renderer, p.picture, p.view.depthTexture, camera, still >= 0.5, blown);
     }
     let shown = p.temporal?.target ?? p.picture;
     if (p.motion && p.view.depthTexture) {
@@ -159,6 +180,7 @@ export class Pipeline {
 
   /** Sets the exposure for a new place at once instead of easing to it. */
   cut(): void {
+    this.used = null;
     this.parts?.meter.snap();
     this.parts?.temporal?.cut();
     this.parts?.motion?.cut();
