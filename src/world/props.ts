@@ -3,6 +3,7 @@ import type { CampusData } from '../types';
 import type { ShadowBox } from './environment';
 import { isFoliage } from './foliage';
 import { thinFoliage } from './foliage-lod';
+import { learnPacking } from './wind';
 import type { MaterialLibrary } from './materials';
 import { SHADOW_ONLY } from './shadow-reach';
 import { isMesh, matchesName, materialsOf } from './scene-utils';
@@ -281,6 +282,7 @@ export class Props {
     const layer = (part: Mesh, geometry: BufferGeometry, shadow: boolean, inverse = toNode): Layer => {
       const all = new Float32Array(list.length * 16);
       local.multiplyMatrices(inverse, part.matrixWorld);
+      if (materialsOf(part).some(isFoliage)) learnPacking(local);
       matrices.forEach((m, i) => world.multiplyMatrices(m, local).toArray(all, i * 16));
       const mesh = new InstancedMesh(geometry, part.material, list.length);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);

@@ -15,6 +15,8 @@ import type { CampusData, CharacterId, PlacedModel, TimeOfDay } from '../types';
 import { BakedLight, lightFiles } from './baked-light';
 import { CollisionWorld } from './collision';
 import type { ShadowBox } from './environment';
+import { Flags } from './flags';
+import { markHanging } from './hanging';
 import { Fittings, type FittingPlaces, loadFittings } from './fittings';
 import { Grill } from './grill';
 import { Grass, LawnMap } from './grass';
@@ -286,6 +288,7 @@ export class Campus {
   readonly culler: PlacedModelCuller;
   readonly grass: Grass;
   readonly litter: Litter;
+  private readonly flags: Flags;
   readonly parts = new Parts();
   private readonly rooms = new Map<PlacedModel, Promise<void>>();
   private readonly grill: Grill;
@@ -308,6 +311,7 @@ export class Campus {
     this.materials.dress(assets.campus.scene);
     const marks = this.materials.marks(takeStains(assets.campus.scene));
     markWindows(assets.campus.scene);
+    markHanging(assets.campus.scene);
     eachMesh(assets.campus.scene, (mesh) => light.light(mesh));
     this.materials.prepare(assets.campus.scene, anisotropy);
     this.materials.prepare(assets.props.scene, anisotropy);
@@ -316,6 +320,7 @@ export class Campus {
       eachMesh(scene, (mesh) => light.light(mesh)); // A room with traced light, such as University Hall.
       this.materials.prepare(scene, anisotropy, true);
     }
+    this.flags = new Flags(assets.props.scene, data.instances);
     this.props = new Props(assets.props.scene, data.instances, this.materials);
     const [minX, minZ, maxX, maxZ] = data.map.bounds;
     this.grass = new Grass(new LawnMap(assets.campus.scene, minX, minZ, maxX, maxZ));
@@ -325,8 +330,7 @@ export class Campus {
     const fixed = this.parts.add(assets.campus.scene, data.detail);
     this.grill = new Grill(assets.props.scene);
     if (marks) this.outside.add(marks);
-    this.outside.add(fixed, this.props.root, this.grass.mesh, this.grill.root);
-    this.outside.add(fixed, this.props.root, this.grass.mesh, this.litter.mesh, this.grill.root);
+    this.outside.add(fixed, this.props.root, this.grass.mesh, this.litter.mesh, this.grill.root, this.flags.root);
     this.root.add(this.outside, ...placed);
     [fixed, this.props.root, ...placed].forEach(freeze);
     this.lights = new LightPool(this.props.lampPositions, data.lamps);
@@ -394,6 +398,7 @@ export class Campus {
         this.materials.dress(scene);
         const marks = this.materials.marks(takeStains(scene));
         markWindows(scene);
+        markHanging(scene);
         for (const mesh of meshesOf(scene)) {
           await slices.rest();
           this.assets.light.light(mesh);
@@ -481,6 +486,7 @@ export class Campus {
       this.grass.update(focus);
       this.led?.update(dt, night);
       this.litter.update(focus);
+      this.flags.update(dt, camera);
     }
     this.culler.update(eye);
     this.lights.update(dt, focus, night, this.interiors.lights);
@@ -494,6 +500,7 @@ export class Campus {
     this.props.dispose();
     this.grass.dispose();
     this.litter.dispose();
+    this.flags.dispose();
     this.grill.dispose();
     this.led?.dispose();
     this.fittings?.dispose();
