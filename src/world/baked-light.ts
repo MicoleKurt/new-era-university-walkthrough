@@ -149,6 +149,10 @@ vec3 bakeTint;
 void findRoom() {
   bakeSky = uBakeSky;
   bakeTint = uBakeTint;
+  #if defined( BAKE_CLOTH ) && ! defined( BAKE_ROOMS )
+    // From below tent cloth was traced with the sun of the morning shining through it. The night has nothing like that.
+    bakeTint *= 1.0 - 0.65 * uLampNight;
+  #endif
   #ifdef BAKE_ROOMS
     // Stalls and tables in the yard were traced together with the shops, but they get dark in the evening.
     vec3 at = lampsAt();
@@ -156,6 +160,9 @@ void findRoom() {
     for ( int i = 0; i < BAKE_ROOMS; i ++ ) inside = inside || all( greaterThan( at, uBakeRooms[ i * 2 ] ) ) && all( lessThan( at, uBakeRooms[ i * 2 + 1 ] ) );
     if ( ! inside ) {
       bakeTint = uBakeTintOut;
+      #ifdef BAKE_CLOTH
+        bakeTint *= 1.0 - 0.65 * uLampNight;
+      #endif
       bakeSky = uLampNight;
     }
   #endif
@@ -369,6 +376,7 @@ export class BakedLight {
       extra.uBakeTintOut = lightUniforms.uBakeTint;
       m.defines = { ...m.defines, BAKE_ROOMS: rooms.length };
     }
+    if (source.name === 'fabric' && mode === 'vertex' && (!indoor || rooms.length > 0)) m.defines = { ...m.defines, BAKE_CLOTH: 1 };
     if (indoor) Object.assign(extra, { uBakeTint: { value: new Color(1, 1, 1) }, uBakeSky: { value: 0 } });
     if (mode === 'map' && this.files) {
       const [light, sun] = this.mapFiles([group]);
