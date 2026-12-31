@@ -9,7 +9,7 @@ for(const file of process.argv.slice(2)){const io=new NodeIO().registerExtension
   for(const p of me.listPrimitives()){const m=p.getMaterial().getName();if(m==='LACE'){me.removePrimitive(p);continue}if(done)continue;if(m==='LANYARD'){me.removePrimitive(p);continue}if(!/^(BODY|TRIM)/.test(m))continue;
    const U=p.getAttribute('TEXCOORD_0'),P=p.getAttribute('POSITION'),C=p.getAttribute('COLOR_0'),I=p.getIndices().getArray(),keep=[],u=[],v=[],c=[];
    const old=i=>{U.getElement(i,u);P.getElement(i,v);if(m!=='TRIM'&&u[0]>.4385&&u[0]<.7215&&u[1]>.282&&u[1]<.42)return true;
-     if(Math.abs(v[0])<.0125&&v[1]>e.hook-.004&&v[1]<e.ylow+.02&&v[2]>.08&&Math.abs(u[0]-.762)<.003&&Math.abs(u[1]-.064)<.003){C?.getElement(i,c);return C&&c[0]+c[1]+c[2]<.03}return false};
+     if(Math.abs(v[0])<.0125&&v[1]>e.hook-.004&&v[1]<e.ylow+.02&&v[2]>.08&&Math.abs(u[0]-.762)<.003&&Math.abs(u[1]-.064)<.003){C?.getElement(i,c);return C&&c[0]+c[1]+c[2]<.08}return false};
    if(kind==='Far'){ // half as wide again and more, around the middle of the band at that height
      const bands=[...Array(P.getCount()).keys()].filter(i=>{U.getElement(i,u);return u[0]>.4385&&u[0]<.7215&&u[1]>.282&&u[1]<.42});const pos=bands.map(i=>P.getElement(i,[])),A=new Float32Array(P.getCount()*3);for(let i=0;i<P.getCount();i++)A.set(P.getElement(i,[]),i*3);
      bands.forEach((i,k)=>{const q=pos[k];if(Math.abs(q[0])<.012&&q[1]<e.ylow+.012){A[i*3]=q[0]*1.35;return}const same=pos.filter(o=>Math.abs(o[1]-q[1])<.012&&o[0]*q[0]>0&&Math.abs(o[0]-q[0])<.02),lo=Math.min(...same.map(o=>o[0])),hi=Math.max(...same.map(o=>o[0]));A[i*3]=(lo+hi)/2+(q[0]-(lo+hi)/2)*1.55;A[i*3+2]=q[2]+.001});p.setAttribute('POSITION',d.createAccessor().setType('VEC3').setArray(A).setBuffer(buf));continue}
