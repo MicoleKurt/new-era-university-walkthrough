@@ -19,6 +19,7 @@ import { Grill } from './grill';
 import { Grass, LawnMap } from './grass';
 import { Interiors, PlacedModelCuller } from './interiors';
 import { disposeLampLight, loadLampLight } from './lamp-light';
+import { LedWall } from './led-wall';
 import { LightPool } from './lights';
 import { MaterialLibrary } from './materials';
 import { Parts } from './parts';
@@ -280,6 +281,7 @@ export class Campus {
   readonly parts = new Parts();
   private readonly rooms = new Map<PlacedModel, Promise<void>>();
   private readonly grill: Grill;
+  private readonly led: LedWall | null;
   private readonly sources: Object3D[];
   private fittings: Fittings | null = null;
   private disposed = false;
@@ -292,6 +294,8 @@ export class Campus {
     const placed = assets.placed.map((g) => g.scene as Object3D);
     this.root.name = 'campus';
     this.collision = CollisionWorld.extractFrom([assets.campus.scene, ...placed, ...assets.walls]);
+    this.led = LedWall.from(assets.campus.scene, smallMemory());
+    if (this.led) this.outside.add(this.led.mesh);
     if (assets.surfaces) this.materials.share(assets.surfaces);
     this.materials.dress(assets.campus.scene);
     markWindows(assets.campus.scene);
@@ -448,6 +452,7 @@ export class Campus {
         this.fittings.update(eye);
       }
       this.grass.update(focus);
+      this.led?.update(dt, night);
     }
     this.culler.update(eye);
     this.lights.update(dt, focus, night, this.interiors.lights);
@@ -461,6 +466,7 @@ export class Campus {
     this.props.dispose();
     this.grass.dispose();
     this.grill.dispose();
+    this.led?.dispose();
     this.fittings?.dispose();
     this.lights.dispose();
     disposeLampLight();

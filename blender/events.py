@@ -45,7 +45,7 @@ class Scene:
         p = list(spot[1:]) if spot[0] == "=" else places.at(*spot)
         self.people.append({k: v for k, v in dict(model=who, at=[round(c, 3) for c in p], yaw=round(yaw, 3), do=list(do), acts=[[round(t, 2), c] for t, c in sorted(acts)], tint=tint).items() if v})
 
-    def group(self, x, z, n, size=0.75, h=0.0, outfits=("uniform", "shirt"), do=("Talk", "Idle", "Phone")):
+    def group(self, x, z, n, size=0.75, h=0.0, outfits=("uniform",), do=("Talk", "Idle", "Phone")):
         """People who stand together and talk."""
         turn = self.r.uniform(0, 6.28)
         for i in range(n): a = turn + 2 * math.pi * i / n + self.r.uniform(-.2, .2); d = list(do); self.r.shuffle(d); self.add(self.who(*outfits), (x + size * math.sin(a), h, z + size * math.cos(a)), a + math.pi + self.r.uniform(-.25, .25), *d)
@@ -111,9 +111,9 @@ def volleyball():
     ref = part("b_sports", "REFEREE", None); s.add(s.who("shirt"), ("=", *on(-L / 2 - 0.6, 0.0)) if ref is None else ref, yaw(-L / 2 - 0.6, 0, 0, 0), "Idle", acts=[(13.9, "Wave")], tint="#23272e"); chair = lambda x, z, w: (lambda q: ("=", q[0], level, q[1]))(seated(x, z, w))
     chairs = part("b_sports", "CHAIRS", [(cx + a * 1.15 + r.uniform(-.12, .12), cz + d * (L / 2 + 5.2 + 0.95 * row), 0 if d < 0 else math.pi) for d in (-1, 1) for row in (0, 1) for a in range(-6, 7)])
     for x, z, w, *_ in chairs:
-        if r.random() < 0.86: t = 13.6 + r.uniform(0, 0.9); s.add(s.who("uniform", "shirt"), chair(x, z, w), w, "Sit", "SitTalk", acts=[(t, "SitClap"), (5.0 + r.uniform(0, .5), "SitTalk")] if r.random() < 0.8 else [], tint=r.choice(SHIRTS))
+        if r.random() < 0.86: t = 13.6 + r.uniform(0, 0.9); s.add(s.who("uniform"), chair(x, z, w), w, "Sit", "SitTalk", acts=[(t, "SitClap"), (5.0 + r.uniform(0, .5), "SitTalk")] if r.random() < 0.8 else [], tint=r.choice(SHIRTS))
     for x, z, w in part("b_sports", "TABLE", []): s.add(s.who("shirt"), chair(x, z, w), w, "Sit", "SitTalk", tint="#ffffff")
-    for x, z, w in part("b_sports", "STAND", []): s.add(s.who("uniform", "shirt"), (x, 0.0, z), w, "Idle", "Clap", "Phone", "Talk", acts=[(13.8 + r.uniform(0, .8), "Cheer")], tint=r.choice(SHIRTS))
+    for x, z, w in part("b_sports", "STAND", []): s.add(s.who("uniform"), (x, 0.0, z), w, "Idle", "Clap", "Phone", "Talk", acts=[(13.8 + r.uniform(0, .8), "Cheer")], tint=r.choice(SHIRTS))
     return s
 
 
@@ -125,9 +125,9 @@ def program():
     area = part("b_field", "CROWD", None)
     if area:
         area = Polygon(area); front = part("b_field", "FRONT", None) or area.centroid.coords[0]
-        for x, z in spread(r, area, 84, 0.72): d = [["Clap", "Cheer", "Idle"], ["Idle", "Clap", "Phone"], ["Cheer", "Clap"], ["Talk", "Clap"]][r.choices(range(4), (4, 3, 2, 1))[0]]; s.add(s.who("uniform", "shirt"), (x, 0.0, z), math.atan2(front[0] - x, front[1] - z) + r.uniform(-.2, .2), *d, tint=r.choice(SHIRTS))
+        for x, z in spread(r, area, 84, 0.72): d = [["Clap", "Cheer", "Idle"], ["Idle", "Clap", "Phone"], ["Cheer", "Clap"], ["Talk", "Clap"]][r.choices(range(4), (4, 3, 2, 1))[0]]; s.add(s.who("uniform"), (x, 0.0, z), math.atan2(front[0] - x, front[1] - z) + r.uniform(-.2, .2), *d, tint=r.choice(SHIRTS))
     for x, z, w, *_ in part("b_field", "CHAIRS", []):          # under the tents
-        if r.random() < 0.8: a, b = seated(x, z, w); s.add(s.who("uniform", "shirt"), (a, 0.0, b), w, "Sit", "SitClap", "SitTalk", tint=r.choice(SHIRTS))
+        if r.random() < 0.8: a, b = seated(x, z, w); s.add(s.who("uniform"), (a, 0.0, b), w, "Sit", "SitClap", "SitTalk", tint=r.choice(SHIRTS))
     for x, z, w in part("b_field", "SIT", []): s.add(s.who("uniform"), (x, 0.0, z), w, "Idle", "Phone")
     return s
 
@@ -152,9 +152,9 @@ def forum():
 # ------------------------------------------------------------------ food stalls and shops of UTC
 def food():
     s = Scene("food", 60.0); r = s.r; m = "b_unlad_in"
-    for x, z, w, *h in part(m, "EAT", []): s.add(s.who("uniform", "shirt"), (x, h[0] if h else 0.0, z), w, *(("Eat", "SitTalk") if r.random() < 0.75 else ("SitTalk", "Eat")), tint=r.choice(SHIRTS))
+    for x, z, w, *h in part(m, "EAT", []): s.add(s.who("uniform"), (x, h[0] if h else 0.0, z), w, *(("Eat", "SitTalk") if r.random() < 0.75 else ("SitTalk", "Eat")), tint=r.choice(SHIRTS))
     for x, z, w, *h in part(m, "VENDORS", []): s.add(s.who("vendor"), (x, h[0] if h else 0.0, z), w, "Serve", "Idle", tint=r.choice(SHIRTS))
-    for x, z, w, *h in part(m, "QUEUE", []) + part(m, "INSIDE", []): s.add(s.who("uniform", "shirt"), (x, h[0] if h else 0.0, z), w, "Idle", "Phone", "Talk", tint=r.choice(SHIRTS))
+    for x, z, w, *h in part(m, "QUEUE", []) + part(m, "INSIDE", []): s.add(s.who("uniform"), (x, h[0] if h else 0.0, z), w, "Idle", "Phone", "Talk", tint=r.choice(SHIRTS))
     for x, z, w, *h in part(m, "SEATED", []): s.add(s.who("uniform"), (x, h[0] if h else 0.0, z), w, "Sit")
     for p in s.people:                                   # one stands on the 5 cm base of the grill, one had the bag in the cloth of a tent
         x, y, z = p["at"]
@@ -170,7 +170,7 @@ def library():
     import relief; from b_library_in import SEATS, INSIDE; low = lambda x, z: places.P.LOW + float(relief.lift(x, z))
     for x, z, w, h in SEATS:
         if r.random() < 0.6: a, b = seated(x, z, w); s.add(s.who("uniform"), ("=", a, low(x, z) + h, b), w, "Sit", "SitTalk")
-    for x, z, w, h in INSIDE: s.add(s.who("uniform", "shirt"), ("=", x, low(x, z) + h, z), w, "Idle", "Phone", "Talk", tint=r.choice(SHIRTS))
+    for x, z, w, h in INSIDE: s.add(s.who("uniform"), ("=", x, low(x, z) + h, z), w, "Idle", "Phone", "Talk", tint=r.choice(SHIRTS))
     return s
 
 
