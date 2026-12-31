@@ -69,7 +69,7 @@ export class LedWall {
     const { now, next, wipe } = slideAt(this.time.value, night > 0.5);
     this.show.value.set(now, next, wipe);
     // By day it has to hold its own against the sun, at night it is turned down.
-    this.material.color.setScalar(2.1 + (0.62 - 2.1) * night);
+    this.material.color.setScalar(1.15 + (0.26 - 1.15) * night);
   }
 
   dispose(): void {
