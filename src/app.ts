@@ -1,6 +1,7 @@
 import { Euler, type Object3D, PerspectiveCamera, Quaternion, Scene, type Texture, Vector3, type WebGLRenderer } from 'three';
 import type { Character, CharacterAsset } from './actors/character';
 import { faceTime } from './actors/face';
+import type { FineHair } from './actors/fine-hair';
 import { Mover } from './actors/mover';
 import { EventCrowd } from './actors/event-crowd';
 import { NpcCrowd } from './actors/npcs';
@@ -74,6 +75,7 @@ export class App {
 
   private character: Character;
   private crowd: CharacterAsset[] = [];
+  private hair: FineHair | null = null;
   /** Numbers of the students who walk about already. */
   private readonly walkers = new Set<number>();
   private readonly warmer: Warmer;
@@ -257,7 +259,7 @@ export class App {
   private stepsToCome(): Step[] {
     const { data } = this.assets;
     const { crowd, later, traffic } = data;
-    const steps = this.assets.refine({ nearPictures: 0, materials: -2, light: 3, skies: 6, pictures: 8, close: 9 }, this.campus.arrivals(this.warm), () => slices.next());
+    const steps = this.assets.refine({ nearPictures: 0, materials: -2, light: 3, skies: 6, pictures: 8, close: 9, hair: -1.5 }, { ...this.campus.arrivals(this.warm), hair: (hair) => this.groom(hair) }, () => slices.next());
     // The first of them are here already, the next bring everybody else who walks about.
     crowd.forEach((file, i) => i >= this.assets.people.length && steps.push(this.people(file, i, i === crowd.length - 1)));
     if (data.light) steps.push(this.campus.lampLight(() => 1), this.campus.smallThings(() => 4.5, this.warm));
@@ -305,6 +307,29 @@ export class App {
     });
   }
 
+  /** Hair in single strands for everybody who comes close. */
+  private async groom(hair: FineHair): Promise<void> {
+    this.hair = hair;
+    const { light } = this.assets;
+    for (const character of Object.values(this.stage.characters)) {
+      const mesh = character.groom(hair, (made) => light.stand(made));
+      if (mesh) await this.warm(mesh);
+    }
+    this.npcs.groom(hair);
+    await this.addWaiting(() => this.events.groom(hair));
+  }
+
+  /** What `add` puts among the people of the events stays out of sight until the graphics card has it. */
+  private async addWaiting(add: () => void): Promise<void> {
+    const { children } = this.events.root;
+    const before = children.length;
+    add();
+    const held = children.slice(before).map((mesh) => ({ mesh, mask: mesh.layers.mask }));
+    for (const { mesh } of held) mesh.layers.set(mesh.layers.isEnabled(SHADOW_ONLY) ? WAITING_SHADOW : WAITING);
+    for (const { mesh } of held) await this.warm(mesh);
+    for (const { mesh, mask } of held) mesh.layers.mask = mask;
+  }
+
   /** `last`: nobody else is coming after this file. */
   private people(file: string, index: number, last: boolean): Step {
     return step({
@@ -313,14 +338,7 @@ export class App {
       use: async (asset) => {
         this.crowd.push(asset);
         await slices.run(asset.poses().bake);
-        const { children } = this.events.root;
-        const before = children.length;
-        this.events.add(asset);
-        // They stay out of sight until the graphics card has them.
-        const held = children.slice(before).map((mesh) => ({ mesh, mask: mesh.layers.mask }));
-        for (const { mesh } of held) mesh.layers.set(mesh.layers.isEnabled(SHADOW_ONLY) ? WAITING_SHADOW : WAITING);
-        for (const { mesh } of held) await this.warm(mesh);
-        for (const { mesh, mask } of held) mesh.layers.mask = mask;
+        await this.addWaiting(() => this.events.add(asset));
         await this.fillCampus(last);
       },
       failed: async (error) => {
@@ -489,6 +507,7 @@ export class App {
     this.campus.dispose();
     for (const c of Object.values(this.assets.characters)) c.dispose();
     for (const c of this.crowd) c.dispose();
+    this.hair?.dispose();
     this.still.dispose();
     this.rain.dispose();
     this.environment.dispose();

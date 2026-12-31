@@ -1,4 +1,5 @@
 import { BackSide, DoubleSide, type Material, type WebGLProgramParametersWithUniforms } from 'three';
+import { faceTime } from './face';
 
 /*
  * Cotton and twill for the uniforms. A weave that is only drawn where its threads are larger than a pixel, creases that deepen where
@@ -9,6 +10,7 @@ import { BackSide, DoubleSide, type Material, type WebGLProgramParametersWithUni
 export const isWorn = (m: Material): boolean => /^(BODY|CLOTH|TRIM)/.test(m.name);
 
 const VERTEX_PARS = /* glsl */ `
+uniform float uClothTime;
 varying vec4 vCloth; // where the cloth is on the pattern, in metres, and how sharply the body bends below it
 `;
 const VERTEX = /* glsl */ `#include <begin_vertex>
@@ -18,10 +20,20 @@ vCloth = vec4( position, 0.0 );
   vCloth.w = poseBend;
 #elif defined( USE_SKINNING )
   vCloth.w = 2.0 * min( skinWeight.x, 1.0 - skinWeight.x ) * length( normalize( boneMatX[ 1 ].xyz ) - normalize( boneMatY[ 1 ].xyz ) );
+#endif
+#ifdef USE_MAP
+  // Hems and skirts are never quite still: air gets below them, in gusts. They only move outwards, so nothing shows through.
+  if ( vMapUv.y > 0.4385 && position.y > 0.42 && position.y < 1.12 ) {
+    float hang = position.y < 0.86 ? 1.0 - smoothstep( 0.46, 0.86, position.y ) : 0.55 * ( 1.0 - smoothstep( 0.90, 1.12, position.y ) );
+    float gust = 0.35 + 0.65 * smoothstep( -0.4, 0.9, sin( uClothTime * 0.7 + vCloth.x * 0.9 ) );
+    transformed += objectNormal * hang * gust * 0.0075 * ( 1.0 + sin( uClothTime * 4.3 + position.x * 21.0 + position.y * 9.0 + position.z * 13.0 ) );
+  }
 #endif`;
 
 const FRAGMENT_PARS = /* glsl */ `
 varying vec4 vCloth;
+float skinShare = 0.0;
+uniform vec3 uBareTone; // from the skin of the picture to that of the head this body wears
 float clothShare = 0.0, clothCrease = 0.0, clothPale = 0.0, clothShine = 0.0;
 float clothCell( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
 float clothNoise( vec3 p ) {
@@ -46,18 +58,39 @@ const WORN = {
   plain: '',
 };
 
-const colour = (share: string, worn: string): string => /* glsl */ `#include <color_fragment>
+/**
+ * Arms and legs have one even colour in the picture. Real ones are a little redder at the elbow and the knuckles, darker outside where the sun gets
+ * at them, and blotched all over.
+ */
+const BARE = {
+  atlas: `if ( vMapUv.y < 0.4385 && vMapUv.y > 0.058 && vMapUv.x < 0.4385 || vMapUv.x > 0.4385 && vMapUv.x < 0.722 && vMapUv.y < 0.28 ) {
+    skinShare = 1.0;
+    diffuseColor.rgb *= uBareTone;
+    float spots = clothNoise( vCloth.xyz * 23.0 ) - 0.5, fine = clothNoise( vCloth.xyz * 95.0 + 5.0 ) - 0.5, large = clothNoise( vCloth.xyz * 7.5 + 3.0 ) - 0.5;
+    float tan = clamp( ( length( vCloth.xz ) - 0.17 ) * 3.0, -0.1, 0.25 );
+    diffuseColor.rgb *= ( 1.0 + 0.11 * large + 0.10 * spots + 0.07 * fine - 0.3 * tan ) * ( vec3( 1.0 ) + vec3( 0.05, -0.03, -0.05 ) * ( spots + large + vCloth.w * 1.2 ) );
+    // The insides of the hands are photographed in a cold light.
+    float grey = max( 0.0, 0.62 * diffuseColor.r - diffuseColor.b ), cold = 1.0 - smoothstep( 0.0, 0.10, grey );
+    diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.06, 0.93, 0.80 ), cold * step( vMapUv.x, 0.4385 ) );
+  }`,
+  plain: '',
+};
+
+const colour = (share: string, worn: string, skin: string): string => /* glsl */ `#include <color_fragment>
 {
   ${share}
   ${worn}
+  ${skin}
   clothPale = clothShare * smoothstep( 0.30, 0.62, dot( diffuseColor.rgb, vec3( 0.3333 ) ) );
-  // Washed cotton is far from white in the sun, and the skin below warms it a little. The camera flattens what is that bright, so the
-  // folds and seams of the picture get back the contrast that they lose there.
+  // Washed cotton is far from white in the sun, and the skin below warms it a little. The shadows of folds that are painted into the picture
+  // lie there in any light, which looks like marble, so they are lifted.
   float clothLight = dot( diffuseColor.rgb, vec3( 0.3333 ) );
-  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.690, 0.674, 0.659 ) * clamp( pow( clothLight / 0.70, 0.5 ), 0.92, 1.05 ), clothPale );
+  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.655, 0.640, 0.624 ) * clamp( pow( max( clothLight, 0.05 ) / 0.70, -0.25 ), 0.96, 1.14 ), clothPale );
 }`;
 
-const NORMAL = /* glsl */ `#include <normal_fragment_maps>
+const NORMAL = /* glsl */ `vec3 clothFlat = normal;
+#include <normal_fragment_maps>
+normal = normalize( mix( normal, clothFlat, 0.14 * clothPale ) );
 if ( clothShare > 0.0 ) {
   vec3 acrossX = dFdx( vViewPosition ), acrossY = dFdy( vViewPosition );
   float grain = max( length( acrossX ), length( acrossY ) );
@@ -72,7 +105,8 @@ if ( clothShare > 0.0 ) {
     float ridge = smoothstep( 0.30, 0.78, lies ) * smoothstep( 0.25, 0.60, clothNoise( p * 6.0 + 11.0 ) );
     // A shirt that is too wide falls in slanted folds a hand apart.
     float drape = clothNoise( vec3( p.x * 9.0 + p.y * 5.0, p.y * 3.2 - p.x * 4.0, p.z * 8.0 ) + 3.0 );
-    float height = creaseShare * ( 0.0105 * wave + 0.020 * drape * drape + ridge * ( 0.0012 + 0.0062 * bend ) );
+    // Washed cotton lies flat over most of the back and the chest. Too many waves look like satin.
+    float height = creaseShare * ( 0.0048 * wave + 0.0105 * drape * drape + ridge * ( 0.0011 + 0.0066 * bend ) );
     clothCrease = creaseShare * ( 1.0 - smoothstep( 0.12, 0.46, lies ) ) * ( 0.10 + 0.42 * bend ) * mix( 0.4, 1.0, clothPale );
     vec3 r1 = cross( acrossY, normal ), r2 = cross( normal, acrossX );
     float det = dot( acrossX, r1 );
@@ -112,6 +146,12 @@ const LIGHT = /* glsl */ `#include <lights_physical_pars_fragment>
 void RE_Direct_Cloth( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   float facing = dot( geometryNormal, directLight.direction );
+  if ( skinShare > 0.0 ) {
+    // As on the face, see face.ts: light comes out again a little further on, red furthest.
+    const vec3 spread = vec3( 0.36, 0.14, 0.07 );
+    reflectedLight.directDiffuse += directLight.color * ( 0.97 * saturate( ( facing + spread ) / ( ( 1.0 + spread ) * ( 1.0 + spread * 0.5 ) ) ) - saturate( facing ) ) * BRDF_Lambert( material.diffuseColor );
+    return;
+  }
   // Lamps burn nothing out, also strong ones: white stays white in a room.
   float held = 0.92;
 #if NUM_DIR_LIGHTS > 0
@@ -132,9 +172,11 @@ export function dressCloth(material: Material): void {
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
     before.call(material, shader, renderer);
+    shader.uniforms.uClothTime = faceTime;
+    shader.uniforms.uBareTone = { value: (material.userData as { tone?: number[] }).tone ?? [1, 1, 1] };
     shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <begin_vertex>', VERTEX);
     shader.fragmentShader = (FRAGMENT_PARS + shader.fragmentShader)
-      .replace('#include <color_fragment>', colour(SHARE[share], WORN[share]))
+      .replace('#include <color_fragment>', colour(SHARE[share], WORN[share], BARE[share]))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( roughnessFactor, 0.30, clothShine );')
       .replace('#include <normal_fragment_maps>', NORMAL)
       .replace('#include <aomap_fragment>', FUZZ)

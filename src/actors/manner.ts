@@ -22,6 +22,15 @@ interface Habit {
   nosy: number;
 }
 
+/** Somebody to look at: how far to the left and down, against where the body points, and how much it matters, 0 to 1. */
+export interface Regard {
+  left: number;
+  down: number;
+  share: number;
+}
+/** Heads turn this far, and the chest helps. */
+const NECK = 1.15;
+
 const RAD = Math.PI / 180;
 
 /** Repeatable numbers from 0 to 1 for one person. */
@@ -85,6 +94,11 @@ export class Manner {
   private readonly limbs = new Map<Name, Limb>();
   private readonly place = new Vector3();
   private time: number;
+  readonly regard: Regard = { left: 0, down: 0, share: 0 };
+  /** The regard as the head follows it. */
+  private readonly eyes = { left: 0, down: 0, share: 0 };
+  /** 1: all the weight is on the left leg, -1: on the right one. */
+  over = 0;
 
   /** `seed`: who it is. `share`: how strong the habits are. */
   constructor(model: Object3D, walk: AnimationClip, private readonly seed: number, private readonly share = 1) {
@@ -109,7 +123,8 @@ export class Manner {
   }
 
   /** After the clips. `walking` and `standing` are the weights of those two, `phase` is the way through a stride. */
-  apply(dt: number, walking: number, standing: number, phase: number, busy: number): void {
+  /** `legs`: a clip has put the weight on one leg already. `pivot`: 1 while the feet step around on one spot. */
+  apply(dt: number, walking: number, standing: number, phase: number, busy: number, legs = false, pivot = 0): void {
     this.time += dt;
     const { habit, limbs, share, seed, time } = this;
     for (const limb of limbs.values()) limb.clip.copy(limb.bone.quaternion);
@@ -124,7 +139,7 @@ export class Manner {
       this.widen('upperArm_R', 1 + (habit.swing[1] - 1) * go);
       this.widen('foreArm_L', 1 + (habit.swing[0] - 1) * go);
       this.widen('foreArm_R', 1 + (habit.swing[1] - 1) * go);
-      for (const leg of ['thigh_L', 'thigh_R'] as const) this.widen(leg, 1 + (habit.step - 1) * go);
+      for (const leg of ['thigh_L', 'thigh_R'] as const) this.widen(leg, (1 + (habit.step - 1) * go) * (1 - 0.72 * pivot));
     }
     const beat = phase * Math.PI * 2;
     const breath = Math.sin(time * 1.35 * habit.slow);
@@ -132,9 +147,10 @@ export class Manner {
     const side = Math.sin(beat) * habit.sway * go;
 
     // The weight rests on one leg for a while, and then on the other. The feet stay where they are.
-    const over = Math.max(-1, Math.min(1, glance(seed + 0.31, time, 7 * habit.slow) * 1.7)) * standing * share;
+    this.over = Math.max(-1, Math.min(1, glance(seed + 0.31, time, 7 * habit.slow) * 1.7));
+    const over = this.over * standing * share;
     const move = over * habit.shift;
-    if (hips) {
+    if (hips && !legs) {
       hips.bone.position.addScaledVector(way.copy(X).applyQuaternion(hips.back), move);
       this.tip('hips', Z, over * 1.6 * RAD);
       for (const s of ['L', 'R'] as const) {
@@ -143,17 +159,25 @@ export class Manner {
         this.tip(`foot_${s}`, Z, move / 0.84);
       }
     }
-    this.tip('spine', Z, (-over * 2.6 + side * 1.1 + habit.tilt * 0.35) * RAD * share);
+    this.tip('spine', Z, (-over * (legs ? 6.4 : 2.6) + side * 1.1 + habit.tilt * 0.35) * RAD * share);
     this.tip('spine', X, (habit.lean * (0.45 + 0.55 * walking) + 0.35 * breath * standing) * RAD * share);
-    this.tip('chest', Y, (drift * 2.4 * standing + side * 1.6) * RAD * share);
+    this.tip('chest', Y, (drift * 2.4 * standing + side * 1.6 + (legs ? over * 3 : 0)) * RAD * share);
     this.tip('chest', Z, over * 1.2 * RAD);
 
     const look = glance(seed, time, 3.2 + habit.slow * 2);
-    const yaw = look * habit.nosy * (12 + 14 * standing) * RAD * free;
+    const { eyes, regard } = this;
+    const quick = 1 - Math.exp(-dt * 5.5);
+    eyes.share += (regard.share - eyes.share) * quick;
+    if (regard.share > 0) {
+      eyes.left += (Math.max(-NECK, Math.min(NECK, regard.left)) - eyes.left) * quick;
+      eyes.down += (regard.down - eyes.down) * quick;
+    }
+    const yaw = look * habit.nosy * (12 + 14 * standing) * RAD * free * (1 - eyes.share) + eyes.left * eyes.share;
     const nod = (habit.chin + glance(seed + 0.5, time, 4.1) * 4) * RAD * share;
-    this.tip('neck', Y, yaw * 0.45);
-    this.tip('head', Y, yaw * 0.55);
-    this.tip('head', X, nod - habit.lean * 0.6 * RAD * share);
+    this.tip('chest', Y, yaw * 0.24 * eyes.share);
+    this.tip('neck', Y, yaw * 0.36);
+    this.tip('head', Y, yaw * (0.64 - 0.24 * eyes.share));
+    this.tip('head', X, nod + eyes.down * eyes.share - habit.lean * 0.6 * RAD * share);
     this.tip('head', Z, (habit.tilt + drift * 1.2 - look * 2) * RAD * share);
 
     const loose = (habit.apart + 0.8 * breath * standing) * RAD * share;

@@ -4,6 +4,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { AssetError, parseCampusData } from '../core/campus-data';
 import { CharacterAsset } from '../actors/character';
+import { FineHair } from '../actors/fine-hair';
 import type { DownloadProgress } from '../core/download';
 import { Files } from '../core/files';
 import { type Step, step } from '../core/later';
@@ -19,12 +20,14 @@ import { Grill } from './grill';
 import { Grass, LawnMap } from './grass';
 import { Interiors, PlacedModelCuller } from './interiors';
 import { disposeLampLight, loadLampLight } from './lamp-light';
+import { LedWall } from './led-wall';
 import { LightPool } from './lights';
 import { MaterialLibrary } from './materials';
 import { Parts } from './parts';
 import { FINEST, Props } from './props';
 import { disposeTree, isMesh } from './scene-utils';
 import { markWindows } from './windows';
+import { takeStains } from './wall-wear';
 import { fillSky, readSkies, SKY_INFO, skyFiles, type SkySet, TIMES } from './sky';
 
 const GLB_MAGIC = 0x46546c67;
@@ -60,7 +63,7 @@ export interface CampusAssets {
   /** Null when the sky of this time is here already. */
   loadSky: (time: TimeOfDay) => Promise<void> | null;
   /** Steps that bring in what the first download left out, apart from whole parts of the campus. */
-  refine: (ranks: Refinements, use: { materials: (surfaces: Object3D) => void; close: (props: Object3D) => Promise<unknown> | void }, pause: () => Promise<unknown>) => Step[];
+  refine: (ranks: Refinements, use: { materials: (surfaces: Object3D) => void; close: (props: Object3D) => Promise<unknown> | void; hair: (hair: FineHair) => Promise<unknown> | void }, pause: () => Promise<unknown>) => Step[];
   /** Nothing more is coming. Ends the helpers that unpack pictures, each of which holds tens of megabytes. */
   finish: () => void;
 }
@@ -73,12 +76,14 @@ export interface Refinements {
   materials: number;
   light: number;
   close: number;
+  hair: number;
   skies: number;
 }
 
 const SURFACES = 'models/surfaces.glb';
 const MORE_SURFACES = 'models/surfaces.rest.glb';
 const CLOSE_PROPS = 'models/props.close.glb';
+const HAIR = 'models/hair.glb';
 /** So many files of `data.crowd` come before the first picture. */
 const FIRST_PEOPLE = 2;
 /** The same with smaller pictures, for phones. */
@@ -213,6 +218,7 @@ export async function loadCampusAssets(
         });
       }
       if (files.has(MORE_SURFACES)) add(ranks.materials, MORE_SURFACES, async () => parse((await files.load([MORE_SURFACES]))[0], MORE_SURFACES), ({ scene }) => use.materials(scene));
+      if (files.packed ? files.has(HAIR) : data.crowd.length > 0) add(ranks.hair, HAIR, async () => new FineHair(await parse((await files.load([HAIR]))[0], HAIR)), use.hair);
       if (files.has(CLOSE_PROPS)) add(ranks.close, CLOSE_PROPS, async () => parse((await files.load([CLOSE_PROPS]))[0], CLOSE_PROPS), ({ scene }) => use.close(scene));
       for (const map of maps) if (half(map, true) !== half(map, false)) add(ranks.light, map, () => files.load([map]), async ([buffer]) => light.refine(map, buffer, pause));
       for (const t of TIMES) if (skies[t].blank) add(ranks.skies, t, async () => loadSky(t), () => undefined);
@@ -280,6 +286,7 @@ export class Campus {
   readonly parts = new Parts();
   private readonly rooms = new Map<PlacedModel, Promise<void>>();
   private readonly grill: Grill;
+  private readonly led: LedWall | null;
   private readonly sources: Object3D[];
   private fittings: Fittings | null = null;
   private disposed = false;
@@ -292,8 +299,11 @@ export class Campus {
     const placed = assets.placed.map((g) => g.scene as Object3D);
     this.root.name = 'campus';
     this.collision = CollisionWorld.extractFrom([assets.campus.scene, ...placed, ...assets.walls]);
+    this.led = LedWall.from(assets.campus.scene, smallMemory());
+    if (this.led) this.outside.add(this.led.mesh);
     if (assets.surfaces) this.materials.share(assets.surfaces);
     this.materials.dress(assets.campus.scene);
+    const marks = this.materials.marks(takeStains(assets.campus.scene));
     markWindows(assets.campus.scene);
     eachMesh(assets.campus.scene, (mesh) => light.light(mesh));
     this.materials.prepare(assets.campus.scene, anisotropy);
@@ -309,6 +319,7 @@ export class Campus {
     light.stand(this.grass.mesh);
     const fixed = this.parts.add(assets.campus.scene, data.detail);
     this.grill = new Grill(assets.props.scene);
+    if (marks) this.outside.add(marks);
     this.outside.add(fixed, this.props.root, this.grass.mesh, this.grill.root);
     this.root.add(this.outside, ...placed);
     [fixed, this.props.root, ...placed].forEach(freeze);
@@ -316,7 +327,7 @@ export class Campus {
     this.root.add(this.lights.root);
     this.interiors = new Interiors(data.interiors);
     this.culler = new PlacedModelCuller(placed);
-    this.sources = [fixed, assets.props.scene, ...placed, ...(assets.surfaces ? [assets.surfaces] : [])];
+    this.sources = [fixed, ...(marks ? [marks] : []), assets.props.scene, ...placed, ...(assets.surfaces ? [assets.surfaces] : [])];
     assets.campus.scene.clear(); // The batches have copies of all its shapes.
     if (smallMemory()) freeCopies(this.root);
   }
@@ -363,6 +374,7 @@ export class Campus {
         if (this.disposed) return disposeTree(scene);
         if (this.assets.tall.includes(part)) this.materials.lend(scene);
         this.materials.dress(scene);
+        const marks = this.materials.marks(takeStains(scene));
         markWindows(scene);
         for (const mesh of meshesOf(scene)) {
           await slices.rest();
@@ -375,6 +387,7 @@ export class Campus {
         // Without this the picture would freeze while the graphics card takes it all in.
         await warm(fixed, this.assets.light.pictures(part.maps));
         if (this.disposed) return disposeTree(fixed);
+        if (marks) fixed.add(marks);
         this.outside.add(fixed);
         freeze(fixed);
         this.sources.push(fixed);
@@ -448,6 +461,7 @@ export class Campus {
         this.fittings.update(eye);
       }
       this.grass.update(focus);
+      this.led?.update(dt, night);
     }
     this.culler.update(eye);
     this.lights.update(dt, focus, night, this.interiors.lights);
@@ -461,6 +475,7 @@ export class Campus {
     this.props.dispose();
     this.grass.dispose();
     this.grill.dispose();
+    this.led?.dispose();
     this.fittings?.dispose();
     this.lights.dispose();
     disposeLampLight();

@@ -6,7 +6,7 @@ import type { NpcSpec } from '../../src/types';
 import type { CollisionWorld } from '../../src/world/collision';
 
 const flat = { ground: () => ({ y: 0 }) } as unknown as CollisionWorld;
-const person = (): Character => ({ root: new Group(), eachMesh: () => {}, update: () => {}, wave: () => {}, talk: () => undefined, dispose: () => {} }) as unknown as Character;
+const person = (): Character => ({ root: new Group(), eachMesh: () => {}, update: () => {}, wave: () => {}, talk: () => undefined, regard: () => undefined, seenFrom: () => undefined, dispose: () => {} }) as unknown as Character;
 const road: NpcSpec['path'] = [[0, 0, 0], [40, 0, 0], [40, 0, 2], [0, 0, 2]];
 const walker = (more: Partial<NpcSpec> = {}): NpcSpec => ({ model: 'f2', path: road, speed: 1.3, tint: 0.5, yaw: 0, ...more });
 
