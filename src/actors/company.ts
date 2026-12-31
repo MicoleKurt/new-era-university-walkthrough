@@ -1,6 +1,6 @@
 import { angleDelta, clamp, yawOf } from '../core/math';
 import type { EventPerson, Vec3 } from '../types';
-import { STANCES } from './stances';
+import { SEATS, STANCES } from './stances';
 
 /*
  * People who stand together talk one after the other and look at whoever speaks. This decides who speaks, where everybody looks, on which leg
@@ -32,6 +32,8 @@ export interface Member {
   readonly rests: string[];
   /** Which way to stand, or null for people who sit or play. */
   readonly stance: (typeof STANCES)[number] | null;
+  /** Where the feet are while sitting, or null to leave them where the clip has them. */
+  readonly seat: (typeof SEATS)[number] | null;
   /** 0: the weight is on the left leg, 1: on the right one. */
   weight: number;
   /** To the left, down, and how far the shoulders turn along. */
@@ -70,7 +72,9 @@ const oneOf = <T>(random: () => number, list: readonly T[]): T => list[Math.min(
 export function memberOf(p: EventPerson, random: () => number): Member {
   const first = p.clips[0];
   const stands = p.acts.length === 0 && FREE.has(first);
-  const rests = ['Idle'];
+  const rests = [first === 'Sit' ? 'Sit' : 'Idle'];
+  if (first === 'Sit') rests.push(...['SitLap', 'SitLap', 'SitFold', 'SitHalf'].filter(() => random() < 0.5));
+  const seat = first !== 'Sit' || p.acts.length > 0 || random() < 0.22 ? null : SKIRTS.has(p.model) ? oneOf(random, ['SitTuck', 'SitClose', 'SitClose'] as const) : oneOf(random, SEATS);
   if (stands) {
     if (BAGS.has(p.model) && random() < 0.7) rests.push('Strap', 'Strap');
     if (SKIRTS.has(p.model) || random() < 0.35) rests.push('Clasp');
@@ -81,8 +85,8 @@ export function memberOf(p: EventPerson, random: () => number): Member {
   const stance = !stands ? null : SKIRTS.has(p.model) ? oneOf(random, ['StandClose', 'StandClose', 'StandOpen'] as const) : oneOf(random, STANCES);
   const leg = random() < 0.5 ? 0 : 1;
   return {
-    at: p.position, yaw: p.yaw, model: p.model, clips: p.clips, random, group: null, rests, stance, weight: leg, look: [0, 0, 0], speaks: false,
-    clip: stands && first !== 'Phone' ? oneOf(random, rests) : first, left: random() * 9, eyes: [0, 0], eyesLeft: random() * 2, leg, legLeft: random() * 9, nod: 0, pace: [0, 0, 0], legPace: 0, clock: random() * 50,
+    at: p.position, yaw: p.yaw, model: p.model, clips: p.clips, random, group: null, rests, stance, seat, weight: stance ? leg : 0.5, look: [0, 0, 0], speaks: false,
+    clip: (stands && first !== 'Phone') || first === 'Sit' ? oneOf(random, rests) : first, left: random() * 9, eyes: [0, 0], eyesLeft: random() * 2, leg, legLeft: random() * 9, nod: 0, pace: [0, 0, 0], legPace: 0, clock: random() * 50,
   };
 }
 

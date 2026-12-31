@@ -369,7 +369,7 @@ export class EventCrowd {
     } else if (person.left <= 0) {
       // The first of the clips is what somebody mostly does.
       const { clips } = spec;
-      const next = clips.length > 1 && person.name === clips[0] ? clips[1 + Math.floor(mind.random() * (clips.length - 1))] : clips[0];
+      const next = clips.length > 1 && (person.name === clips[0] || mind.rests.includes(person.name)) ? clips[1 + Math.floor(mind.random() * (clips.length - 1))] : clips[0] === 'Sit' ? mind.rests[Math.floor(mind.random() * mind.rests.length)] : clips[0];
       begin(person, atlas, next, 3 + mind.random() * 7);
     }
   }
@@ -386,7 +386,7 @@ export class EventCrowd {
     const grown = 1 + (random() - 0.5) * spread;
     const build = plays ? 1 : 0.95 + random() ** 1.5 * 0.14;
     return {
-      spec, scene, head: model, scale: scale * grown, legs: mind.stance ? atlas.clip(mind.stance, 'Idle').first : 0, build, shade: shadeOf(spec.head, random()), tint: new Color(spec.tint ?? '#ffffff'), name, clip, time: random() * clip.duration, pace: 0.86 + random() * 0.28, left: random() * 9, from: 0, fade: 0, mind, cooldown: 0,
+      spec, scene, head: model, scale: scale * grown, legs: atlas.clip(mind.stance ?? mind.seat ?? 'Idle', 'Idle').first, build, shade: shadeOf(spec.head, random()), tint: new Color(spec.tint ?? '#ffffff'), name, clip, time: random() * clip.duration, pace: 0.86 + random() * 0.28, left: random() * 9, from: 0, fade: 0, mind, cooldown: 0,
     };
   }
 
@@ -466,7 +466,7 @@ function write(layers: Layer[], person: Person): void {
   const s = Math.sin(yaw) * scale * build;
   const c = Math.cos(yaw) * scale * build;
   const [x, y, z] = spec.position;
-  const legs = mind.stance ? person.legs + 1 : 0;
+  const legs = mind.stance || (mind.seat && name.startsWith('Sit')) ? person.legs + 1 : 0;
   const [left, down, waist] = mind.look;
   for (const layer of layers) {
     const { mesh, pose, tint: tints } = layer;

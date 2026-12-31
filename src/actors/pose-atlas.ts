@@ -271,8 +271,8 @@ vTint = vec4( aTint, mod( aPose.w, 2.0 ) );${surface === 'hair' ? '\nvTint.x = m
 if ( mod( floor( aPose.w / ${SITS}.0 ), 2.0 ) > 0.5 && vMapUv.y > 0.05 && vMapUv.y < 0.07 ) {
   if ( vMapUv.x > 0.945 && position.y > 0.6 && position.z < -0.06 ) transformed = vec3( 0.0, 1.15, 0.0 );
   #ifdef USE_COLOR
-    // So would its straps: the only black things on the trunk that are not in its middle.
-    if ( vMapUv.x > 0.755 && vMapUv.x < 0.769 && max( max( color.r, color.g ), color.b ) < 0.034 && abs( position.x ) > 0.026 && abs( position.x ) < 0.205 && position.y > 0.80 && position.y < uHead.y - 0.05 ) transformed = vec3( 0.0, 1.15, 0.0 );
+    // So would its straps: the only black things on the trunk that are not in its middle. A watch hangs on an arm.
+    if ( vMapUv.x > 0.755 && vMapUv.x < 0.769 && max( max( color.r, color.g ), color.b ) < 0.034 && abs( position.x ) > 0.026 && abs( position.x ) < 0.205 && position.y > 0.80 && position.y < uHead.y - 0.05 && uShares[ int( skinIndex.x + 0.5 ) ].z + uShares[ int( skinIndex.x + 0.5 ) ].w < 0.5 ) transformed = vec3( 0.0, 1.15, 0.0 );
   #endif
 }
 #endif

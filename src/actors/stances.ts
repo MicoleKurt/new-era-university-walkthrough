@@ -7,6 +7,8 @@ import { AnimationClip, Matrix4, type Object3D, Quaternion, QuaternionKeyframeTr
 
 /** Two moments each: the weight on the left leg, then on the right one. The feet are in the same place in both, so they never slide. */
 export const STANCES = ['StandOpen', 'StandLeft', 'StandRight', 'StandClose'] as const;
+/** Ways to put the feet while sitting: one further back, stretched out, close together. */
+export const SEATS = ['SitTuck', 'SitReach', 'SitClose'] as const;
 /** Rows of the atlas for a second. A stance is two rows long. */
 export const POSES_PER_SECOND = 15;
 
@@ -131,6 +133,29 @@ function stand(name: (typeof STANCES)[number], rig: Rig, idle: AnimationClip): A
   return new AnimationClip(name, second * 2, [new VectorKeyframeTrack('hips.position', [0, second], places), ...tracks, ...rest]);
 }
 
+/** Degrees that the left and the right shin swing forward and inwards. */
+const SHINS: Record<(typeof SEATS)[number], [[number, number], [number, number]]> = { SitTuck: [[3, 2], [-17, 3]], SitReach: [[15, 7], [10, 8]], SitClose: [[-9, 8], [-4, 8]] };
+
+/** The legs of somebody on a chair at one moment, with the feet somewhere else. */
+function seat(name: (typeof SEATS)[number], sit: AnimationClip): AnimationClip {
+  const second = 1 / POSES_PER_SECOND;
+  const tracks = sit.tracks
+    .filter((t) => /^(hips|thigh|hipBend|shin|kneeBend|foot|toe|skirt)/.test(t.name))
+    .map((t) => {
+      const size = t.getValueSize();
+      const values = Array.from(t.values.slice(0, size));
+      const found = /^(shin|kneeBend|foot)_([LR])\.quaternion$/.exec(t.name);
+      if (found) {
+        const [forward, inward] = SHINS[name][found[2] === 'L' ? 0 : 1];
+        const part = found[1] === 'kneeBend' ? 0.5 : found[1] === 'foot' ? -0.9 : 1;
+        const swing = new Quaternion().setFromAxisAngle(X, -forward * part * RAD).multiply(new Quaternion().setFromAxisAngle(Z, inward * part * RAD * (found[2] === 'L' ? -1 : 1)));
+        new Quaternion().fromArray(values).multiply(swing).toArray(values);
+      }
+      return size === 4 ? new QuaternionKeyframeTrack(t.name, [0, second], [...values, ...values]) : new VectorKeyframeTrack(t.name, [0, second], [...values, ...values]);
+    });
+  return new AnimationClip(name, second * 2, tracks);
+}
+
 /** What a hand does, for the right one. x points inwards, y up, z ahead; places are measured from the shoulder in lengths of the arm. */
 interface Hold {
   wrist: Way;
@@ -145,6 +170,10 @@ const HOLDS = {
   clasp: { wrist: [0.17, -0.71, 0.5], elbow: [-1, -0.35, -0.6], fingers: [0.75, -0.62, 0.1], palm: [0.15, 0.1, -1], curl: 30 },
   under: { wrist: [0.17, -0.74, 0.43], elbow: [-1, -0.35, -0.6], fingers: [0.8, -0.55, 0.05], palm: [0.1, 0.1, -1], curl: 34 },
   across: { wrist: [0.42, -0.55, 0.52], elbow: [-0.7, -1, -0.1], fingers: [1, 0.02, -0.55], palm: [-0.4, 0.2, -1], curl: 26 },
+  lap: { wrist: [0.17, -0.6, 0.62], elbow: [-1, -0.5, -0.5], fingers: [0.8, -0.25, 0.5], palm: [0.1, -0.7, -0.6], curl: 30 },
+  lapUnder: { wrist: [0.17, -0.65, 0.58], elbow: [-1, -0.5, -0.5], fingers: [0.85, -0.2, 0.4], palm: [0.1, 0.8, -0.4], curl: 30 },
+  fold: { wrist: [0.44, -0.47, 0.5], elbow: [-0.8, -1, 0.1], fingers: [1, 0.15, -0.5], palm: [-0.4, 0.1, -1], curl: 28 },
+  foldUnder: { wrist: [0.42, -0.54, 0.43], elbow: [-0.8, -1, 0.1], fingers: [1, 0.1, -0.5], palm: [-0.4, 0.1, -1], curl: 28 },
   pocket: { wrist: [-0.07, -0.86, 0.04], elbow: [-0.6, 0, -1], fingers: [0.1, -1, 0.06], palm: [0.7, 0, -0.7], curl: 14 },
   low: { wrist: [0.12, -0.63, 0.52], elbow: [-0.45, -1, -0.5], fingers: [0.35, 0.0, 1], palm: [1, 0.25, -0.1], curl: 30 },
   open: { wrist: [0.1, -0.47, 0.6], elbow: [-0.5, -1, -0.3], fingers: [0.2, 0.3, 1], palm: [0.75, 0.75, 0], curl: 20 },
@@ -157,6 +186,8 @@ type Plan = readonly (readonly [number, keyof typeof HOLDS | 'hang'])[];
 
 interface Gesture {
   name: string;
+  /** The clip that the rest of the body follows, if not Idle. */
+  on?: string;
   seconds: number;
   right: Plan;
   left: Plan;
@@ -166,6 +197,9 @@ const GESTURES: readonly Gesture[] = [
   { name: 'Strap', seconds: 8, right: [[0, 'hang']], left: [[0, 'strap']] },
   { name: 'Across', seconds: 8, right: [[0, 'across']], left: [[0, 'hang']] },
   { name: 'Pocket', seconds: 8, right: [[0, 'hang']], left: [[0, 'pocket']] },
+  { name: 'SitLap', on: 'Sit', seconds: 8, right: [[0, 'lap']], left: [[0, 'lapUnder']] },
+  { name: 'SitFold', on: 'Sit', seconds: 8, right: [[0, 'fold']], left: [[0, 'foldUnder']] },
+  { name: 'SitHalf', on: 'Sit', seconds: 8, right: [[0, 'hang']], left: [[0, 'lap']] },
   { name: 'Hair', seconds: 6, right: [[0, 'hang'], [0.5, 'hang'], [1.5, 'hair'], [2.3, 'hair'], [3.5, 'hang']], left: [[0, 'hang']] },
   { name: 'TalkRight', seconds: 9, right: [[0, 'hang'], [0.4, 'hang'], [1.1, 'low'], [1.6, 'open'], [2.1, 'low'], [2.7, 'point'], [3.1, 'low'], [3.6, 'open'], [4.9, 'low'], [6, 'hang']], left: [[0, 'hang'], [2.4, 'hang'], [3.2, 'low'], [3.9, 'low'], [5, 'hang']] },
   { name: 'TalkLow', seconds: 7, right: [[0, 'hang'], [0.8, 'hang'], [1.5, 'low'], [2, 'meet'], [2.4, 'low'], [3.4, 'hang']], left: [[0, 'hang'], [0.9, 'hang'], [1.8, 'meet'], [2.5, 'low'], [3, 'open'], [3.8, 'low'], [4.9, 'hang']] },
@@ -269,5 +303,10 @@ export function addStances(root: Object3D, clips: AnimationClip[]): void {
   const rig = new Rig(root);
   if (!['hips', 'thigh_L', 'foot_R', 'upperArm_L', 'hand_R', 'index1_L'].every((bone) => rig.names.has(bone))) return;
   clips.forEach((clip) => loosen(clip, rig));
-  clips.push(...STANCES.map((name) => stand(name, rig, idle)), ...GESTURES.map((g) => gesture(g, rig, idle)));
+  clips.push(...STANCES.map((name) => stand(name, rig, idle)), ...GESTURES.flatMap((g) => {
+    const base = AnimationClip.findByName(clips, g.on ?? 'Idle');
+    return base ? [gesture(g, rig, base)] : [];
+  }));
+  const sit = AnimationClip.findByName(clips, 'Sit');
+  if (sit) clips.push(...SEATS.map((name) => seat(name, sit)));
 }

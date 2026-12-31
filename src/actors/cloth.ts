@@ -1,4 +1,5 @@
 import { BackSide, DoubleSide, type Material, type WebGLProgramParametersWithUniforms } from 'three';
+import { faceTime } from './face';
 
 /*
  * Cotton and twill for the uniforms. A weave that is only drawn where its threads are larger than a pixel, creases that deepen where
@@ -9,6 +10,7 @@ import { BackSide, DoubleSide, type Material, type WebGLProgramParametersWithUni
 export const isWorn = (m: Material): boolean => /^(BODY|CLOTH|TRIM)/.test(m.name);
 
 const VERTEX_PARS = /* glsl */ `
+uniform float uClothTime;
 varying vec4 vCloth; // where the cloth is on the pattern, in metres, and how sharply the body bends below it
 `;
 const VERTEX = /* glsl */ `#include <begin_vertex>
@@ -18,6 +20,14 @@ vCloth = vec4( position, 0.0 );
   vCloth.w = poseBend;
 #elif defined( USE_SKINNING )
   vCloth.w = 2.0 * min( skinWeight.x, 1.0 - skinWeight.x ) * length( normalize( boneMatX[ 1 ].xyz ) - normalize( boneMatY[ 1 ].xyz ) );
+#endif
+#ifdef USE_MAP
+  // Hems and skirts are never quite still: air gets below them, in gusts. They only move outwards, so nothing shows through.
+  if ( vMapUv.y > 0.4385 && position.y > 0.42 && position.y < 1.12 ) {
+    float hang = position.y < 0.86 ? 1.0 - smoothstep( 0.46, 0.86, position.y ) : 0.55 * ( 1.0 - smoothstep( 0.90, 1.12, position.y ) );
+    float gust = 0.35 + 0.65 * smoothstep( -0.4, 0.9, sin( uClothTime * 0.7 + vCloth.x * 0.9 ) );
+    transformed += objectNormal * hang * gust * 0.0075 * ( 1.0 + sin( uClothTime * 4.3 + position.x * 21.0 + position.y * 9.0 + position.z * 13.0 ) );
+  }
 #endif`;
 
 const FRAGMENT_PARS = /* glsl */ `
@@ -162,6 +172,7 @@ export function dressCloth(material: Material): void {
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
     before.call(material, shader, renderer);
+    shader.uniforms.uClothTime = faceTime;
     shader.uniforms.uBareTone = { value: (material.userData as { tone?: number[] }).tone ?? [1, 1, 1] };
     shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <begin_vertex>', VERTEX);
     shader.fragmentShader = (FRAGMENT_PARS + shader.fragmentShader)
