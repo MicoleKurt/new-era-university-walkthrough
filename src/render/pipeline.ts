@@ -14,6 +14,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import type { QualitySettings } from '../core/quality';
+import { windUniforms } from '../world/wind';
 import { Areas } from './areas';
 import { Finish } from './finish';
 import { Glare } from './glare';
@@ -77,6 +78,7 @@ export class Pipeline {
   private width = 1;
   private height = 1;
   private last = 0;
+  private wind = 0;
   /** How far the camera has got used to being indoors, 0 to 1. Unknown after a cut. */
   private used: number | null = null;
   /** Haze and sun of the place, set before each frame. Without it the air is clear. */
@@ -141,6 +143,9 @@ export class Pipeline {
     this.last = now;
     this.used = this.used === null ? indoors : this.used + (indoors - this.used) * (1 - Math.exp(-dt * CATCH_UP));
     exposure *= 2 ** (SURPRISE * (1 - night) * (this.used - indoors));
+    const wind = windUniforms.uWindTime.value;
+    const blown = Math.min(0.2, Math.max(0, wind - this.wind)) * windUniforms.uWindStrength.value;
+    this.wind = wind;
     renderer.info.reset();
     // The matrices the camera has now belong to this frame: three.js would refresh them only while drawing.
     camera.updateMatrixWorld();
@@ -163,7 +168,7 @@ export class Pipeline {
     );
     if (p.temporal && p.view.depthTexture) {
       p.temporal.steady(camera);
-      p.temporal.render(renderer, p.picture, p.view.depthTexture, camera, still >= 0.5);
+      p.temporal.render(renderer, p.picture, p.view.depthTexture, camera, still >= 0.5, blown);
     }
     let shown = p.temporal?.target ?? p.picture;
     if (p.motion && p.view.depthTexture) {

@@ -25,6 +25,7 @@ import type { TimeOfDay } from '../types';
 import { lightUniforms } from './baked-light';
 import { SHADOW_ONLY, ShadowReach } from './shadow-reach';
 import { SHADOW_FAR, SHADOW_NEAR } from './soft-shadows';
+import { windUniforms } from './wind';
 import { disposeSkies, SkyDome, type SkyInfo, type SkySet } from './sky';
 
 // Humid air takes the same share of the light on every metre. three.js offers only a fog that is too clear nearby and too thick far away.
@@ -130,6 +131,7 @@ export class Environment implements ShadowBox {
   private fromTime: TimeOfDay = 'morning';
   private progress = 1;
   private frame = 0;
+  private cloudTime = 0;
   private envTimer = 0;
   /** How far rain clouds cover the sky, and the light of a flash, 0 to 1 each. */
   private clouds = 0;
@@ -254,7 +256,21 @@ export class Environment implements ShadowBox {
       }
     }
     this.sky.mesh.position.copy(eye);
+    this.drift(dt);
     this.placeSun(focus);
+  }
+
+  /**
+   * The clouds of the day wander a few degrees to and fro in ten minutes, slower than anybody can see them turn round. Only in the picture
+   * of the day was the sun taken out, so in the others it would leave its light.
+   */
+  private drift(dt: number): void {
+    if (windUniforms.uWindStrength.value === 0) return; // Somebody asked for less motion.
+    this.cloudTime += dt;
+    const { morning } = this.turn;
+    const at = morning + 0.087 * Math.sin((this.cloudTime * Math.PI) / 300);
+    const from = this.progress < 1 ? this.fromTime : this.time;
+    this.sky.mesh.material.uniforms.uTurn.value = [from, this.time].map((t) => (t === 'morning' ? at : this.turn[t]));
   }
 
   /** Redraws the image-based light. Needed after the WebGL context was restored. */

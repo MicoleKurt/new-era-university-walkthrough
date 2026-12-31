@@ -4,6 +4,8 @@ import { buffer, Screen } from './screen';
 const PHASES = 16;
 /** Share of a new frame in the picture once it has settled. */
 const SETTLED = 0.12;
+/** The same for leaves in the wind, as a rate: a sixth at 60 frames a second, half at 15. */
+const LEAVES = 11;
 
 /** Radical inverse: spreads the shifts of a sequence of frames evenly over a pixel. */
 function halton(i: number, base: number): number {
@@ -20,7 +22,7 @@ uniform sampler2D tNow, tPast;
 uniform highp sampler2D tDepth;
 uniform mat4 uBack;
 uniform vec2 uFrom, uTo, uShift;
-uniform float uShare;
+uniform float uShare, uWindy;
 
 vec3 split( vec3 c ) { return vec3( dot( c, vec3( 0.25, 0.5, 0.25 ) ), 0.5 * ( c.r - c.b ), dot( c, vec3( -0.25, 0.5, -0.25 ) ) ); }
 vec3 join( vec3 c ) { float t = c.x - c.z; return vec3( t + c.y, c.x + c.z, t - c.y ); }
@@ -69,6 +71,9 @@ void main() {
   vec3 room = spread * 1.25 + 0.004, off = old - mean, far = abs( off ) / room;
   old = mean + off / max( 1.0, max( far.x, max( far.y, far.z ) ) );
   float share = max( uShare, 1.0 - inside );
+  // Leaves move in the wind, and nothing says which way. Green with fine contrast in it trusts the past less, the more so the longer a
+  // frame takes, or crowns would smear like paint. The 4 samples of a pixel keep them from flickering.
+  share = max( share, uWindy * smoothstep( 0.02, 0.08, mean.z / ( mean.x + 0.05 ) ) * smoothstep( 0.012, 0.05, spread.x ) );
   // A pixel that no sample of this frame came close to trusts the past more. Only where the scene is drawn smaller than the picture.
   if ( share < 0.5 ) share *= mix( 0.45, 1.0, closest );
   // Single bright samples flicker less if they count less.
@@ -123,8 +128,11 @@ export class Temporal {
     camera.projectionMatrixInverse.copy(this.plain).invert();
   }
 
-  /** `far`: a picture on a dome covers the scene, so everything moves as if it were far away. */
-  render(renderer: WebGLRenderer, now: WebGLRenderTarget, depth: Texture, camera: PerspectiveCamera, far: boolean): void {
+  /**
+   * `far`: a picture on a dome covers the scene, so everything moves as if it were far away. `wind`: how many seconds the wind blew since
+   * the last frame, times its strength.
+   */
+  render(renderer: WebGLRenderer, now: WebGLRenderTarget, depth: Texture, camera: PerspectiveCamera, far: boolean, wind = 0): void {
     this.pictures.reverse();
     const [to, from] = this.pictures;
     const here = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -139,6 +147,7 @@ export class Temporal {
     u.uTo.value = [to.width, to.height];
     u.uShift.value = this.shift;
     u.uShare.value = Math.max(SETTLED, 1 / (this.frames + 1));
+    u.uWindy.value = far ? 0 : 1 - Math.exp(-LEAVES * wind);
     step.draw(renderer, to);
     this.before.copy(here);
     this.frames++;
@@ -159,6 +168,6 @@ export class Temporal {
   }
 
   private step(defines: Record<string, number>): Screen {
-    return new Screen('temporal', RESOLVE, { tNow: null, tPast: null, tDepth: null, uBack: new Matrix4(), uFrom: [1, 1], uTo: [1, 1], uShift: [0, 0], uShare: 1 }, defines);
+    return new Screen('temporal', RESOLVE, { tNow: null, tPast: null, tDepth: null, uBack: new Matrix4(), uFrom: [1, 1], uTo: [1, 1], uShift: [0, 0], uShare: 1, uWindy: 0 }, defines);
   }
 }
