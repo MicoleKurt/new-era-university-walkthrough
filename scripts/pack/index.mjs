@@ -22,6 +22,8 @@ import { boundsOf, placesOnly, splitClose, splitSurfaces, splitTall, splitWalls 
 
 /** From this width on phones do without the largest size of a picture. */
 const LARGE = 2048;
+/** The plan of the wear is fetched as it is, see src/world/ground-wear.ts. */
+const PLAN = 'wear.webp';
 /** The first download should stay below this. */
 const MOST = 25_000_000;
 const TOPS_BYTES = 2_200_000;
@@ -38,7 +40,7 @@ const hashOf = (...parts) => parts.reduce((h, p) => h.update(p), createHash('sha
 /** Everything that packing reads, by name. */
 function inputs(publicDir) {
   const names = ['data/campus.json', ...listFiles(join(publicDir, 'models'), '.glb').map((f) => `models/${f}`)];
-  if (existsSync(join(publicDir, 'light'))) names.push(...listFiles(join(publicDir, 'light'), '.webp').map((f) => `light/${f}`));
+  if (existsSync(join(publicDir, 'light'))) names.push(...listFiles(join(publicDir, 'light'), '.webp').filter((f) => f !== PLAN).map((f) => `light/${f}`));
   names.push(...['.json', '.webp', '.hdr'].flatMap((e) => listFiles(join(publicDir, 'sky'), e).map((f) => `sky/${f}`)));
   return new Map(names.map((n) => [n, readFileSync(join(publicDir, n))]));
 }

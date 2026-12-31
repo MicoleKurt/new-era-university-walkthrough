@@ -143,7 +143,7 @@ if ( uDetailLevel > 0.5 && detailFloor && vDetailNormal.y > 0.0 ) {
       float weeds = smoothstep( 0.17, 0.27, detailSlow.r * 0.7 + fine.a * 0.75 + groundTiny.g * 0.25 );
       vec3 grown = diffuseColor.rgb * ( 1.0 + 1.0 * tufts );
       float body = dot( diffuseColor.rgb, vec3( 0.4, 0.5, 0.1 ) );
-      grown = mix( grown, body * vec3( 1.62, 1.36, 0.62 ) * ( 1.0 + 0.8 * tufts ), 0.42 * straw );
+      grown = mix( grown, body * vec3( 1.42, 1.22, 0.55 ) * ( 1.0 + 0.8 * tufts ), 0.42 * straw );
       grown = mix( grown, body * vec3( 0.52, 0.86, 0.22 ) * ( 1.0 + 1.1 * groundTiny.g ), 0.6 * weeds );
       diffuseColor.rgb = mix( grown, earth, max( smoothstep( 0.2, 0.85, bare ) * 0.85, thin * 0.48 ) );
     #endif
