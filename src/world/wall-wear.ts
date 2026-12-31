@@ -1,5 +1,5 @@
 import {
-  type BufferAttribute, CustomBlending, FrontSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, type Object3D, OneFactor, PlaneGeometry, ShaderMaterial, SrcColorFactor,
+  BackSide, type BufferAttribute, CustomBlending, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, type Object3D, OneFactor, PlaneGeometry, ShaderMaterial, SrcColorFactor,
   type Texture, Uint32BufferAttribute, Vector3, ZeroFactor,
 } from 'three';
 import { isMesh, materialsOf } from './scene-utils';
@@ -20,9 +20,9 @@ float wearOf( vec3 at ) {
   if ( at.x < -128.0 && at.z < -14.0 && at.z > -90.0 ) return 1.0; // Integrated School
   if ( at.x < -160.0 && at.z > 14.0 && at.z < 90.0 ) return 0.12; // the Lokal, kept with care
   if ( at.x < -120.0 && at.z > 120.0 ) return 0.3; // School of Management
-  if ( at.x > 70.0 && at.z > 25.0 && at.z < 90.0 ) return 0.25; // library
+  if ( at.x > 70.0 && at.z > 25.0 && at.z < 90.0 ) return 0.15; // library
   if ( at.x < -225.0 ) return 0.4; // Professional building
-  return 0.5;
+  return 0.55;
 }
 float wearTile = 0.0; // a number of its own for each light of a window
 `;
@@ -38,7 +38,7 @@ export const WEAR_WALL = /* glsl */ `
       #endif
       // Mildew settles in spots where pale paint stays damp: they have a dark heart and no edge.
       float wearSpot = smoothstep( 0.22, 0.55, detailFine.r * 0.8 + detailSlow.a * 0.35 + detailSoil * 0.55 ) * detailRain;
-      diffuseColor.rgb *= 1.0 - wearHere * wearPale * wearSpot * vec3( 0.36, 0.37, 0.39 );
+      diffuseColor.rgb *= 1.0 - wearHere * wearPale * wearSpot * vec3( 0.27, 0.28, 0.30 );
       // Paint chalks and fades by the metre, a little warmer here and cooler there.
       diffuseColor.rgb *= 1.0 + 0.055 * ( detailSlow.b + detailFine.g * 0.5 ) * vec3( 0.9, 1.0, 1.15 );
     }
@@ -63,7 +63,7 @@ export const WEAR_EAVE = /* glsl */ `
 export const WEAR_METAL = /* glsl */ `
 #if defined( DETAIL_METAL ) && defined( BAKE_FIXED ) && ( defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) )
   if ( uDetailLevel > 0.5 && uBakeSky > 0.5 ) {
-    float wearPale = smoothstep( 0.25, 0.6, vColor.g ) * ( 0.35 + 0.65 * wearOf( vDetailPos ) );
+    float wearPale = smoothstep( 0.25, 0.6, vColor.g ) * ( 0.1 + 0.9 * wearOf( vDetailPos ) );
     if ( wearPale > 0.05 ) {
       float wearFilm = smoothstep( -0.22, 0.30, detailSlow.b + detailFine.r * 0.7 );
       diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.80, 0.765, 0.69 ), wearFilm * wearPale );
@@ -85,8 +85,8 @@ export const WEAR_BRICK = /* glsl */ `
   if ( uDetailLevel > 0.5 && ! detailFloor ) {
     float wearCourse = texture2D( uDetailNoise, vec2( detailUv.x * 0.02, detailUv.y * 0.83 ) ).r - 0.5;
     float wearCloud = detailSlow.b + detailFine.g * 0.45;
-    diffuseColor.rgb *= 1.0 + 0.34 * wearCourse + 0.24 * wearCloud;
-    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.3333 ) ) ) * vec3( 1.25, 1.12, 1.0 ), 0.08 + 0.2 * smoothstep( -0.1, 0.3, wearCloud ) );
+    diffuseColor.rgb *= 1.0 + 0.34 * wearCourse + 0.15 * wearCloud;
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.3333 ) ) ) * vec3( 1.25, 1.12, 1.0 ), 0.08 + 0.12 * smoothstep( -0.1, 0.3, wearCloud ) );
   }
 #endif
 `;
@@ -128,7 +128,7 @@ export const WEAR_LIGHTS = /* glsl */ `
         if ( wearOther < 0.03 ) {
           diffuseColor.rgb = vec3( 0.23, 0.25, 0.225 ); // an obscured one among clear ones
           detailRoom *= 0.15;
-          detailLit *= 0.5;
+          detailLit *= 0.8;
         }
       #endif
     }
@@ -163,8 +163,8 @@ const KINDS: Record<'castcrete' | 'stucco', Kind[]> = {
     { colour: [167, 142, 102], leaves: [0.78, 0.75, 0.69], form: 0 },
     { colour: [153, 107, 64], leaves: [0.76, 0.62, 0.47], form: 0 },
     { colour: [92, 62, 39], leaves: [0.52, 0.42, 0.33], form: 0 },
-    { colour: [29, 25, 19], leaves: [0.24, 0.23, 0.21], form: 1 },
-    { colour: [107, 93, 72], leaves: [0.24, 0.23, 0.21], form: 1 },
+    { colour: [29, 25, 19], leaves: [0.21, 0.215, 0.21], form: 1 },
+    { colour: [107, 93, 72], leaves: [0.21, 0.215, 0.21], form: 1 },
   ],
 };
 /** Larger shapes in the same colour are walls. */
@@ -283,11 +283,13 @@ void main() {
   vRect = aRect;
   vec2 size = vec2( aRect.y - aRect.x, aRect.w - aRect.z );
   // Room for soft edges.
-  vec2 more = aPlane.w > 0.5 ? vec2( 0.10 + size.x * 0.25, 0.05 + size.y * 0.5 ) : vec2( 0.05 + size.x * 0.12, 0.02 );
+  // On the narrow front of a ledge a cushion has to end with the ledge.
+  vec2 more = aPlane.w > 0.5 ? vec2( 0.10 + size.x * 0.25, size.y < 0.14 ? 0.0 : 0.05 + size.y * 0.5 ) : vec2( 0.05 + size.x * 0.12, 0.02 );
   vec2 at = position.xy + 0.5;
   vAt = vec2( mix( aRect.x - more.x, aRect.y + more.x, at.x ), mix( aRect.z - more.y * ( aPlane.w > 0.5 ? 0.0 : 5.0 ), aRect.w + ( aPlane.w > 0.5 ? more.y : 0.0 ), at.y ) );
   vLeaves = vec4( aLeaves, aPlane.w );
-  vec3 place = vec3( aPlane.x, 0.0, aPlane.y ) * ( aPlane.z + 0.002 ) + vec3( - aPlane.y, 0.0, aPlane.x ) * vAt.x;
+  // A few millimetres in front: the files round every place to about that much.
+  vec3 place = vec3( aPlane.x, 0.0, aPlane.y ) * ( aPlane.z + 0.012 ) + vec3( - aPlane.y, 0.0, aPlane.x ) * vAt.x;
   place.y = vAt.y;
   vec4 seen = viewMatrix * vec4( place, 1.0 );
   vFar = - seen.z;
@@ -307,9 +309,9 @@ void main() {
     // Mould: thickest where the water lands, ragged all round.
     vec4 n = texture2D( uNoise, vAt * 1.9 ) - 0.5;
     float ragged = ( n.r + n.g * 0.6 ) * 0.9;
-    vec2 q = ( vAt - vec2( middle.x, vRect.z ) ) / vec2( size.x * 0.5 + 0.08, size.y + 0.05 );
-    float low = size.y < 0.14 ? 0.55 : 1.0; // On the narrow front of a ledge it runs the whole way across.
-    dark = smoothstep( 1.0, 0.25, length( q * vec2( 1.0, low ) ) + ragged * 0.75 );
+    bool front = size.y < 0.14; // of a ledge, where it hangs from the upper edge
+    vec2 q = vec2( vAt.x - middle.x, front ? vRect.w - vAt.y : vAt.y - vRect.z ) / vec2( size.x * 0.5 + 0.08, size.y + 0.05 );
+    dark = 1.0 - smoothstep( 0.25, 1.0, length( q ) + ragged * 0.75 );
     dark *= 0.75 + 0.5 * n.b;
   } else {
     // Runs: each column of the noise ends somewhere else, thin ones start where wide ones have dried up.
@@ -336,8 +338,9 @@ export function drawMarks(marks: Mark[], noise: Texture): Mesh | null {
   geometry.setAttribute('aRect', floats(4, (m) => [m.u0, m.u1, m.v0, m.v1]));
   geometry.setAttribute('aPlane', floats(4, (m) => [m.nx, m.nz, m.out, m.form]));
   geometry.setAttribute('aLeaves', floats(3, (m) => m.leaves));
+  // Seen from outside the axis along the wall runs to the left, see windows.ts, so the front of a mark is the back of its plane.
   const material = new ShaderMaterial({
-    name: 'wall-marks', uniforms: { uNoise: { value: noise } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: FrontSide, toneMapped: false,
+    name: 'wall-marks', uniforms: { uNoise: { value: noise } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: BackSide, toneMapped: false,
     // What is there times the mark. The second channel, which tells the mirror pass about gloss, stays.
     blending: CustomBlending, blendSrc: ZeroFactor, blendDst: SrcColorFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
