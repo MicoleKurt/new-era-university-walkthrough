@@ -58,7 +58,7 @@ export class LedWall {
     this.material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, { uShow: this.show, uLedTime: this.time });
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nuniform vec3 uShow;\nuniform float uLedTime;\n${SLIDE}`)
+        .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>\nuniform vec3 uShow;\nuniform float uLedTime;\n${SLIDE}`)
         .replace('#include <map_fragment>', PICTURE);
     };
     mesh.material = this.material;
