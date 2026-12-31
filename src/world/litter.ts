@@ -147,7 +147,8 @@ export class Litter {
     }
   }
 
-  private fill(tile: Tile, eyeY: number): void {
+  /** `feet`: their height. Looking from below the knee keeps leaves off the boxes that stand for parked cars. */
+  private fill(tile: Tile, feet: number): void {
     let s = (Math.imul(tile.x, 73856093) ^ Math.imul(tile.z, 19349663) ^ 0x5bd1e995) >>> 0;
     const random = (): number => {
       s = (Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9) >>> 0;
@@ -168,7 +169,7 @@ export class Litter {
       const leaves = (tree * (0.55 + 0.45 * gather) + 0.07 * gather + 0.012) * heap * (1 - 0.7 * traffic);
       const grit = 0.30 * gather + 0.04;
       if (chance < leaves + grit) {
-        const hit = this.world.ground(x, eyeY + 1.2, z, DROP + 4);
+        const hit = this.world.ground(x, feet + 0.6, z, DROP);
         if (hit && hit.normalY > 0.96) {
           const leaf = chance < leaves;
           if (leaf && kind > 0.12) {
