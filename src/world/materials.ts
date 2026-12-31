@@ -7,6 +7,7 @@ import { lightUniforms } from './baked-light';
 import { polish, SurfaceDetail } from './surface-detail';
 
 const LAMP_GAIN = 2.4;
+const LOBBY_GAIN = 9;
 const WARM = new Color('#ffcf94');
 
 /** Materials that follow the time of day, prepared once for all loaded models. */
@@ -120,6 +121,12 @@ export class MaterialLibrary {
       m.polygonOffset = true;
       m.polygonOffsetFactor = -1;
       m.polygonOffsetUnits = -4;
+    }
+    if (/^psb_lobby/.test(m.name)) {
+      // A picture of the dim hall behind the doors of the Professional Schools. When it is dark outside, its lamps make it bright.
+      m.emissive.copy(WARM).lerp(new Color(1, 1, 1), 0.5);
+      m.emissiveMap = m.map;
+      this.lamps.set(m, LOBBY_GAIN);
     }
     for (const map of [m.map, m.normalMap, m.roughnessMap]) if (map) map.anisotropy = anisotropy;
 
