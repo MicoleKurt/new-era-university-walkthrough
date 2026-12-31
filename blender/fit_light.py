@@ -87,6 +87,23 @@ def steady(light, own):
 def show(light): return np.sqrt(np.clip(light / SCALE, 0, 1))
 
 
+def panes(light, parts, own):
+    """One even light for every small pane of a window. The bars around it shade its edge, but the points of a map are as wide as that shade, and it would look like a cushion."""
+    side = own.shape[0]; ids = set()
+    for p in parts:
+        if not p["mat"].startswith(("pane", "GLASS")): continue
+        c = p["uv"][p["idx"]].mean(1) * side; ids.update(np.unique(own[np.clip(c[:, 1].astype(int), 0, side - 1), np.clip(c[:, 0].astype(int), 0, side - 1)]).tolist())
+    ids.discard(0); from scipy.ndimage import find_objects
+    n = 0; boxes = find_objects(own)
+    for i in ids:
+        b = boxes[i - 1]
+        if b is None: continue
+        at = own[b] == i; v = light[b][at]
+        if len(v) > 2500: continue
+        g = v @ LUMA; light[b][at] = v[g >= np.quantile(g, 0.5)].mean(0); n += 1
+    print(n, "panes made even", flush=True); return light
+
+
 def store(light, wear, f):
     """Writes a map. Its colours stand three times as far from grey as they are, because eight bits and packing are too coarse for faint tints. The page takes that back, see bakeHue() in src/world/baked-light.ts."""
     a = show(light); grey = a.mean(-1, keepdims=True); far = a - grey; room = np.where(far > 0, 1 - grey, grey) / np.maximum(np.abs(far), 1e-5); a = grey + far * np.clip(room.min(-1, keepdims=True), 1, 3)
@@ -117,7 +134,7 @@ def fit(folder, old, name, parts):
     # Around every patch runs a margin of one texel. It repeats the edge, for the smooth filter of the page reads across it.
     clean = np.where(empty[..., None], fill(clean, ~empty, np.zeros_like(own)), clean)
     print(name, side, f"{n:.0f} rays, {len(look)} patches, {inside.mean():.3f} hidden, mean {clean[hit].mean(0).round(3)}", flush=True)
-    return np.maximum(clean, 0)
+    return np.maximum(clean if name == "ground" else panes(clean, parts, own), 0)
 
 
 def even(place, look, light):
