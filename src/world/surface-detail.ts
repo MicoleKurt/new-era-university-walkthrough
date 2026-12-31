@@ -11,6 +11,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import type { QualityLevel } from '../types';
+import { WEAR_MAIN, WEAR_PARS, WEAR_RELIEF, wearUniforms } from './ground-wear';
 import { WINDOW_REACH } from './windows';
 
 /*
@@ -216,7 +217,7 @@ uniform sampler2D uDetailCracks;
   vec3 detailLit = vec3( 0.0 ); // what its own lamps send out
 #endif
 float detailHash( float n ) { return fract( sin( n * 12.9898 ) * 43758.5453 ); }
-`;
+${WEAR_PARS}`;
 const PLANE = /* glsl */ `
 vec3 detailSide = abs( normalize( vDetailNormal ) );
 bool detailFloor = detailSide.y > 0.6;
@@ -491,6 +492,7 @@ roughnessFactor += ( detailSlow.g + detailFine.b ) * uDetailTone.z + 0.5 * lengt
     roughnessFactor += 0.16 * detailScuff;
   }
 #endif
+${WEAR_MAIN}
 #ifdef BAKE_FIXED
   if ( uDetailWet > 0.0 && detailFloor && uBakeSky > 0.5 ) {
     // Rain falls where the traced light knows an open sky. Under a roof the ground stays dry.
@@ -509,6 +511,7 @@ const WAVES = /* glsl */ `#include <normal_fragment_maps>
 {
   vec2 detailSlope = ( detailSlow.ba + detailFine.ra * 0.35 ) * uDetailWaves * 2.0;
   vec3 detailLean = detailFloor ? vec3( detailSlope.x, 0.0, detailSlope.y ) : ( detailSide.x > detailSide.z ? vec3( 0.0, detailSlope.y, detailSlope.x ) : vec3( detailSlope, 0.0 ) );
+  ${WEAR_RELIEF}
   #ifdef DETAIL_WINDOW
     // No two panes hang alike in their frames.
     if ( detailPane > 0.0 ) detailLean += vec3( detailHash( detailPane + 1.7 ) - 0.5, detailHash( detailPane + 5.3 ) - 0.5, detailHash( detailPane + 8.9 ) - 0.5 ) * 0.045;
@@ -591,6 +594,18 @@ export function polish(material: Material & MeshStandardMaterial): void {
   material.customProgramCacheKey = () => `${key}|polished`;
 }
 
+/** What lies on the ground wears in its own way. Only the model of the ground has lanes and kerbs, but there is turf in the courtyard as well. */
+function groundFlags({ name, userData }: Material): [string, boolean][] {
+  const ground = userData.group === 'ground';
+  const earth = /^soil/.test(name) && !/texasphalt/.test(name);
+  return [
+    ['GROUND_HARD', ground && /texasphalt|^(asphalt|concrete|castcrete|slab|roadconc|pavers|brickpave|crazy)/.test(name)],
+    ['GROUND_SOFT', /^(lawn|wildgrass)/.test(name) || (ground && earth)],
+    ['GROUND_EARTH', ground && earth],
+    ['GROUND_PAINT', ground && /^paint/.test(name)],
+  ];
+}
+
 const LEVEL: Record<QualityLevel, number> = { low: 0, medium: 1, high: 2 };
 
 function picture(t: DataTexture): DataTexture {
@@ -654,7 +669,8 @@ export class SurfaceDetail {
       ['CLEAR', clear],
       ['WEATHERED', /^(stucco|smooth|castcrete|concrete|slab)/.test(material.name)],
       ['TROD', /^(tile|granite|terrazzo|smooth)/.test(material.name)],
-    ].filter(([, on]) => on).map(([name]) => `#define DETAIL_${name}\n`).join('');
+      ...groundFlags(material),
+    ].filter(([, on]) => on).map(([name]) => `#define ${String(name).startsWith('GROUND') ? '' : 'DETAIL_'}${name}\n`).join('');
     const before = material.onBeforeCompile;
     const key = material.customProgramCacheKey();
     const uniforms = {
@@ -670,6 +686,7 @@ export class SurfaceDetail {
       uDetailCalm: { value: recipe.calm },
       uDetailCrackWidth: { value: recipe.cracks },
       uDetailCracks: { value: this.cracks },
+      ...wearUniforms,
     };
     material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
       before.call(material, shader, renderer);

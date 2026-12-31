@@ -351,11 +351,12 @@ export class BakedLight {
   private variant(source: MeshStandardMaterial, mode: Mode, group: string): MeshStandardMaterial {
     const indoor = this.files?.indoor.includes(group) ?? false;
     // Parts with light in their vertices can share a material across groups, which saves draw calls.
-    const key = `${source.uuid}|${mode}|${mode === 'map' ? group : indoor && group.startsWith('unlad_in') ? 'yard' : indoor}`;
+    const key = `${source.uuid}|${mode}|${mode === 'map' || group === 'ground' ? group : indoor && group.startsWith('unlad_in') ? 'yard' : indoor}`;
     const known = this.cache.get(key);
     if (known) return known;
     const m = source.clone();
     m.name = source.name;
+    m.userData = { ...m.userData, group };
     const extra: Record<string, { value: unknown }> = {};
     // Rooms keep their lamps on at every time of day.
     const walls = 0.4;
