@@ -85,12 +85,12 @@ const colour = (share: string, worn: string, skin: string): string => /* glsl */
   // Washed cotton is far from white in the sun, and the skin below warms it a little. The shadows of folds that are painted into the picture
   // lie there in any light, which looks like marble, so they are lifted.
   float clothLight = dot( diffuseColor.rgb, vec3( 0.3333 ) );
-  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.690, 0.674, 0.659 ) * clamp( pow( max( clothLight, 0.05 ) / 0.70, -0.38 ), 0.96, 1.22 ), clothPale );
+  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.655, 0.640, 0.624 ) * clamp( pow( max( clothLight, 0.05 ) / 0.70, -0.25 ), 0.96, 1.14 ), clothPale );
 }`;
 
 const NORMAL = /* glsl */ `vec3 clothFlat = normal;
 #include <normal_fragment_maps>
-normal = normalize( mix( normal, clothFlat, 0.32 * clothPale ) );
+normal = normalize( mix( normal, clothFlat, 0.14 * clothPale ) );
 if ( clothShare > 0.0 ) {
   vec3 acrossX = dFdx( vViewPosition ), acrossY = dFdy( vViewPosition );
   float grain = max( length( acrossX ), length( acrossY ) );

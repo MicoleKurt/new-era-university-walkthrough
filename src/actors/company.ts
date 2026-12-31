@@ -30,6 +30,8 @@ export interface Member {
   group: Group | null;
   /** The ways to hold the hands that this person likes. */
   readonly rests: string[];
+  /** Not busy with clapping, eating or a game, so this decides about the hands as well. */
+  readonly free: boolean;
   /** Which way to stand, or null for people who sit or play. */
   readonly stance: (typeof STANCES)[number] | null;
   /** Where the feet are while sitting, or null to leave them where the clip has them. */
@@ -82,10 +84,11 @@ export function memberOf(p: EventPerson, random: () => number): Member {
     if (!SKIRTS.has(p.model) && !SHORTS.has(p.model) && p.model !== 'm12' && p.model !== 'm11' && random() < 0.7) rests.push('Pocket');
   }
   // A long skirt hides no knee that is far behind the other.
-  const stance = !stands ? null : SKIRTS.has(p.model) ? oneOf(random, ['StandClose', 'StandClose', 'StandOpen'] as const) : oneOf(random, STANCES);
+  const upright = stands || (p.acts.length === 0 && (first === 'Clap' || first === 'Cheer'));
+  const stance = !upright ? null : SKIRTS.has(p.model) ? oneOf(random, ['StandClose', 'StandClose', 'StandOpen'] as const) : oneOf(random, STANCES);
   const leg = random() < 0.5 ? 0 : 1;
   return {
-    at: p.position, yaw: p.yaw, model: p.model, clips: p.clips, random, group: null, rests, stance, seat, weight: stance ? leg : 0.5, look: [0, 0, 0], speaks: false,
+    at: p.position, yaw: p.yaw, model: p.model, clips: p.clips, random, group: null, rests, free: stands, stance, seat, weight: stance ? leg : 0.5, look: [0, 0, 0], speaks: false,
     clip: (stands && first !== 'Phone') || first === 'Sit' ? oneOf(random, rests) : first, left: random() * 9, eyes: [0, 0], eyesLeft: random() * 2, leg, legLeft: random() * 9, nod: 0, pace: [0, 0, 0], legPace: 0, clock: random() * 50,
   };
 }
@@ -95,13 +98,13 @@ export function gather(members: Member[]): Group[] {
   const groups: Group[] = [];
   const sees = (a: Member, b: Member): boolean => Math.abs(angleDelta(a.yaw, yawOf(b.at[0] - a.at[0], b.at[2] - a.at[2]))) < 1.75;
   for (const member of members) {
-    if (!member.stance || member.group) continue;
+    if (!member.free || member.group) continue;
     const group: Group = { members: [member], speaker: null, left: member.random() * 2 };
     member.group = group;
     for (const one of group.members) {
       for (const other of members) {
         if (group.members.length >= 6) break;
-        if (!other.stance || other.group || Math.abs(one.at[1] - other.at[1]) > 0.8) continue;
+        if (!other.free || other.group || Math.abs(one.at[1] - other.at[1]) > 0.8) continue;
         if (Math.hypot(one.at[0] - other.at[0], one.at[2] - other.at[2]) > HEARING || !sees(one, other) || !sees(other, one)) continue;
         other.group = group;
         group.members.push(other);
@@ -226,9 +229,11 @@ function spring(value: number, speed: number, aim: number, rate: number, dt: num
 export function live(m: Member, dt: number, visitor: Visitor | null, lasts: (clip: string) => number): void {
   const { random, at, look, pace } = m;
   m.clock += dt;
-  if (m.stance) {
+  if (m.free) {
     m.left -= dt;
-    if (m.left <= 0 && m.clip !== 'Greet') hands(m, lasts);
+    if (m.left <= 0) hands(m, lasts);
+  }
+  if (m.stance) {
     m.legLeft -= dt;
     if (m.legLeft <= 0) {
       // Mostly on one leg, rarely on both.
@@ -275,7 +280,7 @@ export function loosenGroups(people: EventPerson[]): void {
     for (const m of group) {
       const p = people[place.get(m) ?? 0];
       const [px, py, pz] = p.position;
-      const near = 0.8 + 0.27 * chance(p.position, 1);
+      const near = 0.88 + 0.22 * chance(p.position, 1);
       const angle = (chance(p.position, 2) - 0.5) * (n > 2 ? 0.75 : 0.5);
       const [dx, dz] = [(px - x) * near, (pz - z) * near];
       const next: Vec3 = [x + dx * Math.cos(angle) + dz * Math.sin(angle), py, z + dz * Math.cos(angle) - dx * Math.sin(angle)];

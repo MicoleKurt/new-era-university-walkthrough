@@ -342,7 +342,7 @@ export class EventCrowd {
     const { spec, scene, mind } = person;
     person.time += dt * person.pace;
     person.left -= dt;
-    person.fade = Math.max(0, person.fade - dt / (mind.stance ? EASY_SECONDS : FADE_SECONDS));
+    person.fade = Math.max(0, person.fade - dt / (mind.free ? EASY_SECONDS : FADE_SECONDS));
     person.cooldown = Math.max(0, person.cooldown - dt);
     const [x, , z] = spec.position;
     if (Math.abs(x - eye.x) < MIND_RANGE && Math.abs(z - eye.z) < MIND_RANGE) live(mind, dt, player, (name) => atlas.clip(name, 'Idle').duration);
@@ -354,7 +354,7 @@ export class EventCrowd {
       if (name !== person.name) begin(person, atlas, name, Infinity);
       if (now) person.time = clock - now[0];
       else if (clock + dt > event.period) person.left = Infinity;
-    } else if (mind.stance) {
+    } else if (mind.free) {
       if (greets && person.cooldown === 0 && atlas.has('Wave')) {
         // One of a group waves, the others look up.
         person.cooldown = GREET_COOLDOWN;
@@ -461,7 +461,7 @@ function write(layers: Layer[], person: Person): void {
   const a = fading ? from : clip.first + first;
   const b = clip.first + (fading ? first : (first + 1) % clip.rows);
   const mix = fading ? 1 - fade * fade * (3 - 2 * fade) : row - first;
-  const face = ((mind.stance ? mind.speaks : /Talk|Speak/.test(name)) ? TALKS : 0) + (name.includes('Wave') || name.includes('Cheer') || name.includes('Clap') ? SMILES : 0) + (/^(Sit|Eat)/.test(name) ? SITS : 0)
+  const face = ((mind.free ? mind.speaks : /Talk|Speak/.test(name)) ? TALKS : 0) + (name.includes('Wave') || name.includes('Cheer') || name.includes('Clap') ? SMILES : 0) + (/^(Sit|Eat)/.test(name) ? SITS : 0)
     + (spec.acts.length > 0 ? 0 : LOOSE + (name === 'Idle' || name === 'Wave' || name.startsWith('Talk') && name !== 'TalkFold' ? HANGS : 0)) + Math.max(0, LOOKS.indexOf(person.head)) * HEADS;
   const s = Math.sin(yaw) * scale * build;
   const c = Math.cos(yaw) * scale * build;

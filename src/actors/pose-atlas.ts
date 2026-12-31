@@ -233,7 +233,9 @@ const COLOURS: Record<Surface, string> = {
   // Arms and legs take the tone of the head. Where they are in the picture is the same for everybody, see cloth.ts.
   body: `{
   bool bodySkin = vMapUv.y < 0.4385 && vMapUv.y > 0.058 && vMapUv.x < 0.4385 || vMapUv.x > 0.4385 && vMapUv.x < 0.722 && vMapUv.y < 0.28;
-  diffuseColor.rgb *= mix( bodySkin ? pow( vec3( vTint.w ), vec3( 1.0, 1.2, 1.4 ) ) * vTone : vec3( mix( 1.0, vTint.w, 0.6 ) ), vTint.rgb, diffuseColor.a );
+  // White shoes stay white below a red shirt.
+  bool bodyShoe = vMapUv.x > 0.945 && vMapUv.y > 0.05 && vMapUv.y < 0.07;
+  diffuseColor.rgb *= mix( bodySkin ? pow( vec3( vTint.w ), vec3( 1.0, 1.2, 1.4 ) ) * vTone : vec3( mix( 1.0, vTint.w, 0.6 ) ), vTint.rgb, bodyShoe ? 0.0 : diffuseColor.a );
   diffuseColor.a = 1.0;
 }`,
   skin: 'diffuseColor.rgb *= pow( vec3( vTint.w ), vec3( 1.0, 1.2, 1.4 ) );',

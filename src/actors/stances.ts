@@ -178,9 +178,9 @@ const HOLDS = {
   fold: { wrist: [0.44, -0.47, 0.5], elbow: [-0.8, -1, 0.1], fingers: [1, 0.15, -0.5], palm: [-0.4, 0.1, -1], curl: 28 },
   foldUnder: { wrist: [0.42, -0.54, 0.43], elbow: [-0.8, -1, 0.1], fingers: [1, 0.1, -0.5], palm: [-0.4, 0.1, -1], curl: 28 },
   pocket: { wrist: [-0.07, -0.86, 0.04], elbow: [-0.6, 0, -1], fingers: [0.1, -1, 0.06], palm: [0.7, 0, -0.7], curl: 14 },
-  low: { wrist: [0.12, -0.63, 0.52], elbow: [-0.45, -1, -0.5], fingers: [0.35, 0.0, 1], palm: [1, 0.25, -0.1], curl: 30 },
-  open: { wrist: [0.1, -0.47, 0.6], elbow: [-0.5, -1, -0.3], fingers: [0.2, 0.3, 1], palm: [0.75, 0.75, 0], curl: 20 },
-  point: { wrist: [0.22, -0.36, 0.56], elbow: [-0.6, -1, -0.1], fingers: [0.35, 0.6, 0.8], palm: [0.9, -0.25, -0.3], curl: 42 },
+  low: { wrist: [0.06, -0.63, 0.52], elbow: [-0.85, -1, -0.5], fingers: [0.35, 0.0, 1], palm: [1, 0.25, -0.1], curl: 30 },
+  open: { wrist: [0.04, -0.47, 0.6], elbow: [-0.85, -1, -0.3], fingers: [0.2, 0.3, 1], palm: [0.75, 0.75, 0], curl: 20 },
+  point: { wrist: [0.16, -0.36, 0.56], elbow: [-0.85, -1, -0.1], fingers: [0.35, 0.6, 0.8], palm: [0.9, -0.25, -0.3], curl: 42 },
   meet: { wrist: [0.3, -0.55, 0.5], elbow: [-0.8, -0.8, -0.3], fingers: [0.75, 0.15, 0.7], palm: [0.5, 0.2, -0.9], curl: 34 },
   hair: { wrist: [0.02, 0.33, 0.26], elbow: [-0.85, -0.5, 0.35], fingers: [0.25, 0.8, -0.55], palm: [1, 0, 0.1], curl: 24 },
 } satisfies Record<string, Hold>;
