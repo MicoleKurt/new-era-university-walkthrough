@@ -109,7 +109,7 @@ if ( uDetailLevel > 0.5 && detailFloor && vDetailNormal.y > 0.0 ) {
     // Sand and dust that rain has washed to the kerbs, damp dirt and moss right in the corner.
     float toEdge = use.g + detailSlow.b * 0.55 + wide.a * 0.45 + fine.a * 0.5 + groundTiny.a * 0.2;
     float dust = smoothstep( 0.42, 1.15, toEdge );
-    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.305, 0.258, 0.190 ) * ( 1.0 + groundTiny.g * 0.7 ) * mix( 1.0, even * 3.4, 0.55 ), 0.50 * dust );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.305, 0.258, 0.190 ) * ( 1.0 + groundTiny.g * 0.7 ) * mix( 1.0, even * 3.4, 0.55 ), 0.60 * dust );
     float corner = smoothstep( 0.86, 1.02, use.g + detailSlow.r * 0.16 + fine.r * 0.22 + groundTiny.r * 0.12 );
     diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.085, 0.074, 0.052 ), vec3( 0.062, 0.075, 0.028 ), smoothstep( 0.0, 0.2, detailSlow.g ) ), 0.62 * corner );
     roughnessFactor += 0.2 * max( dust, corner );
@@ -126,10 +126,10 @@ if ( uDetailLevel > 0.5 && detailFloor && vDetailNormal.y > 0.0 ) {
     groundRelief = 0.055 * ( 1.0 - rubber * 0.5 );
   #else
     float ragged = detailSlow.a * 0.9 + fine.b * 0.9 + groundTiny.g * 0.6;
-    float tufts = groundTiny.r * 0.9 + groundTiny.b * 0.5 + fine.g * 0.7;
+    float tufts = groundTiny.r * 1.1 + groundTiny.b * 0.6 + fine.g * 1.0;
     float bare = 0.5 + ragged * 1.7 + 0.25 * use.b;
     const vec3 turf = vec3( 0.150, 0.192, 0.044 );
-    vec3 earth = vec3( 0.185, 0.146, 0.098 ) * ( 1.0 + 0.7 * groundTiny.a + 0.5 * detailSlow.g );
+    vec3 earth = vec3( 0.185, 0.137, 0.083 ) * ( 1.0 + 0.7 * groundTiny.a + 0.5 * detailSlow.g );
     #ifdef GROUND_EARTH
       // Turf creeps in from the rim.
       bare = clamp( bare + ( 1.0 - use.g ) * 3.4, 0.0, 1.0 );

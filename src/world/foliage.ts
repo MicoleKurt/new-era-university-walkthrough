@@ -145,8 +145,8 @@ const LEAF_COLOR = /* glsl */ `float leafRim = 0.0;
   diffuseColor.rgb = mix( diffuseColor.rgb * vLeafTint * mix( vec3( 1.0 ), vec3( 1.15, 1.0, 0.95 ), leafGreen ), vec3( 0.150, 0.152, 0.118 ), 0.08 );
   // Even young leaves return no more than a fifth of the light. Pale pictures, such as those of bamboo, glow in the sun without this limit.
   // Bushes bred for golden leaves stay out of it.
-  float leafPale = max( diffuseColor.g - 0.105, 0.0 ) * ( 1.0 - smoothstep( 0.98, 1.12, diffuseColor.r / max( diffuseColor.g, 0.001 ) ) ) * mix( 0.55, 1.0, vLeafHigh );
-  diffuseColor.rgb *= ( diffuseColor.g - 0.62 * leafPale ) / max( diffuseColor.g, 0.001 );
+  float leafPale = max( diffuseColor.g - 0.092, 0.0 ) * ( 1.0 - smoothstep( 0.98, 1.12, diffuseColor.r / max( diffuseColor.g, 0.001 ) ) ) * mix( 0.55, 1.0, vLeafHigh );
+  diffuseColor.rgb *= ( diffuseColor.g - 0.72 * leafPale ) / max( diffuseColor.g, 0.001 );
   diffuseColor.r *= 1.0 - min( 0.20, leafPale * 1.6 );`;
 
 const LEAF_PARS = 'varying vec3 vLeafTint;\nvarying float vLeafHigh;\n';

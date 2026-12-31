@@ -83,7 +83,7 @@ def mends():
     im = Image.new("L", (N, N), 255); d = ImageDraw.Draw(im)
     for g, _, sealed, _ in G.patches():
         if sealed: d.line(at(g.exterior.coords), fill=0, width=1)
-    return 0.80 * np.clip(1 - ndimage.distance_transform_edt(np.asarray(im)) / M / 0.7, 0, 1)
+    return 0.86 * np.clip(1 - ndimage.distance_transform_edt(np.asarray(im)) / M / 0.7, 0, 1)
 
 
 def edges(hard_shapes, tone_groups, patches):
