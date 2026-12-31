@@ -139,7 +139,7 @@ class Grower:
             for p in me.seeds(34, .02): me.card(p, 'fly', r.uniform(.035, .085), r.uniform(.006, .012), .001, r.uniform(.003, .008), tone(.2) * 1.05, .03, .006, lift=r.uniform(.02, .16), turn=r.normal(0, .35), tip=0)
         V, N, U, C, J = (np.concatenate([np.array(p[i]) for p in me.parts]) for i in range(5)); T = np.concatenate([p[5] for p in me.parts]); s = me.h['skin']; lin = np.where(me.base < .04045, me.base / 12.92, ((me.base + .055) / 1.055) ** 2.4)
         lum = lin @ [.21, .72, .07]; lin = lin * .75 + lum * np.array([1.12, .98, .90]) * .25; J = J.astype(int)
-        np.savez(f'{K}/made/{me.k}.npz', v=V, n=N, uv=U, c=np.clip(C[:, None] * lin[None] * st.get('light', 2.9), 0, 1), t=T, rows=np.array([p[6] for p in me.parts]), j=s['j'][J], w=s['w'][J], names=np.array(s['joints'])); print(me.k, len(me.parts), 'cards', len(V), 'points', len(T), 'triangles; base', np.round(me.base, 3), 'skin', round(float(me.Ls), 2), 'hair', round(float(me.Lh), 2))
+        np.savez(f'{K}/made/{me.k}.npz', v=V, n=N, uv=U, c=np.clip(C[:, None] * lin[None] * (2.1 if st.get('side', 1) < .015 else 2.9), 0, 1), t=T, rows=np.array([p[6] for p in me.parts]), j=s['j'][J], w=s['w'][J], names=np.array(s['joints'])); print(me.k, len(me.parts), 'cards', len(V), 'points', len(T), 'triangles; base', np.round(me.base, 3), 'skin', round(float(me.Ls), 2), 'hair', round(float(me.Lh), 2))
     def short(me):
         r, st = me.r, me.st; tone = lambda s=.10: float(np.clip(r.normal(1, s * .6), .7, 1.3)); brow = me.eye + .062
         cap = st.get('cap'); on_top = lambda P, N: (not cap) & (N[:, 1] > .45) & (P[:, 1] > brow - .01); beside = lambda P, N: ~on_top(P, N) & ((not cap) | (P[:, 1] < me.eye + .030)); L = st['top']; big = L > .02
@@ -149,7 +149,7 @@ class Grower:
         for p in me.seeds(230, .0078, .8, where=beside): me.card(p, 'dense', max(S, .010) * r.uniform(.9, 1.4), r.uniform(.009, .013), .0002, .0007, tone(.1) * .85, .004, .0005, steps=3 if S > .015 else 2, lift=.06, turn=r.normal(0, .18))
         for p in me.seeds(170 if S > .008 else 90, .0085, .85, where=beside): me.card(p, 'tuft', S * r.uniform(.9, 1.4), r.uniform(.006, .009), .0004, .0012, tone(.16), .006, .0008, steps=3 if S > .015 else 2, lift=.16, turn=r.normal(0, .25))
         # the sides fade into the skin, and the hair line in front is soft
-        for p in me.seeds(260, .0044, .22, .72, where=lambda P, N: (P[:, 1] > me.eye - .07) & ((not cap) | (P[:, 1] < me.eye + .03))): me.card(p, 'line', r.uniform(.011, .019), r.uniform(.004, .007), .0002, .0006, tone(.1) * .95, .008, .0004, steps=2, turn=r.normal(0, .3))
+        for p in me.seeds(230, .0046, .46, .85, where=lambda P, N: (P[:, 1] > me.eye - .07) & ((not cap) | (P[:, 1] < me.eye + .03))): me.card(p, 'line', r.uniform(.011, .019), r.uniform(.004, .007), .0002, .0006, 1.6 + 1.6 * r.random(), .003, .0004, steps=2, turn=r.normal(0, .3))
         for p in me.seeds(10, .02, .6, where=on_top): me.card(p, 'fly', L * r.uniform(1, 1.5), .007, .001, .003, tone(.2), .015, .003, steps=4, lift=.2, turn=r.normal(0, .7), tip=0)
 if __name__ == '__main__':
     H = all_heads(); os.makedirs(f'{K}/made', exist_ok=True)
