@@ -406,14 +406,14 @@ export class App {
     const { state } = this.environment;
     const indoors = interiors.blend;
     this.pipeline.air = {
-      sun: this.environment.sun, mist: state.fogColor, ground: this.focus.y,
+      sun: this.environment.sun, mist: this.environment.fog.color, ground: this.focus.y,
       density: state.mist * (1 + 0.8 * this.wet) * (1 - 0.75 * indoors) + 0.0007 * this.rain.share * (1 - indoors),
     };
     this.pipeline.moving = { player: this.mode === 'walk' ? this.mover.position : null, vehicles: this.traffic?.drivers.vehicles ?? [] };
     this.scene.environmentIntensity = lerp(state.envIntensity, interiors.envIntensity, interiors.blend);
     // Under rain clouds the picture stays a little dark, as it feels.
     const gloom = 1 - 0.24 * this.rain.share * (1 - indoors) * (1 - state.night);
-    this.pipeline.render(lerp(state.exposure * gloom, interiors.exposure, interiors.blend), state.night, this.still.opacity);
+    this.pipeline.render(lerp(state.exposure * gloom, interiors.exposure, interiors.blend), state.night, this.still.opacity, indoors);
   }
 
   setTime(time: TimeOfDay, instant = false): void {
