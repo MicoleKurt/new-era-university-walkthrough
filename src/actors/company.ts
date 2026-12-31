@@ -80,7 +80,8 @@ export function memberOf(p: EventPerson, random: () => number): Member {
   if (stands) {
     if (BAGS.has(p.model) && random() < 0.7) rests.push('Strap', 'Strap');
     if (SKIRTS.has(p.model) || random() < 0.35) rests.push('Clasp');
-    if (p.model[0] === 'f' && random() < 0.5) rests.push('Across');
+    // The shirts of the others are too wide for an arm across them.
+    if ((SKIRTS.has(p.model) || p.model === 'f7') && random() < 0.5) rests.push('Across');
     if (!SKIRTS.has(p.model) && !SHORTS.has(p.model) && p.model !== 'm12' && p.model !== 'm11' && random() < 0.7) rests.push('Pocket');
   }
   // Below a skirt the knees stay together.
