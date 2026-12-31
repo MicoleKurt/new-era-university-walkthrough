@@ -101,8 +101,8 @@ float leafHeight = max( position.y * leafUnit - 0.4, 0.0 );
   float windTurn = windOwn * ${f(LONG)};
   float windLean = 0.055 * pow( min( leafHeight, 16.0 ) * 0.1, 1.5 ) * windGust;
   // It blows harder higher up, where fronds and thin boughs also stand free.
-  float windFree = 0.85 + 1.25 * smoothstep( 2.5, 11.0, leafHeight );
-  float windBough = min( 0.032 * windLimb, 0.14 ) * windFree * windGust * smoothstep( 0.2, 1.4, leafHeight );
+  float windFree = 0.85 + 1.0 * smoothstep( 2.5, 11.0, leafHeight );
+  float windBough = min( 0.027 * windLimb, 0.12 ) * windFree * windGust * smoothstep( 0.2, 1.4, leafHeight );
   float windTwig = min( 0.012 * min( leafHeight, 1.6 ) , 0.016 ) * smoothstep( 0.1, 0.9, windLimb + 0.12 * leafHeight ) * windGust;
   vec4 windWave = sin( vec4(
     uWindTime * ( 1.5 + 0.7 * windOwn ) + windTurn,
