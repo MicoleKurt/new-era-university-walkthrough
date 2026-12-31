@@ -83,10 +83,10 @@ describe('people at an event', () => {
     for (let t = 0; t < 39; t++) all.update(0.1, camera, box, null);
     const before = row();
     for (let t = 0; t < 10; t++) all.update(0.1, camera, box, null);
-    // A second into the serve, half of its 30 rows have passed. Clips stand in the atlas in the order of the file.
+    // A second into the serve, half of its 30 rows have passed. Clips stand in the atlas in the order of the file, Idle with 12 rows and the others with 30.
     expect(before).toBeLessThan(180);
-    expect(row()).toBeGreaterThan(210 + 10);
-    expect(row()).toBeLessThan(210 + 20);
+    expect(row()).toBeGreaterThan(192 + 10);
+    expect(row()).toBeLessThan(192 + 20);
   });
 
   it('look at the visitor and wave, without turning the feet', () => {

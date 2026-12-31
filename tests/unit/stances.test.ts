@@ -1,6 +1,6 @@
 import { AnimationClip, AnimationMixer, Bone, Group, QuaternionKeyframeTrack, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { addStances, STANCES } from '../../src/actors/stances';
+import { addStances, ready, STANCES } from '../../src/actors/stances';
 
 /** The bones that matter, in the measures of the files. */
 function body(): Group {
@@ -36,7 +36,7 @@ describe('ways to stand', () => {
   addStances(root, clips);
   const at = (clip: AnimationClip, time: number, bone: string): Vector3 => {
     const mixer = new AnimationMixer(root);
-    mixer.clipAction(clip).play().time = time;
+    mixer.clipAction(ready(clip)).play().time = time;
     mixer.update(0);
     root.updateMatrixWorld(true);
     const out = root.getObjectByName(bone)!.getWorldPosition(new Vector3());
@@ -60,7 +60,7 @@ describe('ways to stand', () => {
   it('bring the hands of folded arms together, and no arm further than it reaches', () => {
     const clasp = AnimationClip.findByName(clips, 'Clasp')!;
     expect(at(clasp, 1, 'hand_L').distanceTo(at(clasp, 1, 'hand_R'))).toBeLessThan(0.2);
-    for (const clip of clips) for (const values of clip.tracks.map((t) => t.values)) expect(values.every((v) => Number.isFinite(v))).toBe(true);
+    for (const clip of clips) for (const values of ready(clip).tracks.map((t) => t.values)) expect(values.every((v) => Number.isFinite(v))).toBe(true);
   });
 
   it('are added only once, and not to a file without such bones', () => {

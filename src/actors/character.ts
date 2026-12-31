@@ -25,7 +25,7 @@ import { dressFace, hasFace, type Mood } from './face';
 import { gaitFor } from './locomotion';
 import { Manner } from './manner';
 import { PoseAtlas } from './pose-atlas';
-import { addStances } from './stances';
+import { addStances, ready } from './stances';
 import { Umbrella } from './umbrella';
 
 const HAIR = /^hair/i;
@@ -201,7 +201,8 @@ export class CharacterAsset {
 
   /** One of the clips from stances.ts, if this file has bones for it. */
   stance(name: string): AnimationClip | null {
-    return AnimationClip.findByName(this.gltf.animations, name) ?? null;
+    const clip = AnimationClip.findByName(this.gltf.animations, name);
+    return clip ? ready(clip) : null;
   }
 
   /** Only the left arm of a clip. */

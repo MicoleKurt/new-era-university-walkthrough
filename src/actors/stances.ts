@@ -11,6 +11,9 @@ export const STANCES = ['StandOpen', 'StandLeft', 'StandRight', 'StandClose'] as
 export const SEATS = ['SitTuck', 'SitReach', 'SitClose'] as const;
 /** Rows of the atlas for a second. A stance is two rows long. */
 export const POSES_PER_SECOND = 15;
+/** Where only the breath moves, fewer are enough. */
+const CALM = new Set(['Idle', 'Sit', 'Clasp', 'Strap', 'Across', 'Pocket', 'SitLap', 'SitFold', 'SitHalf']);
+export const rowsOf = ({ name, duration }: AnimationClip): number => Math.max(2, Math.round(duration * (CALM.has(name) ? 6 : POSES_PER_SECOND)));
 
 type Side = 'L' | 'R';
 type Way = readonly [number, number, number];
@@ -193,10 +196,10 @@ interface Gesture {
   left: Plan;
 }
 const GESTURES: readonly Gesture[] = [
-  { name: 'Clasp', seconds: 8, right: [[0, 'clasp']], left: [[0, 'under']] },
-  { name: 'Strap', seconds: 8, right: [[0, 'hang']], left: [[0, 'strap']] },
-  { name: 'Across', seconds: 8, right: [[0, 'across']], left: [[0, 'hang']] },
-  { name: 'Pocket', seconds: 8, right: [[0, 'hang']], left: [[0, 'pocket']] },
+  { name: 'Clasp', seconds: 6, right: [[0, 'clasp']], left: [[0, 'under']] },
+  { name: 'Strap', seconds: 6, right: [[0, 'hang']], left: [[0, 'strap']] },
+  { name: 'Across', seconds: 6, right: [[0, 'across']], left: [[0, 'hang']] },
+  { name: 'Pocket', seconds: 6, right: [[0, 'hang']], left: [[0, 'pocket']] },
   { name: 'SitLap', on: 'Sit', seconds: 8, right: [[0, 'lap']], left: [[0, 'lapUnder']] },
   { name: 'SitFold', on: 'Sit', seconds: 8, right: [[0, 'fold']], left: [[0, 'foldUnder']] },
   { name: 'SitHalf', on: 'Sit', seconds: 8, right: [[0, 'hang']], left: [[0, 'lap']] },
@@ -252,11 +255,13 @@ function gesture({ name, seconds, right, left }: Gesture, rig: Rig, idle: Animat
     copy.times = Float32Array.from(t.times, (x) => x * slower);
     return copy;
   });
-  const steps = Math.round(seconds * 12);
-  const times = Array.from({ length: steps + 1 }, (_, i) => (i / steps) * seconds);
+  const steps = Math.round(seconds * 10);
+  const all = Array.from({ length: steps + 1 }, (_, i) => (i / steps) * seconds);
   for (const [side, plan] of [['R', right], ['L', left]] as const) {
     if (plan.every(([, what]) => what === 'hang')) continue;
     const poses = new Map(plan.filter(([, what]) => what !== 'hang').map(([, what]) => [what, hold(rig, side, HOLDS[what as keyof typeof HOLDS])]));
+    // A hand that rests somewhere needs two moments, not a hundred.
+    const times = plan.length === 1 ? [0, seconds] : all;
     const bones = [...([...poses.values()][0]?.keys() ?? [])].filter((bone) => rig.names.has(bone));
     for (const bone of bones) {
       const at = `${bone}.quaternion`;
@@ -282,6 +287,18 @@ function gesture({ name, seconds, right, left }: Gesture, rig: Rig, idle: Animat
   return new AnimationClip(name, seconds, tracks);
 }
 
+/** Gestures whose turns nobody has asked for yet. To work them all out at once would stop a phone for a moment. */
+const waiting = new WeakMap<AnimationClip, () => AnimationClip>();
+/** Call this before a clip is played. */
+export function ready(clip: AnimationClip): AnimationClip {
+  const make = waiting.get(clip);
+  if (make) {
+    waiting.delete(clip);
+    clip.tracks = make().tracks;
+  }
+  return clip;
+}
+
 /** Hands of a clip are stiff as boards. A hand that does nothing is half closed. */
 const LIMP: Record<string, number> = { Idle: 17, Walk: 18, Run: 34, Talk: 15, Speak: 13, Sit: 14, SitTalk: 14, Wave: 8 };
 function loosen({ name, tracks }: AnimationClip, rig: Rig): void {
@@ -305,7 +322,10 @@ export function addStances(root: Object3D, clips: AnimationClip[]): void {
   clips.forEach((clip) => loosen(clip, rig));
   clips.push(...STANCES.map((name) => stand(name, rig, idle)), ...GESTURES.flatMap((g) => {
     const base = AnimationClip.findByName(clips, g.on ?? 'Idle');
-    return base ? [gesture(g, rig, base)] : [];
+    if (!base) return [];
+    const clip = new AnimationClip(g.name, g.seconds, []);
+    waiting.set(clip, () => gesture(g, rig, base));
+    return [clip];
   }));
   const sit = AnimationClip.findByName(clips, 'Sit');
   if (sit) clips.push(...SEATS.map((name) => seat(name, sit)));

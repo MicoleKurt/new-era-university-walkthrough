@@ -1,7 +1,7 @@
 import { type AnimationClip, AnimationMixer, DataTexture, DataUtils, HalfFloatType, type Material, Matrix4, type Object3D, RGBAFormat, type Skeleton, Vector3, Vector4 } from 'three';
 import { TONES } from './cast';
 import { faceTime, HANGS, HEADS, LOOSE, SITS } from './face';
-import { POSES_PER_SECOND } from './stances';
+import { ready, rowsOf } from './stances';
 
 /** Where a clip stands in the atlas: its first row and how many follow. */
 export interface PoseClip {
@@ -34,9 +34,9 @@ export class PoseAtlas {
     const skull = skeleton.bones.findIndex((b) => b.name === 'head');
     this.head = skull < 0 ? new Vector3(0, -9, 0) : new Vector3().setFromMatrixPosition(skeleton.boneInverses[skull].clone().invert());
     let rows = 0;
-    for (const { name, duration } of clips) {
-      const clip = { first: rows, rows: Math.max(2, Math.round(duration * POSES_PER_SECOND)), duration };
-      this.clips.set(name, clip);
+    for (const source of clips) {
+      const clip = { first: rows, rows: rowsOf(source), duration: source.duration };
+      this.clips.set(source.name, clip);
       rows += clip.rows;
     }
     const width = skeleton.bones.length * 3 + 1;
@@ -54,6 +54,8 @@ export class PoseAtlas {
     const place = new Vector3();
     for (const clip of clips) {
       const { first, rows: count } = this.clips.get(clip.name) as PoseClip;
+      ready(clip);
+      yield;
       const action = mixer.clipAction(clip).play();
       for (let row = 0; row < count; row++) {
         action.time = (clip.duration * row) / count;
