@@ -24,6 +24,7 @@ import { dressFace, hasFace, type Mood } from './face';
 import { gaitFor } from './locomotion';
 import { Manner } from './manner';
 import { PoseAtlas } from './pose-atlas';
+import { addStances } from './stances';
 import { Umbrella } from './umbrella';
 
 const HAIR = /^hair/i;
@@ -132,6 +133,7 @@ export class CharacterAsset {
     };
     this.clips = { Idle: find('Idle'), Walk: find('Walk'), Run: find('Run'), Wave: find('Wave') };
     gltf.scene.updateMatrixWorld(true);
+    addStances(gltf.scene, gltf.animations);
     const head = gltf.scene.getObjectByName('head');
     const at = head && new Vector3().setFromMatrixPosition(head.matrixWorld);
     for (const m of collectMaterials(gltf.scene)) {

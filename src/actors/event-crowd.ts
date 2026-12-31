@@ -2,7 +2,7 @@ import {
   BufferAttribute, BufferGeometry, type Camera, Color, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, Mesh, MeshDepthMaterial,
   MeshStandardMaterial, type Object3D, RGBADepthPacking, type SkinnedMesh, SphereGeometry, Vector3,
 } from 'three';
-import { angleDelta, clamp, yawOf } from '../core/math';
+import { clamp } from '../core/math';
 import { atOnce } from '../core/slices';
 import type { CampusEvent } from '../types';
 import type { ShadowBox } from '../world/environment';
@@ -10,11 +10,16 @@ import { drawOnlyInShadows } from '../world/props';
 import { isMesh, materialsOf } from '../world/scene-utils';
 import { type Actor, cast, TONES } from './cast';
 import { type CharacterAsset, dress, isHair } from './character';
+import { converse, gather, type Group as Circle, live, loosenGroups, type Member, memberOf } from './company';
 import { dressFace, HANGS, HEADS, hasFace, LOOSE, SITS, SMILES, TALKS } from './face';
 import { mingle } from './mingle';
 import { followPoses, PoseAtlas, type PoseClip } from './pose-atlas';
 
 const FADE_SECONDS = 0.3;
+/** Arms that hang or rest somewhere take longer to get to the next thing. */
+const EASY_SECONDS = 0.55;
+/** Further away nobody can tell where somebody looks. */
+const MIND_RANGE = 45;
 /** A person fits into a ball of this radius around the waist, whatever they do. */
 const REACH = 1.2;
 const WAIST = 0.9;
@@ -56,6 +61,8 @@ interface Person {
   /** Whose head it is now. The one that belongs to the body stands in until the file of the other has arrived. */
   head: string;
   scale: number;
+  /** The rows of the atlas for the legs, unless they follow the clip. */
+  legs: number;
   /** How broad, against the height. */
   build: number;
   /** How light skin and hair are, so that a face does not come back unchanged. */
@@ -71,9 +78,9 @@ interface Person {
   /** The row that is being left, while the fade lasts. */
   from: number;
   fade: number;
-  yaw: number;
+  /** Where this person looks, stands and rests the hands. */
+  mind: Member;
   cooldown: number;
-  random: () => number;
 }
 
 interface Scene {
@@ -87,6 +94,8 @@ interface Scene {
   radius: number;
   clock: number;
   ball: Mesh | null;
+  minds: Member[];
+  circles: Circle[];
 }
 
 /**
@@ -121,11 +130,14 @@ export class EventCrowd {
     this.root.name = 'events';
     this.scenes = events.map((given, salt) => {
       const event = { ...given, people: mingle(given.people) };
+      loosenGroups(event.people);
       const n = Math.max(1, event.people.length);
       const mean = (axis: 0 | 1 | 2): number => event.people.reduce((sum, p) => sum + p.position[axis], 0) / n;
       const [x, y, z] = [mean(0), mean(1), mean(2)];
       const radius = Math.max(0, ...event.people.map((p) => Math.hypot(p.position[0] - x, p.position[1] - y, p.position[2] - z))) + REACH;
-      return { event, people: cast(event.people, salt), x, y, z, radius, clock: 0, running: false, ball: event.ball.length > 1 ? this.addBall(ball) : null };
+      const people = cast(event.people, salt);
+      const minds = people.map((p) => memberOf(p, randomFrom(p.position[0] * 13.7 + p.position[2] * 7.3 + p.position[1])));
+      return { event, people, minds, circles: gather(minds), x, y, z, radius, clock: 0, running: false, ball: event.ball.length > 1 ? this.addBall(ball) : null };
     });
   }
 
@@ -231,9 +243,11 @@ export class EventCrowd {
       seen.add(scene);
       scene.clock = (scene.clock + dt) % event.period;
       if (scene.ball) fly(event.ball, scene.clock, scene.ball.position);
+      for (const circle of scene.circles) converse(circle, dt);
     }
+    const greets = player && this.neighbour(player);
     for (const body of this.bodies) {
-      for (const person of body.people) if (seen.has(person.scene) && !this.away(person)) this.show(person, body, dt, eye, box, player);
+      for (const person of body.people) if (seen.has(person.scene) && !this.away(person)) this.show(person, body, dt, eye, box, player, person === greets);
     }
     this.layers.forEach(finish);
   }
@@ -294,9 +308,9 @@ export class EventCrowd {
   }
 
   private show(
-    person: Person, body: Body, dt: number, eye: Vector3, box: ShadowBox, player: Vector3 | null,
+    person: Person, body: Body, dt: number, eye: Vector3, box: ShadowBox, player: Vector3 | null, greets: boolean,
   ): void {
-    this.act(person, body.atlas, dt, player);
+    this.act(person, body.atlas, dt, eye, player, greets);
     const [x, y, z] = person.spec.position;
     const cy = y + WAIST;
     const distance = Math.hypot(x - eye.x, cy - eye.y, z - eye.z);
@@ -324,13 +338,14 @@ export class EventCrowd {
   }
 
   /** Decides what somebody does now. */
-  private act(person: Person, atlas: PoseAtlas, dt: number, player: Vector3 | null): void {
-    const { spec, scene } = person;
+  private act(person: Person, atlas: PoseAtlas, dt: number, eye: Vector3, player: Vector3 | null, greets: boolean): void {
+    const { spec, scene, mind } = person;
     person.time += dt * person.pace;
     person.left -= dt;
-    person.fade = Math.max(0, person.fade - dt / FADE_SECONDS);
+    person.fade = Math.max(0, person.fade - dt / (mind.stance ? EASY_SECONDS : FADE_SECONDS));
     person.cooldown = Math.max(0, person.cooldown - dt);
-    let turn = spec.yaw;
+    const [x, , z] = spec.position;
+    if (Math.abs(x - eye.x) < MIND_RANGE && Math.abs(z - eye.z) < MIND_RANGE) live(mind, dt, player, (name) => atlas.clip(name, 'Idle').duration);
     if (spec.acts.length > 0) {
       // At fixed moments of the event, as in a game, where the ball decides.
       const { clock, event } = scene;
@@ -339,28 +354,30 @@ export class EventCrowd {
       if (name !== person.name) begin(person, atlas, name, Infinity);
       if (now) person.time = clock - now[0];
       else if (clock + dt > event.period) person.left = Infinity;
+    } else if (mind.stance) {
+      if (greets && person.cooldown === 0 && atlas.has('Wave')) {
+        // One of a group waves, the others look up.
+        person.cooldown = GREET_COOLDOWN;
+        mind.clip = 'Wave';
+        mind.left = atlas.clip('Wave').duration - EASY_SECONDS;
+        for (const other of mind.group?.members ?? [mind]) {
+          if (other === mind || mind.random() < 0.7) [other.eyes, other.eyesLeft] = ['visitor', other === mind ? 4 : 1 + mind.random() * 2];
+          for (const p of this.people) if (p.mind === other) p.cooldown = GREET_COOLDOWN;
+        }
+      }
+      if (mind.clip !== person.name) begin(person, atlas, mind.clip, Infinity);
     } else if (person.left <= 0) {
       // The first of the clips is what somebody mostly does.
       const { clips } = spec;
-      const next = clips.length > 1 && person.name === clips[0] ? clips[1 + Math.floor(person.random() * (clips.length - 1))] : clips[0];
-      begin(person, atlas, next, 3 + person.random() * 7);
+      const next = clips.length > 1 && person.name === clips[0] ? clips[1 + Math.floor(mind.random() * (clips.length - 1))] : clips[0];
+      begin(person, atlas, next, 3 + mind.random() * 7);
     }
-    if (player && UPRIGHT.has(spec.clips[0]) && spec.acts.length === 0) {
-      const dx = player.x - spec.position[0];
-      const dz = player.z - spec.position[2];
-      const near = Math.hypot(dx, dz) < GREET_RANGE && Math.abs(player.y - spec.position[1]) < 1.5;
-      if (near && person.cooldown === 0 && atlas.has('Wave')) {
-        person.cooldown = GREET_COOLDOWN;
-        begin(person, atlas, 'Wave', atlas.clip('Wave').duration - FADE_SECONDS);
-      }
-      if (near && person.cooldown > GREET_COOLDOWN - 5) turn = yawOf(dx, dz);
-    }
-    person.yaw += clamp(angleDelta(person.yaw, turn), -dt * 2.6, dt * 2.6);
   }
 
   private join(spec: Actor, scene: Scene, atlas: PoseAtlas, model: string, scale: number): Person {
-    const random = randomFrom(spec.position[0] * 13.7 + spec.position[2] * 7.3 + spec.position[1]);
-    const name = spec.clips[0];
+    const mind = scene.minds[scene.people.indexOf(spec)];
+    const random = randomFrom(spec.position[0] * 3.1 + spec.position[2] * 17.9);
+    const name = mind.clip;
     const clip = atlas.clip(name, 'Idle');
     // Players keep the height for which their hands meet the ball.
     const plays = spec.acts.some(([, act]) => act.startsWith('Volley'));
@@ -369,8 +386,7 @@ export class EventCrowd {
     const grown = 1 + (random() - 0.5) * spread;
     const build = plays ? 1 : 0.95 + random() ** 1.5 * 0.14;
     return {
-      spec, scene, head: model, scale: scale * grown, build, shade: shadeOf(spec.head, random()), tint: new Color(spec.tint ?? '#ffffff'), name, clip, time: random() * clip.duration, pace: 0.86 + random() * 0.28, left: random() * 9, from: 0, fade: 0,
-      yaw: spec.yaw, cooldown: 0, random,
+      spec, scene, head: model, scale: scale * grown, legs: mind.stance ? atlas.clip(mind.stance, 'Idle').first : 0, build, shade: shadeOf(spec.head, random()), tint: new Color(spec.tint ?? '#ffffff'), name, clip, time: random() * clip.duration, pace: 0.86 + random() * 0.28, left: random() * 9, from: 0, fade: 0, mind, cooldown: 0,
     };
   }
 
@@ -436,7 +452,8 @@ function begin(person: Person, atlas: PoseAtlas, name: string, seconds: number):
 const rowOf = ({ clip, time }: Person): number => ((time / clip.duration) % 1) * clip.rows;
 
 function write(layers: Layer[], person: Person): void {
-  const { name, clip, fade, from, yaw, scale, build, shade, tint, spec } = person;
+  const { name, clip, fade, from, scale, build, shade, tint, spec, mind } = person;
+  const { yaw } = spec;
   const row = rowOf(person);
   const first = Math.floor(row);
   // While the fade lasts, the old pose blends into the new clip, which is read to the nearest row.
@@ -444,19 +461,22 @@ function write(layers: Layer[], person: Person): void {
   const a = fading ? from : clip.first + first;
   const b = clip.first + (fading ? first : (first + 1) % clip.rows);
   const mix = fading ? 1 - fade * fade * (3 - 2 * fade) : row - first;
-  const face = (/Talk|Speak/.test(name) ? TALKS : 0) + (name.includes('Wave') || name.includes('Cheer') || name.includes('Clap') ? SMILES : 0) + (/^(Sit|Eat)/.test(name) ? SITS : 0)
-    + (spec.acts.length > 0 ? 0 : LOOSE + (name === 'Idle' || name === 'Wave' || name === 'Talk' ? HANGS : 0)) + Math.max(0, LOOKS.indexOf(person.head)) * HEADS;
+  const face = ((mind.stance ? mind.speaks : /Talk|Speak/.test(name)) ? TALKS : 0) + (name.includes('Wave') || name.includes('Cheer') || name.includes('Clap') ? SMILES : 0) + (/^(Sit|Eat)/.test(name) ? SITS : 0)
+    + (spec.acts.length > 0 ? 0 : LOOSE + (name === 'Idle' || name === 'Wave' || name.startsWith('Talk') && name !== 'TalkFold' ? HANGS : 0)) + Math.max(0, LOOKS.indexOf(person.head)) * HEADS;
   const s = Math.sin(yaw) * scale * build;
   const c = Math.cos(yaw) * scale * build;
   const [x, y, z] = spec.position;
+  const legs = mind.stance ? person.legs + 1 : 0;
+  const [left, down, waist] = mind.look;
   for (const layer of layers) {
     const { mesh, pose, tint: tints } = layer;
     const n = layer.count++;
     const m = mesh.instanceMatrix.array;
     const i = n * 16;
-    m[i] = c; m[i + 1] = 0; m[i + 2] = -s; m[i + 3] = 0;
-    m[i + 4] = 0; m[i + 5] = scale; m[i + 6] = 0; m[i + 7] = 0;
-    m[i + 8] = s; m[i + 9] = 0; m[i + 10] = c; m[i + 11] = 0;
+    // The matrix has places that are always 0. The shader takes these out again, see crowdPlace() in pose-atlas.ts.
+    m[i] = c; m[i + 1] = legs; m[i + 2] = -s; m[i + 3] = left;
+    m[i + 4] = 0; m[i + 5] = scale; m[i + 6] = 0; m[i + 7] = down;
+    m[i + 8] = s; m[i + 9] = mind.weight; m[i + 10] = c; m[i + 11] = waist;
     m[i + 12] = x; m[i + 13] = y; m[i + 14] = z; m[i + 15] = 1;
     pose.setXYZW(n, a, b, mix, shade + face);
     tints.setXYZ(n, tint.r, tint.g, tint.b);
