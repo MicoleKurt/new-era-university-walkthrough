@@ -299,7 +299,7 @@ diffuseColor.rgb *= max( 0.2, 1.0 + detailSlow.r * uDetailTone.x + detailFine.g 
 // following the view through the pane, so that they move against the frame when one walks past. Curtains and blinds hang a hand's breadth
 // behind the glass. Obscured glass shows only whether there is light behind it. The dirt that no cloth reaches stays along the frame.
 const BEHIND = /* glsl */ `#include <color_fragment>
-#ifdef DETAIL_CLEAR
+#if defined( DETAIL_CLEAR ) || defined( DETAIL_MIRROR )
   detailPane = 7.0;
 #elif defined( DETAIL_WINDOW ) && defined( BAKE_FIXED ) && ( defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) )
   if ( ! detailFloor ) {
@@ -314,7 +314,7 @@ const BEHIND = /* glsl */ `#include <color_fragment>
       vec3 way = vec3( dot( detailLook, along ), detailLook.y, max( detailInto, 0.06 ) );
       bool lamps = detailHash( id + 4.7 ) < mix( 0.16, 0.34, uLampNight );
       // Glass down to the floor under a canopy whose lamps burn is an entrance, and the hall behind it is lit as well.
-      bool lobby = window.y > 2.1 && uLampNight > 0.5 && lampLight( vDetailPos + along * ( vWindow.y - vWindow.x ) * 0.5 + vec3( 0.0, ( vWindow.w - vWindow.z ) * 0.5, 0.0 ), detailOut ).g > 0.06;
+      bool lobby = window.y > 1.75 && uLampNight > 0.5 && lampLight( vDetailPos + along * ( vWindow.y - vWindow.x ) * 0.5 + vec3( 0.0, ( vWindow.w - vWindow.z ) * 0.5, 0.0 ), detailOut ).g > 0.06;
       lamps = lamps || lobby;
       vec3 lampTone = detailHash( id + 6.1 ) < 0.6 ? vec3( 0.88, 1.0, 1.06 ) : vec3( 1.12, 0.96, 0.7 );
       float lampLevel = lamps ? 1.0 : 0.0;
@@ -335,7 +335,7 @@ const BEHIND = /* glsl */ `#include <color_fragment>
         diffuseColor.rgb *= mix( 0.84, 1.0, low );
       #else
         float deep = 3.4 + 3.0 * detailHash( id + 1.3 );
-        float up = 0.3 + 0.35 * detailHash( id + 2.9 ), down = window.y > 2.1 ? 0.06 : 0.85;
+        float up = 0.3 + 0.35 * detailHash( id + 2.9 ), down = lobby || window.y > 2.1 ? 0.06 : 0.85;
         vec2 beside = 0.25 + 2.2 * vec2( detailHash( id + 3.3 ), detailHash( id + 7.7 ) );
         vec3 start = vec3( vWindow.x, vWindow.z + down, 0.0 );
         float tx = ( way.x > 0.0 ? vWindow.y + beside.y : vWindow.x + beside.x ) / max( abs( way.x ), 1e-4 );
@@ -550,7 +550,7 @@ const MIRROR = /* glsl */ `#include <dithering_fragment>
 // A pane mirrors what stands across the yard, also under a canopy, where little light falls on it: trees and houses up to a ragged line,
 // the sky above and the sunlit ground below. Added at the end of the lights, because the traced light rewrites the part before.
 const YARD = /* glsl */ `
-#if defined( DETAIL_WINDOW ) && defined( BAKE_FIXED ) && defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )
+#if ( defined( DETAIL_WINDOW ) || defined( DETAIL_MIRROR ) ) && defined( BAKE_FIXED ) && defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )
   #ifdef DETAIL_CLEAR
     float detailOpenAir = max( uBakeSky, uDetailOut );
   #else
@@ -658,6 +658,8 @@ export class SurfaceDetail {
       ['WINDOW', /^(GLASS_glass|pane)/.test(material.name) || clear],
       ['PANE', /^pane/.test(material.name)],
       ['CLEAR', clear],
+      // Glazing that lets nothing through. Under a deep roof it still mirrors the bright sky across the yard.
+      ['MIRROR', material.name === 'GLASS_mirror'],
       ['WEATHERED', /^(stucco|smooth|castcrete|concrete|slab)/.test(material.name)],
       ['TROD', /^(tile|granite|terrazzo|smooth)/.test(material.name)],
     ].filter(([, on]) => on).map(([name]) => `#define DETAIL_${name}\n`).join('');

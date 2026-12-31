@@ -86,9 +86,9 @@ void main() {
     visibility += projectedLength * arc * 0.25;
   }
   // Light that bounces between the surfaces of a corner brightens it again (Jimenez et al. 2016, for a grey of one half). Only tight gaps stay
-  // dark, and they need it: a thing without a dark line where it meets the floor seems to float. So a half of the brightening is enough.
+  // dark, and they get no brightening: a thing without a dark line where it meets the floor seems to float.
   float open = clamp( visibility / float( uSlices ), 0.0, 1.0 );
-  outColor.r = mix( open, max( open, ( ( open * 0.688 - 1.756 ) * open + 2.068 ) * open ), 0.5 );
+  outColor.r = mix( open, max( open, ( ( open * 0.688 - 1.756 ) * open + 2.068 ) * open ), smoothstep( 0.3, 0.85, open ) );
 }`;
 
 const SMOOTH = /* glsl */ `

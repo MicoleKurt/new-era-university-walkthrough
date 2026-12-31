@@ -15,6 +15,7 @@ from scipy.ndimage import distance_transform_edt
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 SCALE = 2.6
+ROOMS = ("gym", "unlad", "library", "sports", "management", "entrance_in")
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
 
 
@@ -75,6 +76,14 @@ def measured(folder, name, what):
     return v / n, hit, n
 
 
+def steady(light, own):
+    """Takes out the soft patches that are left on plain walls: neighbours on one surface with nearly the same light share it."""
+    from calm_light import pass_over
+    a = show(np.minimum(light, SCALE)).astype(np.float32)
+    for reach, step, share in ((6, 1, 0.12), (20, 2, 0.08), (32, 4, 0.05)): a = pass_over(a, own, reach, step, share)
+    return np.where(light.max(-1, keepdims=True) > SCALE, light, a * a * SCALE)
+
+
 def show(light): return np.sqrt(np.clip(light / SCALE, 0, 1))
 
 
@@ -87,8 +96,17 @@ def fit(folder, old, name, parts):
     # shadow in the joint, instead of black that would show as a rim.
     grey = light @ LUMA; near = np.zeros_like(grey)
     from scipy.ndimage import maximum_filter
-    near = maximum_filter(np.where(hit, grey, 0), 7); inside = hit & (grey < 0.004) & (near > 0.02)
-    filled = fill(light, hit & ~inside, own); clean = denoise(filled, own, look); clean[inside & (own > 0)] *= 0.6
+    near = maximum_filter(np.where(hit, grey, 0), 5 if name == "ground" else 41); inside = hit & (grey < 0.004) & (near > 0.02); behind = hit & (maximum_filter(grey * hit, 3) > 4) & (grey > 0.9) & (name != "ground")          # the other: covered by a lamp
+    filled = fill(light, hit & ~inside & ~behind, own)
+    if name in ROOMS:
+        # A few rays that found a small lamp by chance leave single points far too bright. They are held to what their neighbours got.
+        from scipy.ndimage import median_filter
+        g = filled @ LUMA; most = np.maximum(median_filter(g, 5) * 1.25, 0.01); filled = filled * np.minimum(1, most / np.maximum(g, 1e-6))[..., None]
+    clean = denoise(filled, own, look)
+    if name in ROOMS: clean = steady(clean, own) * np.where(look[own][..., 2:] < -0.9, 1.3, 1.0)          # white ceilings look dimmer from below than a camera shows them
+    # A camera takes a part of the tint of a coloured floor out of the whole room.
+    if name in ROOMS: g = (clean @ LUMA)[..., None]; clean = g + (clean - g) * 0.7
+    clean[inside & (own > 0)] *= 0.6
     empty = own == 0; clean[empty] = 0
     # Around every patch runs a margin of one texel. It repeats the edge, for the smooth filter of the page reads across it.
     clean = np.where(empty[..., None], fill(clean, ~empty, np.zeros_like(own)), clean)
@@ -96,9 +114,18 @@ def fit(folder, old, name, parts):
     return np.maximum(clean, 0)
 
 
+def even(place, look, light):
+    """Corners close to each other that look the same way and got nearly the same light share it. The rest is noise of few rays, which would also cost bytes."""
+    from scipy.spatial import cKDTree
+    key = np.unique(np.hstack([np.round(place * 100), np.round(look * 8)]).astype(np.int32), axis=0, return_index=True, return_inverse=True); first, back = key[1], key[2].ravel(); p, n, v = place[first], look[first], show(light[first])
+    d, i = cKDTree(np.hstack([p, n * 2.0])).query(np.hstack([p, n * 2.0]), k=min(16, len(p)), distance_upper_bound=0.8); gone = ~np.isfinite(d); i = np.where(gone, 0, i)
+    for _ in range(2): g = v @ LUMA; w = np.exp(-(((g[i] - g[:, None]) / (0.05 * g[:, None] + 0.012)) ** 2) - (d / 0.5) ** 2); w[gone] = 0; v = (v[i] * w[..., None]).sum(1) / w.sum(1, keepdims=True)
+    return v[back]
+
+
 def small(f, parts, out):
     """Light of small parts for put_small.mjs: eight bits for each colour, and a list that says which part it belongs to."""
-    name = os.path.basename(f)[6:-4]; light = (show(np.load(f)["light"]) * 255 + 0.5).astype(np.uint8); mine = [p for p in parts if p.get("small") and p["file"] == name]; rows, k = [], 0
+    name = os.path.basename(f)[6:-4]; mine = [p for p in parts if p.get("small") and p["file"] == name]; rows, k = [], 0; light = even(np.concatenate([p["pos"] for p in mine]), np.concatenate([p["nor"] for p in mine]), np.load(f)["light"]); light = np.minimum(light * 127 + 0.5, 127).astype(np.uint8) * 2
     for p in mine: n = len(p["pos"]); at = p["pos"].astype(np.float64).mean(0)[[0, 2, 1]] * [1, 1, -1]; rows.append(dict(name=p["name"], mat=p["mat"], count=n, at=[int(np.round(v * 100)) for v in at], **{"from": k * 3})); k += n
     assert k == len(light); light.tofile(os.path.join(out, f"small_{name}.bin")); json.dump(rows, open(os.path.join(out, f"small_{name}.json"), "w")); print("small", name, len(rows), "parts")
 
@@ -108,6 +135,6 @@ if __name__ == "__main__":
     folder, old, out, *names = sys.argv[1:]; os.makedirs(out, exist_ok=True); head = trace_shipped.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "shipped"))
     for name in names or sorted({os.path.basename(f).rsplit("_", 2)[0] for f in glob.glob(os.path.join(folder, "*_sky_*.npz"))}):
         light = fit(folder, old, name, [p for p in head["parts"] if p.get("map") == name]); np.save(os.path.join(out, name + ".npy"), light.astype(np.float16)); wear = np.asarray(Image.open(os.path.join(old, name + ".webp")).getchannel("A")); f = os.path.join(out, name + ".webp")
-        Image.fromarray(np.dstack([(show(light) * 255 + 0.5).astype(np.uint8), wear]), "RGBA").save(f, quality=90, alpha_quality=70, exact=True, method=6, use_sharp_yuv=True)
+        Image.fromarray(np.dstack([(show(light) * 255 + 0.5).astype(np.uint8), wear]), "RGBA").save(f, quality=87, alpha_quality=70, exact=True, method=6, use_sharp_yuv=True)
         print(f, os.path.getsize(f) // 1000, "kB, was", os.path.getsize(os.path.join(old, name + ".webp")) // 1000, flush=True)
     for f in glob.glob(os.path.join(folder, "small_*.npz")): small(f, head["parts"], out)

@@ -30,7 +30,7 @@ for (const f of fs.readdirSync(from).filter((n) => /^small_.*\.json$/.test(n))) 
   const open = (i) => {
     if (views.has(i)) return views.get(i);
     const e = gltf.bufferViews[i].extensions[EXT], plain = new Uint8Array(e.count * e.byteStride);
-    MeshoptDecoder.decodeGltfBuffer(plain, e.count, e.byteStride, bin.subarray(e.byteOffset ?? 0, (e.byteOffset ?? 0) + e.byteLength), e.mode, e.filter);
+    MeshoptDecoder.decodeGltfBuffer(plain, e.count, e.byteStride, bin.subarray(e.byteOffset ?? 0, (e.byteOffset ?? 0) + e.byteLength), e.mode);
     views.set(i, plain);
     return plain;
   };
@@ -49,7 +49,13 @@ for (const f of fs.readdirSync(from).filter((n) => /^small_.*\.json$/.test(n))) 
     const { TEXCOORD_1: a, TEXCOORD_2: b } = gltf.meshes[gltf.nodes[k].mesh].primitives[q].attributes;
     for (const [index, put] of [[a, [0, 1]], [b, [2]]]) {
       const c = gltf.accessors[index], plain = open(c.bufferView), stride = gltf.bufferViews[c.bufferView].byteStride ?? 8, view = new DataView(plain.buffer, plain.byteOffset);
-      for (let i = 0; i < c.count; i++) put.forEach((channel, j) => view.setFloat32((c.byteOffset ?? 0) + i * stride + j * 4, Math.round((light[own.from + i * 3 + channel] / 255) * 256) / 256, true));
+      // Filtered numbers are kept as they are stored: eight bits of exponent, then the figure. Light is written in 256ths.
+      const filtered = gltf.bufferViews[c.bufferView].extensions[EXT].filter === 'EXPONENTIAL';
+      for (let i = 0; i < c.count; i++) put.forEach((channel, j) => {
+        const at = (c.byteOffset ?? 0) + i * stride + j * 4, v = Math.round((light[own.from + i * 3 + channel] / 255) * 256);
+        if (filtered) view.setUint32(at, (0xf8000000 | v) >>> 0, true);
+        else view.setFloat32(at, v / 256, true);
+      });
     }
     done++;
   }));
@@ -63,9 +69,7 @@ for (const f of fs.readdirSync(from).filter((n) => /^small_.*\.json$/.test(n))) 
     if (q.buffer !== 0) throw new Error(`${file}: view ${i} lies in another buffer`);
     let data = bin.subarray(q.byteOffset ?? 0, (q.byteOffset ?? 0) + q.byteLength);
     if (views.has(i)) {
-      const plain = views.get(i);
-      const stored = e.filter === 'EXPONENTIAL' ? MeshoptEncoder.encodeFilterExp(new Float32Array(plain.buffer, plain.byteOffset, plain.length / 4), e.count, e.byteStride, 15) : plain;
-      data = Buffer.from(MeshoptEncoder.encodeGltfBuffer(stored, e.count, e.byteStride, e.mode));
+      data = Buffer.from(MeshoptEncoder.encodeGltfBuffer(views.get(i), e.count, e.byteStride, e.mode));
     }
     q.byteOffset = take(data);
     q.byteLength = data.length;

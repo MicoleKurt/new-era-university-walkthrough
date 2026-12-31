@@ -58,7 +58,9 @@ vec3 lampLight( vec3 at, vec3 normal ) {
   vec3 light = lampField( at + normal * uLampSpan.x * 0.4, way );
   // Lamps on all sides leave no main direction: half of such light meets a surface at a slant. What floor and walls send back
   // reaches the sides and the undersides more than the tops.
-  return light * ( max( dot( way, normal ), 0.0 ) + 0.25 * max( 1.0 - length( way ), 0.0 ) + 0.05 + 0.10 * ( 1.0 - max( normal.y, 0.0 ) ) );
+  light *= max( dot( way, normal ), 0.0 ) + 0.25 * max( 1.0 - length( way ), 0.0 ) + 0.05 + 0.10 * ( 1.0 - max( normal.y, 0.0 ) );
+  // An arm's length from a lamp a wall would burn out, with everything that hangs on it. A phone holds such spots back.
+  return light / ( 1.0 + 0.45 * max( light.r, max( light.g, light.b ) ) );
 }
 vec3 lampGlow( vec3 at ) {
   vec3 way;
