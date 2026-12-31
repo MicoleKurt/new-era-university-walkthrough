@@ -87,6 +87,12 @@ def steady(light, own):
 def show(light): return np.sqrt(np.clip(light / SCALE, 0, 1))
 
 
+def store(light, wear, f):
+    """Writes a map. Its colours stand three times as far from grey as they are, because eight bits and packing are too coarse for faint tints. The page takes that back, see bakeHue() in src/world/baked-light.ts."""
+    a = show(light); grey = a.mean(-1, keepdims=True); far = a - grey; room = np.where(far > 0, 1 - grey, grey) / np.maximum(np.abs(far), 1e-5); a = grey + far * np.clip(room.min(-1, keepdims=True), 1, 3)
+    Image.fromarray(np.dstack([(a * 255 + 0.5).astype(np.uint8), wear]), "RGBA").save(f, quality=87, alpha_quality=70, exact=True, method=6, use_sharp_yuv=True)
+
+
 def fit(folder, old, name, parts):
     """The clean light of one map, encoded like the old one."""
     sky, hit, n = measured(folder, name, "sky"); sun, *_ = measured(folder, name, "sun"); side = sky.shape[0]; light = sky + sun
@@ -135,6 +141,6 @@ if __name__ == "__main__":
     folder, old, out, *names = sys.argv[1:]; os.makedirs(out, exist_ok=True); head = trace_shipped.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "shipped"))
     for name in names or sorted({os.path.basename(f).rsplit("_", 2)[0] for f in glob.glob(os.path.join(folder, "*_sky_*.npz"))}):
         light = fit(folder, old, name, [p for p in head["parts"] if p.get("map") == name]); np.save(os.path.join(out, name + ".npy"), light.astype(np.float16)); wear = np.asarray(Image.open(os.path.join(old, name + ".webp")).getchannel("A")); f = os.path.join(out, name + ".webp")
-        Image.fromarray(np.dstack([(show(light) * 255 + 0.5).astype(np.uint8), wear]), "RGBA").save(f, quality=87, alpha_quality=70, exact=True, method=6, use_sharp_yuv=True)
+        store(light, wear, f)
         print(f, os.path.getsize(f) // 1000, "kB, was", os.path.getsize(os.path.join(old, name + ".webp")) // 1000, flush=True)
     for f in glob.glob(os.path.join(folder, "small_*.npz")): small(f, head["parts"], out)

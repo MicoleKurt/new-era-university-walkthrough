@@ -20,4 +20,4 @@ for folder in (plain, cloth):
     g = a @ F.LUMA; both.append(F.steady(F.denoise(F.fill(a, hit & (g > 0.004) & (g < 4), own), own, look), own))
 more = np.clip(both[1] - both[0], 0, 0.6) * (own > 0)[..., None]; more[more.max(-1) < 0.008] = 0; print("cloth adds", more[own > 0].mean(0), "on average,", (more.max(-1) > 0).mean(), "of the map")
 light = light + np.stack([zoom(more[..., k], 2, order=1) for k in range(3)], -1); wear = np.asarray(Image.open(os.path.join(old, "unlad.webp")).getchannel("A")); f = os.path.join(out, "unlad.webp")
-Image.fromarray(np.dstack([(F.show(light) * 255 + 0.5).astype(np.uint8), wear]), "RGBA").save(f, quality=87, alpha_quality=70, exact=True, method=6, use_sharp_yuv=True); print(os.path.getsize(f))
+np.save(f[:-5] + ".npy", light); F.store(light, wear, f); print(os.path.getsize(f))

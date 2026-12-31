@@ -81,7 +81,7 @@ const FRAGMENT_PARS: Record<Mode, string> = {
     uniform sampler2D uBakeGround;
     uniform float uBakePerson;
     vec4 bakedLight() {
-      vec3 c = textureLod( uBakeGround, vGroundUv, 4.0 ).rgb;
+      vec3 c = bakeHue( textureLod( uBakeGround, vGroundUv, 4.0 ).rgb );
       // The map is black where a building stands. On its floors half the light of the open sky is a fair guess.
       vec3 light = mix( uBakeOpen * 0.5, c * c * uBakeScale, smoothstep( 0.04, 0.12, max( c.r, c.g ) ) );
       return vec4( mix( uBakeOpen, light, step( 0.0, vGroundUv.x ) * step( vGroundUv.x, 1.0 ) * step( 0.0, vGroundUv.y ) * step( vGroundUv.y, 1.0 ) ), 1.0 );
@@ -102,6 +102,9 @@ vec3 bakeSeen( vec3 light ) {
   return light + uBakeOpen * BAKE_DIM * exp( - 9.0 * share );
 }
 ${LAMP_GLSL}
+// Eight bits for each colour are too few for the faint tints of light, and packing makes them coarser. So the maps keep every colour three
+// times as far from grey as it is, see show() in blender/fit_light.py.
+vec3 bakeHue( vec3 stored ) { float grey = dot( stored, vec3( 0.33333 ) ); return grey + ( stored - grey ) * 0.33333; }
 /**
  * A light map from close by. Its points are a hand wide and would show as squares, so they are read with a rounder filter. Packing leaves a
  * trace of false colour, which a look at the neighbourhood takes out without taking the tint that a sunlit wall throws on its surroundings.
@@ -110,7 +113,7 @@ vec4 bakeRead( sampler2D map, vec2 uv ) {
   vec2 size = vec2( textureSize( map, 0 ) ), dx = dFdx( uv ) * size, dy = dFdy( uv ) * size;
   float level = 0.5 * log2( max( max( dot( dx, dx ), dot( dy, dy ) ), 1e-8 ) );
   vec4 texel = texture2D( map, uv );
-  if ( uBakeFine < 0.5 || level > 2.0 ) return texel;
+  if ( uBakeFine < 0.5 || level > 2.0 ) return vec4( bakeHue( texel.rgb ), texel.a );
   if ( level < 0.0 ) {
     vec2 at = uv * size - 0.5, f = fract( at ), i = at - f + 0.5;
     vec2 g0 = ( 1.0 - f ) * ( 1.0 - f ) * ( 1.0 - f ) / 6.0, g1 = ( 4.0 - 6.0 * f * f + 3.0 * f * f * f ) / 6.0;
@@ -120,8 +123,10 @@ vec4 bakeRead( sampler2D map, vec2 uv ) {
       + high.y * ( low.x * textureLod( map, vec2( a.x, b.y ), 0.0 ) + high.x * textureLod( map, b, 0.0 ) );
     texel = mix( texel, smoothed, min( 1.0, - level ) );
   }
+  texel.rgb = bakeHue( texel.rgb );
   const vec3 eye = vec3( 0.3, 0.55, 0.15 );
   vec4 nearby = textureLod( map, uv, 2.8 );
+  nearby.rgb = bakeHue( nearby.rgb );
   vec3 wide = nearby.rgb;
   // The wear comes in a few steps only, which show as squares. Around each patch the map is clean, and that must not brighten its edge.
   texel.a = min( mix( texel.a, nearby.a, 0.6 * ( 1.0 - max( level, 0.0 ) * 0.5 ) ), max( texel.a, 0.53 ) );

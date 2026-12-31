@@ -126,7 +126,7 @@ export class MaterialLibrary {
     if (m.name.startsWith('LAMP_')) {
       if (m.emissive.getHex() === 0) m.emissive.copy(WARM);
       const base = Math.max(1, m.emissiveIntensity) * LAMP_GAIN;
-      if (indoor || /^LAMP_(utc|library|management|recreation|entrance)_/.test(m.name)) m.emissiveIntensity = base; // Rooms that visitors can enter keep their lights on by day.
+      if (indoor || /^LAMP_((utc|library|management|recreation|entrance)_|tube_light)/.test(m.name)) m.emissiveIntensity = base; // Rooms that visitors can enter keep their lights on by day.
       else this.lamps.set(m, base);
     } else if (m.name.startsWith('GLASS_')) {
       const physical = m as MeshPhysicalMaterial;

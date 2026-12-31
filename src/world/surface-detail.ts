@@ -314,7 +314,7 @@ const BEHIND = /* glsl */ `#include <color_fragment>
       vec3 way = vec3( dot( detailLook, along ), detailLook.y, max( detailInto, 0.06 ) );
       bool lamps = detailHash( id + 4.7 ) < mix( 0.16, 0.34, uLampNight );
       // Glass down to the floor under a canopy whose lamps burn is an entrance, and the hall behind it is lit as well.
-      bool lobby = window.y > 1.75 && uLampNight > 0.5 && lampLight( vDetailPos + along * ( vWindow.y - vWindow.x ) * 0.5 + vec3( 0.0, ( vWindow.w - vWindow.z ) * 0.5, 0.0 ), detailOut ).g > 0.06;
+      bool lobby = ( window.y > 2.1 || window.y > 1.5 && window.x < 1.1 ) && uLampNight > 0.5 && lampLight( vDetailPos + along * ( vWindow.y - vWindow.x ) * 0.5 + vec3( 0.0, ( vWindow.w - vWindow.z ) * 0.5, 0.0 ), detailOut ).g > 0.06;
       lamps = lamps || lobby;
       vec3 lampTone = detailHash( id + 6.1 ) < 0.6 ? vec3( 0.88, 1.0, 1.06 ) : vec3( 1.12, 0.96, 0.7 );
       float lampLevel = lamps ? 1.0 : 0.0;
