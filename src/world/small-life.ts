@@ -4,7 +4,7 @@ import { randomFrom } from '../sound/random';
 import type { CampusData } from '../types';
 import { Birds, type Place } from './birds';
 import type { CollisionWorld } from './collision';
-import { FallingLeaves, Insects, LeafFall } from './drift';
+import { FallingLeaves, INSECT_LAMPS, Insects, LeafFall } from './drift';
 import { windUniforms } from './wind';
 
 /** What goes on around the visitor. */
@@ -14,8 +14,8 @@ export interface Around {
   visitor: Vector3;
   people: readonly Object3D[];
   vehicles: readonly Place[];
-  /** The nearest lamps that shine. */
-  lamps: Iterable<Vector3>;
+  /** The lamps nearest to a place. */
+  lamps: (place: Vector3, count: number) => Vector3[];
   night: number;
   rain: number;
   indoors: boolean;
@@ -31,6 +31,9 @@ export class SmallLife {
   private readonly insects: Insects;
   private readonly others: Place[] = [];
   private clock = 0;
+  /** Lamps with insects, and seconds until they are looked up again. */
+  private lit: Vector3[] = [];
+  private look = 0;
 
   constructor(world: Pick<CollisionWorld, 'ground'>, instances: CampusData['instances'], light: (mesh: Mesh) => void) {
     this.root.name = 'small-life';
@@ -60,7 +63,12 @@ export class SmallLife {
     for (const v of vehicles) if (Math.abs(v.x - visitor.x) < 30 && Math.abs(v.z - visitor.z) < 30) others.push(v);
     this.birds.update(dt, visitor, camera.position, others, !indoors && night < 0.4 && rain < 0.2);
     this.leaves.update(dt, visitor, windUniforms.uWindTime.value, strength);
-    this.insects.update(this.clock, indoors || rain > 0.3 ? 0 : night, lamps, pixels);
+    this.look -= dt;
+    if (night > 0 && this.look <= 0) {
+      this.look = 0.7;
+      this.lit = lamps(visitor, INSECT_LAMPS);
+    }
+    this.insects.update(this.clock, indoors || rain > 0.3 ? 0 : night, this.lit, pixels);
   }
 
   /** A bird on the ground, whose chirping one hears. */

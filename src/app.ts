@@ -89,6 +89,7 @@ export class App {
   private traffic: Traffic | null = null;
   private readonly smallLife: SmallLife;
   private readonly foot = new Vector3();
+  private readonly lampsAround = (place: Vector3, count: number): Vector3[] => this.campus.lights.around(place, count);
   private readonly sound: Soundscape;
   private soundOn = load('sound', true, isBoolean);
   private volume = load('volume', 0.6, isVolume);
@@ -725,7 +726,7 @@ export class App {
     this.traffic?.update(dt, camera, environment.state.night, player, this.npcs.root.children);
     this.smallLife.update(dt, {
       camera, visitor: this.mode === 'walk' ? this.mover.position : this.foot.copy(camera.position).setY(camera.position.y - 1.6), people: this.npcs.root.children, vehicles: this.traffic?.drivers.vehicles ?? [],
-      lamps: campus.lights.shining(), night: environment.state.night, rain: this.rain.share, indoors: campus.interiors.current !== null, pixels: this.pipeline.renderer.domElement.height,
+      lamps: this.lampsAround, night: environment.state.night, rain: this.rain.share, indoors: campus.interiors.current !== null, pixels: this.pipeline.renderer.domElement.height,
     });
     if (this.mode !== 'start') this.hear(dt);
   }

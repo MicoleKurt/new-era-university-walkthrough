@@ -134,17 +134,17 @@ export class LeafFall {
   }
 }
 
-const LAMPS = 3;
+export const INSECT_LAMPS = 3;
 const EACH = 11;
 
 /** Moths and flying termites round the nearest lamps. The graphics card moves them. */
 export class Insects {
   readonly points: Points<BufferGeometry, ShaderMaterial>;
-  private readonly lamps = Array.from({ length: LAMPS }, () => new Vector4(0, -1e4, 0, 0));
+  private readonly lamps = Array.from({ length: INSECT_LAMPS }, () => new Vector4(0, -1e4, 0, 0));
 
   constructor(random: () => number) {
     const geometry = new BufferGeometry();
-    const count = LAMPS * EACH;
+    const count = INSECT_LAMPS * EACH;
     // They all start in one place, which the shader never uses.
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(count * 3), 3));
     geometry.setAttribute('aSeed', new BufferAttribute(Float32Array.from({ length: count * 4 }, random), 4));
@@ -159,7 +159,7 @@ export class Insects {
 attribute vec4 aSeed;
 attribute float aLamp;
 uniform float uTime, uPixel;
-uniform vec4 uLamps[ ${LAMPS} ];
+uniform vec4 uLamps[ ${INSECT_LAMPS} ];
 varying float vShine;
 void main() {
   vec4 lamp = uLamps[ int( aLamp + 0.5 ) ];
@@ -170,16 +170,17 @@ void main() {
   at.y -= 0.12;
   vec4 seen = viewMatrix * vec4( lamp.xyz + at, 1.0 );
   gl_Position = projectionMatrix * seen;
-  float size = ( 0.007 + 0.009 * aSeed.y ) * uPixel * projectionMatrix[ 1 ][ 1 ] / max( - seen.z, 0.1 );
-  gl_PointSize = clamp( size, 1.0, 9.0 );
-  // Wings flash as they beat, and what is smaller than a pixel is fainter instead.
-  vShine = lamp.w * min( size * size, 1.0 ) * ( 0.55 + 0.45 * sin( uTime * 41.0 * ( 0.7 + aSeed.x ) ) ) * 0.10 / ( 0.10 + dot( at, at ) );
+  float size = ( 0.008 + 0.011 * aSeed.y ) * uPixel * projectionMatrix[ 1 ][ 1 ] / max( - seen.z, 0.1 );
+  gl_PointSize = clamp( size * 1.5, 3.8, 11.0 );
+  // Wings flash as they beat, and what is smaller than a pixel is fainter instead. A dot is never drawn smaller than four pixels, or the
+  // gathering of several frames into one picture would take it for noise.
+  vShine = lamp.w * min( size * size * 0.25, 1.0 ) * ( 0.55 + 0.45 * sin( uTime * 41.0 * ( 0.7 + aSeed.x ) ) ) * 0.10 / ( 0.10 + dot( at, at ) );
 }`,
       fragmentShader: /* glsl */ `
 varying float vShine;
 void main() {
   float r = length( gl_PointCoord - 0.5 );
-  gl_FragColor = vec4( vec3( 1.0, 0.88, 0.66 ) * vShine * smoothstep( 0.5, 0.2, r ), 1.0 );
+  gl_FragColor = vec4( vec3( 1.0, 0.88, 0.66 ) * vShine * ( 1.0 - smoothstep( 0.22, 0.5, r ) ), 1.0 );
 }`,
     });
     this.points = new Points(geometry, material);
@@ -189,11 +190,11 @@ void main() {
   }
 
   /** `pixels`: height of the picture. `strength`: 0 while there is none. */
-  update(seconds: number, night: number, lamps: Iterable<Vector3>, pixels: number): void {
+  update(seconds: number, night: number, lamps: readonly Vector3[], pixels: number): void {
     let n = 0;
-    if (night > 0.3) for (const { x, y, z } of lamps) if (n < LAMPS) this.lamps[n++].set(x, y, z, night * 1.6);
+    if (night > 0.3) for (const { x, y, z } of lamps) if (n < INSECT_LAMPS) this.lamps[n++].set(x, y, z, night * 14);
     this.points.visible = n > 0;
-    for (; n < LAMPS; n++) this.lamps[n].set(0, -1e4, 0, 0);
+    for (; n < INSECT_LAMPS; n++) this.lamps[n].set(0, -1e4, 0, 0);
     this.points.material.uniforms.uTime.value = seconds % 3600;
     this.points.material.uniforms.uPixel.value = pixels / 2;
   }

@@ -39,9 +39,9 @@ export class LightPool {
     this.root.add(light);
     return { light, source: null, level: 0 };
   });
-  /** Places of the lamps that shine at the moment and are not in a room. */
-  *shining(): Generator<Vector3> {
-    for (const { light, source } of this.slots) if (source?.isLamp && light.intensity > 0) yield light.position;
+  /** Places of the `count` street lamps nearest to a point. */
+  around(p: Vector3, count: number): Vector3[] {
+    return nearest(this.lamps, p, count).map((lamp) => lamp.position);
   }
 
   /** How many of them may be lit. */

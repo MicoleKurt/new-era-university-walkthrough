@@ -299,7 +299,7 @@ class BirdShape {
 export function sparrowGeometry(): BufferGeometry {
   const s = new BirdShape();
   const rgb = (r: number, g: number, b: number): Color => new Color(r, g, b);
-  const [belly, breast, back, streak, crown, cheek, black, horn] = [rgb(0.42, 0.37, 0.30), rgb(0.33, 0.28, 0.22), rgb(0.20, 0.115, 0.055), rgb(0.045, 0.03, 0.02), rgb(0.15, 0.052, 0.024), rgb(0.62, 0.59, 0.53), rgb(0.018, 0.016, 0.015), rgb(0.03, 0.028, 0.028)];
+  const [belly, breast, back, streak, crown, cheek, black, horn] = [rgb(0.42, 0.37, 0.30), rgb(0.33, 0.28, 0.22), rgb(0.135, 0.078, 0.040), rgb(0.040, 0.027, 0.018), rgb(0.092, 0.036, 0.019), rgb(0.50, 0.47, 0.42), rgb(0.018, 0.016, 0.015), rgb(0.03, 0.028, 0.028)];
   s.hull(
     [[-0.040, 0.043, 0.0045, 0.0045], [-0.030, 0.041, 0.013, 0.012], [-0.014, 0.040, 0.0205, 0.0195], [0.004, 0.043, 0.0225, 0.0225], [0.018, 0.049, 0.0195, 0.0205], [0.029, 0.057, 0.0145, 0.0155], [0.035, 0.062, 0.010, 0.011]],
     TRUNK,
@@ -324,7 +324,7 @@ export function sparrowGeometry(): BufferGeometry {
     }
   }
   // Wings: folded they lie on the flanks, spread they reach out by 10 cm. Rows run from the shoulder to the tip.
-  const bar = rgb(0.45, 0.38, 0.30);
+  const bar = rgb(0.27, 0.21, 0.15);
   for (const side of [-1, 1]) {
     const folded: [number, number, number][][] = [
       [[0.0165, 0.060, 0.018], [0.0225, 0.047, 0.017], [0.0190, 0.036, 0.010]],
