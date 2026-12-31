@@ -91,15 +91,19 @@ if ( uDetailLevel > 0.5 && detailFloor && vDetailNormal.y > 0.0 ) {
   // From afar the small noises would show their repeat as a weave.
   groundTiny *= 1.0 - smoothstep( 0.008, 0.035, detailPixel );
   vec4 fine = detailFine * ( 1.0 - smoothstep( 0.03, 0.12, detailPixel ) );
+  // Two noises whose repeats never meet: one alone draws rows across a lawn.
+  vec4 other = ( texture2D( uDetailNoise, mat2( 0.36, 0.93, -0.93, 0.36 ) * groundAt * 0.433 + 0.71 ) - 0.5 ) * ( 1.0 - smoothstep( 0.06, 0.2, detailPixel ) );
+  fine = fine * 0.62 + other.brga * 0.72;
   #ifdef GROUND_HARD
     float even = dot( diffuseColor.rgb, vec3( 0.333 ) );
     // Years of feet, tyres and rain: grey-brown stains whose outlines break up on the grain, and rubbed pale places between them.
-    float grime = smoothstep( 0.02, 0.36, detailSlow.r * 0.75 + wide.g * 0.65 + fine.g * 0.6 + groundTiny.r * 0.45 );
-    float rubbed = smoothstep( 0.04, 0.38, detailSlow.a * 0.7 + wide.r * 0.5 + fine.b * 0.6 + groundTiny.g * 0.5 );
+    // Most of it lies where wheels pass and where water runs off, so the marks follow the lanes and the kerbs. Elsewhere they are faint.
+    float grime = smoothstep( 0.02, 0.36, detailSlow.r * 0.45 + wide.g * 0.40 + fine.g * 0.85 + groundTiny.r * 0.55 ) * clamp( 0.34 + 1.1 * use.r + 0.7 * smoothstep( 0.55, 1.0, use.g ), 0.0, 1.0 );
+    float rubbed = smoothstep( 0.04, 0.38, detailSlow.a * 0.45 + wide.r * 0.35 + fine.b * 0.85 + groundTiny.g * 0.6 );
     diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.70, 0.685, 0.65 ), grime ) * ( 1.0 + 0.15 * rubbed * ( 1.0 - grime ) );
     // Rubber lies in the lanes, in smears along the way that wheels take.
-    float rubber = clamp( use.r * ( 1.0 + wide.b * 1.2 + detailSlow.g * 1.1 + fine.r * 0.9 + groundTiny.b * 0.8 ), 0.0, 1.0 );
-    diffuseColor.rgb *= 1.0 - rubber * vec3( 0.40, 0.395, 0.38 );
+    float rubber = clamp( use.r * ( 1.05 + wide.b * 0.6 + detailSlow.g * 0.5 + fine.r * 0.9 + groundTiny.b * 0.8 ), 0.0, 1.0 );
+    diffuseColor.rgb *= 1.0 - rubber * vec3( 0.46, 0.455, 0.44 );
     roughnessFactor -= 0.10 * rubber;
     // Engines drip where cars stand and wait.
     float oil = uDetailLevel < 1.5 ? 0.0 : groundSpot( groundAt, 0.83, 0.03 + 0.42 * use.r, 0.02, 0.15, fine.a * 2.4 + groundTiny.a * 1.4 );
@@ -107,9 +111,9 @@ if ( uDetailLevel > 0.5 && detailFloor && vDetailNormal.y > 0.0 ) {
     diffuseColor.rgb *= 1.0 - 0.46 * oil;
     roughnessFactor -= 0.22 * oil;
     // Sand and dust that rain has washed to the kerbs, damp dirt and moss right in the corner.
-    float toEdge = use.g + detailSlow.b * 0.55 + wide.a * 0.45 + fine.a * 0.5 + groundTiny.a * 0.2;
+    float toEdge = use.g + detailSlow.b * 0.55 + wide.a * 0.45 + fine.a * 0.4 + groundTiny.a * 0.15;
     float dust = smoothstep( 0.42, 1.15, toEdge );
-    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.305, 0.258, 0.190 ) * ( 1.0 + groundTiny.g * 0.7 ) * mix( 1.0, even * 3.4, 0.55 ), 0.60 * dust );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.305, 0.258, 0.190 ) * ( 1.0 + groundTiny.g * 0.7 ) * mix( 1.0, even * 3.4, 0.55 ), 0.50 * dust );
     float corner = smoothstep( 0.86, 1.02, use.g + detailSlow.r * 0.16 + fine.r * 0.22 + groundTiny.r * 0.12 );
     diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.085, 0.074, 0.052 ), vec3( 0.062, 0.075, 0.028 ), smoothstep( 0.0, 0.2, detailSlow.g ) ), 0.62 * corner );
     roughnessFactor += 0.2 * max( dust, corner );
@@ -126,7 +130,7 @@ if ( uDetailLevel > 0.5 && detailFloor && vDetailNormal.y > 0.0 ) {
     groundRelief = 0.055 * ( 1.0 - rubber * 0.5 );
   #else
     float ragged = detailSlow.a * 0.9 + fine.b * 0.9 + groundTiny.g * 0.6;
-    float tufts = groundTiny.r * 1.1 + groundTiny.b * 0.6 + fine.g * 1.0;
+    float tufts = groundTiny.r * 1.1 + groundTiny.b * 0.6 + fine.g * 0.65;
     float bare = 0.5 + ragged * 1.7 + 0.25 * use.b;
     const vec3 turf = vec3( 0.150, 0.192, 0.044 );
     vec3 earth = vec3( 0.185, 0.137, 0.083 ) * ( 1.0 + 0.7 * groundTiny.a + 0.5 * detailSlow.g );
@@ -137,15 +141,15 @@ if ( uDetailLevel > 0.5 && detailFloor && vDetailNormal.y > 0.0 ) {
     #else
       bare = clamp( bare - ( 1.0 - use.g ) * 3.4, 0.0, 1.0 );
       // Thin places, where many feet pass or little light comes.
-      float thin = smoothstep( 0.12, 0.44, wide.b * 0.75 + detailSlow.a * 0.7 + fine.b * 0.55 + groundTiny.g * 0.45 + 0.10 * use.b );
+      float thin = smoothstep( 0.10, 0.36, wide.b * 0.30 + detailSlow.a * 0.25 + fine.b * 0.95 + groundTiny.g * 0.8 + 0.10 * use.b );
       // Mown turf is a mix: old straw, fresh shoots, and the darker rosettes of weeds.
-      float straw = smoothstep( -0.04, 0.42, wide.r * 0.7 + detailSlow.g * 0.65 + fine.r * 0.55 + groundTiny.a * 0.4 );
-      float weeds = smoothstep( 0.17, 0.27, detailSlow.r * 0.7 + fine.a * 0.75 + groundTiny.g * 0.25 );
+      float straw = smoothstep( -0.04, 0.34, wide.r * 0.28 + detailSlow.g * 0.25 + fine.r * 0.95 + groundTiny.a * 0.8 );
+      float weeds = smoothstep( 0.10, 0.26, detailSlow.r * 0.25 + fine.a * 0.95 + groundTiny.b * 0.5 );
       vec3 grown = diffuseColor.rgb * ( 1.0 + 1.0 * tufts );
       float body = dot( diffuseColor.rgb, vec3( 0.4, 0.5, 0.1 ) );
       grown = mix( grown, body * vec3( 1.42, 1.22, 0.55 ) * ( 1.0 + 0.8 * tufts ), 0.42 * straw );
-      grown = mix( grown, body * vec3( 0.52, 0.86, 0.22 ) * ( 1.0 + 1.1 * groundTiny.g ), 0.6 * weeds );
-      diffuseColor.rgb = mix( grown, earth, max( smoothstep( 0.2, 0.85, bare ) * 0.85, thin * 0.48 ) );
+      grown = mix( grown, body * vec3( 0.52, 0.86, 0.22 ) * ( 1.0 + 1.1 * groundTiny.g ), 0.42 * weeds );
+      diffuseColor.rgb = mix( grown, earth, max( smoothstep( 0.2, 0.85, bare ) * 0.85, thin * 0.40 ) );
     #endif
     float fallen = use.b * smoothstep( 0.17, 0.27, groundTiny.b + fine.r * 0.6 + 0.10 * use.b );
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.185, 0.112, 0.050 ) * ( 1.0 + 2.4 * groundTiny.r ), 0.75 * fallen );
@@ -155,7 +159,7 @@ if ( uDetailLevel > 0.5 && detailFloor && vDetailNormal.y > 0.0 ) {
 } else if ( detailFloor && vDetailNormal.y > 0.0 ) {
   // Phones get the same stains, lanes and edges in broad strokes, for two looks at a picture.
   vec3 use = texture2D( uDetailUse, ( vDetailPos.xz - uDetailBounds.xy ) / ( uDetailBounds.zw - uDetailBounds.xy ) ).rgb;
-  vec4 blot = texture2D( uDetailNoise, mat2( 0.62, 0.78, -0.78, 0.62 ) * vDetailPos.xz * 0.19 ) - 0.5;
+  vec4 blot = texture2D( uDetailNoise, mat2( 0.62, 0.78, -0.78, 0.62 ) * vDetailPos.xz * 0.37 ) - 0.5;
   #ifdef GROUND_HARD
     diffuseColor.rgb *= ( 1.0 - vec3( 0.24, 0.25, 0.28 ) * smoothstep( 0.0, 0.3, blot.r ) + 0.10 * smoothstep( 0.05, 0.3, blot.g ) ) * ( 1.0 - 0.36 * clamp( use.r * ( 1.0 + 2.0 * blot.b ), 0.0, 1.0 ) );
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.25, 0.21, 0.15 ), 0.42 * smoothstep( 0.45, 1.1, use.g + blot.a * 0.9 ) );
