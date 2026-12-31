@@ -1,4 +1,4 @@
-import { type BufferAttribute, CanvasTexture, type Mesh, MeshBasicMaterial, type Object3D, SRGBColorSpace, Vector3 } from 'three';
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, type Mesh, MeshBasicMaterial, type Object3D, SRGBColorSpace, Vector3 } from 'three';
 import { isMesh } from './scene-utils';
 
 /*
@@ -42,15 +42,14 @@ export class LedWall {
 
   private constructor(mesh: Mesh, picture: HTMLCanvasElement) {
     this.mesh = mesh;
-    mesh.updateWorldMatrix(true, false);
-    const { geometry, matrixWorld } = mesh;
-    geometry.applyMatrix4(matrixWorld);
+    const geometry = screenOf(mesh);
+    mesh.geometry.dispose();
+    mesh.geometry = geometry;
     mesh.removeFromParent();
     mesh.position.set(0, 0, 0);
     mesh.quaternion.identity();
     mesh.scale.set(1, 1, 1);
-    spread(geometry.getAttribute('position') as BufferAttribute, geometry.getAttribute('normal') as BufferAttribute, geometry.getAttribute('uv') as BufferAttribute);
-    geometry.deleteAttribute('color');
+    mesh.updateMatrix();
     const map = new CanvasTexture(picture);
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 4;
@@ -80,17 +79,26 @@ export class LedWall {
   }
 }
 
-/** Lays the picture over the whole screen, whatever the packed file did to the old coordinates. */
-function spread(position: BufferAttribute, normal: BufferAttribute, uv: BufferAttribute): void {
-  const right = new Vector3(0, 1, 0).cross(new Vector3().fromBufferAttribute(normal, 0)).normalize();
-  const p = new Vector3();
-  const at = Array.from({ length: position.count }, (_, i) => {
-    p.fromBufferAttribute(position, i);
-    return [p.dot(right), p.y];
-  });
-  const [u, v] = [0, 1].map((k) => at.map((a) => a[k]));
-  const share = (list: number[], x: number): number => (x - Math.min(...list)) / (Math.max(...list) - Math.min(...list));
-  at.forEach(([a, b], i) => uv.setXY(i, share(u, a), share(v, b)));
+/**
+ * The screen in metres, with the picture laid over the whole of it. The file keeps places as whole numbers and its own coordinates
+ * for the picture, so both are worked out anew.
+ */
+export function screenOf(mesh: Mesh): BufferGeometry {
+  mesh.updateWorldMatrix(true, false);
+  const { position, normal } = mesh.geometry.attributes;
+  const n = new Vector3().fromBufferAttribute(normal, 0).transformDirection(mesh.matrixWorld);
+  const right = new Vector3(0, 1, 0).cross(n).normalize();
+  const points = Array.from({ length: position.count }, (_, i) => new Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld));
+  const share = (list: number[]): number[] => {
+    const [low, high] = [Math.min(...list), Math.max(...list)];
+    return list.map((x) => (x - low) / (high - low));
+  };
+  const u = share(points.map((p) => p.dot(right)));
+  const v = share(points.map((p) => p.y));
+  const out = new BufferGeometry().setFromPoints(points).setIndex(mesh.geometry.index?.clone() ?? null);
+  out.setAttribute('normal', new Float32BufferAttribute(points.flatMap(() => n.toArray()), 3));
+  out.setAttribute('uv', new Float32BufferAttribute(u.flatMap((x, i) => [x, v[i]]), 2));
+  return out;
 }
 
 const SLIDE = /* glsl */ `
