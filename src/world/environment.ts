@@ -25,6 +25,7 @@ import type { TimeOfDay } from '../types';
 import { lightUniforms } from './baked-light';
 import { SHADOW_ONLY, ShadowReach } from './shadow-reach';
 import { SHADOW_FAR, SHADOW_NEAR } from './soft-shadows';
+import { windUniforms } from './wind';
 import { disposeSkies, SkyDome, type SkyInfo, type SkySet } from './sky';
 
 // Humid air takes the same share of the light on every metre. three.js offers only a fog that is too clear nearby and too thick far away.
@@ -87,15 +88,15 @@ function looks(skies: SkySet): Record<TimeOfDay, Look> {
   return {
     morning: {
       lightElevation: day.elevation, lightAzimuth: DAY_AZIMUTH, light: c(day.sun), gain: 1, envIntensity: 1, exposure: 1,
-      fogColor: air(day.haze), fogDensity: 0.00012, veil: 0.1, mist: 0.0002, groundColor: new Color(0.44, 0.4, 0.33), tint: new Color(1, 1, 1), night: 0,
+      fogColor: air(day.haze), fogDensity: 0.00026, veil: 0.1, mist: 0.0002, groundColor: new Color(0.44, 0.4, 0.33), tint: new Color(1, 1, 1), night: 0,
     },
     golden: {
       lightElevation: 13, lightAzimuth: 248, light: new Color('#ffae6a').multiplyScalar(3.1), gain: GOLD, envIntensity: 1, exposure: 1.25,
-      fogColor: air(golden.info.haze, GOLD), fogDensity: 0.00016, veil: 0.04, mist: 0.0009, groundColor: new Color(0.24, 0.19, 0.14), tint: share(golden.info, GOLD, [1.05, 0.96, 0.8]), night: 0,
+      fogColor: air(golden.info.haze, GOLD), fogDensity: 0.00034, veil: 0.04, mist: 0.0009, groundColor: new Color(0.24, 0.19, 0.14), tint: share(golden.info, GOLD, [1.05, 0.96, 0.8]), night: 0,
     },
     night: {
       lightElevation: 42, lightAzimuth: 128, light: c(night.info.sun, 0.012), gain: DARK, envIntensity: 1, exposure: 3.4,
-      fogColor: air(night.info.haze, DARK * NIGHT_SKY), fogDensity: 0.00015, veil: 0, mist: 0.0005, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK * CITY_LIGHT), night: 1,
+      fogColor: air([night.info.haze[0] * CITY[0], night.info.haze[1] * CITY[1], night.info.haze[2] * CITY[2]], DARK * NIGHT_SKY), fogDensity: 0.0002, veil: 0.3, mist: 0.0005, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK * CITY_LIGHT), night: 1,
     },
   };
 }
@@ -104,6 +105,8 @@ function looks(skies: SkySet): Record<TimeOfDay, Look> {
 const CITY_LIGHT = 1.7;
 /** The scan of the night was exposed for so long that its sky looks like early morning. What the camera sees of it is this much darker; the light it gives stays. */
 const NIGHT_SKY = 0.32;
+/** Lamps of the city colour the haze above it, so the night sky is a murky grey instead of navy. */
+const CITY = [1.7, 1.3, 1] as const;
 /** Where the moon of the scan is put. */
 const MOON_AZIMUTH = 96;
 
@@ -133,6 +136,7 @@ export class Environment implements ShadowBox {
   private fromTime: TimeOfDay = 'morning';
   private progress = 1;
   private frame = 0;
+  private cloudTime = 0;
   private envTimer = 0;
   /** How far rain clouds cover the sky, and the light of a flash, 0 to 1 each. */
   private clouds = 0;
@@ -257,7 +261,21 @@ export class Environment implements ShadowBox {
       }
     }
     this.sky.mesh.position.copy(eye);
+    this.drift(dt);
     this.placeSun(focus);
+  }
+
+  /**
+   * The clouds of the day wander a few degrees to and fro in ten minutes, slower than anybody can see them turn round. Only in the picture
+   * of the day was the sun taken out, so in the others it would leave its light.
+   */
+  private drift(dt: number): void {
+    if (windUniforms.uWindStrength.value === 0) return; // Somebody asked for less motion.
+    this.cloudTime += dt;
+    const { morning } = this.turn;
+    const at = morning + 0.087 * Math.sin((this.cloudTime * Math.PI) / 300);
+    const from = this.progress < 1 ? this.fromTime : this.time;
+    this.sky.mesh.material.uniforms.uTurn.value = [from, this.time].map((t) => (t === 'morning' ? at : this.turn[t]));
   }
 
   /** Redraws the image-based light. Needed after the WebGL context was restored. */
@@ -320,13 +338,13 @@ export class Environment implements ShadowBox {
     // At night the lamps of the city light the clouds from below.
     const grey = (this.fog.color.r * 0.35 + this.fog.color.g * 0.45 + this.fog.color.b * 0.2) * (1 + 1.9 * night);
     const less = 1 - 0.75 * night;
-    this.fog.color.lerp(GREY.setRGB(grey * 0.40, grey * 0.43, grey * 0.47), c).multiplyScalar(lit);
-    this.fog.density += 0.0042 * c;
+    this.fog.color.lerp(GREY.setRGB(grey * 0.425, grey * 0.43, grey * 0.44), c).multiplyScalar(lit);
+    this.fog.density += 0.002 * c;
     const tint = lightUniforms.uBakeTint.value;
-    tint.set(tint.r * (1 - 0.60 * c * less), tint.g * (1 - 0.55 * c * less), tint.b * (1 - 0.48 * c * less)).multiplyScalar(lit);
+    tint.set(tint.r * (1 - 0.57 * c * less), tint.g * (1 - 0.55 * c * less), tint.b * (1 - 0.53 * c * less)).multiplyScalar(lit);
     for (const { mesh } of [this.sky, this.envSky]) {
       const u = mesh.material.uniforms;
-      u.uStorm.value.set(grey * (0.5 + 0.12 * night) * lit, grey * 0.53 * lit, grey * (0.58 - 0.08 * night) * lit, c);
+      u.uStorm.value.set(grey * (0.525 + 0.1 * night) * lit, grey * 0.53 * lit, grey * (0.545 - 0.05 * night) * lit, c);
       (u.uHaze.value as Color).copy(this.fog.color);
     }
     (this.sky.mesh.material.uniforms.uSunGlow.value as Color).multiplyScalar(1 - c);

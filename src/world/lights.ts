@@ -39,6 +39,11 @@ export class LightPool {
     this.root.add(light);
     return { light, source: null, level: 0 };
   });
+  /** Places of the `count` street lamps nearest to a point. */
+  around(p: Vector3, count: number): Vector3[] {
+    return nearest(this.lamps, p, count).map((lamp) => lamp.position);
+  }
+
   /** How many of them may be lit. */
   private count = SLOTS;
   private timer = 0;

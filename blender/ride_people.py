@@ -156,6 +156,8 @@ def main(dump, out):
                 held = p["node"] == "Item_Phone" and pose == "phone" and level == "near"
                 if p["node"] != node and not held: continue
                 if p["k"] == 2 and pose == "ride": continue      # the hair is under the helmet
+                lace = p["mat"] == "LACE"
+                if lace and "l" in less: continue
                 P, N, U, C, Q, Wt, I = arrays(dump, file, p); keep = np.ones(len(P), bool); u, v = U.T; tint = np.zeros(len(P))
                 if p["k"] == 0:
                     white = (u > 0.945) & (v > 0.05) & (v < 0.07)
@@ -167,13 +169,14 @@ def main(dump, out):
                     if grey: C[plain & (lo > 1.45)] = np.array((0.30, 0.29, 0.28))
                     if pose == "ride": keep &= ~(white & (P[:, 1] > 1.6))      # no cap under a helmet
                 if held: keep[:] = True
-                x, y = at[who]; w, dx = {0: (256, 0), 1: (256, 256), 2: (128, 512)}[p["k"]]
+                x, y = at[who]; w, dx = {0: (256, 0), 1: (256, 256), 2: (128, 512), 3: (0, 0)}[p["k"]]
                 if held: x, y = at[who]
                 e = 0.6; uv = np.stack([x + dx + np.clip(u * w, e, w - e), y + np.clip(v * 256, e, 256 - e)], 1) / SIZE
+                if lace: uv[:] = np.array((2015, 48)) / SIZE; C = np.tile((0.055, 0.062, 0.37), (len(P), 1))      # nobody reads it through a car window: its colour is enough
                 if p["k"] == 1 and pose == "ride": keep &= P[:, 1] < body.rest[body.ix["head"]][1] + 0.115
                 P, N = body.skin(P, N, Q, Wt); I = I[keep[I].all(1)]
                 for a, b in zip(V, (P, N, uv, np.c_[C, 1 - tint], I + start)): a.append(b)
-                start += len(P); kinds += [p["k"]] * len(I)
+                start += len(P); kinds += [0 if lace else p["k"]] * len(I)
             if pose == "ride": h = body.ix["head"]; L = lid(W[h][:3, 3], W[h][:3, :3], LIDS[who]); [a.append(b if i < 4 else b + start) for i, (a, b) in enumerate(zip(V, L))]; kinds += [3] * len(L[4])
             P, N, uv, C, I = (np.vstack(a) for a in V); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; P = (P - O) * (scale * broad, scale, scale * broad) if pose in ("sit", "phone") else (P - O) * (broad**0.5, 1, broad**0.5)
             for s, a, ty in (("P", P, "f4"), ("N", N, "f4"), ("U", uv, "f4"), ("C", C, "f4"), ("I", I, "u4"), ("K", np.array(kinds), "u1")): a.astype(ty).tofile(f"{out}/{n}_{level}_{s}")

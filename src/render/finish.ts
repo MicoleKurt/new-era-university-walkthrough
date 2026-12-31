@@ -8,7 +8,11 @@ uniform vec2 uFrom;
 ${UPSCALE}
 void main() { outColor = vec4( upscale( vUv ), 1.0 ); }`;
 
-/** Sharpens without halos (RCAS, from the same source as upscale.ts), less so towards the corners, where a phone's lens is softer, then adds what is left of its noise. */
+/**
+ * What a phone does to its video. Edges are sharpened without halos (RCAS, from the same source as upscale.ts), and faint texture between
+ * them is smoothed, as noise reduction and compression do. Towards the corners the lens is softer. Then comes what is left of the noise:
+ * smooth patches in video frames of the campus vary by 0.3 levels of 255, seldom by more.
+ */
 const FINISH = /* glsl */ `
 uniform sampler2D tFrom;
 uniform float uSharp, uTime;
@@ -28,6 +32,8 @@ void main() {
   vec3 room = max( - min( low, e ) / max( 4.0 * high, 1e-4 ), ( 1.0 - max( high, e ) ) / min( 4.0 * low - 4.0, -1e-4 ) );
   float lobe = clamp( max( room.r, max( room.g, room.b ) ), -0.1875, 0.0 ) * uSharp;
   vec3 c = ( e + ( b + d + f + h ) * lobe ) / ( 4.0 * lobe + 1.0 );
+  float busy = smoothstep( 0.02, 0.09, max( high.g, e.g ) - min( low.g, e.g ) );
+  c = mix( e * 0.6 + ( b + d + f + h ) * 0.1, c, 0.35 + 0.65 * busy );
   // 0 up to two thirds of the way out, 1 in the corners. There the lens is soft, and red and blue lie a fraction of a pixel apart.
   vec2 out_ = vUv * 2.0 - 1.0;
   float corner = smoothstep( 0.9, 2.0, dot( out_, out_ ) );
@@ -42,7 +48,7 @@ void main() {
   float spots = mix( mix( hash( cell ), hash( cell + vec2( 1.0, 0.0 ) ), t.x ), mix( hash( cell + vec2( 0.0, 1.0 ) ), hash( cell + 1.0 ), t.x ), t.y ) - 0.5;
   float fine = hash( gl_FragCoord.xy + 91.0 ) - 0.5;
   // More of it in the shade.
-  c += spots * mix( 0.017, 0.005, smoothstep( 0.05, 0.85, c.g ) ) + fine / 255.0;
+  c += spots * mix( 0.0075, 0.0025, smoothstep( 0.05, 0.85, c.g ) ) + fine / 255.0;
   outColor = vec4( c, 1.0 );
 }`;
 
