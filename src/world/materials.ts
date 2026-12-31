@@ -8,7 +8,7 @@ import { polish, SurfaceDetail } from './surface-detail';
 import { drawMarks, type Mark } from './wall-wear';
 
 const LAMP_GAIN = 2.4;
-const LOBBY_GAIN = 9;
+const LOBBY_GAIN = 3;
 const WARM = new Color('#ffcf94');
 
 /** Materials that follow the time of day, prepared once for all loaded models. */
