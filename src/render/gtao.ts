@@ -13,8 +13,9 @@ uniform mat4 projectionInverse;
 uniform float radius;
 
 const float PI = 3.141592653589793;
-const int SLICES = 3;
-const int STEPS = 5;
+uniform int uSlices;
+uniform int uSteps;
+uniform float uTurn; // another set of rays in every frame, see render/temporal.ts
 
 vec3 viewPosition( vec2 uv ) {
   float depth = textureLod( tDepth, uv, 0.0 ).x;
@@ -44,12 +45,12 @@ void main() {
   if ( reach < texel.y * 2.0 ) return;
   float aspect = texel.x / texel.y;
 
-  float noise = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+  float noise = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) + uTurn );
   float jitter = fract( noise * 7.0 + 0.37 );
   float visibility = 0.0;
 
-  for ( int s = 0; s < SLICES; s ++ ) {
-    float phi = ( float( s ) + noise ) * PI / float( SLICES );
+  for ( int s = 0; s < uSlices; s ++ ) {
+    float phi = ( float( s ) + noise ) * PI / float( uSlices );
     vec2 omega = vec2( cos( phi ), sin( phi ) );
     vec3 dir = vec3( omega, 0.0 );
     vec3 ortho = dir - dot( dir, v ) * v;
@@ -64,8 +65,8 @@ void main() {
       float direction = side == 0 ? -1.0 : 1.0;
       float lowest = cos( gamma + direction * PI * 0.5 );
       float best = lowest;
-      for ( int i = 0; i < STEPS; i ++ ) {
-        float t = ( float( i ) + jitter ) / float( STEPS );
+      for ( int i = 0; i < uSteps; i ++ ) {
+        float t = ( float( i ) + jitter ) / float( uSteps );
         vec2 offset = omega * direction * max( t * t * reach, texel.y * float( i + 1 ) );
         vec3 delta = viewPosition( vUv + vec2( offset.x * aspect, offset.y ) ) - p;
         float len = length( delta );
@@ -84,9 +85,10 @@ void main() {
               + ( cosGamma + 2.0 * h1 * sin( gamma ) - cos( 2.0 * h1 - gamma ) );
     visibility += projectedLength * arc * 0.25;
   }
-  // Light that bounces between the surfaces of a corner brightens it again (Jimenez et al. 2016, for a grey of one half). Only tight gaps stay dark.
-  float open = clamp( visibility / float( SLICES ), 0.0, 1.0 );
-  outColor.r = max( open, ( ( open * 0.688 - 1.756 ) * open + 2.068 ) * open );
+  // Light that bounces between the surfaces of a corner brightens it again (Jimenez et al. 2016, for a grey of one half). Only tight gaps stay
+  // dark, and they need it: a thing without a dark line where it meets the floor seems to float. So a half of the brightening is enough.
+  float open = clamp( visibility / float( uSlices ), 0.0, 1.0 );
+  outColor.r = mix( open, max( open, ( ( open * 0.688 - 1.756 ) * open + 2.068 ) * open ), 0.5 );
 }`;
 
 const SMOOTH = /* glsl */ `
@@ -108,7 +110,7 @@ void main() {
 /** Contact shadows. The traced light knows large corners already, so this looks only at what is within half a metre. */
 export class Occlusion {
   private readonly targets = [buffer(HalfFloatType, RGFormat), buffer(HalfFloatType, RGFormat)];
-  private readonly open = new Screen('occlusion', OPEN, { tDepth: null, texel: [0, 0], uZoom: 1, projectionInverse: new Matrix4(), radius: 0.55 });
+  private readonly open = new Screen('occlusion', OPEN, { tDepth: null, texel: [0, 0], uZoom: 1, projectionInverse: new Matrix4(), radius: 0.55, uSlices: 3, uSteps: 5, uTurn: 0 });
   private readonly smooth = new Screen('occlusion-smooth', SMOOTH, { tFrom: null, uStep: [0, 0] });
 
   constructor() {
@@ -126,10 +128,14 @@ export class Occlusion {
     for (const t of this.targets) t.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
   }
 
-  render(renderer: WebGLRenderer, depth: Texture, camera: PerspectiveCamera): void {
+  /** `fine`: all directions that a strong card can look into. Otherwise two rays for each point, and the gathered picture smooths their noise. */
+  render(renderer: WebGLRenderer, depth: Texture, camera: PerspectiveCamera, fine: boolean): void {
     const [a, b] = this.targets;
     const u = this.open.uniforms;
     u.tDepth.value = depth;
+    u.uTurn.value = ((u.uTurn.value as number) + 0.618034) % 1;
+    u.uSlices.value = fine ? 3 : 1;
+    u.uSteps.value = fine ? 5 : 4;
     u.texel.value = [1 / a.width, 1 / a.height];
     u.uZoom.value = camera.projectionMatrix.elements[5];
     (u.projectionInverse.value as Matrix4).copy(camera.projectionMatrixInverse);

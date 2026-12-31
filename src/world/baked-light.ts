@@ -103,8 +103,8 @@ vec3 bakeSeen( vec3 light ) {
 }
 ${LAMP_GLSL}
 /**
- * A light map from close by. Its points are a hand wide, and packing has given neighbours slightly different colours, which shows as
- * pink and green clouds and as little squares. So the strength is read with a rounder filter, and the colour from a wider neighbourhood.
+ * A light map from close by. Its points are a hand wide and would show as squares, so they are read with a rounder filter. Packing leaves a
+ * trace of false colour, which a look at the neighbourhood takes out without taking the tint that a sunlit wall throws on its surroundings.
  */
 vec4 bakeRead( sampler2D map, vec2 uv ) {
   vec2 size = vec2( textureSize( map, 0 ) ), dx = dFdx( uv ) * size, dy = dFdy( uv ) * size;
@@ -128,8 +128,7 @@ vec4 bakeRead( sampler2D map, vec2 uv ) {
   float bright = dot( texel.rgb, eye ), around = max( dot( wide, eye ), 0.01 );
   // Next to the edge of a patch the wide look meets other walls, and there it counts for less.
   float same = 1.0 - smoothstep( 0.25, 0.6, abs( bright - around ) / max( bright, around ) );
-  vec3 even = mix( wide / around, vec3( 1.0 ), 0.25 ) * bright;
-  texel.rgb = mix( mix( texel.rgb, vec3( bright ), 0.5 ), even, same );
+  texel.rgb = mix( texel.rgb, wide / around * bright, 0.4 * same );
   return texel;
 }
 vec3 lampsAt() { return cameraPosition - vViewPosition * mat3( viewMatrix ); }

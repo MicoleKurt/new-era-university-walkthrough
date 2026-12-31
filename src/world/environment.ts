@@ -58,7 +58,10 @@ interface Look {
   night: number;
 }
 
-/** The part of the campus that receives shadows, seen from the sun. */
+/**
+ * The part of the campus that receives shadows, seen from the sun. `right` and `up` are the axes that shadows are measured along. They have
+ * length 1 and need not stand square to each other, see placeSun().
+ */
 export interface ShadowBox {
   center: Vector3;
   right: Vector3;
@@ -92,11 +95,13 @@ function looks(skies: SkySet): Record<TimeOfDay, Look> {
     },
     night: {
       lightElevation: 42, lightAzimuth: 128, light: c(night.info.sun, 0.012), gain: DARK, envIntensity: 1, exposure: 3.4,
-      fogColor: air(night.info.haze, DARK * NIGHT_SKY), fogDensity: 0.00015, veil: 0, mist: 0.0005, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK), night: 1,
+      fogColor: air(night.info.haze, DARK * NIGHT_SKY), fogDensity: 0.00015, veil: 0, mist: 0.0005, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK * CITY), night: 1,
     },
   };
 }
 
+/** Street lamps, signs and headlights of the city light walls from everywhere, so none of them is black. */
+const CITY = 1.7;
 /** The scan of the night was exposed for so long that its sky looks like early morning. What the camera sees of it is this much darker; the light it gives stays. */
 const NIGHT_SKY = 0.32;
 /** Where the moon of the scan is put. */
@@ -231,9 +236,9 @@ export class Environment implements ShadowBox {
     // Half the width of the sun with its bright surroundings is about 0.45 degrees: an edge widens by 8 millimetres on every metre to each side.
     shadow.radius = (SOFTNESS * size) / (2 * range);
     // Margins against speckles. The first, along the light, stays at two centimetres, because whatever is closer to a wall than that
-    // is lit as if the wall were not there. The second moves the point off its surface by about a pixel of the shadow map.
+    // is lit as if the wall were not there. The second, in
+    // placeSun(), moves the point off its surface by about a pixel of the shadow map.
     shadow.bias = -0.02 / (shadow.camera.far - shadow.camera.near);
-    shadow.normalBias = (3 * range) / size;
   }
 
   /** `focus`: where shadows matter most. `eye`: the camera, which the sky follows. */
@@ -327,20 +332,45 @@ export class Environment implements ShadowBox {
     (this.sky.mesh.material.uniforms.uSunGlow.value as Color).multiplyScalar(1 - c);
   }
 
-  /** Follows the focus in whole shadow texels, so shadow edges do not crawl while walking. */
+  /**
+   * Follows the focus in whole shadow texels, so shadow edges do not crawl while walking.
+   *
+   * The walls of the campus run along x and z, and so do its ledges, sills and steps. Seen squarely from the sun they lie slanted on the shadow
+   * map, and a thin ledge would throw a saw-tooth line. So the rows of the map run along x and its columns along z: then no edge in these
+   * directions crosses a texel, whatever its shadow falls on.
+   */
   private placeSun(focus: Vector3): void {
-    const texel = (this.range * 2) / this.sun.shadow.mapSize.x;
-    this.right.crossVectors(this.lightDirection, UP).normalize();
-    this.up.crossVectors(this.right, this.lightDirection);
-    const x = Math.round(focus.dot(this.right) / texel) * texel;
-    const y = Math.round(focus.dot(this.up) / texel) * texel;
-    const z = focus.dot(this.lightDirection);
-    this.center.set(0, 0, 0).addScaledVector(this.right, x).addScaledVector(this.up, y).addScaledVector(this.lightDirection, z);
+    const { shadow } = this.sun;
+    const { right, up, lightDirection: sun } = this;
+    const texel = (this.range * 2) / shadow.mapSize.x;
+    right.crossVectors(SOUTH, sun).normalize();
+    up.crossVectors(EAST, sun).normalize();
+    if (AXIS.crossVectors(up, right).dot(sun) < 0) up.negate();
+    // A point is found again from its two measures with the help of what the axes share.
+    const share = right.dot(up);
+    const x = Math.round(focus.dot(right) / texel) * texel;
+    const y = Math.round(focus.dot(up) / texel) * texel;
+    const z = focus.dot(sun);
+    const k = 1 / (1 - share * share);
+    this.center.set(0, 0, 0).addScaledVector(right, (x - share * y) * k).addScaledVector(up, (y - share * x) * k).addScaledVector(sun, z);
     this.sun.target.position.copy(this.center);
-    this.sun.position.copy(this.center).addScaledVector(this.lightDirection, 200);
+    this.sun.position.copy(this.center).addScaledVector(sun, 200);
+    // The same slant for the camera that draws the map. It looks along the light with y up, see DirectionalLightShadow.
+    ACROSS.crossVectors(UP, sun).normalize();
+    AXIS.crossVectors(sun, ACROSS);
+    const c = shadow.camera;
+    const m = c.projectionMatrix.elements;
+    [m[0], m[4], m[1], m[5]] = [right.dot(ACROSS), right.dot(AXIS), up.dot(ACROSS), up.dot(AXIS)].map((v) => v / this.range);
+    c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+    // Slanted texels are longer than square ones, and the margin against speckles grows with them.
+    shadow.normalBias = ((3 * this.range) / shadow.mapSize.x) * Math.sqrt(k);
   }
 }
 
+const EAST = new Vector3(1, 0, 0);
+const SOUTH = new Vector3(0, 0, 1);
+const ACROSS = new Vector3();
+const AXIS = new Vector3();
 const UP = new Vector3(0, 1, 0);
 const GREY = new Color();
 

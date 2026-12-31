@@ -132,7 +132,7 @@ export class Pipeline {
     renderer.setRenderTarget(p.view);
     renderer.render(this.scene, camera);
     const contact = p.occlusion && p.view.depthTexture && still < 0.5 ? p.occlusion : null;
-    if (contact) contact.render(renderer, p.view.depthTexture!, camera);
+    if (contact) contact.render(renderer, p.view.depthTexture!, camera, this.settings?.layers ?? false);
     let scene = p.view.texture;
     if (p.layers && p.view.depthTexture && this.air && still < 0.99) {
       p.layers.render(renderer, scene, p.view.depthTexture, camera, this.air, 1 - still, exposure);
@@ -143,7 +143,7 @@ export class Pipeline {
     p.meter.measure(renderer, p.glare.small, dt);
     p.grade.render(
       renderer, p.picture, { scene, meter: p.meter.texture, glare: p.glare.texture, areas: p.areas.texture }, exposure, night,
-      contact && { texture: contact.texture, depth: p.view.depthTexture!, size: contact.size, range: [camera.near, camera.far], strength: 0.8, pixel: 2 / (camera.projectionMatrix.elements[5] * p.view.height) },
+      contact && { texture: contact.texture, depth: p.view.depthTexture!, size: contact.size, range: [camera.near, camera.far], strength: 0.95, pixel: 2 / (camera.projectionMatrix.elements[5] * p.view.height) },
     );
     if (p.temporal && p.view.depthTexture) {
       p.temporal.steady(camera);

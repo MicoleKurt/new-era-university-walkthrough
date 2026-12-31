@@ -313,6 +313,9 @@ const BEHIND = /* glsl */ `#include <color_fragment>
       float id = mod( floor( ( dot( vDetailPos, along ) + ( vWindow.y - vWindow.x ) * 0.5 ) * 3.0 + 0.3717 ) + 71.0 * floor( ( vDetailPos.y + vWindow.w ) * 3.0 + 0.3717 ) + 37.0 * floor( dot( vDetailPos, detailOut ) + 0.3717 ), 4093.0 );
       vec3 way = vec3( dot( detailLook, along ), detailLook.y, max( detailInto, 0.06 ) );
       bool lamps = detailHash( id + 4.7 ) < mix( 0.16, 0.34, uLampNight );
+      // Glass down to the floor under a canopy whose lamps burn is an entrance, and the hall behind it is lit as well.
+      bool lobby = window.y > 2.1 && uLampNight > 0.5 && lampLight( vDetailPos + along * ( vWindow.y - vWindow.x ) * 0.5 + vec3( 0.0, ( vWindow.w - vWindow.z ) * 0.5, 0.0 ), detailOut ).g > 0.06;
+      lamps = lamps || lobby;
       vec3 lampTone = detailHash( id + 6.1 ) < 0.6 ? vec3( 0.88, 1.0, 1.06 ) : vec3( 1.12, 0.96, 0.7 );
       float lampLevel = lamps ? 1.0 : 0.0;
       if ( uDetailLevel < 0.5 ) {
@@ -369,7 +372,7 @@ const BEHIND = /* glsl */ `#include <color_fragment>
         float aloft = clamp( found.y / ( window.y + up + down ), 0.0, 1.0 ), nook = min( min( found.x + beside.x, window.x + beside.y - found.x ), deep - back );
         detailLit = lampTone * lampLevel * ( paint * ( 0.13 + 0.34 * aloft * aloft ) * ( 0.55 + 0.45 * smoothstep( 0.0, 1.1, nook ) ) + tube * 2.4 );
         // Narrow panes in doors have nothing in front of the room.
-        if ( window.x > 0.9 && window.y > 0.7 ) {
+        if ( window.x > 0.9 && window.y > 0.7 && ! lobby ) {
           float s = dot( vDetailPos + detailLook * ( 0.12 / way.z ), along ), kind = detailHash( id + 9.1 ), size = detailHash( id + 10.7 );
           vec2 across = vec2( vWindow.x + way.x * 0.12 / way.z, vWindow.w - way.y * 0.12 / way.z );
           vec3 cloth = detailHash( id + 11.3 ) < 0.5 ? mix( vec3( 0.66, 0.6, 0.48 ), vec3( 0.6, 0.6, 0.56 ), size ) : mix( vec3( 0.4, 0.5, 0.56 ), vec3( 0.5, 0.56, 0.44 ), size );
@@ -405,6 +408,9 @@ const PANE = /* glsl */ `#include <lights_physical_fragment>
 #ifdef DETAIL_WINDOW
   #ifdef DETAIL_PANE
     material.specularColor = vec3( 0.075 );
+  #elif defined( DETAIL_CLEAR )
+    // The glazing of the library shows the sky as brightly as a mirror in the photographs. From inside nothing of it is seen.
+    material.specularColor = vec3( mix( 0.1, 0.26, uDetailOut ) );
   #else
     material.specularColor = vec3( 0.1 );
   #endif
@@ -477,7 +483,7 @@ roughnessFactor += ( detailSlow.g + detailFine.b ) * uDetailTone.z + 0.5 * lengt
 #endif
 #ifdef DETAIL_WEATHERED
   // The undersides of roofs and floors have dull paint, and walls shine only a little.
-  roughnessFactor = max( roughnessFactor, detailFloor ? ( vDetailPos.y > cameraPosition.y ? 0.66 : 0.0 ) : 0.4 );
+  roughnessFactor = max( roughnessFactor, detailFloor ? ( vDetailPos.y > cameraPosition.y ? 0.66 : 0.0 ) : mix( 0.4, 0.62, uLampNight ) ); // or a spot lamp close to the wall draws every dent of the scan
 #endif
 #ifdef DETAIL_TROD
   if ( uDetailLevel > 0.5 && detailFloor && vDetailPos.y < cameraPosition.y ) {

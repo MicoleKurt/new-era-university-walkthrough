@@ -98,7 +98,7 @@ export class MaterialLibrary {
   setNight(level: number): void {
     for (const [m, base] of this.lamps) m.emissiveIntensity = base * level;
     // Each window has its own lamps, see surface-detail.ts. A trace of light keeps the rest from turning black.
-    for (const [m, base] of this.glass) m.emissiveIntensity = base + level * 0.012;
+    for (const [m, base] of this.glass) m.emissiveIntensity = base + level * 0.0035;
   }
 
   dispose(): void {
