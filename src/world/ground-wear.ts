@@ -161,7 +161,7 @@ if ( uDetailLevel > 0.5 && detailFloor && vDetailNormal.y > 0.0 ) {
   vec3 use = texture2D( uDetailUse, ( vDetailPos.xz - uDetailBounds.xy ) / ( uDetailBounds.zw - uDetailBounds.xy ) ).rgb;
   vec4 blot = texture2D( uDetailNoise, mat2( 0.62, 0.78, -0.78, 0.62 ) * vDetailPos.xz * 0.37 ) - 0.5;
   #ifdef GROUND_HARD
-    diffuseColor.rgb *= ( 1.0 - vec3( 0.24, 0.25, 0.28 ) * smoothstep( 0.0, 0.3, blot.r ) + 0.10 * smoothstep( 0.05, 0.3, blot.g ) ) * ( 1.0 - 0.36 * clamp( use.r * ( 1.0 + 2.0 * blot.b ), 0.0, 1.0 ) );
+    diffuseColor.rgb *= ( 1.0 - vec3( 0.24, 0.25, 0.28 ) * smoothstep( 0.0, 0.3, blot.r ) * clamp( 0.45 + use.r + 0.5 * use.g, 0.0, 1.0 ) + 0.07 * smoothstep( 0.05, 0.3, blot.g ) ) * ( 1.0 - 0.36 * clamp( use.r * ( 1.0 + 2.0 * blot.b ), 0.0, 1.0 ) );
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.25, 0.21, 0.15 ), 0.42 * smoothstep( 0.45, 1.1, use.g + blot.a * 0.9 ) );
     diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.66, 0.60, 0.50 ), use.b * smoothstep( -0.3, 0.3, blot.b ) );
   #else
