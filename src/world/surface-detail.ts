@@ -12,6 +12,7 @@ import {
 } from 'three';
 import type { QualityLevel } from '../types';
 import { WINDOW_REACH } from './windows';
+import { WEAR_BRICK, WEAR_EAVE, WEAR_LIGHTS, WEAR_METAL, WEAR_PARS, WEAR_TILT, WEAR_WALL } from './wall-wear';
 
 /*
  * A small picture of four noises, made here instead of downloaded, varies the gloss and relief of walls, floors and windows
@@ -49,7 +50,7 @@ const RECIPES: [RegExp, Recipe][] = [
   [/^GLASS_mirror/, make([0.1, 0], 0.05, 0.014)],
   [/^GLASS_/, make([0.45, 0.1], 0.1, 0.022)],
   [/^pane/, make([0.07, 0.03], 0.1, 0.012)],
-  [/^(stucco|smooth)/, make([0.03, 0], 0.18, 0.010, true, false, 0.7)],
+  [/^(stucco|smooth)/, make([0.03, 0], 0.18, 0.018, true, false, 0.7)],
   [/^(concrete|castcrete|slab|roadconc)/, make([0.05, 0], 0.2, 0.012, true, true, 1.4, 0.0011, 0.75)],
   [/^asphalt/, make([0.06, 0], 0.18, 0.012, true, true, 1.1, 0.0022, 0.8)],
   [/^(pavers|brickpave|crazy)/, make([0.06, 0], 0.18, 0.02, false, true, 0.8)],
@@ -216,7 +217,7 @@ uniform sampler2D uDetailCracks;
   vec3 detailLit = vec3( 0.0 ); // what its own lamps send out
 #endif
 float detailHash( float n ) { return fract( sin( n * 12.9898 ) * 43758.5453 ); }
-`;
+${WEAR_PARS}`;
 const PLANE = /* glsl */ `
 vec3 detailSide = abs( normalize( vDetailNormal ) );
 bool detailFloor = detailSide.y > 0.6;
@@ -399,7 +400,7 @@ const BEHIND = /* glsl */ `#include <color_fragment>
     }
   }
 #endif
-`;
+${WEAR_LIGHTS}`;
 // Both faces of a pane mirror, and most office glass has a film. One face alone looks like black card.
 const PANE = /* glsl */ `#include <lights_physical_fragment>
 #ifdef DETAIL_WINDOW
@@ -463,7 +464,7 @@ roughnessFactor += ( detailSlow.g + detailFine.b ) * uDetailTone.z + 0.5 * lengt
     }
     diffuseColor.rgb *= 1.0 - detailGrime * vec3( 0.80, 0.90, 1.0 );
     roughnessFactor += 0.15 * detailGrime;
-    #ifdef DETAIL_PAINTED
+${WEAR_WALL}    #ifdef DETAIL_PAINTED
       if ( uDetailLevel > 1.5 && detailPixel < 0.006 ) {
         // Hairlines in the plaster.
         vec2 plan = detailUv.yx / 7.0 + 0.23;
@@ -475,6 +476,7 @@ roughnessFactor += ( detailSlow.g + detailFine.b ) * uDetailTone.z + 0.5 * lengt
     #endif
   }
 #endif
+${WEAR_EAVE}${WEAR_METAL}${WEAR_BRICK}
 #ifdef DETAIL_WEATHERED
   // The undersides of roofs and floors have dull paint, and walls shine only a little.
   roughnessFactor = max( roughnessFactor, detailFloor ? ( vDetailPos.y > cameraPosition.y ? 0.66 : 0.0 ) : 0.4 );
@@ -515,6 +517,7 @@ const WAVES = /* glsl */ `#include <normal_fragment_maps>
     // Each one is a little hollow or full, which bends what it mirrors.
     vec2 detailBow = clamp( vec2( vPane.x - vPane.y, vPane.z - vPane.w ), -1.2, 1.2 ) * ( detailHash( detailPane + 13.7 ) - 0.35 ) * 0.03;
     detailLean += vec3( - vDetailNormal.z * detailBow.x, detailBow.y, vDetailNormal.x * detailBow.x );
+${WEAR_TILT}
     #ifdef DETAIL_PANE
       // The figure rolled into obscured glass.
       vec2 detailFigure = ( texture2D( uDetailNoise, detailUv * 14.0 ).rg - 0.5 ) * 0.035 * detailNear;
@@ -604,7 +607,8 @@ function picture(t: DataTexture): DataTexture {
 }
 
 export class SurfaceDetail {
-  private readonly noise: DataTexture;
+  /** Marks on the walls use it as well. */
+  readonly noise: DataTexture;
   private readonly cracks: DataTexture;
   private readonly level = { value: LEVEL.high };
   private readonly wet = { value: 0 };
@@ -614,7 +618,7 @@ export class SurfaceDetail {
   private readonly simple = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
 
   /** ?detail=0 shows the bare scans, to compare. */
-  private readonly off = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('detail') === '0';
+  readonly off = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('detail') === '0';
 
   constructor() {
     this.noise = picture(new DataTexture(noisePixels(), SIDE, SIDE, RGBAFormat));
@@ -653,6 +657,9 @@ export class SurfaceDetail {
       ['PANE', /^pane/.test(material.name)],
       ['CLEAR', clear],
       ['WEATHERED', /^(stucco|smooth|castcrete|concrete|slab)/.test(material.name)],
+      ['EAVE', material.name.startsWith('castcrete')],
+      ['METAL', /^(metal|steel)/.test(material.name)],
+      ['BRICK', material.name.startsWith('tilebrick')],
       ['TROD', /^(tile|granite|terrazzo|smooth)/.test(material.name)],
     ].filter(([, on]) => on).map(([name]) => `#define DETAIL_${name}\n`).join('');
     const before = material.onBeforeCompile;
