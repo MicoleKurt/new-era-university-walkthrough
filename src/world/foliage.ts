@@ -79,8 +79,12 @@ const LEAF_EDGE = /* glsl */ `
     float frondComb = ( frondDown * 2.0 + frondOut * mix( 1.4, 0.75, frondDown ) ) * 14.0;
     float frondSoft = fwidth( frondComb ) * 1.5 + 0.08;
     float frondGap = abs( fract( frondComb ) - 0.5 ) * 2.0;
-    float frondOpen = 0.62 * smoothstep( 0.03, 0.26, frondOut );
-    diffuseColor.a *= mix( smoothstep( frondOpen - frondSoft, frondOpen + frondSoft, frondGap ), 1.0 - frondOpen, smoothstep( 0.4, 1.2, frondSoft ) );
+    float frondAway = smoothstep( 0.4, 1.2, frondSoft );
+    // Far away the comb closes to a paddle. There the sheet lets more of the sky through and pales, so that it matches the single leaflets that stand there from close by.
+    float frondOpen = mix( 0.62 * smoothstep( 0.03, 0.26, frondOut ), 0.70 * smoothstep( 0.01, 0.24, frondOut ), frondAway );
+    frondOpen = min( 0.92, frondOpen * ( 1.0 + frondAway * 0.35 * sin( frondDown * 71.0 + frondOut * 40.0 ) ) );
+    diffuseColor.rgb *= 1.0 + frondAway * vec3( 0.55, 0.42, 0.45 );
+    diffuseColor.a *= mix( smoothstep( frondOpen - frondSoft, frondOpen + frondSoft, frondGap ), 1.0 - frondOpen, frondAway );
     diffuseColor.a *= 1.0 - smoothstep( 0.85, 1.05, frondOut / ( 0.012 + 0.26 * pow( min( frondDown / 0.22, 1.0 ), 0.8 ) ) ) * step( frondDown, 0.22 );
   }
 }
