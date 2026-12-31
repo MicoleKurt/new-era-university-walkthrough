@@ -79,7 +79,7 @@ const float TOE = 0.07;
 vec3 curve( vec3 c ) {
   c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.9 );
   vec3 dark = ( 1.0 - c ) * ( 1.0 - c );
-  return max( c - TOE * dark * dark * dark, 0.0 ); // Black gets black.
+  return max( c - TOE * ( 1.0 - 0.8 * uNight ) * dark * dark * dark, 0.0 ); // Black gets black.
 }
 
 void main() {
@@ -99,7 +99,7 @@ void main() {
   float own = log2( max( dot( x, LUMA ), 1e-4 ) ), shift = log2( gain );
   vec2 fit = texture( tAreas, vUv ).rg;
   float area = fit.x * ( own - shift ) + fit.y + shift;
-  float lift = mix( 0.1, 0.06, uNight ) * 4.5 * tanh( max( -1.2 - area, 0.0 ) / 4.5 ) - HOLD * max( area + 1.2, 0.0 );
+  float lift = mix( 0.1, 0.12, uNight ) * 4.5 * tanh( max( -1.2 - area, 0.0 ) / 4.5 ) - HOLD * max( area + 1.2, 0.0 );
   x *= exp2( lift + 0.1 * ( own - area ) );
   // Shade gets its light from the sky, and a camera set for the sun shows that.
   x *= 1.0 + 0.03 * ( 1.0 - uNight ) * ( 1.0 - smoothstep( -4.2, -1.6, area ) ) * vec3( -1.0, 0.0, 1.6 );
@@ -118,10 +118,10 @@ void main() {
   // A clear sky gets its blue, and bright walls keep the tint that the way to white would take from them. In the dark a phone sees little colour.
   float luma = dot( c, LUMA );
   float azure = day * smoothstep( 0.04, 0.3, ( c.b - c.r ) / max( most, 1e-3 ) ) * smoothstep( -0.02, 0.04, c.b - c.g );
-  c.g -= 0.03 * azure * max( c.b - c.r, 0.0 );
+  c.g -= 0.08 * azure * max( c.b - c.r, 0.0 );
   float sky = 0.35 * azure * ( 1.0 - smoothstep( 0.35, 0.6, strong ) ) * ( 1.0 - smoothstep( 0.6, 0.85, luma ) );
   float wall = 0.4 * smoothstep( 0.5, 0.9, luma ) * smoothstep( 0.0, 0.06, c.r - c.b ) * ( 1.0 - smoothstep( 0.3, 0.55, strong ) );
-  c = clamp( luma + ( c - luma ) * ( 1.0 + sky + day * wall - 0.4 * uNight * ( 1.0 - smoothstep( 0.08, 0.35, luma ) ) ), 0.0, 1.0 );
+  c = clamp( luma + ( c - luma ) * ( 1.0 + sky + day * wall - 0.5 * uNight * ( 1.0 - smoothstep( 0.08, 0.35, luma ) ) ), 0.0, 1.0 );
   c = curve( c );
   // Every picture gets its white: if even the brightest patch stays grey, what is bright moves up. Dark and middle tones stay.
   float t = max( meter.z * gain, 1e-4 );

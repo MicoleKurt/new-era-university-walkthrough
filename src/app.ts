@@ -407,7 +407,7 @@ export class App {
     const indoors = interiors.blend;
     this.pipeline.air = {
       sun: this.environment.sun, mist: state.fogColor, ground: this.focus.y,
-      density: state.mist * (1 + 0.8 * this.wet) * (1 - 0.75 * indoors) + 0.0016 * this.rain.share * (1 - indoors),
+      density: state.mist * (1 + 0.8 * this.wet) * (1 - 0.75 * indoors) + 0.0007 * this.rain.share * (1 - indoors),
     };
     this.pipeline.moving = { player: this.mode === 'walk' ? this.mover.position : null, vehicles: this.traffic?.drivers.vehicles ?? [] };
     this.scene.environmentIntensity = lerp(state.envIntensity, interiors.envIntensity, interiors.blend);
