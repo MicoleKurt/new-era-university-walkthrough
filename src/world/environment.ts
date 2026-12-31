@@ -95,13 +95,13 @@ function looks(skies: SkySet): Record<TimeOfDay, Look> {
     },
     night: {
       lightElevation: 42, lightAzimuth: 128, light: c(night.info.sun, 0.012), gain: DARK, envIntensity: 1, exposure: 3.4,
-      fogColor: air(night.info.haze, DARK * NIGHT_SKY), fogDensity: 0.00015, veil: 0, mist: 0.0005, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK * CITY), night: 1,
+      fogColor: air(night.info.haze, DARK * NIGHT_SKY), fogDensity: 0.00015, veil: 0, mist: 0.0005, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK * CITY_LIGHT), night: 1,
     },
   };
 }
 
 /** Street lamps, signs and headlights of the city light walls from everywhere, so none of them is black. */
-const CITY = 1.7;
+const CITY_LIGHT = 1.7;
 /** The scan of the night was exposed for so long that its sky looks like early morning. What the camera sees of it is this much darker; the light it gives stays. */
 const NIGHT_SKY = 0.32;
 /** Where the moon of the scan is put. */
