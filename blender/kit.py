@@ -98,6 +98,7 @@ def material(name, color="#ffffff", rough=0.8, metal=0.0, albedo=None, normal=No
         nt.links.new(n.outputs["Normal"], b.inputs["Normal"])
     if emit:
         b.inputs["Emission Color"].default_value = lin(emit)
+        if albedo: nt.links.new(next(q for q in nt.nodes if q.type == "TEX_IMAGE" and q.image.filepath == bpy.data.images.load(albedo, check_existing=True).filepath).outputs["Color"], b.inputs["Emission Color"])      # only what is bright in the picture glows
         b.inputs["Emission Strength"].default_value = estr
     return m
 

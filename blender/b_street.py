@@ -191,7 +191,11 @@ def monobloc():
 
     def plate(q, t=0.010):
         """Curved strip of two rows of points, seen from both sides, with its edges closed."""
-        a, b = (np.array([P(*v) for v in r]) for r in q); n = np.cross(a[1] - a[0], b[0] - a[0]); n = unit(n) * t / 2; F = []
+        a, b = (np.array([P(*v) for v in r]) for r in q)
+        if not V.LIGHT[0] and len(a) != 2:      # moulded in one piece: soft bends and round edges
+            a, b = bspline(a, 14), bspline(b, 14)
+        if not V.LIGHT[0]: d = unit(np.gradient(a, axis=0)); e = unit(b - a); m = unit(np.cross(d, e)) * t / 2; r = e * t * 0.4; return M.loft(c, np.stack([a + m + r, a, a - m + r, b - m - r, b, b + m - r], 1))
+        n = np.cross(a[1] - a[0], b[0] - a[0]); n = unit(n) * t / 2; F = []
         for i in range(len(a) - 1): u, v, w, x = a[i], a[i + 1], b[i + 1], b[i]; F += [[u + n, v + n, w + n, x + n], [x - n, w - n, v - n, u - n], [u - n, v - n, v + n, u + n], [x + n, w + n, w - n, x - n]]
         F += [[a[0] - n, a[0] + n, b[0] + n, b[0] - n], [a[-1] + n, a[-1] - n, b[-1] - n, b[-1] + n]]; M.flat(c, F)
     # seat, a little hollow, with a lip in front
@@ -293,19 +297,17 @@ def flagpole(image, L, H, h=9.2, seed=3):
 
 
 # ------------------------------------------------------------------ riders
-def rider(shirt="#23324a", pants="#1c1d22", lid="gloss"):
+def rider(shirt="cloth_b", pants="jeans", lid="gloss"):
     """Somebody riding a scooter, only for moving traffic seen from the pavement or farther."""
-    for n, c in (("st_shirt" + shirt[1:], shirt), ("st_pants" + pants[1:], pants)):
-        if n not in look.SPEC: look.define(n, "plain", c)
     M = Model(); sm = lambda *f: __import__("functools").reduce(lambda a, b: smin(a, b, 0.05), f); hip, neck = (0, 1.22, 0.90), (0, 1.03, 1.42)
     torso = lambda P: sm(capsule(P * (0.72, 1, 1), hip, (0, 1.10, 1.27), 0.125), capsule(P, (-0.13, 1.07, 1.34), (0.13, 1.07, 1.34), 0.085), *(capsule(P, (s * 0.19, 1.06, 1.34), (s * 0.30, 0.99, 1.10), 0.052) for s in (1, -1)), *(capsule(P, (s * 0.30, 0.99, 1.10), (s * 0.31, 0.76, 1.04), 0.042) for s in (1, -1)))
     legs = lambda P: sm(capsule(P, (-0.09, 1.22, 0.88), (0.09, 1.22, 0.88), 0.125), *(capsule(P, (s * 0.10, 1.18, 0.86), (s * 0.17, 0.80, 0.78), 0.082) for s in (1, -1)), *(capsule(P, (s * 0.17, 0.80, 0.78), (s * 0.13, 0.86, 0.42), 0.058) for s in (1, -1)))
-    M.blob("st_shirt" + shirt[1:], torso, (-0.45, 0.62, 0.70), (0.45, 1.45, 1.52), 0.045); M.blob("st_pants" + pants[1:], legs, (-0.33, 0.66, 0.32), (0.33, 1.42, 1.06), 0.045)
+    M.blob(shirt, torso, (-0.45, 0.62, 0.70), (0.45, 1.45, 1.52), 0.045); M.blob(pants, legs, (-0.33, 0.66, 0.32), (0.33, 1.42, 1.06), 0.045)
     for s in (1, -1): M.blob("trim", lambda P: capsule(P, (s * 0.13, 0.90, 0.385), (s * 0.13, 0.76, 0.375), 0.045), (s * 0.13 - 0.08, 0.66, 0.30), (s * 0.13 + 0.08, 1.0, 0.46), 0.03); M.blob("skin", lambda P: capsule(P, (s * 0.31, 0.75, 1.04), (s * 0.31, 0.69, 1.02), 0.036), (s * 0.31 - 0.07, 0.62, 0.95), (s * 0.31 + 0.07, 0.82, 1.11), 0.026)
     M.blob("skin", lambda P: capsule(P, neck, (0, 1.00, 1.55), 0.055), (-0.1, 0.9, 1.34), (0.1, 1.15, 1.64), 0.03); V.helmet(M, (0, 0.985, 1.61), lid); return M
 
 
-V.PLAIN["skin"] = ("#8a5a40", 0.6, 0)
+V.PLAIN["skin"] = ("#8a5a40", 0.7, 0)
 
 
 # ------------------------------------------------------------------ the list of kinds
@@ -325,7 +327,7 @@ FURNITURE = dict(
     flag_ph=[lambda: flagpole("flag_ph", 2.0, 1.0, seed=3)], flag_neu=[lambda: flagpole("flag_neu", 1.8, 1.2, seed=8)],
 )
 HAVEN = dict(car_covered=("covered_car", None), chair=("plastic_monobloc_chair_01", None), cctv=("security_camera_01", lambda n: n == "security_camera_01"), bin_steel=("metal_trash_can", lambda n: n.startswith("metal_trash_can_rust")))
-RIDERS = ((0, "#2b3f63", "#1c1d22", "gloss"), (1, "#7d2a2c", "#26282d", "white_plastic"), (3, "#c9c6bb", "#2a2f3a", "red_plastic"), (2, "#30383a", "#3b3a36", "gloss"))
+RIDERS = ((0, "cloth_b", "jeans", "gloss"), (1, "cloth_c", "jeans", "white_plastic"), (3, "cloth_a", "jeans", "red_plastic"), (2, "cloth_d", "jeans", "gloss"))
 _models = {}
 
 
@@ -385,7 +387,6 @@ def web(kind):
     if not V.WEB_EXTRA.get("st_galv"):      # the furniture colours join the shared picture before it is drawn
         for n, s in look.SPEC.items():
             if n.startswith("st_"): f = look.FAMILY[s["family"]]; V.WEB_EXTRA[n] = (s["color"], sum(f["rough"]) / 2, f.get("metallic", 0) or (0.15 if s["family"] == "metal" else 0))
-        for v, shirt, pants, lid in RIDERS: V.WEB_EXTRA.update({"st_shirt" + shirt[1:]: (shirt, 0.8, 0), "st_pants" + pants[1:]: (pants, 0.8, 0)})
         V.WEB_EXTRA["img_sticker"] = ("#c9a59b", 0.6, 0)
     body, _, colour = kind.partition("_"); pictures()
     if kind == "motorcycle": return [[V.web_model("scooter" if k < 7 else "underbone", variant=k if k < 7 else k - 7)] for k in (0, 7, 1, 2, 8, 3, 4, 9, 5, 6, 10)]
@@ -528,9 +529,9 @@ def build(K, D):
     for x, z in ((1.2, 170.6), (6.3, 170.9), (-2.4, 170.4), (24.9, 28.0), (47.9, 28.2), (62.6, 28.0)): D.put("cone", x, z, x)
     for i, (x, z, h) in enumerate(((74.1, 88.6, 90), (74.1, 89.4, 86), (74.2, 90.3, 94), (-202.4, 95.2, 0), (-201.6, 95.2, 5))): D.put("bin_green", x, z, math.radians(h)); posts.append((x, z, 0.36))
     wires(K, level)
-    # neighbours that nearly touch become one block, so nobody gets caught between two motorcycles
-    for (y, h) in {(round(y, 2), h) for _, y, h in block}:
-        g = unary_union([q.buffer(0.16, join_style=2) for q, yy, hh in block if (round(yy, 2), hh) == (y, h)]).buffer(-0.12, join_style=2)
-        for p in getattr(g, "geoms", [g]): parts.col_poly(K, list(Polygon(p.exterior).simplify(0.08).exterior.coords)[:-1], y - 0.05, y + h)
+    # neighbours that leave less than 0.6 m become one block, so nobody gets caught between two motorcycles or cars
+    for h in sorted({h for _, _, h in block}):
+        mine = [(q, y) for q, y, hh in block if hh == h]; g = unary_union([q.buffer(0.31, join_style=2) for q, _ in mine]).buffer(-0.27, join_style=2)
+        for p in getattr(g, "geoms", [g]): ys = [y for q, y in mine if q.intersects(p)]; parts.col_poly(K, list(Polygon(p.exterior).simplify(0.08).exterior.coords)[:-1], min(ys) - 0.05, max(ys) + h)
     for x, z, r in posts:
         if walk.contains(Point(x, z)): y = level(x, z); parts.col(K, x - r, x + r, y - 0.05, y + 2.2, z - r, z + r)

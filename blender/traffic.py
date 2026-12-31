@@ -30,7 +30,7 @@ CAR = (("white", 38), ("silver", 17), ("grey", 14), ("black", 16), ("darkred", 4
 KINDS = dict(
     sedan=dict(share=17, pull=1.5, pace=1.0, paint=CAR), hatch=dict(share=8, pull=1.4, pace=0.98, paint=CAR), mpv=dict(share=11, pull=1.3, pace=0.96, paint=CAR), suv=dict(share=9, pull=1.5, pace=1.02, paint=CAR),
     pickup=dict(share=4, pull=1.4, pace=1.0, paint=(("white", 30), ("grey", 25), ("silver", 15), ("black", 20), ("bronze", 10))), van=dict(share=4, pull=1.1, pace=0.94, paint=(("white", 8), ("silver", 2))),
-    truck=dict(share=2.5, pull=0.8, pace=0.85, paint=(("white", 1),)), jeepney=dict(share=5, pull=0.9, pace=0.86, paint=(("steel", 1),)), tricycle=dict(share=2, pull=1.0, pace=0.72, paint=(("darkblue", 1),)),
+    truck=dict(share=2.5, pull=0.8, pace=0.85, paint=(("white", 1),)), jeepney=dict(share=5, pull=0.9, pace=0.86, paint=(("red", 3), ("darkblue", 3), ("green", 2), ("steel", 3), ("yellow", 1))), tricycle=dict(share=2, pull=1.0, pace=0.72, paint=(("darkblue", 1),)),
     motorcycle=dict(share=30, pull=2.3, pace=1.14, paint=(("black", 5), ("grey", 3), ("white", 3), ("darkblue", 2), ("darkred", 2), ("silver", 1))),
 )
 MODEL = dict(motorcycle="motorcycle_ridden")
@@ -50,7 +50,7 @@ def shapes():
 
 # ------------------------------------------------------------------ the roads, as points (x, z) the middle of a vehicle passes
 _C = ((-700, 200.6), (-500, 198.8), (-420, 197.75), (-345, 197.0), (-305, 196.7), (-255, 196.1), (-180, 195.2), (-100, 194.5), (-50, 193.9), (0, 193.6), (50, 193.2), (100, 192.85), (150, 192.4), (200, 192.15), (240, 191.05), (390, 192.4), (534, 193.1))
-EAST, WEST = 430.0, -470.0        # where vehicles come into being, far beyond the last place a visitor can reach
+EAST, WEST = 430.0, -470.0
 
 
 def avenue(x, off):
@@ -75,10 +75,11 @@ IN = [*stretch(EAST, 32, -OUTER), (22, 188.2), (14.5, 187.6), (9.0, 184.6), (5.6
 ACROSS = [*stretch(WEST, -26, INNER), (-14, 195.9), (-7, 195.0), (-1.2, 191.8), (2.4, 186.8), (3.6, 181), (3.8, 174.5), *IN[IN.index((3.7, 169)):]]
 OUT = [(-7.0, 54.6), (-5.4, 60.0), (-5.1, 66), (-5.1, 100), (-5.1, 140), (-5.1, 168), (-5.15, 178), (-5.9, 183.2), (-8.6, 186.8), (-13.5, 188.3), (-22, 188.6), *stretch(-34, WEST, -OUTER)]
 # past the Main Building: the lower road eastwards, up at its end and back on the road at the steps
-FRONT = [(11.6, 28.9), (17, 26.6), (24, 25.6), (34, 25.4), (60, 25.4), (100, 25.3), (140, 25.2), (150, 24.9), (155.6, 22.3), (156.3, 18.6), (152, 16.4), (140, 16.7), (100, 16.7), (60, 16.7), (30, 16.7), (0, 16.9), (-22, 16.7), (-31, 17.0), (-35.0, 20.4), (-33.4, 25.8), (-26.0, 29.4), (-17.8, 34.2), (-13.6, 40.2), (-11.8, 46.6), (-9.3, 51.2)]
-SCHOOL = [(-6, 28.8), (-14, 28.2), (-23, 28.2), (-30.0, 26.6), (-32.6, 22.4), (-35.8, 18.6), (-42, 17.0), (-60, 16.9), (-100, 16.9), (-150, 16.6), (-196, 14.8), (-206.6, 14.8), (-211.4, 19.6), (-208.0, 28.5), (-207.2, 36), (-208.4, 46), (-212.0, 60), (-214.6, 74), (-216.0, 88), (-217.0, 104), (-217.0, 150), (-216.4, 166), (-216.1, 172), (-215.6, 178), (-215.5, 184), (-215.7, 187.2), (-218.2, 190.2), (-224, 190.8), (-234, 190.4), *stretch(-250, WEST, -OUTER)]
-MANAGEMENT = [*stretch(EAST, -140, -OUTER), (-157, 189.9), (-165.6, 189.9), (-167.2, 187.2), (-166.2, 180.6), (-161.0, 174.6), (-159.1, 168), (-159.2, 163), (-161.4, 158.4), (-166.5, 156.5), (-176, 156.1), (-196, 156.1), (-205.5, 155.6), (-210.0, 151), (-210.9, 144), (-210.9, 126), (-209.2, 121.8), (-203.5, 119.0), (-190, 118.9), (-150, 119.0), (-131, 119.0), (-124.8, 121.4), (-122.6, 127), (-122.6, 148), (-123.6, 154.2), (-129, 157.0), (-140, 157.0), (-155, 157.0), (-160.4, 159.0), (-162.7, 164), (-163.0, 171), (-165.6, 176.6), (-168.3, 181), (-169.2, 186.6), (-171.6, 190.2), (-179, 190.3), *stretch(-196, WEST, -OUTER)]
+FRONT = [(11.6, 28.9), (17, 26.6), (24, 25.6), (34, 25.4), (60, 25.4), (100, 25.3), (140, 25.2), (150, 24.9), (155.6, 22.3), (156.3, 18.6), (152, 16.4), (140, 17.6), (100, 18.3), (60, 18.4), (30, 18.4), (0, 18.4), (-22, 18.4), (-31, 18.6), (-35.0, 21.2), (-33.4, 25.8), (-26.0, 29.4), (-17.8, 34.2), (-13.6, 40.2), (-11.8, 46.6), (-9.3, 51.2)]
+SCHOOL = [(-6, 28.8), (-14, 28.2), (-23, 28.2), (-30.0, 26.6), (-32.4, 22.2), (-35.4, 18.9), (-42, 18.4), (-60, 18.3), (-92, 18.1), (-110, 17.6), (-150, 17.2), (-196, 14.8), (-206.6, 14.8), (-211.4, 19.6), (-208.0, 28.5), (-207.2, 36), (-208.4, 46), (-212.0, 60), (-214.6, 74), (-216.0, 88), (-217.0, 104), (-217.0, 150), (-216.4, 166), (-216.1, 172), (-215.6, 178), (-215.5, 184), (-215.7, 187.2), (-218.2, 190.2), (-224, 190.8), (-234, 190.4), *stretch(-250, WEST, -OUTER)]
+MANAGEMENT = [*stretch(EAST, -140, -OUTER), (-157, 189.9), (-165.2, 189.9), (-167.6, 187.5), (-166.0, 183.0), (-165.3, 179.0), (-161.6, 174.0), (-159.1, 168), (-159.2, 163), (-161.4, 158.4), (-166.5, 156.5), (-176, 156.1), (-196, 156.1), (-205.5, 155.6), (-210.0, 151), (-210.9, 144), (-210.9, 126), (-209.2, 121.8), (-203.5, 119.0), (-190, 118.9), (-150, 119.0), (-131, 119.0), (-124.8, 121.4), (-122.6, 127), (-122.6, 148), (-123.6, 154.2), (-129, 157.0), (-140, 157.0), (-155, 157.0), (-160.4, 159.0), (-162.7, 164), (-162.9, 170.5), (-164.6, 175.0), (-167.2, 180), (-167.4, 183.0), (-168.8, 187.2), (-171.6, 190.2), (-179, 190.3), *stretch(-196, WEST, -OUTER)]
 JEEPNEYS = ("jeepney",)
+RESTING = ()
 
 
 def journeys():
@@ -89,9 +90,9 @@ def journeys():
         "west": dict(p=stretch(EAST, WEST, -OUTER), every=9.5, beside="west_inner", line=-1, stops=[curb(52, -1), curb(-54, -1), curb(-242, -1)]), "west_inner": dict(p=stretch(EAST, WEST, -INNER), every=9.0, beside="west", line=1),
         "east": dict(p=stretch(WEST, EAST, OUTER), every=9.5, beside="east_inner", line=-1, stops=[curb(-214, 1), curb(-36, 1), curb(66, 1)]), "east_inner": dict(p=stretch(WEST, EAST, INNER), every=9.0, beside="east", line=1),
         "visit": dict(p=[*inn, *home], every=70, who=GUESTS, stops=[guard, steps]), "visit_across": dict(p=[*ACROSS, *ring(48, 172), *home], every=115, who=GUESTS, stops=[guard, steps]),
-        "front": dict(p=[*IN, *ring(48, 138), *FRONT, *OUT], every=120, who=GUESTS, stops=[guard, dict(at=(-1.0, 16.9), share=0.4, wait=(6, 12), who=None, aside=0.0)]),
+        "front": dict(p=[*IN, *ring(48, 138), *FRONT, *OUT], every=120, who=GUESTS, stops=[guard, dict(at=(-1.0, 18.4), share=0.4, wait=(6, 12), who=None, aside=0.0)]),
         "school": dict(p=[*inn, *SCHOOL], every=150, who=GUESTS, stops=[guard, dict(at=(-215.5, 181.6), share=0.7, wait=(2, 4), who=None, aside=0.0)]),
-        "management": dict(p=MANAGEMENT, every=95, who=GUESTS, stops=[dict(at=(-166.2, 180.6), share=0.8, wait=(2, 5), who=None, aside=0.0), dict(at=(-176, 156.1), share=0.6, wait=(8, 16), who=None, aside=0.0)]),
+        "management": dict(p=MANAGEMENT, every=95, who=GUESTS, stops=[dict(at=(-165.4, 180.0), share=0.8, wait=(2, 5), who=None, aside=0.0), dict(at=(-176, 156.1), share=0.6, wait=(8, 16), who=None, aside=0.0)]),
     }
 
 
@@ -106,10 +107,19 @@ def along(points, soft=2.2):
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; t = np.arange(0, s[-1], STEP); return np.stack([np.interp(t, s, q[:, i]) for i in (0, 1)], 1)
 
 
-def heights(p):
-    """Road under the path. Kerbs beside it do not count, and dropped kerbs are smoothed as a wheel and its spring would."""
+TRACK = 0.75                      # metres from the middle of a vehicle to its wheels
+
+
+def bed(p):
+    """Height of the road under the path, and how much it rises towards the driver's left in metres per metre. Both come from the two tracks
+    in which wheels roll: in a hollow or on a crown the middle of the lane says little about them, and wheels would sink in on one side.
+    Kerbs beside the road do not count, and dropped kerbs are smoothed as a wheel and its spring would."""
     import terrain
-    y = np.array([P.ground(x, z) if x > -420 else P.LOW for x, z in p]) + np.asarray(terrain.ground(p[:, 0], p[:, 1]), float); return gaussian_filter1d(y, 1.2, mode="nearest")
+    d = np.gradient(gaussian_filter1d(p, 1.5, axis=0, mode="nearest"), axis=0); d /= np.hypot(*d.T)[:, None] + 1e-9; l = np.stack([d[:, 1], -d[:, 0]], 1) * TRACK          # to the left of (x, z) lies (z, -x)
+    plan = lambda x, z: P.ground(x, z) if x > -420 else P.LOW
+    def road(q):
+        y = np.array([plan(x, z) for x, z in q]); m = np.array([plan(x, z) for x, z in p]); return np.where(np.abs(y - m) < 0.13, y, m) + np.asarray(terrain.ground(q[:, 0], q[:, 1]), float)
+    a, b = road(p + l), road(p - l); soft = lambda v: gaussian_filter1d(v, 0.8, mode="nearest"); return soft((a + b) / 2), soft(np.clip((a - b) / (2 * TRACK), -0.25, 0.25))
 
 
 def speeds(p, name):
@@ -128,7 +138,8 @@ def routes():
     if _routes: return _routes
     out = {}
     for name, j in journeys().items():
-        p = along(j["p"]); r = dict(id=name, p=p, y=heights(p), v=speeds(p, name), every=j["every"], beside=j.get("beside"), line=j.get("line", 0), who=j.get("who"), stops=[])
+        if name in RESTING: continue
+        p = along(j["p"]); y, lean = bed(p); r = dict(id=name, p=p, y=y, lean=lean, v=speeds(p, name), every=j["every"], beside=j.get("beside"), line=j.get("line", 0), who=j.get("who"), stops=[])
         for s in j.get("stops", ()): r["stops"].append(dict(at=int(np.hypot(*(p - s["at"]).T).argmin()), share=s["share"], wait=s["wait"], who=s["who"], aside=s["aside"]))
         out[name] = r
     rank = lambda r, i: 3 if abs(r["p"][i, 1] - np.interp(r["p"][i, 0], *zip(*_C))) < 7.0 and abs(math.cos(heading(r, i))) < 0.12 else 2 if 9 < math.hypot(r["p"][i, 0] - RX, r["p"][i, 1] - RZ) < 13.2 else 1
@@ -141,11 +152,17 @@ def routes():
                 k = i
                 while k + 1 < len(near) and near[k + 1] and k - i < 9: k += 1
                 before = max(0, i - 4); j0, j1 = int(D[i].argmin()), int(D[k].argmin()); j0, j1 = min(j0, j1), max(j0, j1); bb = max(0, j0 - 4)
-                if rank(a, before) < rank(b, bb) or (rank(a, before) == rank(b, bb) and j0 - bb > 2 and D[before].min() > 2.3 and a["id"] > b["id"] and rank(a, before) < 3): a["yield"].append(dict(at=int(i) - 1, to=b["id"], span=(int(j0), int(j1) + 1)))
+                if rank(a, before) < rank(b, bb) or (rank(a, before) == rank(b, bb) and j0 - bb > 2 and D[before].min() > 2.3 and a["id"] > b["id"] and rank(a, before) < 3): a["yield"].append(dict(at=int(i) - 2, to=b["id"], span=(int(j0), int(j1) + 1), way=int(k - i) + 3))
         # nobody waits between two lanes that belong together: all of them have to be free before the first
         a["yield"].sort(key=lambda y: y["at"])
         for y, z in zip(a["yield"], a["yield"][1:]):
-            if z["at"] - y["at"] < 14: z["at"] = y["at"]
+            if z["at"] - y["at"] < 14: z["way"] += z["at"] - y["at"]; z["at"] = y["at"]
+    # the gate of the School of Management is as wide as one car: whoever is in it goes first
+    m = out.get("management")
+    if m:
+        k = lambda x, z, a, b: a + int(np.hypot(*(m["p"][a:b] - (x, z)).T).argmin()); n = len(m["p"]); half = int(np.hypot(*(m["p"] - (-150, 119)).T).argmin())
+        into, inside, back, gone = k(-157.0, 189.9, 0, half), k(-159.8, 169.2, 0, half), k(-162.7, 166.0, half, n), k(-170.8, 188.9, half, n)
+        m["yield"] += [dict(at=into, to="management", span=(back + 6, gone), way=inside - into), dict(at=back, to="management", span=(into + 6, inside), way=gone - back)]; m["yield"].sort(key=lambda y: y["at"])
     _routes.update(out); return _routes
 
 
@@ -204,7 +221,7 @@ class Traffic:
         return 1.8 + self.r.expovariate(1 / max(0.1, r["every"] / self.share - 1.8))
 
     def enter(self, r, at=3.5):
-        names = [k for k in self.kinds if r["who"] is None or k in r["who"]]; kind = self.r.choices(names, [KINDS[k]["share"] for k in names])[0]; paint = self.r.choices(*zip(*KINDS[kind]["paint"]))[0]; c = Vehicle(kind, paint, self.sizes[kind], r, at, self.r); c.settle(); self.cars.append(c); return c
+        names = [k for k in self.kinds if r["who"] is None or k in r["who"]]; kind = self.r.choices(names, [KINDS[k]["share"] for k in names])[0]; paint = self.r.choices(*zip(*KINDS[kind]["paint"]))[0]; c = Vehicle(kind, paint, self.sizes[kind], r, at, self.r); c.settle(); self.count = getattr(self, "count", 0) + 1; c.number = self.count; self.cars.append(c); return c
 
     def leader(self, c, r, at, side, room=0.0):
         """Free metres before a vehicle on a route, and how fast what limits them moves away."""
@@ -230,20 +247,21 @@ class Traffic:
         s = GAP * (0.7 if c.moto else 1) + max(0.0, c.v * AHEAD + c.v * (c.v - speed) / (2 * math.sqrt(c.pull * 2.0))); return c.pull * max(min(free, 1 - (s / max(gap, 0.1)) ** 2), -7 / c.pull)
 
     def think(self, c):
-        r = c.route; i = min(int(c.at), len(r["v"]) - 1); want = r["v"][i] * c.pace; front = c.at + c.L / 2; gap, speed = self.leader(c, r, c.at, c.side); a = self.pull(c, gap, speed, want); aside = c.home
+        r = c.route; i = min(int(c.at), len(r["v"]) - 1); want = r["v"][i] * c.pace; front = c.at + c.L / 2; gap, speed = self.leader(c, r, c.at, c.side); a = self.pull(c, gap, speed, want); aside = c.home; room = GAP * (0.7 if c.moto else 1)
         if c.stops:
             s = c.stops[0]; left = s["at"] - front
             if left < 30 and s["aside"]: aside = s["aside"] * step01((30 - left) / 22)
-            if left < 45: a = min(a, self.pull(c, max(left, 0.05) + GAP - 0.2, 0.0, want))
+            if left < 45: a = min(a, self.pull(c, max(left, 0.05) + room - 0.2, 0.0, want))
             if left < 1.2 and c.v < 0.15:
                 s["seconds"] -= RATE
                 if s["seconds"] <= 0: c.stops.pop(0)
             elif left < -2: c.stops.pop(0)
         for y in r["yield"]:
             left = y["at"] - front
-            if not -0.4 < left < 28: continue
-            o_ = routes()[y["to"]]; clear = (2.2 + (left + c.L + 6) / max(2.8, c.v + 1.0)) * (0.8 if c.idle > 12 else 1)      # who has waited for long takes smaller gaps
-            if any(o.route is o_ and y["span"][0] - max(o.v, 1.0) * clear - o.L / 2 - 2 < o.at < y["span"][1] + o.L / 2 + 0.5 and not (o.v < 0.2 and o.at < y["span"][0] - 6) for o in self.cars if o is not c): a = min(a, self.pull(c, max(left, 0.05) + GAP - 0.4, 0.0, want))
+            if not -0.8 < left < 28: continue
+            # metres until the tail is out of the way, and the seconds that takes from the present speed
+            o_ = routes()[y["to"]]; d = max(left, 0) + y["way"] + c.L + 1; clear = 1.4 + min(d / max(2.5, c.v), (math.sqrt(c.v**2 + 2 * c.pull * 0.8 * d) - c.v) / (c.pull * 0.8))
+            if any(o.route is o_ and y["span"][0] - max(o.v, 1.0) * clear - o.L / 2 - 2 < o.at < y["span"][1] + o.L / 2 + 0.5 and not (o.v < 0.2 and (o.at < y["span"][0] - 6 or c.idle > o.idle > 8)) for o in self.cars if o is not c): a = min(a, self.pull(c, max(left, 0.05) + room - 0.4, 0.0, want))
         c.calm -= RATE
         if r["beside"] and c.calm < 0 and not c.stops and c.v < want * 0.75 and gap < 30 and (c.v > 1.5 or gap > 6) and 30 < c.at < len(r["p"]) - 60: self.change(c, a, want)
         c.side_to = c.side if self.beside(c, aside) else aside; c.a += (max(a, -7.0) - c.a) * 0.55
@@ -287,7 +305,7 @@ def step01(t):
 
 
 def moving(t0, t1, fps=24, seed=1, people=lambda: (), warm=60.0):
-    """Every vehicle between two moments: a list of (kind of model, paint, frames), a frame being (number, x, y, z, yaw, climb, wheel angle, steering angle, share of the brakes).
+    """Every vehicle between two moments: a list of (kind of model, paint, frames, its number, which stays the same whatever the moments), a frame being (number, x, y, z, yaw, climb, wheel angle, steering angle, share of the brakes).
     Coordinates are those of the campus: y up, z south, yaw 0 facing south. The road has been busy for `warm` seconds before."""
     T = Traffic(seed, people); dt = 1 / fps; first, last = int(round(t0 * fps)), int(round(t1 * fps)); seen = {}
     for _ in range(int(warm / RATE)): T.move(RATE)
@@ -295,15 +313,21 @@ def moving(t0, t1, fps=24, seed=1, people=lambda: (), warm=60.0):
         if n >= first:
             for c in T.cars: seen.setdefault(id(c), (MODEL.get(c.kind, c.kind), c.paint, [], c))[2].append((n, float(c.x), float(c.y), float(c.z), float(c.yaw), float(c.climb), float(c.turn), float(c.steer), min(1.0, max(0.0, -c.a - 0.4))))
         T.move(dt)
-    return [q[:3] for q in seen.values()]
+    return [(*q[:3], q[3].number) for q in seen.values()]
 
 
-def scene(t0, t1, fps=24, seed=1, near=None, warm=60.0, first=0):
+PEOPLE = ("motorcycle_ridden", "jeepney", "tricycle")      # their riders and passengers can be seen, and have no faces
+
+
+def scene(t0, t1, fps=24, seed=1, near=None, warm=60.0, first=0, without=(), clear=0.0, path=()):
     """Puts the traffic between two moments into the Blender scene: bodies on their springs, wheels that turn and steer. One frame for t0 == t1, keys for
-    every frame otherwise, the first of them at frame `first`. `near`: x, z, metres; whoever never comes that close is left out."""
+    every frame otherwise, the first of them at frame `first`. `near`: x, z, metres; whoever never comes that close is left out.
+    `without`: kinds that stay away. `clear`: whoever has visible people on board and would come closer than this many metres to the camera is left out.
+    `path`: the way of the camera over the whole shot, (second, x, z) in order. Who is left out is decided over all of it, so that parts of a shot which
+    are rendered on different machines show the same vehicles."""
     import bpy
     import b_street as B, vehicles as V
-    S = bpy.context.scene.collection.objects; bikes = {}; count = 0; r = random.Random(seed)
+    S = bpy.context.scene.collection.objects; bikes = {}; count = 0; r = None
 
     def parts(kind, paint):
         """Objects of the body, and wheels as (objects, x, y, z in the vehicle's frame, does it steer)."""
@@ -313,19 +337,26 @@ def scene(t0, t1, fps=24, seed=1, near=None, warm=60.0, first=0):
             m, w = bikes[i]; return [bpy.data.objects.new("rider", m)], [([bpy.data.objects.new("wheel", q)], 0.0, y, z, y < 0) for q, (y, z) in zip(w, ((-0.65, 0.252), (0.625, 0.260)))]
         objs = V.model(kind, paint, 3) if kind in V.CARS else V.model(kind, paint) if kind in V.HEAVY else V.model(kind); rolling = [o for o in objs if "_wheel" in o.name]; return [o for o in objs if o not in rolling], [([o], *o.location, o.location.y < -0.3) for o in rolling]
 
-    for kind, paint, frames in moving(t0, max(t1, t0 + 0.01), fps, seed, warm=warm):
+    a, b = (min(t0, path[0][0]), max(t1, path[-1][0])) if path else (t0, t1); way = np.array(path, float) if path else None; f0, f1 = round(t0 * fps), round(t1 * fps); left = 0
+    for kind, paint, frames, number in moving(a, max(b, a + 0.01), fps, seed, warm=warm):
+        gap = lambda f: math.hypot(f[1] - np.interp(f[0] / fps, way[:, 0], way[:, 1]), f[3] - np.interp(f[0] / fps, way[:, 0], way[:, 2])) if path else math.hypot(f[1] - near[0], f[3] - near[1]) if near else math.inf
         if near and min(math.hypot(f[1] - near[0], f[3] - near[1]) for f in frames) > near[2]: continue
-        body, wheels = parts(kind, paint); e, spring = (bpy.data.objects.new(n, None) for n in ("moving", "spring")); S.link(e); S.link(spring); spring.parent = e; hubs = []; count += 1
+        if kind in without or clear and kind in PEOPLE and min(map(gap, frames)) < clear + 1.5: left += 1; continue      # measured from the middle of the vehicle
+        frames = [f for f in frames if f0 <= f[0] <= max(f1, f0)]
+        if not frames: continue
+        r = random.Random(seed * 1000 + number)
+        body, wheels = parts(kind, paint); e, spring = (bpy.data.objects.new(n, None) for n in (f"moving_{number}", f"spring_{number}")); S.link(e); S.link(spring); spring.parent = e; hubs = []; count += 1
+        for k, o in enumerate([*body, *(q for w in wheels for q in w[0])]): o.name = f"vehicle_{number}_{k}"      # dirt, film and number plate follow from the name
         for o in body: S.link(o); o.parent = spring
         for objs, x, y, z, front in wheels:
-            h = bpy.data.objects.new("hub", None); S.link(h); h.parent = spring if kind.startswith("motorcycle") else e; h.location = (x, y, z); hubs.append((h, front))
+            h = bpy.data.objects.new(f"hub_{number}", None); S.link(h); h.parent = spring if kind.startswith("motorcycle") else e; h.location = (x, y, z); hubs.append((h, front))
             for o in objs: S.link(o); o.parent = h; o.location = (0, 0, 0)
         start = round(t0 * fps); still = t0 == t1
         for n, x, y, z, yaw, climb, turn, steer, brake in frames[:1] if still else frames:
             f = first + n - start; e.location = (x, -z, y); e.rotation_euler = (-climb, 0, yaw); spring.rotation_euler = (0.018 * brake, 0, 0); moved = [(e, "location"), (e, "rotation_euler"), (spring, "rotation_euler")]
             for h, front in hubs: h.rotation_euler = (turn, 0, steer if front else 0); moved.append((h, "rotation_euler"))
             if not still: [o.keyframe_insert(k, frame=f) for o, k in moved]
-    print("moving vehicles in the scene:", count, flush=True)
+    print("moving vehicles in the scene:", count, "left out:", left, flush=True)
 
 
 # ------------------------------------------------------------------ for the page
@@ -334,16 +365,16 @@ def data():
     from shapely.geometry import LineString
     S = shapes(); out = []
     for r in routes().values():
-        q = np.column_stack([r["p"][:, 0], r["y"], r["p"][:, 1], r["v"] * 1.6]); keep = [0]; i = 0      # as few points as describe the path to 2 cm and the speed to 0.05 m/s
+        lean = r["lean"]; q = np.column_stack([r["p"][:, 0], r["y"], r["p"][:, 1], r["v"] * 1.6, lean]); keep = [0]; i = 0      # as few points as describe the path to 2 cm and the speed to 0.05 m/s
         while i < len(q) - 1:
             j = min(i + 40, len(q) - 1)
             while j > i + 1:
                 t = np.linspace(0, 1, j - i + 1)[:, None]
-                if np.abs(q[i] + (q[j] - q[i]) * t - q[i : j + 1]).max() < 0.025: break
+                if np.abs(q[i] + (q[j] - q[i]) * t - q[i : j + 1]).max() < 0.025 and np.abs(q[i, 1] + (q[j, 1] - q[i, 1]) * t[:, 0] - q[i : j + 1, 1]).max() < 0.008 and np.abs(q[i, 4] + (q[j, 4] - q[i, 4]) * t[:, 0] - q[i : j + 1, 4]).max() < 0.008: break
                 j = i + max(1, (j - i) * 2 // 3)
             keep.append(j); i = j
-        p = [[round(float(a), 2) for a in (x, y, z)] + [round(float(v), 2)] for (x, z), y, v in ((r["p"][i], r["y"][i], r["v"][i]) for i in keep)]
-        out.append({k: v for k, v in dict(id=r["id"], points=p, every=r["every"], beside=r["beside"], line=r["line"], who=list(r["who"] or []), stops=[dict(at=s["at"], share=s["share"], wait=list(s["wait"]), who=list(s["who"] or []), aside=s["aside"]) for s in r["stops"]], give=[dict(at=y["at"], to=y["to"], span=list(y["span"])) for y in r["yield"]]).items() if v})
+        p = [[round(float(a), 2) for a in (x, y, z)] + [round(float(v), 2)] + ([round(float(c), 3)] if abs(c) >= 0.004 else []) for (x, z), y, v, c in ((r["p"][i], r["y"][i], r["v"][i], lean[i]) for i in keep)]
+        out.append({k: v for k, v in dict(id=r["id"], points=p, every=r["every"], beside=r["beside"], line=r["line"], who=list(r["who"] or []), stops=[dict(at=s["at"], share=s["share"], wait=list(s["wait"]), who=list(s["who"] or []), aside=s["aside"]) for s in r["stops"]], give=[dict(at=y["at"], to=y["to"], span=list(y["span"]), way=y["way"]) for y in r["yield"]]).items() if v})
     from vehicles import PAINT
     kinds = {k: dict(size=[round(v, 3) for v in S[k]], share=c["share"], pull=c["pull"], pace=c["pace"], paint=[[*PAINT[n], w] for n, w in c["paint"]]) for k, c in KINDS.items()}
     return dict(model="models/traffic.glb", kinds=kinds, routes=out)
@@ -373,10 +404,8 @@ def lamps(M, L):
         m = V.Model(); m.parts = []
         for q in (head, tail):
             if not q.parts: continue
-            far = max(p[1][:, 0].max() for p in q.parts)
-            for mat, v, t, n, u in q.parts:
-                v2, t2 = V.clip(v + n * 0.002, t, max(far * 0.80, 0.03) - v[:, 0] * s)
-                if len(t2): m.parts.append([mat, v2, t2, np.tile(n.mean(0), (len(v2), 1)), np.zeros((len(v2), 2))])
+            P, N = np.vstack([p[1] for p in q.parts]), np.vstack([p[3] for p in q.parts]); far = (P[:, 0] * s).max(); k = P[:, 0] * s > max(far * 0.86, 0.02); c, n = np.median(P[k], 0), V.unit(N[k].mean(0)); a = V.unit(np.cross((0, 0, 1.0), n)); b = np.cross(n, a); t = np.arange(12) * 2 * math.pi / 12
+            big = 0.045 if L > 2.5 else 0.022; m.flat("lens_amber", [c + n * 0.012 + a * big * np.cos(t)[:, None] + b * big * 0.6 * np.sin(t)[:, None]])      # a small round lamp at the outer end
         out[name] = m
     return out
 
@@ -386,12 +415,12 @@ def models():
     its lamps (glow_). Paint is white; every vehicle on the page brings its colour."""
     import copy
     import bpy
-    import b_street as B, campus, vehicles as V
+    import b_street as B, campus, close_ups as C, tableware, vehicles as V      # tableware: its colours belong to the picture that all vehicles share
     bpy.ops.wm.read_factory_settings(use_empty=True); B.web("cone"); S = shapes(); objs = []
 
-    def put(parent, name, M, mid=0.0, kind=""):
+    def put(parent, name, M, mid=0.0, kind="", clear=False):
         if not M.parts: return
-        o = bpy.data.objects.new(f"{name}_{parent.name}", V.web_mesh(f"{name}_{parent.name}", M, kind, "any", (0, mid, 0), sum(map(ord, parent.name)))); o.parent = parent; bpy.context.scene.collection.objects.link(o); objs.append(o)
+        o = bpy.data.objects.new(f"{name}_{parent.name}", V.web_mesh(f"{name}_{parent.name}", M, kind, "any", (0, mid, 0), sum(map(ord, parent.name)), clear)); o.parent = parent; bpy.context.scene.collection.objects.link(o); objs.append(o)
 
     for k in KINDS:
         for i in range(len(B.RIDERS) if k == "motorcycle" else 1):
@@ -414,6 +443,11 @@ def models():
                 shine = lamps(V.build(k)[0][1], L)
             put(e, "body", M, mid, k); put(e, "far_body", V.slim(copy.deepcopy(M), 620), mid, k)
             for j, w in enumerate(wheels): put(e, f"wheel{j}", w, 0.0, k)
+            if k in V.CARS: q = C.car(k); put(e, "close_body", q, mid, k, True); put(e, "close_wheel0", q.wheels[0][0], 0.0, k)
+            elif k == "motorcycle":
+                q = B._rider_bike(i)
+                for p in q.parts: p[0] = "paint" if p[0].startswith("paint_") else p[0]
+                q, two = split(q, ((0.300 - 0.95, 0.252), (1.575 - 0.95, 0.260)), (0.252, 0.260)); put(e, "close_body", C.two_wheeler(q, 5000), 0.0, k, True); [put(e, f"close_wheel{j}", C.two_wheeler(w, 1100), 0.0, k) for j, w in enumerate(two)]
             for n, m in shine.items(): put(e, f"glow_{n}", m, mid, k)
             print(k, i, M.tris(), "triangles, lamps", {n: m.tris() for n, m in shine.items()}, flush=True)
     campus.export(objs, "traffic", 2048)

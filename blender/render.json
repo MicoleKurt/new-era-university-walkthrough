@@ -1,10 +1,256 @@
 {
- "assets": false,
- "web": true,
+ "views": [],
  "stills": [],
  "film": [],
- "views": [],
- "light_quality": 1.0,
- "light_scale": 0.75,
- "asked": 1798185822
+ "web": false,
+ "assets": false,
+ "extra": [
+  {
+   "name": "trace-main-0",
+   "run": [
+    "trace_shipped.py",
+    "main",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "0"
+   ]
+  },
+  {
+   "name": "trace-main-1",
+   "run": [
+    "trace_shipped.py",
+    "main",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "1"
+   ]
+  },
+  {
+   "name": "trace-integrated-0",
+   "run": [
+    "trace_shipped.py",
+    "integrated",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "0"
+   ]
+  },
+  {
+   "name": "trace-integrated-1",
+   "run": [
+    "trace_shipped.py",
+    "integrated",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "1"
+   ]
+  },
+  {
+   "name": "trace-library-0",
+   "run": [
+    "trace_shipped.py",
+    "library",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "0"
+   ]
+  },
+  {
+   "name": "trace-library-1",
+   "run": [
+    "trace_shipped.py",
+    "library",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "1"
+   ]
+  },
+  {
+   "name": "trace-management-0",
+   "run": [
+    "trace_shipped.py",
+    "management",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "0"
+   ]
+  },
+  {
+   "name": "trace-management-1",
+   "run": [
+    "trace_shipped.py",
+    "management",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "1"
+   ]
+  },
+  {
+   "name": "trace-sports-0",
+   "run": [
+    "trace_shipped.py",
+    "sports",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "0"
+   ]
+  },
+  {
+   "name": "trace-sports-1",
+   "run": [
+    "trace_shipped.py",
+    "sports",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "1"
+   ]
+  },
+  {
+   "name": "trace-unlad-0",
+   "run": [
+    "trace_shipped.py",
+    "unlad",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "0"
+   ]
+  },
+  {
+   "name": "trace-unlad-1",
+   "run": [
+    "trace_shipped.py",
+    "unlad",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "1"
+   ]
+  },
+  {
+   "name": "trace-gym-0",
+   "run": [
+    "trace_shipped.py",
+    "gym",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "0"
+   ]
+  },
+  {
+   "name": "trace-gym-1",
+   "run": [
+    "trace_shipped.py",
+    "gym",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "1"
+   ]
+  },
+  {
+   "name": "trace-ground-0",
+   "run": [
+    "trace_shipped.py",
+    "ground",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "0"
+   ]
+  },
+  {
+   "name": "trace-lokal-0",
+   "run": [
+    "trace_shipped.py",
+    "lokal",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "0"
+   ]
+  },
+  {
+   "name": "trace-gate-0",
+   "run": [
+    "trace_shipped.py",
+    "gate",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "0"
+   ]
+  },
+  {
+   "name": "trace-professional-0",
+   "run": [
+    "trace_shipped.py",
+    "professional",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "0"
+   ]
+  },
+  {
+   "name": "trace-entrance_in-0",
+   "run": [
+    "trace_shipped.py",
+    "entrance_in",
+    "--minutes",
+    "85",
+    "--spp",
+    "1200",
+    "--seed",
+    "0"
+   ]
+  }
+ ]
 }

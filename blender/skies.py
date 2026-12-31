@@ -16,17 +16,18 @@ from PIL import Image
 import assets
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKIES = dict(morning="kloofendal_48d_partly_cloudy_puresky", golden="kloppenheim_06_puresky", night="qwantani_moonrise_puresky")
+SKIES = dict(morning="kloofendal_38d_partly_cloudy_puresky", golden="kloppenheim_06_puresky", night="qwantani_moonrise_puresky")
 FIT = dict(morning=60, golden=60, night=94)      # share of the sky, in percent, that gets fine steps; the rest is compressed
 W, H = 6144, 3072
 
 
-# The day sky was scanned in clear air. Metro Manila is hazier, so the band above the horizon is brighter and milky.
+# Metro Manila is hazier than the place of the scan, so the band above the horizon is brighter and milky.
 HAZE = dict(morning=[0.6, 0.655, 0.735])
-VEIL = dict(morning=[0.38, 0.56, 0.84, 0.22])      # colour and share of the bright humid air in front of the whole sky, sun included
+VEIL = dict(morning=[0.38, 0.56, 0.84, 0.08])      # colour and share of the bright humid air in front of the whole sky, sun included
+
 
 def load(name):
-    img = bpy.data.images.load(assets.hdri(name, "8k" if "48d" in name else "4k")); w, h = img.size
+    img = bpy.data.images.load(assets.hdri(name, "8k" if name == SKIES["morning"] else "4k")); w, h = img.size
     a = np.empty(w * h * 4, np.float32); img.pixels.foreach_get(a); bpy.data.images.remove(img)
     return a.reshape(h, w, 4)[::-1, :, :3].copy()          # row 0 is the zenith
 
@@ -59,6 +60,7 @@ def main():
         low = (el > math.radians(0.3)) & (el < math.radians(5)); info[t]["haze"] = [round(float(v), 4) for v in np.median(a[low].reshape(-1, 3), 0)]
         if t in HAZE: info[t]["haze"] = HAZE[t]
         if t in VEIL: info[t]["veil"] = VEIL[t]
+        info[t]["scan"] = name
         k = 0.9 / max(float(np.percentile(lum[: h // 2], FIT[t])), 1e-6)            # brings the middle of the sky to a comfortable code value
         info[t]["k"] = round(k, 5)
         top = a[: int(h * 0.56)]; c = 1 - np.exp(-top * k); c = np.clip(c, 0, 1) ** (1 / 2.2)

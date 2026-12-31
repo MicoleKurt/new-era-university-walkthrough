@@ -22,11 +22,11 @@ ONLY = [n for n in os.environ.get("NEU_AROUND", "").split(",") if n]        # bu
 
 for _n, _f, _c, _o in (
     ("ar_white", "stucco", "#e8e2d9", dict(dirt=0.45, streak=0.5)), ("ar_white_old", "stucco", "#d9d5cb", dict(dirt=0.8, streak=0.8)), ("ar_blush", "stucco", "#d6c3b4", dict(dirt=0.5, streak=0.45)), ("ar_tan", "stucco", "#cdb995", dict(dirt=0.5, streak=0.5)),
-    ("ar_terra", "granite", "#b0704f", dict(keep=0.04, m=2.6, rough=(0.35, 0.7), dirt=0.4, streak=0.35)), ("ar_terra_dark", "smooth", "#7d4433", {}), ("ar_stone", "stucco", "#aaa59b", dict(dirt=0.6, streak=0.5)), ("ar_attic", "stucco", "#d3ccbf", dict(dirt=0.6, streak=0.6)), ("ar_house_roof", "corrugated", "#73777a", dict(dirt=0.9)),
+    ("ar_joint", "plain", "#8a5a43", {}), ("ar_terra", "granite", "#c08663", dict(keep=0.04, m=2.6, rough=(0.35, 0.7), dirt=0.4, streak=0.35)), ("ar_terra_dark", "smooth", "#7d4433", {}), ("ar_stone", "stucco", "#aaa59b", dict(dirt=0.6, streak=0.5)), ("ar_end_wall", "smooth", "#e9dfc9", dict(dirt=0.35, streak=0.30)), ("ar_attic", "stucco", "#d3ccbf", dict(dirt=0.6, streak=0.6)), ("ar_house_roof", "corrugated", "#73777a", dict(dirt=0.9)),
     ("ar_gold", "tile", "#c9ac86", dict(m=1.1, keep=0.04, rough=(0.30, 0.55), dirt=0.5, streak=0.6)), ("ar_glass_teal", "glass", "#17555e", {}), ("ar_fence", "stucco", "#e0ccb2", dict(dirt=0.7, streak=0.6)), ("ar_picket", "metal", "#4a4039", dict(dirt=0.4)), ("ar_gold_top", "tile", "#8d6a55", dict(m=1.1, keep=0.04, dirt=0.4)),
     ("ar_glass", "glass", "#14352f", {}), ("ar_glass_grey", "glass", "#1b2226", {}), ("ar_screen", "glass", "#4b626c", {}), ("ar_frame", "metal", "#dcdad4", {}), ("ar_dark", "metal", "#24262a", {}), ("ar_letters", "metal", "#2b2a2b", {}),
     ("ar_roof_pale", "seam", "#cfcdc6", dict(pitch=0.45, dirt=0.6)), ("ar_roof_grey", "seam", "#8d8a88", dict(pitch=0.5, dirt=0.7)), ("ar_roof_teal", "seam", "#4f7a75", dict(pitch=0.45)), ("ar_deck", "concrete", "#a39d92", dict(dirt=0.8)), ("ar_porch", "smooth", "#bfa99a", dict(dirt=0.5)),
-    ("ar_step", "castcrete", "#b79f84", {}), ("ar_step_dark", "granite", "#5b4238", {}), ("ar_door", "smooth", "#7e2f28", {}), ("ar_pool", "clear", "#2f6f70", {}), ("ar_steel", "metal", "#c9ccd0", {}), ("ar_concrete", "concrete", "#aaa59c", dict(dirt=0.9, streak=0.9)),
+    ("ar_step", "castcrete", "#b79f84", {}), ("ar_step_dark", "granite", "#5b4238", {}), ("ar_door", "smooth", "#7e2f28", {}), ("ar_pool", "clear", "#2f6f70", {}), ("ar_steel", "metal", "#c9ccd0", {}), ("ar_louvre", "metal", "#8f9092", dict(dirt=0.3)), ("ar_concrete", "concrete", "#aaa59c", dict(dirt=0.9, streak=0.9)),
 ):
     look.define(_n, _f, _c, **_o)
 
@@ -123,9 +123,15 @@ def stair_tower(K, x, z0, z1, side):
     bands = ((22.75, 23.17), (18.67, 19.2), (14.41, 14.99), (10.22, 10.86), (5.7, 6.36), (0.0, 1.5)); K.box("ar_terra", min(x, x + side * d), max(x, x + side * d), 0, T, z0, z1, "y", "ar_deck")
     K.box("ar_terra_dark", min(x - side * 0.2, x + side * (d + 0.12)), max(x - side * 0.2, x + side * (d + 0.12)), T - 0.05, T + 0.16, z0 - 0.12, z1 + 0.12)
     for v0, v1 in bands:
-        for a, b in ((0, 1.05), (L - 1.05, L)): F.quad("ar_stone", a, b, v0, v1, 0.02)
+        for a, b in ((0, 1.05), (L - 1.05, L)): F.quad("ar_attic", a, b, v0, v1, 0.02)
         for z, f in ((z1, "Z"), (z0, "z")):
-            S = Wall(K, min(x, x + side * d) if f == "Z" else max(x, x + side * d), 0, z, f); S.quad("ar_stone", 0, d, v0, v1, 0.02)
+            S = Wall(K, min(x, x + side * d) if f == "Z" else max(x, x + side * d), 0, z, f); S.quad("ar_attic", 0, d, v0, v1, 0.02)
+    g = K.group; fine(K); edges = [T] + [q for r in bands for q in r[::-1]]          # two joints between every pair of bands, on the sides and beside the glass strip (street_sfm_video_3.jpg)
+    for hi, lo in zip(edges[::2], edges[1::2]):
+        for v in (lo + (hi - lo) / 3, lo + (hi - lo) * 2 / 3):
+            for a, b in ((0, c - 3.86), (c + 3.86, L)): F.quad("ar_joint", a, b, v - 0.012, v + 0.012, 0.012)
+            for z, f in ((z1, "Z"), (z0, "z")): Wall(K, min(x, x + side * d) if f == "Z" else max(x, x + side * d), 0, z, f).quad("ar_joint", 0, d, v - 0.012, v + 0.012, 0.012)
+    K.group = g
     # the strip: grey side walls, white frame, green glass
     slab(F, "ar_stone", c - 3.85, c + 3.85, 2.4, 25.0, 0, 0.25, True); slab(F, "ar_white", c - 3.1, c + 3.1, 3.0, 24.7, 0.2, 0.42, True); pane(K, F, c - 2.02, c + 2.02, 4.1, 23.95, 4, 14, "ar_glass", d=0.44, bar=0.06, edge=0.10)
     slab(F, "ar_white", c - 4.4, c + 4.4, 24.75, 25.35, 0, 0.95, True); slab(F, "ar_white", c - 4.0, c + 4.0, 2.55, 2.8, 0, 1.9, True)
@@ -301,6 +307,23 @@ def grilled(K, W, u0, u1, v0, v1, cols=2, deep=0.10):
     K.group = g
 
 
+def louvred(K, W, u0, u1, v0, v1, deep=0.10):
+    """Wide opening closed by sloping grey slats."""
+    W.quad("ar_dark", u0, u1, v0, v1, -deep); g = K.group; fine(K); W.box("ar_stone", u0 - 0.06, u1 + 0.06, v0 - 0.07, v0 + 0.004, -deep, 0.05); n = round((v1 - v0) / 0.12); h = (v1 - v0) / n
+    for i in range(n): v = v0 + h * i; K.poly("ar_louvre", [W.p(u0, v, -0.012), W.p(u1, v, -0.012), W.p(u1, v + h * 0.95, -deep + 0.015), W.p(u0, v + h * 0.95, -deep + 0.015)], (W.p(0, 0, 1)[0] - W.p(0, 0, 0)[0], 0.8, W.p(0, 0, 1)[2] - W.p(0, 0, 0)[2]))
+    for u in (u0 + 0.02, (u0 + u1) / 2, u1 - 0.02): W.box("ar_louvre", u - 0.02, u + 0.02, v0, v1, -deep, -0.005, "yY")
+    K.group = g
+
+
+def wall_frame(K, W, u, v0, v1, w=1.5):
+    """Steel frame that stands flat against the wall: two posts, rails and crossed rods. A picture of April 2025 shows it south of the hood on the low block; its place along the wall is good to about 2 m."""
+    g = K.group; fine(K); n = 4; h = (v1 - v0) / n; t = lambda a, b, d, r: K.tube("ar_steel", W.p(*a, d), W.p(*b, d), r, 5)
+    for a in (u - w / 2, u + w / 2): W.box("ar_steel", a - 0.04, a + 0.04, v0, v1, 0.04, 0.12)
+    for i in range(n + 1): W.box("ar_steel", u - w / 2, u + w / 2, v0 + h * i - 0.03, v0 + h * i + 0.03, 0.05, 0.11, "xX")
+    for i in range(n): t((u - w / 2, v0 + h * i), (u + w / 2, v0 + h * (i + 1)), 0.07, 0.011); t((u + w / 2, v0 + h * i), (u - w / 2, v0 + h * (i + 1)), 0.09, 0.011)
+    K.group = g
+
+
 def hall_lokal(K, D):
     b = B["hall_lokal"]; groups(K, "hall"); x0, z0, x1, z1 = b["roof"]; x0 += 0.9; x1 -= 0.9; e, r = 9.4, b["top"] - 0.1; xc = (x0 + x1) / 2; Lz, Lx = z1 - z0, x1 - x0
     if "ar_hall_wall" not in look.SPEC: look.define("ar_hall_wall", "image", image=parts.picture("ar_hall_wall", rendered_wall()), roughness=0.88)
@@ -330,17 +353,18 @@ def hall_lokal(K, D):
         roller(K, W, 2.0, 6.0, 3.6, 0.12); grilled(K, W, 8.0, 9.9, 1.15, 2.35, deep=0.12)
         for z, s in ((az0, -1), (az1, 1)): K.poly("ar_clad_trim", [(x1, 7.35, z), (ax1, 7.35, z), (x1, 8.5, z)], (0, 0, s))
         parts.slope(K, "ar_roof_mauve", [(ax1 + 0.3, 7.42, az1 + 0.2), (ax1 + 0.3, 7.42, az0 - 0.2), (x1, 8.62, az0 - 0.2), (x1, 8.62, az1 + 0.2)]); K.poly("ar_roof_mauve", [(ax1 + 0.3, 7.36, az0 - 0.2), (ax1 + 0.3, 7.36, az1 + 0.2), (x1, 8.56, az1 + 0.2), (x1, 8.56, az0 - 0.2)], (0, -1, 0)); K.box("ar_clad_trim", ax1 + 0.3, ax1 + 0.44, 7.26, 7.43, az0 - 0.2, az1 + 0.2); [K.poly("ar_roof_mauve", [(ax1 + 0.3, 7.36, z), (x1, 8.56, z), (x1, 8.62, z), (ax1 + 0.3, 7.42, z)], (0, 0, s)) for z, s in ((az0 - 0.2, -1), (az1 + 0.2, 1))]
-        # low grey block next to the chapel: walls 4 m high under a projecting slab, its north corner measured in g1.jpg; windows and doors are an estimate
-        sx0, _, sx1, sz1 = b["strip"]; sz0 = 62.6; H, L, w = 3.95, sz1 - sz0, sx1 - sx0; from_west = [(1.6, 3.1, 1.05, 2.25), (5.0, 6.5, 1.05, 2.25), (8.0, 8.95, 0.0, 2.1), (10.6, 12.1, 1.05, 2.25)]; south = [(0.9, 2.4, 1.05, 2.25), (3.1, 4.0, 0.0, 2.1)]
+        # low grey block next to the chapel: walls 4 m high under a projecting slab, its north corner measured in g1.jpg; the louvres of the west side as in a picture of April 2025, sizes about 0.4 m; doors and the south side are an estimate
+        sx0, _, sx1, sz1 = b["strip"]; sz0 = 62.6; H, L, w = 3.95, sz1 - sz0, sx1 - sx0; from_west = [(1.2, 3.3, 2.05, 3.35), (4.6, 6.7, 2.05, 3.35), (7.6, 9.7, 2.05, 3.35), (10.8, 11.75, 0.0, 2.1)]; south = [(0.9, 2.4, 1.05, 2.25), (3.1, 4.0, 0.0, 2.1)]
         for f, x, z, u1, holes in (("x", sx0, sz0, L, from_west), ("Z", sx0, sz1, w, south), ("X", sx1, sz1, L, []), ("z", sx1, sz0, w, [])):
             W = Wall(K, x, 0, z, f); parts.wall_with_openings(K, W, "ar_render", 0, u1, 0.3, H, [(p, q, max(0.3, c), d) for p, q, c, d in holes], 0.10)
             for p, q in zip([0.0] + [h[1] for h in holes if h[2] == 0], [h[0] for h in holes if h[2] == 0] + [u1]): W.quad("ar_render_foot", p, q, -0.6, 0.3)
             [(W.quad("ar_render_foot", p, q, -0.6, 0.02), W.box("ar_concrete", p - 0.12, q + 0.12, -0.5, 0.09, 0.0, 0.40, "y")) for p, q, c, _ in holes if c == 0]          # sill and doorstep
             for p, q, c, d in holes:
-                if c: grilled(K, W, p, q, c, d); continue
+                if c: (louvred if f == "x" else grilled)(K, W, p, q, c, d); continue
                 W.quad("ar_door_dark", p, q, 0.02, d, -0.10); [K.poly("ar_render", [W.p(o, 0, 0), W.p(o, 0.3, 0), W.p(o, 0.3, -0.10), W.p(o, 0, -0.10)], (t * W.u[0], 0, t * W.u[1])) for o, t in ((p, 1), (q, -1))]; g = K.group; fine(K); [W.box("ar_frame", *o, -0.10, 0.025, "yz") for o in ((p, p + 0.06, 0, d), (q - 0.06, q, 0, d), (p, q, d - 0.06, d))]; W.box("ar_steel", q - 0.20, q - 0.10, 0.98, 1.02, -0.10, -0.03); K.group = g
         K.box("ar_stone", sx0 - 0.35, sx1 + 0.25, H, H + 0.22, sz0 - 0.35, sz1 + 0.35, "", "ar_deck"); K.box("ar_white_old", -162.9, -161.0, H + 0.22, H + 1.15, 62.7, 64.5, "y", "ar_deck"); g = K.group; fine(K)
-        W = Wall(K, sx0, 0, sz0, "x"); parts.condenser(K, W, 4.05, 2.55); parts.condenser(K, W, 13.4, 2.45); parts.downspout(K, sx0 - 0.07, sz1 - 0.3, 0, H, 0.045, "ar_white_old"); K.group = g
+        W = Wall(K, sx0, 0, sz0, "x"); parts.condenser(K, W, 3.95, 2.55); parts.condenser(K, W, 13.4, 2.45); parts.downspout(K, sx0 - 0.07, sz1 - 0.3, 0, H, 0.045, "ar_white_old"); K.group = g
+        wall_frame(K, Wall(K, x0, 0, z0, "x"), 68.5 - z0, H + 0.24, e + 0.35)
     parts.col(K, x0, x1, LOW, 12, z0, z1); parts.col(K, x1, ax1, LOW, 9, az0, az1); parts.col(K, sx0, sx1, LOW, 5, sz0, sz1)
 
 
@@ -363,9 +387,11 @@ def brown(K, D):
             w = (x0 + 1.3, z0 + 1.3, x1 - 1.3, z1 - 1.3); K.box("ar_white_old", w[0], w[2], -0.8, e, w[1], w[3], "yY"); parts.hip(K, "ar_roof_brown", x0, x1, z0, z1, e + 0.05, 3.4, soffit="ar_white_old", thick=0.22)
             for f, x, z, L in (("Z", w[0], w[3], w[2] - w[0]), ("z", w[2], w[1], w[2] - w[0]), ("x", w[0], w[1], w[3] - w[1])): rows(K, Wall(K, x, 0, z, f), 0.6, L - 0.6, 5, 0, 3.8, 3.6, 2.1, 1.5, 1.0, 3, 2, ac=0.35, rnd=rnd, ledge="ar_tan")
         for x0, z0, x1, z1 in b["roofs"]:                    # the east ends have no windows, only joints
-            W = Wall(K, x1 - 1.3, 0, z1 - 1.3, "X"); L = z1 - z0 - 2.6; [W.quad("ar_tan", 0.0, L, v - 0.05, v + 0.05, 0.012) for v in (2.9, 5.8, 8.7, 11.6, 14.5, 17.4)]
+            W = Wall(K, x1 - 1.3, 0, z1 - 1.3, "X"); L = z1 - z0 - 2.6; W.quad("ar_end_wall", 0, L, -0.8, e, 0.01); [slab(W, "ar_cream", 0.0, L, v - 0.07, v + 0.07, 0, 0.06) for v in (2.9, 5.8, 8.7, 11.6, 14.5, 17.4)]          # joints and shallow piers as in the drone photograph
+            [slab(W, "ar_end_wall", u - 0.22, u + 0.22, -0.8, e - 0.05, 0, 0.09, True) for u in (0.25, L * 0.28, L * 0.72, L - 0.25)]; g = K.group; fine(K)          # pipes and small vents are an estimate
+            [parts.downspout(K, x1 - 1.18, z1 - 1.3 - u, -0.5, e - 0.1, 0.06, "ar_white_old") for u in (0.75, L - 0.75)]; [W.box("grille", u - 0.16, u + 0.16, v, v + 0.24, 0.01, 0.04, "x") for u in (L * 0.17, L * 0.83) for v in (5.0, 10.8, 16.6)]; K.group = g
         x0, z0, x1, z1 = min(b["roofs"], key=lambda r: r[1]); W = Wall(K, x1 - 1.3, 0, z1 - 1.3, "X"); c = (z1 - z0 - 2.6) / 2          # dark upright recess in the east front of the northern block (drone, February 2026)
-        slab(W, "ar_white_old", c - 1.75, c - 1.35, -0.8, e, 0, 0.62, True); slab(W, "ar_white_old", c + 1.35, c + 1.75, -0.8, e, 0, 0.62, True); W.quad("ar_dark", c - 1.35, c + 1.35, -0.8, e, 0.56)
+        slab(W, "ar_white_old", c - 1.75, c - 1.35, -0.8, e, 0, 0.62, True); slab(W, "ar_white_old", c + 1.35, c + 1.75, -0.8, e, 0, 0.62, True); W.quad("ar_dark", c - 1.35, c + 1.35, -0.8, e, 0.12); [slab(W, "ar_white_old", c - 1.35, c + 1.35, v - 0.10, v + 0.10, 0.12, 0.55) for v in (2.9, 5.8, 8.7, 11.6, 14.5, 17.4)]
         K.box("ar_white_old", -311.0, -302.4, -0.8, e, az1 - 1.3, bz0 + 1.3, "yYzZ"); K.box("ar_white_old", -311.0, -302.4, e, e + 3.2, az1 - 5.5, bz0 + 5.5, "y", "ar_deck"); parts.ring(K, "ar_white_old", -311.0, -302.4, az1 - 5.5, bz0 + 5.5, e + 3.2, e + 4.0, 0.18); [(K.cyl("ar_white", (x, z), 0.95, e + 3.3, e + 5.0, 14, caps=False), K.cyl("ar_white", (x, z), 0.95, e + 5.0, e + 5.5, 14, 0.25)) for x, z in ((-304.2, -15.5), (-304.2, -11.0), (-304.2, -8.6), (-304.2, -4.2))]          # four white domed tanks
 
 

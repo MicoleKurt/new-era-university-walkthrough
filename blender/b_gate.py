@@ -22,12 +22,12 @@ JULY = os.environ.get("NEU_GATE") == "july"
 F_SERIF, F_SANS, F_BOLD = (f"/usr/share/fonts/truetype/dejavu/{n}.ttf" for n in ("DejaVuSerif-Bold", "DejaVuSans", "DejaVuSans-Bold"))
 
 for n, f, c, o in (
-    ("gate_wall", "tilebrick", "#ab948b", dict(dirt=0.6, streak=0.6, relief=12.0, var=1.0)), ("gate_panel", "tilebrick", "#b09c90", {}), ("gate_brick", "tilebrick", "#6f5250", dict(dirt=0.7)),
-    ("gate_cream", "smooth", "#c9beb4", dict(dirt=0.55, streak=0.5)), ("gate_cap", "smooth", "#d8ccba", dict(dirt=0.7)), ("gate_brown", "smooth", "#a39486", {}), ("gate_char", "smooth", "#50565e", dict(dirt=0.4)),
-    ("gate_bronze", "metal", "#5a4c43", dict(dirt=0.3, streak=0.2, rough=(0.25, 0.45))), ("gate_steel", "metal", "#bfb6a7", dict(rust=0.22, dirt=0.6)), ("gate_kick", "metal", "#c2b6a5", dict(rust=0.30, dirt=0.9, streak=0.9)),
+    ("gate_wall", "tilebrick", "#ab948b", dict(dirt=0.45, streak=0.40, relief=12.0, var=1.0)), ("gate_panel", "tilebrick", "#b09c90", {}), ("gate_brick", "tilebrick", "#6f5250", dict(dirt=0.7)),
+    ("gate_cream", "smooth", "#cfc3b6", dict(dirt=0.40, streak=0.35)), ("gate_cap", "smooth", "#d8ccba", dict(dirt=0.7)), ("gate_brown", "smooth", "#a39486", {}), ("gate_char", "smooth", "#50565e", dict(dirt=0.4)),
+    ("gate_bronze", "metal", "#5a4c43", dict(dirt=0.3, streak=0.2, rough=(0.25, 0.45))), ("gate_steel", "metal", "#bfb6a7", dict(rust=0.22, dirt=0.45)), ("gate_kick", "metal", "#c2b6a5", dict(rust=0.30, dirt=0.9, streak=0.9)),
     ("gate_dark", "metal", "#3a322c", dict(rust=0.3)), ("gate_stain", "concrete", "#c6c7c2", dict(dirt=0.8, streak=1.0)), ("gate_kerb", "slab", "#c9c4b8", dict(dirt=0.8)), ("gate_yellow", "paint", "#d99a1e", dict(wear=0.3)),
     ("led_frame", "metal", "#b9bcbf", dict(dirt=0.6, streak=0.8)), ("led_post", "metal", "#a4b3b8", dict(dirt=0.6)), ("led_back", "metal", "#8f9396", {}),
-    ("hall_clad", "smooth", "#c4c6c4", dict(dirt=0.55, streak=0.5)), ("hall_edge", "metal", "#a3aeb9", dict(streak=0.7)), ("hall_soffit", "smooth", "#96999d", dict(dirt=0.4, streak=0.2)), ("hall_floor", "granite", "#a9a7a1", dict(dirt=0.5)),
+    ("hall_clad", "smooth", "#cdcfcd", dict(dirt=0.35, streak=0.30)), ("hall_edge", "metal", "#a3aeb9", dict(streak=0.7)), ("hall_soffit", "smooth", "#96999d", dict(dirt=0.4, streak=0.2)), ("hall_floor", "granite", "#a9a7a1", dict(dirt=0.5)),
     ("hall_bars", "metal", "#cfccc2", dict(dirt=0.6)), ("gate_roof", "seam", "#e4e3dd", dict(dirt=0.7)), ("gate_roof_grey", "corrugated", "#8f9498", dict(dirt=0.7)), ("gate_white", "smooth", "#e8e6df", dict(dirt=0.45)),
     ("gate_awning", "plastic", "#ece6d2", dict(dirt=0.5)), ("cabin", "corrugated", "#dfe0dc", dict(dirt=0.6, streak=0.8)), ("isle_brick", "tilebrick", "#775650", dict(dirt=0.8)),
     ("isle_cap", "concrete", "#7d7a74", dict(dirt=1.0)), ("isle_turf", "lawn", "#567d36", dict(m=1.1)),
