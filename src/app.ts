@@ -6,7 +6,7 @@ import { EventCrowd } from './actors/event-crowd';
 import { NpcCrowd } from './actors/npcs';
 import { CharacterStage } from './actors/stage';
 import { Flight, viewFrom } from './camera/flight';
-import { FollowCamera, HIDE_CHARACTER_DISTANCE } from './camera/follow';
+import { FollowCamera, HIDE_CHARACTER_DISTANCE, swayAt } from './camera/follow';
 import { AssetError } from './core/campus-data';
 import { Discovery } from './core/discovery';
 import { angleDelta, clamp, damp, lerp, smootherstep, turnToward, yawOf } from './core/math';
@@ -690,7 +690,9 @@ export class App {
     } else if (!this.tour.paused && !this.reducedMotion.matches) {
       g.pan += dt;
     }
-    this.camera.rotation.set(g.pitch, g.own ? g.yaw : g.yaw + sway(), 0, 'YXZ');
+    // Somebody holds this camera as well. `pan` stays 0 for people who ask for less motion.
+    const [dip, turn, roll] = swayAt(g.pan, 0, 0.45 * Math.min(1, g.pan), 0);
+    this.camera.rotation.set(g.pitch + dip, (g.own ? g.yaw : g.yaw + sway()) + turn, roll, 'YXZ');
   }
 
   private updateWorld(dt: number): void {

@@ -21,17 +21,24 @@ function walk(seconds: number, speed: number, trail = true): { turned: number; p
   return { turned, place: camera.position.clone(), follow, camera };
 }
 
+const HALF_DEGREE = (Math.PI / 180) * 0.5;
+
 describe('the sway of the hand', () => {
   it('stays below half a degree, even while running', () => {
-    for (let s = 0; s < 200; s += 0.05) expect(Math.hypot(...swayAt(s, 1.5))).toBeLessThan((Math.PI / 180) * 0.5);
+    for (let s = 0; s < 200; s += 0.05) expect(Math.hypot(...swayAt(s, s * 1.9, 1.24, 1.4))).toBeLessThan(HALF_DEGREE);
     const { turned } = walk(6, 1.4);
-    expect(turned).toBeGreaterThan(0.0005);
-    expect(turned).toBeLessThan((Math.PI / 180) * 0.33);
+    expect(turned).toBeGreaterThan(0.001);
+    expect(turned).toBeLessThan(HALF_DEGREE);
   });
 
-  it('moves the direction only, and ends when the walk ends', () => {
-    expect(walk(4, 1.4).place.distanceTo(walk(4, 0).place)).toBeLessThan(1e-9);
-    expect(walk(4, 0).turned).toBeLessThan(1e-6);
+  it('is calmer standing than walking, but never gone', () => {
+    const { turned } = walk(8, 0);
+    expect(turned).toBeGreaterThan(0.0004);
+    expect(turned).toBeLessThan(walk(8, 1.4).turned * 0.6);
+  });
+
+  it('moves the place by no more than a centimetre or two', () => {
+    expect(walk(4, 1.4).place.distanceTo(walk(4, 1.4, false).place)).toBeLessThan(0.02);
   });
 
   it('does not exist for people who ask for less motion', () => {

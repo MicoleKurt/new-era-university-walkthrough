@@ -84,21 +84,23 @@ function looks(skies: SkySet): Record<TimeOfDay, Look> {
   return {
     morning: {
       lightElevation: day.elevation, lightAzimuth: DAY_AZIMUTH, light: c(day.sun), gain: 1, envIntensity: 1, exposure: 1,
-      fogColor: air(day.haze), fogDensity: 0.00012, veil: 0.1, mist: 0.0002, groundColor: new Color(0.44, 0.4, 0.33), tint: new Color(1, 1, 1), night: 0,
+      fogColor: air(day.haze), fogDensity: 0.00026, veil: 0.1, mist: 0.0002, groundColor: new Color(0.44, 0.4, 0.33), tint: new Color(1, 1, 1), night: 0,
     },
     golden: {
       lightElevation: 13, lightAzimuth: 248, light: new Color('#ffae6a').multiplyScalar(3.1), gain: GOLD, envIntensity: 1, exposure: 1.25,
-      fogColor: air(golden.info.haze, GOLD), fogDensity: 0.00016, veil: 0.04, mist: 0.0009, groundColor: new Color(0.24, 0.19, 0.14), tint: share(golden.info, GOLD, [1.05, 0.96, 0.8]), night: 0,
+      fogColor: air(golden.info.haze, GOLD), fogDensity: 0.00034, veil: 0.04, mist: 0.0009, groundColor: new Color(0.24, 0.19, 0.14), tint: share(golden.info, GOLD, [1.05, 0.96, 0.8]), night: 0,
     },
     night: {
       lightElevation: 42, lightAzimuth: 128, light: c(night.info.sun, 0.012), gain: DARK, envIntensity: 1, exposure: 3.4,
-      fogColor: air(night.info.haze, DARK * NIGHT_SKY), fogDensity: 0.00015, veil: 0, mist: 0.0005, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK), night: 1,
+      fogColor: air([night.info.haze[0] * CITY[0], night.info.haze[1] * CITY[1], night.info.haze[2] * CITY[2]], DARK * NIGHT_SKY), fogDensity: 0.0002, veil: 0.3, mist: 0.0005, groundColor: new Color(0.012, 0.012, 0.014), tint: share(night.info, DARK), night: 1,
     },
   };
 }
 
 /** The scan of the night was exposed for so long that its sky looks like early morning. What the camera sees of it is this much darker; the light it gives stays. */
 const NIGHT_SKY = 0.32;
+/** Lamps of the city colour the haze above it, so the night sky is a murky grey instead of navy. */
+const CITY = [1.7, 1.3, 1] as const;
 /** Where the moon of the scan is put. */
 const MOON_AZIMUTH = 96;
 
