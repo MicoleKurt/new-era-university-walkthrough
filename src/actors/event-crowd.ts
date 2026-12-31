@@ -13,6 +13,7 @@ import { type CharacterAsset, dress, isHair } from './character';
 import { converse, gather, type Group as Circle, live, loosenGroups, type Member, memberOf } from './company';
 import { dressFace, HANGS, HEADS, hasFace, LOOSE, SITS, SMILES, TALKS } from './face';
 import { mingle } from './mingle';
+import { FINE_RANGE, type FineHair, isStrands } from './fine-hair';
 import { followPoses, PoseAtlas, type PoseClip } from './pose-atlas';
 
 const FADE_SECONDS = 0.3;
@@ -43,6 +44,8 @@ interface Level {
   near: Layer[];
   far: Layer[];
   shadow: Layer[];
+  /** Right in front of the visitor, where that differs from `near`. */
+  close?: Layer[];
 }
 
 /** One look, shared by everybody who has it. */
@@ -116,6 +119,9 @@ export class EventCrowd {
   private readonly people: Person[] = [];
   /** Heads by the skeleton that moves them and the look they come from. */
   private readonly heads = new Map<PoseAtlas, Map<string, Level>>();
+  /** Puts strands on a head once they are there. */
+  private readonly toGroom: ((hair: FineHair) => void)[] = [];
+  private hair: FineHair | null = null;
   private readonly spectacles = new Map<PoseAtlas, Layer[]>();
   private readonly assets: CharacterAsset[] = [];
   private readonly layers: Layer[] = [];
@@ -212,8 +218,22 @@ export class EventCrowd {
       return known;
     };
     const layers = (parts: SkinnedMesh[], shadow = false): Layer[] => parts.map((part) => this.layer(fitted(part), atlas, many, shadow));
-    own.set(head, { near: layers(near), far: layers(far), shadow: layers(far, true) });
+    const level: Level = { near: layers(near), far: layers(far), shadow: layers(far, true) };
+    own.set(head, level);
+    const groom = (hair: FineHair): void => {
+      const skin = near.findIndex((part) => !isHair(materialsOf(part)[0]));
+      const strands = hair.on(head, near[skin]);
+      if (strands) level.close = [level.near[skin], this.layer(fitted(strands), atlas, many, false)];
+    };
+    this.toGroom.push(groom);
+    if (this.hair) groom(this.hair);
     return true;
+  }
+
+  /** Gives everybody hair in single strands for those right in front of the visitor, also those who come later. */
+  groom(hair: FineHair): void {
+    this.hair = hair;
+    this.toGroom.forEach((run) => run(hair));
   }
 
   /** One pair of glasses for all who wear some in a file. */
@@ -316,7 +336,7 @@ export class EventCrowd {
     const distance = Math.hypot(x - eye.x, cy - eye.y, z - eye.z);
     if (distance > this.range + REACH) return;
     const head = this.heads.get(body.atlas)?.get(person.head);
-    const put = (level: keyof Level): void => {
+    const put = (level: 'far' | 'shadow'): void => {
       write(body[level], person);
       if (head) write(head[level], person);
     };
@@ -330,7 +350,8 @@ export class EventCrowd {
     }
     if (this.frustum.planes.some(({ normal, constant }) => normal.x * x + normal.y * cy + normal.z * z + constant < -REACH)) return;
     if (distance > this.fullRange) return put('far');
-    put('near');
+    write(body.near, person);
+    if (head) write((distance < FINE_RANGE && head.close) || head.near, person);
     const glasses = person.spec.glasses && this.spectacles.get(body.atlas);
     if (glasses) write(glasses, person);
     const held = body.items.get(person.name);
@@ -403,7 +424,7 @@ export class EventCrowd {
     const material = source.clone();
     if (!shadow) dress(material);
     if (!shadow && hasFace(geometry)) dressFace(material, null);
-    followPoses(material, atlas, isHair(material) ? 'hair' : /^skin/i.test(material.name) ? 'skin' : 'body', look);
+    followPoses(material, atlas, isStrands(material) ? 'strands' : isHair(material) ? 'hair' : /^skin/i.test(material.name) ? 'skin' : /^LACE/.test(material.name) ? 'plain' : 'body', look);
     const mesh = new InstancedMesh(geometry, material, capacity);
     mesh.name = part.name;
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);

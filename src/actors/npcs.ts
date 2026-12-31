@@ -4,6 +4,7 @@ import type { NpcSpec } from '../types';
 import type { CollisionWorld } from '../world/collision';
 import { SHADOW_ONLY, type ShadowReach } from '../world/shadow-reach';
 import type { Character } from './character';
+import type { FineHair } from './fine-hair';
 import { LoopPath } from './npc-path';
 
 const GREET_RANGE = 2.6;
@@ -64,6 +65,7 @@ export class NpcCrowd {
   /** Tells while it rains whether it does so at a place, else null. */
   raining: ((x: number, z: number) => boolean) | null = null;
   private wasRaining = false;
+  private hair: FineHair | null = null;
 
   constructor(
     private readonly world: CollisionWorld,
@@ -86,6 +88,7 @@ export class NpcCrowd {
       this.root.add(character.root);
       const meshes: Mesh[] = [];
       character.eachMesh((mesh) => meshes.push(mesh));
+      if (this.hair) character.groom(this.hair, this.light);
       const npc: Npc = {
         character, meshes, path, along, walkSpeed: spec.speed, speed: 0, home: spec.yaw, yaw: spec.yaw, greeting: 0, cooldown: 0,
         greeted: false, glance: 0, words: i % 5, speaks: false, turning: false, y, groundTimer: i * 0.05, skipped: 0, seen: true,
@@ -96,6 +99,12 @@ export class NpcCrowd {
       // Nobody walks in step with the others.
       character.update((i * 0.37) % 1.1, spec.speed);
     });
+  }
+
+  /** Gives everybody hair in single strands, also those who come later. */
+  groom(hair: FineHair): void {
+    this.hair = hair;
+    this.npcs.forEach((npc) => npc.character.groom(hair, this.light));
   }
 
   /** Limits how far away students are drawn, and how far they cast shadows. */
@@ -137,6 +146,7 @@ export class NpcCrowd {
       const seen = range < this.range && (view?.sees(x, y + CHEST, z, REACH) ?? true);
       const casts = range < this.shadowRange && (view?.touches(x, y + CHEST, z, REACH) ?? true);
       npc.character.root.visible = seen || casts;
+      npc.character.seenFrom(seen ? range : Infinity);
       if (npc.seen !== seen) {
         npc.seen = seen;
         for (const mesh of npc.meshes) mesh.layers.set(seen ? 0 : SHADOW_ONLY);

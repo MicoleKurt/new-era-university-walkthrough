@@ -226,7 +226,7 @@ void mannerOf( float seed, float loose, float hangs ) {
 `;
 
 /** What a part is made of, which decides how it takes the colours of the person who wears it. */
-export type Surface = 'body' | 'skin' | 'hair' | 'shadow';
+export type Surface = 'body' | 'skin' | 'hair' | 'strands' | 'plain' | 'shadow';
 const COLOURS: Record<Surface, string> = {
   // Where the picture is opaque in its alpha channel the cloth takes the person's colour. All else is a little lighter or darker.
   // Darker skin is only a little warmer: more than that reads as red on faces of a few pixels.
@@ -241,6 +241,9 @@ const COLOURS: Record<Surface, string> = {
   skin: 'diffuseColor.rgb *= pow( vec3( vTint.w ), vec3( 1.0, 1.2, 1.4 ) );',
   // Black for most, dark brown for some.
   hair: 'diffuseColor.rgb *= mix( vec3( 0.75 ), vec3( 2.1, 1.42, 1.0 ), smoothstep( 0.55, 1.0, vTint.x ) );',
+  strands: 'diffuseColor.rgb *= mix( vec3( 0.88 ), vec3( 1.7, 1.25, 0.95 ), smoothstep( 0.55, 1.0, vTint.x ) );',
+  // The ID lace has a picture of its own.
+  plain: '',
   shadow: '',
 };
 
@@ -268,7 +271,7 @@ export function followPoses(material: Material, atlas: PoseAtlas, surface: Surfa
 float poseSeed = fract( instanceMatrix[ 3 ].x * 3.7 + instanceMatrix[ 3 ].z * 2.3 );
 mannerOf( poseSeed, mod( floor( aPose.w / ${LOOSE}.0 ), 2.0 ), mod( floor( aPose.w / ${HANGS}.0 ), 2.0 ) );
 vTone = uTones[ int( floor( aPose.w / ${HEADS}.0 ) ) ];
-vTint = vec4( aTint, mod( aPose.w, 2.0 ) );${surface === 'hair' ? '\nvTint.x = mannerHash( poseSeed + 30.0 );' : ''}`)
+vTint = vec4( aTint, mod( aPose.w, 2.0 ) );${surface === 'hair' || surface === 'strands' ? '\nvTint.x = mannerHash( poseSeed + 30.0 );' : ''}`)
         .replace('#include <skinnormal_vertex>', 'objectNormal = mat3( pose ) * ( mannerSpin * objectNormal );\n#ifdef USE_TANGENT\nobjectTangent = mat3( pose ) * ( mannerSpin * objectTangent );\n#endif')
         .replace('#include <skinning_vertex>', `#ifdef USE_MAP
 // A bag would go through the back of a chair. Its points gather inside the body.
