@@ -1,0 +1,16 @@
+[m03  85s] loaded quality=medium morning 1280x720
+[m03 285s] TRY 1 FAILED at lokal_mm: TimeoutError: page.screenshot: Timeout 170000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[m03 368s] loaded quality=medium morning 1280x720
+[m03 568s] TRY 2 FAILED at lokal_mm: TimeoutError: page.screenshot: Timeout 170000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[m03 568s] NOT TAKEN: lokal_mm hall_mm.jpg
+m03 failure
