@@ -15,8 +15,8 @@ export const TONES: Record<string, [number, number, number]> = {
 };
 /** Looks that share a file. The heads of all files go onto the bodies of the first one, those of the others stay among themselves, which saves draw calls. */
 const FILES = ['f2 f3 f4 f5', 'f6 f7 f8 f9', 'f10 f11 f12', 'm2 m3 m4 m5', 'm6 m7 m8 m9', 'm10 m11 m12'].map((names) => names.split(' '));
-/** A cap hides that this head has no hair of its own on top. */
-const CAPPED = 'm12';
+/** He has one body and one head of his own. */
+const ALONE = 'm12';
 /** People further apart than this are not compared by anybody. */
 const REACH = 7;
 
@@ -29,9 +29,9 @@ export interface Actor extends EventPerson {
 /** Heads that fit a body. */
 export function headsFor(model: string): string[] {
   const file = FILES.findIndex((names) => names.includes(model));
-  if (file < 0 || model === CAPPED) return [model];
+  if (file < 0 || model === ALONE) return [model];
   const pool = file % 3 === 0 ? FILES.slice(file, file + 3).flat() : FILES[file];
-  return pool.filter((name) => name !== CAPPED);
+  return pool.filter((name) => name !== ALONE);
 }
 
 /** Gives heads to the people of one event, the same ones every time, so that two with the same face sit far apart. */

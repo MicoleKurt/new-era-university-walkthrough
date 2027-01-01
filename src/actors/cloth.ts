@@ -142,6 +142,8 @@ if ( clothShare > 0.0 ) {
   float edge = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 3.0 );
   float deep = 1.0 - ( 0.34 + 0.16 * clothPale ) * clothCrease;
   reflectedLight.indirectDiffuse *= deep * ( 1.0 + 0.45 * edge );
+  // A camera that is set for faces takes some of the blue of the sky out of white cloth as well.
+  reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, dot( reflectedLight.indirectDiffuse, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( 1.02, 1.0, 0.97 ), 0.45 * clothPale );
   reflectedLight.directDiffuse *= ( 0.5 + 0.5 * deep ) * ( 1.0 + 0.25 * edge );
   reflectedLight.directSpecular *= 0.55;
   reflectedLight.indirectSpecular *= 0.6;

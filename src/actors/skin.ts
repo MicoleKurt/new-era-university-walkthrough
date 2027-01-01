@@ -92,14 +92,16 @@ vec3 skinSoft = vec3( 0.0, 0.0, 1.0 );
 vec3 skinPaint( vec3 paint, vec2 at, vec2 dx, vec2 dy, vec4 zone, inout float rough ) {
   // In the sun a phone shows skin a little paler than its paint.
   paint = mix( vec3( dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) ), paint, 0.90 ) * 0.95;
+  // The sun burns fair skin out long before it does so in a photograph.
+  paint *= 1.0 - 0.19 * smoothstep( 0.20, 0.40, dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) );
   float pixel = max( length( dx ), length( dy ) );
   float wide = 1.0 - smoothstep( 0.004, 0.012, pixel );
   if ( wide <= 0.0 ) return paint;
   vec4 far = textureLod( tSkin, at / ${WIDE}, log2( pixel * ${(SIZE / WIDE).toFixed(1)} ) - 0.5 ) - vec4( 0.5 );
   float blood = far.a * ( 0.75 + zone.y ) * ( 1.0 - 0.5 * lipShare ), spots = far.r * ( 1.0 - lipShare ) * clamp( 0.55 + 2.2 * far.a, 0.15, 1.2 );
   // Blood takes green and blue out of the light, hardly any red. Spots are the brown of the skin itself.
-  paint *= 1.0 + wide * ( vec3( 0.030, -0.100, -0.085 ) * blood + vec3( 0.22, 0.28, 0.30 ) * spots + 0.17 * far.a );
-  rough += wide * 0.11 * far.a;
+  paint *= 1.0 + wide * ( vec3( 0.045, -0.150, -0.130 ) * blood + vec3( 0.22, 0.28, 0.30 ) * spots + 0.17 * far.a );
+  rough += wide * 0.17 * far.a;
   skinHeight = wide * ( 0.00020 * spots + 0.00022 * far.a );
   float close = uSkinFine * ( 1.0 - smoothstep( 0.0006, 0.0013, pixel ) );
   if ( close > 0.0 ) {
@@ -124,7 +126,7 @@ vec3 skinSky( vec3 lit, vec3 paint ) {
   vec3 sky = lit / max( paint, vec3( 0.004 ) );
   float bright = dot( sky, vec3( 0.2126, 0.7152, 0.0722 ) ), cold = smoothstep( 0.0, 0.35, ( sky.b - sky.r ) / max( bright, 1e-5 ) );
   sky = mix( sky, bright * vec3( 1.05, 1.0, 0.93 ), 0.80 * cold );
-  return paint * sky * 1.16;
+  return paint * sky * 1.30;
 }
 `;
 
@@ -150,11 +152,11 @@ void skinDirect( const in IncidentLight directLight, const in vec3 normal, const
   }
 #endif
   float soft = dot( skinSoft, directLight.direction ), sharp = dot( normal, directLight.direction );
-  vec3 facing = vec3( mix( soft, sharp, 0.25 ), mix( soft, sharp, 0.65 ), sharp ), spread = vec3( 0.20, 0.10, 0.06 ) * ( 1.0 + 0.5 * skinThin );
+  vec3 facing = vec3( mix( soft, sharp, 0.25 ), mix( soft, sharp, 0.65 ), sharp ), spread = vec3( 0.16, 0.10, 0.07 ) * ( 1.0 + 0.3 * skinThin );
   vec3 paint = BRDF_Lambert( material.diffuseColor );
   reflectedLight.directDiffuse += light * paint * 0.97 * saturate( ( facing + spread ) / ( ( 1.0 + spread ) * ( 1.0 + spread * 0.5 ) ) );
   // The sun behind an ear.
-  reflectedLight.directDiffuse += light * paint * skinThin * saturate( 0.15 - soft ) * vec3( 0.55, 0.15, 0.06 );
+  reflectedLight.directDiffuse += light * paint * skinThin * saturate( 0.15 - soft ) * vec3( 0.26, 0.085, 0.04 );
   if ( sharp <= 0.0 ) return;
   // Dry skin shines hardly and broadly. Where there is oil on it a second, sharper shine lies over that, broken up by the pores.
   float pits = 1.0 - 1.6 * min( skinPit, 0.5 );
@@ -163,7 +165,7 @@ void skinDirect( const in IncidentLight directLight, const in vec3 normal, const
   vec3 shine = BRDF_GGX( directLight.direction, view, normal, film ) * ( 0.34 + 0.16 * skinOil );
   if ( uSkinFine > 0.5 ) {
     film.roughness = material.roughness * 0.62;
-    shine += BRDF_GGX( directLight.direction, view, normal, film ) * ( 0.02 + 0.085 * skinOil + 0.10 * lipShare );
+    shine += BRDF_GGX( directLight.direction, view, normal, film ) * ( 0.02 + 0.13 * skinOil + 0.10 * lipShare );
   }
   reflectedLight.directSpecular += sharp * light * shine * pits;
 }

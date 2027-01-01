@@ -1,4 +1,5 @@
 import type { MeshStandardMaterial, PerspectiveCamera, Texture } from 'three';
+import { fadeOf } from './face';
 
 /*
  * Finer pictures for the faces somebody stands right in front of: pores, single hairs of a brow, lines of the lips. They are fetched when a face
@@ -24,6 +25,8 @@ const GONE = 2.9;
 /** Seconds between two looks around, and for how long a face may be out of sight before its picture goes. */
 const EVERY = 0.25;
 const PATIENCE = 6;
+/** Seconds in which a finer picture takes over. */
+const FADE = 0.6;
 
 interface Held {
   face: FineFace | null;
@@ -58,6 +61,10 @@ export class CloseFaces {
   /** `pixels`: height of the picture that is really drawn. */
   update(dt: number, camera: PerspectiveCamera, pixels: number, faces: () => Iterable<Seen>): void {
     this.clock += dt;
+    for (const material of this.plain.keys()) {
+      const { share } = fadeOf(material);
+      if (share.value > 0) share.value = Math.max(0, share.value - dt / FADE);
+    }
     this.wait -= dt;
     if (this.wait > 0) return;
     this.wait = EVERY;
@@ -117,6 +124,9 @@ export class CloseFaces {
       plain[layer] = old;
     }
     this.plain.set(material, { look, face: plain });
+    const fade = fadeOf(material);
+    fade.map.value = plain.map;
+    fade.share.value = 1;
     // Same kind of pictures in the same places, so the shader stays.
     for (const layer of LAYERS) material[layer] = face[layer];
     if (plain.roughnessMap === material.metalnessMap) material.metalnessMap = face.roughnessMap;
@@ -130,6 +140,7 @@ export class CloseFaces {
       if (was.look !== look) continue;
       if (material.metalnessMap === held.face.roughnessMap) material.metalnessMap = was.face.roughnessMap;
       Object.assign(material, was.face);
+      fadeOf(material).share.value = 0;
       this.plain.delete(material);
     }
     free(held.face);

@@ -16,7 +16,7 @@ step = lambda a, b, t: (lambda q: q * q * (3 - 2 * q))(np.clip((t - a) / (b - a)
 unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9)
 # smile: share of the way of a smile that stays in the face at rest. brow: inner brows up, mm. open: upper lids up, share of a blink. jaw: width of the lower face. chin: height of the chin.
 # lip: fuller lips. cheek: fuller cheeks, mm. nose: width of the wings. tilt: side that smiles more (+ left of the person) and by how much.
-BASE = dict(smile=.34, brow=.5, open=.0, jaw=1.0, chin=1.0, lip=1.0, cheek=.4, nose=1.0, tilt=.12)
+BASE = dict(smile=.34, brow=.5, open=.0, jaw=1.0, chin=1.0, lip=1.0, cheek=.4, nose=1.0, tilt=.04)
 LOOKS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'looks.json')))
 
 

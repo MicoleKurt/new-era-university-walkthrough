@@ -88,7 +88,7 @@ vec3 eyeLook( mat3 turn, vec3 eye, float side, float seed, float t, float talks 
   float far = length( to );
   vec2 you = vec2( atan( to.x, to.z ), atan( to.y, length( to.xz ) ) );
   float can = step( 0.0, to.z ) * ( 1.0 - smoothstep( 0.40, 0.56, abs( you.x ) ) ) * ( 1.0 - smoothstep( 0.30, 0.42, abs( you.y ) ) ) * ( 1.0 - smoothstep( 7.0, 10.0, far ) );
-  float often = 0.74 - 0.24 * talks;
+  float often = mix( 0.90, 0.70, smoothstep( 2.0, 4.5, far ) ) - 0.20 * talks;
   float now = step( faceHash( n * 2.3 + seed + 8.0 ), often ), past = step( faceHash( ( n - 1.0 ) * 2.3 + seed + 8.0 ), often );
   float jump = smoothstep( 0.0, 0.055, since );
   // Even a steady look moves a little: from one eye of the other to the mouth and back, two or three times a second.
@@ -274,6 +274,8 @@ export const EYE_DIRECT = /* glsl */ `
 export const EYE_SKY = /* glsl */ `
 if ( eyeHere ) {
   vec3 eyeBack = reflect( - normalize( vViewPosition ), normal ) * eyeFrame;
-  reflectedLight.indirectDiffuse *= eyeOpen * ( 1.0 + 0.5 * eyeIris );
-  reflectedLight.indirectSpecular *= ( 0.10 + 0.90 * eyeSees( eyeBack, 0.22, mix( 0.30, 0.62, eyeIris ) ) ) * mix( 0.8, mix( 0.5, 1.9, smoothstep( 0.16, 0.34, eyeBack.y ) ), eyeIris ); // the sky stands in the window, the ground hardly
+  // Brown stays brown below a blue sky, and the white is as dark as the face around it: both lie behind lids and brow.
+  reflectedLight.indirectDiffuse = skinSky( reflectedLight.indirectDiffuse, diffuseColor.rgb ) * eyeOpen * mix( 0.66, 1.15, eyeIris );
+  reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, vec3( dot( reflectedLight.indirectSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.70 );
+  reflectedLight.indirectSpecular *= ( 0.10 + 0.90 * eyeSees( eyeBack, 0.22, mix( 0.30, 0.62, eyeIris ) ) ) * mix( 0.8, mix( 0.45, 1.25, smoothstep( 0.16, 0.34, eyeBack.y ) ), eyeIris ); // the sky stands in the window, the ground hardly
 }`;

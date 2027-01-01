@@ -138,21 +138,30 @@ function ways(rows: string, at: ArrayLike<number>): Int8Array {
 const STRANDS = /^HAIR_STRANDS/;
 export const isStrands = (m: Material): boolean => STRANDS.test(m.name);
 
-const PARS = /* glsl */ `#include <lights_physical_pars_fragment>
+/** Black hair is a very dark brown, and the sky gets into it. Painted hair and strands get the same, so that one can lie over the other. */
+export const HAIR_TONE = 'diffuseColor.rgb = diffuseColor.rgb * vec3( 1.10, 1.04, 1.00 ) + vec3( 0.0042, 0.0032, 0.0026 );';
+
+/** The light on hair, for strands and for the painted hair between them: where they differed, every gap between two cards was a black chip. */
+export const HAIR_LIGHT = /* glsl */ `
 vec3 strandWay = vec3( 0.0, - 1.0, 0.0 );
 float strandLight = 0.5;
 vec3 strandShine( const in vec3 halfway, const in vec3 tint, const in vec3 normal ) {
   // Two rings: what the outside of a hair mirrors, and further towards the tips what has been through it.
   float a = dot( normalize( strandWay - normal * 0.10 ), halfway ), b = dot( normalize( strandWay + normal * 0.16 ), halfway );
+  // Broad and soft: washed hair has one band of light that all strands share, not a spark on each lock.
   float streak = smoothstep( 0.25, 1.05, strandLight );
-  return ( 0.10 + 0.90 * streak ) * ( vec3( 0.040 ) * pow( max( 0.0, 1.0 - a * a ), 70.0 ) + tint * 2.0 * pow( max( 0.0, 1.0 - b * b ), 18.0 ) );
+  return ( 0.34 + 0.66 * streak ) * ( vec3( 0.019, 0.0178, 0.0165 ) * pow( max( 0.0, 1.0 - a * a ), 34.0 ) + min( tint, vec3( 0.021, 0.0165, 0.0135 ) ) * 1.35 * pow( max( 0.0, 1.0 - b * b ), 9.0 ) );
 }
 void RE_Direct_Strands( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   float facing = dot( geometryNormal, directLight.direction ), along = dot( strandWay, directLight.direction );
   float round = sqrt( max( 0.0, 1.0 - along * along ) ), lit = saturate( ( facing + 0.30 ) / 1.30 );
   reflectedLight.directDiffuse += directLight.color * BRDF_Lambert( material.diffuseColor ) * mix( saturate( facing ), round * lit, 0.6 );
+  // The sun behind thin ends comes through them, brown.
+  reflectedLight.directDiffuse += directLight.color * material.diffuseColor * vec3( 1.15, 1.0, 0.85 ) * 0.4 * pow( saturate( - dot( geometryViewDir, directLight.direction ) ), 3.0 ) * round;
   reflectedLight.directSpecular += directLight.color * lit * round * strandShine( normalize( directLight.direction + geometryViewDir ), material.diffuseColor, geometryNormal );
 }
+`;
+const PARS = `#include <lights_physical_pars_fragment>${HAIR_LIGHT}
 #undef RE_Direct
 #define RE_Direct RE_Direct_Strands`;
 
@@ -216,9 +225,10 @@ export function dressStrands(material: Material): void {
     shader.fragmentShader = `varying vec3 vStrand;\n${shader.fragmentShader}`
       .replace('#include <lights_physical_pars_fragment>', PARS)
       .replace('#include <map_fragment>', '#include <map_fragment>\nstrandLight = texture2D( map, vMapUv ).r * 1.6;')
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${HAIR_TONE}`)
       .replace('#include <alphatest_fragment>', EDGE)
       .replace('#include <normal_fragment_begin>', NORMAL)
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 0.12 + 0.75 * strandLight * strandLight;');
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 0.30 + 0.45 * strandLight;');
   };
   material.customProgramCacheKey = () => 'strands';
 }

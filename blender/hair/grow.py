@@ -4,6 +4,8 @@ import sys, bpy
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
 from heads import *
+from PIL import ImageFilter
+BUZZ = ('m7', 'm8', 'm11', 'm12')
 from strands import COLUMNS, W as TW
 # Combed how. tie: where it is held together, tail: which way it leaves there; bun: centre and size; part: where it is parted (x); fringe: runs forward from the crown
 STYLE = {
@@ -13,19 +15,19 @@ STYLE = {
     'f12': dict(kind='tied', tie=(0, 1.483, -.032), bun=((0, 1.483, -.060), .040), part=.02, over=.012),
     'm1': dict(kind='short', top=.030, lift=.42, side=.011), 'm2': dict(kind='short', top=.026, lift=.45, side=.007), 'm3': dict(kind='short', top=.026, lift=.42, side=.010), 'm4': dict(kind='short', top=.040, lift=.24, side=.026, fringe=True),
     'm5': dict(kind='short', top=.026, lift=.26, side=.012), 'm6': dict(kind='short', top=.020, lift=.28, side=.009), 'm7': dict(kind='short', top=.034, lift=.40, side=.006), 'm8': dict(kind='short', top=.012, lift=.35, side=.006),
-    'm9': dict(kind='short', top=.045, lift=.12, side=.024, part=.03), 'm10': dict(kind='short', top=.040, lift=.30, side=.022, back=True), 'm11': dict(kind='short', top=.012, lift=.35, side=.006), 'm12': dict(kind='short', cap=True, top=.012, lift=.3, side=.006)}
+    'm9': dict(kind='short', top=.045, lift=.12, side=.024, part=.03), 'm10': dict(kind='short', top=.040, lift=.30, side=.022, back=True), 'm11': dict(kind='short', top=.012, lift=.35, side=.006), 'm12': dict(kind='short', top=.020, lift=.34, side=.006)}
 unit = lambda a: a / (np.linalg.norm(a) + 1e-9)
 DOWN = np.array([0, -1., 0])
 class Grower:
     def __init__(me, k, h):
         me.k, me.h, me.st, s = k, h, STYLE[k], h['skin']; me.r = np.random.default_rng(sum(map(ord, k)) * 7)
         me.v, me.t, me.uv = s['v'].astype(float), s['t'], s['uv']; me.bvh = BVHTree.FromPolygons(me.v.tolist(), me.t.tolist())
-        me.n = me.smooth(s); im = Image.open(s['tex']).convert('RGB'); me.img = np.asarray(im.resize((256, 256), Image.BOX)).astype(float) / 255
+        me.n = me.smooth(s); im = Image.open(s['tex']).convert('RGB'); me.img = np.asarray(im.resize((256, 256), Image.BOX)).astype(float) / 255; me.soft = np.asarray(im.resize((256, 256), Image.BOX).filter(ImageFilter.GaussianBlur(6))).astype(float) / 255
         me.girl = k[0] == 'f'; me.eye = h['head'][1] + (.040 if me.girl else .049)
         # hair: dark and high up at the back; skin: the cheeks
         P, N, D0, _ = me.scatter(20000); hi = (P[:, 1] > me.eye + .02) & (P[:, 2] < h['head'][2] + .03); ck = (abs(P[:, 0]) < .055) & (abs(P[:, 1] - me.eye + .045) < .015) & (P[:, 2] > h['head'][2] + .06)
-        me.Lh, me.Ls = np.median(D0[hi]), np.median(D0[ck]); me.base = np.median(me.colour[hi], 0); me.top = P[:, 1].max()
-        me.parts = []; me.nv = 0
+        me.Lh, me.Ls = np.median(D0[hi]), np.percentile(D0[ck], 78); me.base = np.median(me.colour[hi], 0); me.top = P[:, 1].max()
+        me.parts = []; me.nv = 0; me.fringe = .012
     def smooth(me, s):
         q, inv = np.unique(np.round(me.v, 4), axis=0, return_inverse=True); inv = inv.reshape(-1); a = np.cross(me.v[me.t[:, 1]] - me.v[me.t[:, 0]], me.v[me.t[:, 2]] - me.v[me.t[:, 0]]); n = np.zeros((len(q), 3))
         for i in range(3): np.add.at(n, inv[me.t[:, i]], a)
@@ -76,6 +78,8 @@ class Grower:
                 if far > ds * .55 or m @ n < -.1: air = True
                 else:
                     pos, n, c = q, unit(n * .35 + m), c2; v = me.comb(pos, n); v = unit(v * np.cos(turn * .5) + np.cross(n, v) * np.sin(turn * .5)); w = unit(w * .45 + v - n * ((w * .45 + v) @ n))
+            # Nothing hangs over eyes, nose and cheeks: a fringe ends at the brows, in tips of many lengths.
+            if me.girl and nxt[2] > me.h['head'][2] + .035 and nxt[1] < me.eye + me.fringe + .010 * np.sin(p[0] * 190) + .006 * np.sin(p[0] * 530 + 1) and abs(nxt[0]) < .050: break
             if air: pos = nxt; w = unit(w + DOWN * .35); n = unit(n - w * (n @ w))
             if air or d < .25:
                 gone += ds
@@ -92,6 +96,9 @@ class Grower:
                 t = i / (m - 1); t = t if e < 0 else 1 - t; ww = width * (.75 + .25 * min(1, t * 4)) * (1 - tip * t ** 2)
                 V.append(x + s * e * ww - n_ * abs(e) * ww * .07); N.append(unit(n_ + s * e * 2 * bow)); U.append((u, start + (1 - start) * t)); Cc.append(tone * (.80 + .20 * min(1, t * 3))); J.append(c)
         i = np.arange(m - 1); a_, b_, c_, d_ = i + me.nv, i + 1 + me.nv, me.nv + 2 * m - 1 - i, me.nv + 2 * m - 2 - i; T = np.stack([a_, b_, c_, c_, b_, d_], 1).reshape(-1, 3); me.nv += 2 * m; me.parts.append((V, N, U, Cc, J, T, m)); return True
+    def inside(me, p):
+        """0 at the edge of the hair, 1 a finger further in."""
+        q, _, i, _ = me.bvh.find_nearest(Vector(p)); t = me.t[i]; u = me.uv[t].mean(0); l = sample(me.soft, u[None])[0] @ [.3, .5, .2]; return float(np.clip((me.Ls * .55 - l) / (me.Ls * .55 - me.Lh * 1.15 - .004), 0, 1))
     def seeds(me, count, gap, lo=.5, hi=1.01, where=None):
         P, N, L, U = me.scatter(count * 14 + 4000); d = me.density(P, L, U); ok = (d >= lo) & (d <= hi)
         if where is not None: ok &= where(P, N)
@@ -122,7 +129,7 @@ class Grower:
             if loose:
                 for p in me.seeds(210, .011): me.card(p, 'dense', r.uniform(.09, .17), r.uniform(.013, .019), .0006, .002, tone() * .86, st['over'] * r.uniform(.3, 1), wavy)
                 for p in me.seeds(200, .010): me.card(p, 'middle', r.uniform(.09, .19), r.uniform(.009, .014), .001, r.uniform(.002, .0055), tone(.17), st['over'] * r.uniform(.4, 1.3), wavy * 1.5)
-                for p in me.seeds(70, .016): me.card(p, 'wispy', r.uniform(.08, .16), r.uniform(.008, .013), .002, r.uniform(.005, .009), tone(.2) * 1.05, st['over'] * r.uniform(.8, 1.8), .003)
+                for p in me.seeds(130, .011): me.card(p, 'wispy', r.uniform(.08, .16), r.uniform(.008, .013), .002, r.uniform(.005, .009), tone(.2) * 1.05, st['over'] * r.uniform(.8, 1.8), .003)
             else:
                 for p in me.seeds(190, .0095, where=scalp): me.card(p, 'dense', r.uniform(.05, .10), r.uniform(.011, .016), .0004, .0012, tone() * .9, .012 * r.random(), .0008)
                 for p in me.seeds(120, .011, where=scalp): me.card(p, 'middle', r.uniform(.06, .11), r.uniform(.008, .012), .0008, r.uniform(.0014, .0028), tone(.17), .012 * r.random(), .0012)
@@ -136,21 +143,22 @@ class Grower:
                     for p in me.seeds(80, .010, .3, where=tail): me.card(p, 'middle', r.uniform(.07, .15), r.uniform(.008, .013), .002, r.uniform(.004, .008), tone(.18), st['over'] * r.uniform(.8, 1.8), wavy * 2, bow=.6)
             for p in me.line(120, .006): me.card(p, 'line', r.uniform(.022, .038), r.uniform(.010, .015), .0003, .0011, tone(.12), .012, .0006, steps=3, turn=r.normal(0, .22))
             # single hairs that got away
-            for p in me.seeds(34, .02): me.card(p, 'fly', r.uniform(.035, .085), r.uniform(.006, .012), .001, r.uniform(.003, .008), tone(.2) * 1.05, .03, .006, lift=r.uniform(.02, .16), turn=r.normal(0, .35), tip=0)
+            for p in me.seeds(75, .012): me.card(p, 'fly', r.uniform(.03, .085), r.uniform(.005, .012), .001, r.uniform(.003, .008), tone(.2) * 1.05, .03, .006, lift=r.uniform(.02, .16), turn=r.normal(0, .35), tip=0)
         V, N, U, C, J = (np.concatenate([np.array(p[i]) for p in me.parts]) for i in range(5)); T = np.concatenate([p[5] for p in me.parts]); s = me.h['skin']; lin = np.where(me.base < .04045, me.base / 12.92, ((me.base + .055) / 1.055) ** 2.4)
         lum = lin @ [.21, .72, .07]; lin = lin * .75 + lum * np.array([1.12, .98, .90]) * .25; J = J.astype(int)
-        np.savez(f'{K}/made/{me.k}.npz', v=V, n=N, uv=U, c=np.clip(C[:, None] * lin[None] * (2.1 if st.get('side', 1) < .015 else 2.9), 0, 1), t=T, rows=np.array([p[6] for p in me.parts]), j=s['j'][J], w=s['w'][J], names=np.array(s['joints'])); print(me.k, len(me.parts), 'cards', len(V), 'points', len(T), 'triangles; base', np.round(me.base, 3), 'skin', round(float(me.Ls), 2), 'hair', round(float(me.Lh), 2))
+        np.savez(f'{K}/made/{me.k}.npz', v=V, n=N, uv=U, c=np.clip(C[:, None] * lin[None] * 2.9, 0, 1), t=T, rows=np.array([p[6] for p in me.parts]), j=s['j'][J], w=s['w'][J], names=np.array(s['joints'])); print(me.k, len(me.parts), 'cards', len(V), 'points', len(T), 'triangles; base', np.round(me.base, 3), 'skin', round(float(me.Ls), 2), 'hair', round(float(me.Lh), 2))
     def short(me):
         r, st = me.r, me.st; tone = lambda s=.10: float(np.clip(r.normal(1, s * .6), .7, 1.3)); brow = me.eye + .062
-        cap = st.get('cap'); on_top = lambda P, N: (not cap) & (N[:, 1] > .45) & (P[:, 1] > brow - .01); beside = lambda P, N: ~on_top(P, N) & ((not cap) | (P[:, 1] < me.eye + .030)); L = st['top']; big = L > .02
+        cap = st.get('cap'); on_top = lambda P, N: (not cap) & (N[:, 1] > .45) & (P[:, 1] > brow - .01); nape = lambda P: (P[:, 1] < me.eye - .030) & (P[:, 2] < me.h['head'][2] - .02) & (st['side'] < .02); beside = lambda P, N: ~on_top(P, N) & ~nape(P) & ((not cap) | (P[:, 1] < me.eye + .030)); L = st['top']; big = L > .02
         for p in me.seeds(150 if big else 190, .0085 if big else .007, .55, where=on_top): me.card(p, 'dense', L * r.uniform(.8, 1.2), r.uniform(.010, .014), .0004, .001, tone() * .85, .006, .001, steps=3, lift=st['lift'] * .2, turn=r.normal(0, .3))
-        for p in me.seeds(230 if big else 170, .0060, .55, where=on_top): me.card(p, 'tuft', L * r.uniform(.8, 1.35), r.uniform(.006, .010), .0008, .002, tone(.18), .008, .002, steps=4 if big else 3, lift=st['lift'] * r.uniform(.2, .8), turn=r.normal(0, .38), tip=.2)
-        S = st['side']
-        for p in me.seeds(230, .0078, .8, where=beside): me.card(p, 'dense', max(S, .010) * r.uniform(.9, 1.4), r.uniform(.009, .013), .0002, .0007, tone(.1) * .85, .004, .0005, steps=3 if S > .015 else 2, lift=.06, turn=r.normal(0, .18))
-        for p in me.seeds(170 if S > .008 else 90, .0085, .85, where=beside): me.card(p, 'tuft', S * r.uniform(.9, 1.4), r.uniform(.006, .009), .0004, .0012, tone(.16), .006, .0008, steps=3 if S > .015 else 2, lift=.16, turn=r.normal(0, .25))
-        # the sides fade into the skin, and the hair line in front is soft
-        for p in me.seeds(230, .0046, .46, .85, where=lambda P, N: (P[:, 1] > me.eye - .07) & ((not cap) | (P[:, 1] < me.eye + .03))): me.card(p, 'line', r.uniform(.011, .019), r.uniform(.004, .007), .0002, .0006, 1.6 + 1.6 * r.random(), .003, .0004, steps=2, turn=r.normal(0, .3))
-        for p in me.seeds(10, .02, .6, where=on_top): me.card(p, 'fly', L * r.uniform(1, 1.5), .007, .001, .003, tone(.2), .015, .003, steps=4, lift=.2, turn=r.normal(0, .7), tip=0)
+        for p in me.seeds(300 if big else 230, .0052, .55, where=on_top):
+            e = me.inside(p); e = .35 + .65 * e; me.card(p, 'tuft' if r.random() < .6 * e else 'middle', L * r.uniform(.75, 1.35) * (.55 + .45 * e), r.uniform(.006, .010), .0006, .0018 * e, tone(.18), .008 * e, .002, steps=4 if big else 3, lift=st['lift'] * r.uniform(.2, .8) * e * e, turn=r.normal(0, .38), tip=.2)
+        S = st['side']; buzz = me.k in BUZZ; firm = (lambda P, N: beside(P, N) & np.array([me.inside(p) > .72 for p in P])) if buzz else beside
+        for p in me.seeds(230, .0078, .8, where=firm): me.card(p, 'dense', max(S, .010) * r.uniform(.9, 1.4), r.uniform(.009, .013), .0002, .0007, tone(.1) * .85, .004, .0005, steps=3 if S > .015 else 2, lift=.05, turn=r.normal(0, .18))
+        for p in me.seeds(190 if S > .008 else 70, .0080, .85, where=firm): me.card(p, 'middle', S * r.uniform(.9, 1.4), r.uniform(.006, .009), .0004, .0011, tone(.16), .006, .0008, steps=3 if S > .015 else 2, lift=.12 * me.inside(p), turn=r.normal(0, .25))
+        # the hair line in front is soft; the fade at the sides is painted
+        for p in me.seeds(260, .0042, .30, .85, where=lambda P, N: (P[:, 1] > me.eye + (.045 if S < .02 else -.07)) & (not cap)): me.card(p, 'line', r.uniform(.009, .020), r.uniform(.003, .006), .0002, .0006, tone(.2), .003, .0004, steps=2, turn=r.normal(0, .35))
+        for p in me.seeds(24, .012, .6, where=on_top): me.card(p, 'fly', L * r.uniform(1, 1.5), .007, .001, .003, tone(.2), .015, .003, steps=4, lift=.2, turn=r.normal(0, .7), tip=0)
 if __name__ == '__main__':
     H = all_heads(); os.makedirs(f'{K}/made', exist_ok=True)
     for k in sys.argv[1:] or H: Grower(k, H[k]).grow()

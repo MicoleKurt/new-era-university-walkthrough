@@ -1,5 +1,6 @@
 import { MeshStandardMaterial, PerspectiveCamera, Texture } from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { fadeOf } from '../../src/actors/face';
 import { CloseFaces, type FineFace, pointsInPixel, type Seen } from '../../src/actors/close-faces';
 
 const camera = new PerspectiveCamera(50, 1.6, 0.1, 100);
@@ -58,6 +59,25 @@ describe('CloseFaces', () => {
       await settle();
     }
     expect(faces.looks.sort()).toEqual(['m2', 'm3']);
+  });
+
+  it('lets the finer picture take over softly', async () => {
+    const faces = new CloseFaces(async () => fine(), async () => undefined, 2, 1024);
+    const material = painted();
+    const old = material.map;
+    const look = async (seconds: number): Promise<void> => {
+      faces.update(seconds, camera, 900, () => [{ look: 'f1', range: 0.6, material }]);
+      await settle();
+    };
+    await look(0.3);
+    await look(0.3);
+    const { map, share } = fadeOf(material);
+    expect(map.value).toBe(old);
+    expect(share.value).toBe(1);
+    await look(0.3);
+    expect(share.value).toBeCloseTo(0.5);
+    await look(0.4);
+    expect(share.value).toBe(0);
   });
 
   it('does without where a build has none', async () => {

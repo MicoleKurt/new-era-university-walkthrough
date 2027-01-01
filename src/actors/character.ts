@@ -22,7 +22,7 @@ import { dressCloth, isWorn } from './cloth';
 import { lidOf } from './eyes';
 import { dressFace, hasFace, type Mood } from './face';
 import { growLashes, LASH_RANGE } from './lashes';
-import { coverSamples, dressStrands, FINE_RANGE, type FineHair, isStrands, strandsFor } from './fine-hair';
+import { coverSamples, dressStrands, FINE_RANGE, type FineHair, HAIR_TONE, isStrands, strandsFor } from './fine-hair';
 import { gaitFor } from './locomotion';
 import { Manner } from './manner';
 import { PoseAtlas } from './pose-atlas';
@@ -78,7 +78,7 @@ vec3 hairRing( const in vec3 strand, const in vec3 halfway, const in vec3 tint )
   float a = dot( normalize( strand ), halfway ), b = dot( normalize( strand + halfway * 0.16 ), halfway );
   // Strand by strand: some shine and the ones beside them do not.
   float streak = smoothstep( 0.25, 0.85, hairFine ) * ( 0.35 + 1.3 * hairThick );
-  return streak * ( vec3( 0.030 ) * pow( max( 0.0, 1.0 - a * a ), 60.0 ) + tint * 1.1 * pow( max( 0.0, 1.0 - b * b ), 22.0 ) );
+  return streak * ( vec3( 0.022 ) * pow( max( 0.0, 1.0 - a * a ), 40.0 ) + tint * 1.1 * pow( max( 0.0, 1.0 - b * b ), 22.0 ) );
 }
 void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   vec3 down = - viewMatrix[ 1 ].xyz;
@@ -104,6 +104,7 @@ export function dressHair(material: Material): void {
     shader.vertexShader = `varying vec3 vStrand;\n${shader.vertexShader}`;
     shader.fragmentShader = (HAIR_STRANDS + shader.fragmentShader)
       .replace('#include <map_fragment>', '#include <map_fragment>\n// They run from the crown outwards and then down.\nvec3 hairRun = vec3( normalize( vStrand.xz + 1e-4 ), length( vStrand ) ).xzy;\nhairFine = strandNoise( hairRun * vec3( 34.0, 11.0, 34.0 ) );\nhairThick = strandNoise( hairRun * vec3( 8.0, 6.0, 8.0 ) + 9.0 );')
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${HAIR_TONE}`)
       .replace('#include <alphatest_fragment>', HAIR_EDGE)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif')
       .replace('#include <lights_physical_pars_fragment>', HAIR_PARS)

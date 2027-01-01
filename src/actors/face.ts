@@ -1,5 +1,6 @@
-import type { Material, WebGLProgramParametersWithUniforms } from 'three';
+import type { Material, Texture, WebGLProgramParametersWithUniforms } from 'three';
 import { EYE_COLOUR, EYE_DIRECT, EYE_FRAGMENT_PARS, EYE_NORMAL, EYE_ROUGH, EYE_SKY, EYE_VERTEX_PARS, eyeVertex, LID } from './eyes';
+import { HAIR_LIGHT, HAIR_TONE } from './fine-hair';
 import { MARK, SKIN_DIRECT, SKIN_PARS, skinUniforms } from './skin';
 
 /*
@@ -52,6 +53,10 @@ ${eyeVertex('mood.y')}
 }`;
 
 const FRAGMENT_PARS = /* glsl */ `
+uniform sampler2D tFaceWas;
+uniform float uFaceWas;
+bool faceHairy = false;
+
 float skinCell( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float skinGrain( vec2 p ) {
   vec2 i = floor( p ), f = fract( p );
@@ -59,7 +64,23 @@ float skinGrain( vec2 p ) {
   return mix( mix( skinCell( i ), skinCell( i + vec2( 1.0, 0.0 ) ), f.x ), mix( skinCell( i + vec2( 0.0, 1.0 ) ), skinCell( i + 1.0 ), f.x ), f.y );
 }
 ${SKIN_PARS}${EYE_FRAGMENT_PARS}`;
-const GAZE = `#include <map_fragment>\n${EYE_COLOUR}`;
+const GAZE = `#include <map_fragment>
+#ifdef USE_MAP
+  // A finer picture takes over softly, see close-faces.ts.
+  if ( uFaceWas > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * texture2D( tFaceWas, vMapUv ).rgb, uFaceWas );
+#endif
+${EYE_COLOUR}`;
+/** The picture a face had until now, and how much of it is still seen. */
+export interface Fade {
+  map: { value: Texture | null };
+  share: { value: number };
+}
+const fades = new WeakMap<Material, Fade>();
+export function fadeOf(material: Material): Fade {
+  const fade = fades.get(material) ?? { map: { value: null }, share: { value: 0 } };
+  fades.set(material, fade);
+  return fade;
+}
 /** A head picture is 0.6 metres wide on the skin. */
 const METRES = 0.606;
 /**
@@ -68,6 +89,22 @@ const METRES = 0.606;
  */
 const TONE = /* glsl */ `#include <roughnessmap_fragment>
 #ifdef USE_MAP
+if ( roughnessFactor > 0.70 && roughnessFactor < 0.895 && ( vMapUv.y < 0.60 || vMapUv.x > 0.62 ) ) {
+  // The picture of roughness knows one border. Skin that shows between hairs along it is skin.
+  float hairy = 1.0 - smoothstep( 0.030, 0.075, diffuseColor.g );
+  if ( hairy < 0.5 ) roughnessFactor = 0.47;
+  else {
+    strandLight = clamp( 0.40 + 4.0 * dot( diffuseColor.rgb, vec3( 0.3333 ) ), 0.4, 0.62 );
+    diffuseColor.rgb *= mix( 0.84, 0.48, smoothstep( 0.012, 0.045, diffuseColor.g ) );
+    ${HAIR_TONE}
+    faceHairy = true;
+  }
+  // Hair that is part of the shape of a head ends in single hairs along its outline, not like a helmet.
+  float turned = abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) ), near = 1.0 - smoothstep( 3.5, 5.5, vViewPosition.z );
+  if ( faceHairy && near * ( 1.0 - smoothstep( 0.05, 0.42, turned ) ) > 0.15 + 0.85 * skinGrain( vMapUv * vec2( 620.0, 70.0 ) ) ) discard;
+}
+// Teeth and tongue are lit by what the lips let in. Without that an open mouth is a black slot.
+if ( roughnessFactor >= 0.895 ) diffuseColor.rgb *= 1.0 + 1.4 * smoothstep( 0.02, 0.16, diffuseColor.g );
 {
   float browHair = 1.0 - smoothstep( 0.018, 0.085, diffuseColor.g );
   skinShare = step( 0.24, roughnessFactor ) * step( roughnessFactor, 0.62 );
@@ -82,9 +119,9 @@ const TONE = /* glsl */ `#include <roughnessmap_fragment>
     float chin = ( 1.0 - smoothstep( 0.02, 0.06, c.x ) ) * smoothstep( 0.435, 0.455, c.y ) * ( 1.0 - smoothstep( 0.475, 0.51, c.y ) );
     float ear = ( 1.0 - smoothstep( 0.022, 0.045, abs( c.x - 0.257 ) ) ) * smoothstep( 0.28, 0.31, c.y ) * ( 1.0 - smoothstep( 0.41, 0.43, c.y ) );
     float wing = smoothstep( 0.014, 0.026, c.x ) * ( 1.0 - smoothstep( 0.040, 0.050, c.x ) ) * smoothstep( 0.325, 0.34, c.y ) * ( 1.0 - smoothstep( 0.36, 0.37, c.y ) );
-    skinOil = clamp( 0.65 * nose + 0.28 * forehead + 0.35 * chin + 0.12 * cheek, 0.0, 1.0 ) * ( 1.0 - browHair );
+    skinOil = clamp( 0.75 * nose + 0.42 * forehead + 0.38 * chin + 0.12 * cheek, 0.0, 1.0 ) * ( 1.0 - browHair );
     skinThin = max( ear, 0.35 * wing );
-    vec3 flesh = vec3( 1.0 ) + vec3( 0.016, -0.018, -0.008 ) * ( cheek + 0.9 * nose + 0.5 * chin + 0.5 * ear ) + vec3( 0.012, -0.010, 0.005 ) * forehead;
+    vec3 flesh = vec3( 1.0 ) + vec3( 0.030, -0.050, -0.040 ) * ( cheek + 1.1 * nose + 0.5 * chin + 0.6 * ear ) + vec3( 0.010, 0.004, -0.035 ) * forehead;
     vec3 paint = diffuseColor.rgb * flesh;
     // Where no light gets in, in an ear or a nostril, what comes out went through flesh: dark red, never grey.
     float hollow = ( 1.0 - smoothstep( 0.02, 0.14, diffuseColor.g ) ) * max( ear, ( 1.0 - smoothstep( 0.030, 0.045, c.x ) ) * smoothstep( 0.335, 0.345, c.y ) * ( 1.0 - smoothstep( 0.365, 0.38, c.y ) ) );
@@ -104,16 +141,18 @@ const DARK = /* glsl */ `#include <aomap_fragment>
 {
   // Brows and lashes are matt as well: on something that dark any shine looks grey.
   float faceHair = max( smoothstep( 0.70, 0.82, roughnessFactor ), step( 0.24, roughnessFactor ) * ( 1.0 - smoothstep( 0.015, 0.075, diffuseColor.g ) ) ), faceMouth = step( 0.895, roughnessFactor );
+  if ( faceHairy ) faceHair = 0.0;
   reflectedLight.directSpecular *= mix( 1.0, 0.22, faceHair ) * ( 1.0 - faceMouth );
   // Pores swallow most of what a smooth cheek would mirror.
   reflectedLight.indirectSpecular *= mix( 0.62, 0.42 + 0.20 * skinOil + 0.15 * lipShare, skinShare ) * ( 1.0 - skinPit );
+  if ( faceHairy ) reflectedLight.indirectSpecular *= 0.85; // strands: 0.30 + 0.45 of their light, at a rougher surface
   reflectedLight.indirectSpecular *= mix( 1.0, 0.35, faceHair ) * ( 1.0 - faceMouth );
-  reflectedLight.directDiffuse *= 1.0 - 0.45 * faceMouth;
+  reflectedLight.directDiffuse *= 1.0 - 0.30 * faceMouth;
   reflectedLight.indirectDiffuse *= 1.0 - 0.25 * faceMouth;
   if ( skinShare > 0.0 ) reflectedLight.indirectDiffuse = skinSky( reflectedLight.indirectDiffuse, diffuseColor.rgb );
 }${EYE_SKY}`;
 const SKIN_LIGHT = /* glsl */ `#include <lights_physical_pars_fragment>
-${SKIN_DIRECT}
+${SKIN_DIRECT}${HAIR_LIGHT}
 void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {${EYE_DIRECT}
   if ( skinShare > 0.0 ) {
     vec3 shine = reflectedLight.directSpecular;
@@ -121,7 +160,11 @@ void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryP
     // The moist edge of the lid faces up, and a coarse shadow lets the sun through from behind the head.
     reflectedLight.directSpecular = mix( reflectedLight.directSpecular, mix( shine, reflectedLight.directSpecular, 0.6 * smoothstep( 0.05, 0.35, dot( directLight.direction, eyeFrame[ 2 ] ) ) ), eyeMoist );
   }
-  else RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  else if ( faceHairy ) {
+    vec3 down = - viewMatrix[ 1 ].xyz;
+    strandWay = normalize( down - geometryNormal * dot( down, geometryNormal ) * 0.97 + vec3( 1e-3 ) );
+    RE_Direct_Strands( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  } else RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Skin`;
@@ -143,7 +186,7 @@ export function dressFace(material: Material, mood: Mood | null, lid = LID): voi
     const from = mood ? 'uFaceMood' : `vec3( faceHash( instanceMatrix[ 3 ].x * 1.7 + instanceMatrix[ 3 ].z ), mod( floor( aPose.w / ${TALKS}.0 ), 2.0 ), mod( floor( aPose.w / ${SMILES}.0 ), 2.0 ) )`;
     shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <begin_vertex>', vertexMain(from));
     if (!skin) return;
-    Object.assign(shader.uniforms, skinUniforms());
+    Object.assign(shader.uniforms, skinUniforms(), { tFaceWas: fadeOf(material).map, uFaceWas: fadeOf(material).share });
     shader.fragmentShader = (FRAGMENT_PARS + shader.fragmentShader)
       .replace('#include <map_fragment>', GAZE)
       .replace('#include <roughnessmap_fragment>', TONE)
