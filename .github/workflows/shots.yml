@@ -1,0 +1,44 @@
+# Temporary: takes pictures of the page for one agent. Made by farmshot.sh; lives only on this branch.
+name: Shots
+on:
+  push:
+    branches: ["shots-nv-1419338655"]
+permissions:
+  contents: write  # only to hand the pictures back on shots-nv-1419338655-mNN
+concurrency:
+  group: shots-nv-1419338655
+  cancel-in-progress: true
+jobs:
+  take:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [{"name": "m00", "loads": [{"quality": "high", "time": "morning", "size": [1280, 720], "dpr": 1, "phone": false, "pictures": [{"name": "gate_hm", "cam": [9.0, 3.67, 187.0, -3.0, 5.45, 170.5, 62], "frames": 1, "step": 0.5}, {"name": "rotunda_hm", "cam": [6.3, 0.31, 57.4, -1.6, 4.17, 28.0, 62], "frames": 1, "step": 0.5}, {"name": "main_hm", "cam": [-17, 1.31, 19.6, 1, 6.5, 0, 62], "frames": 1, "step": 0.5}]}]}, {"name": "m01", "loads": [{"quality": "high", "time": "morning", "size": [1280, 720], "dpr": 1, "phone": false, "pictures": [{"name": "courtyard_hm", "cam": [-15, 0.5, -29.0, -45, 5.0, -18, 62], "frames": 1, "step": 0.5}, {"name": "gym_hm", "cam": [-83.1, 13.9, -27.8, -70.0, 10.4, -18.2, 62], "frames": 1, "step": 0.5}, {"name": "field_hm", "cam": [-140, 1.62, -146, -200, 4.93, -112, 62], "frames": 1, "step": 0.5}]}]}, {"name": "m02", "loads": [{"quality": "medium", "time": "golden", "size": [960, 540], "dpr": 1.0, "phone": false, "pictures": [{"name": "court_move", "cam": [-15, 0.5, -29.0, -45, 5.0, -18, 62], "frames": 3, "step": 0.5}]}]}, {"name": "m03", "loads": [{"quality": "medium", "time": "morning", "size": [1280, 720], "dpr": 1, "phone": false, "pictures": [{"name": "lokal_mm", "cam": [-189.0, 5.45, 83.5, -184.5, 8.9, 66.0, 62], "frames": 1, "step": 0.5}, {"name": "hall_mm.jpg", "cam": [0.7, -85.71, -11.0, 0.0, -89.15, -29.05, 62], "frames": 1, "step": 0.5}]}]}, {"name": "m04", "loads": [{"quality": "high", "time": "golden", "size": [1280, 720], "dpr": 1, "phone": false, "pictures": [{"name": "gate_hg", "cam": [9.0, 3.67, 187.0, -3.0, 5.45, 170.5, 62], "frames": 1, "step": 0.5}]}]}, {"name": "m05", "loads": [{"quality": "high", "time": "night", "size": [1280, 720], "dpr": 1, "phone": false, "pictures": [{"name": "main_hn", "cam": [-17, 1.31, 19.6, 1, 6.5, 0, 62], "frames": 1, "step": 0.5}]}]}, {"name": "m06", "loads": [{"quality": "low", "time": "morning", "size": [390, 844], "dpr": 1, "phone": true, "pictures": [{"name": "gate_phone", "cam": [9.0, 3.67, 187.0, -3.0, 5.45, 170.5, 62], "frames": 1, "step": 0.5}]}]}]
+    name: ${{ matrix.job.name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund --prefer-offline
+      - run: npx playwright install --only-shell chromium
+      - name: Take the pictures
+        env:
+          JOB: ${{ toJson(matrix.job) }}
+        run: |
+          (npx vite --port 4300 --strictPort > vite.log 2>&1 &)
+          for i in $(seq 60); do curl -sf localhost:4300 > /dev/null && break; sleep 1; done
+          node shots/take.mjs out
+      - name: Hand them back
+        if: always()
+        env:
+          NAME: ${{ matrix.job.name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out && cd out && echo "$NAME ${{ job.status }}" >> "$NAME.log"
+          git init -q -b out && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m Pictures
+          for i in 1 2 3 4; do git push -q --force "https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git" "out:refs/heads/shots-nv-1419338655-$NAME" && break; sleep $((i * 3)); done
