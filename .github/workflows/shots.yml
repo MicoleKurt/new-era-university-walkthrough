@@ -1,0 +1,53 @@
+# Temporary: takes pictures of the page for one agent. Made by farmshot.sh; lives only on this branch.
+name: Shots
+on:
+  push:
+    branches: ["shots-r4dim"]
+permissions:
+  contents: write  # only to hand the pictures back on shots-r4dim-out
+concurrency:
+  group: shots-r4dim
+  cancel-in-progress: true
+jobs:
+  take:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [{"name": "m00", "loads": [{"quality": "high", "time": "morning", "size": [960, 540], "dpr": 1.0, "phone": false, "pictures": [{"name": "library-hall_morning", "cam": [99.38, 3.55, 52.87, 112.0, 2.92, 53.0, 62], "draws": 5, "frames": 1, "step": 0.5}, {"name": "management-hall_morning", "cam": [-134.2, 20.98, 146.9, -139.0, 20.58, 137.0, 62], "draws": 5, "frames": 1, "step": 0.5}, {"name": "utc-hall_morning", "cam": [-96.75, 6.3, 143.55, -96.95, 5.85, 130.0, 62], "draws": 5, "frames": 1, "step": 0.5}]}]}, {"name": "m01", "loads": [{"quality": "high", "time": "morning", "size": [960, 540], "dpr": 1.0, "phone": false, "pictures": [{"name": "flags2_morning", "cam": [-282.0, 6.0, 192.0, -289.5, 9.5, 175.0, 45.0], "draws": 5, "frames": 2, "step": 1.0}]}]}, {"name": "m02", "loads": [{"quality": "high", "time": "morning", "size": [960, 540], "dpr": 1.0, "phone": false, "pictures": [{"name": "main_morning", "cam": [-17, 1.31, 19.6, 1, 6.5, 0, 62], "draws": 5, "frames": 1, "step": 0.5}, {"name": "pass_morning", "cam": [9.0, 0.9, 95.0, 10.5, 0.4, 75.0, 55.0], "draws": 5, "frames": 1, "step": 0.5}]}]}, {"name": "m03", "loads": [{"quality": "high", "time": "morning", "size": [960, 540], "dpr": 1.0, "phone": false, "pictures": [{"name": "recreation-hall_morning", "cam": [-293.6, 10.0, 43.1, -283.6, 11.0, 73.1, 62], "draws": 5, "frames": 1, "step": 0.5}, {"name": "covered-court_morning", "cam": [-97, 0.38, -53, -72, 1.7, -64, 62], "draws": 5, "frames": 1, "step": 0.5}]}]}, {"name": "m04", "loads": [{"quality": "high", "time": "night", "size": [960, 540], "dpr": 1.0, "phone": false, "pictures": [{"name": "library-hall_night", "cam": [99.38, 3.55, 52.87, 112.0, 2.92, 53.0, 62], "draws": 5, "frames": 1, "step": 0.5}, {"name": "lib-front_night", "cam": [62.0, 2.3, 42.0, 86.0, 7.0, 52.0, 55.0], "draws": 5, "frames": 1, "step": 0.5}]}]}, {"name": "m05", "loads": [{"quality": "high", "time": "night", "size": [960, 540], "dpr": 1.0, "phone": false, "pictures": [{"name": "courtyard_night", "cam": [-15, 0.5, -29.0, -45, 5.0, -18, 62], "draws": 5, "frames": 1, "step": 0.5}, {"name": "gate_night", "cam": [9.0, 3.67, 187.0, -3.0, 5.45, 170.5, 62], "draws": 5, "frames": 1, "step": 0.5}]}]}, {"name": "m06", "loads": [{"quality": "high", "time": "morning", "size": [960, 540], "dpr": 1.0, "phone": false, "pictures": [{"name": "lift_morning", "cam": [-9.9, 0.5, -7.3, -14.5, 0.3, -10.5, 62.0], "draws": 5, "frames": 1, "step": 0.5}]}]}, {"name": "m07", "loads": [{"quality": "medium", "time": "morning", "size": [960, 540], "dpr": 1.0, "phone": false, "pictures": [{"name": "lift2_morning_medium", "cam": [-17.5, 0.6, -8.2, -11.5, 0.3, -9.9, 62.0], "draws": 5, "frames": 1, "step": 0.5}]}]}]
+    name: ${{ matrix.job.name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund --prefer-offline
+      - run: npx playwright install --only-shell chromium
+      - name: Take the pictures
+        env:
+          JOB: ${{ toJson(matrix.job) }}
+        run: |
+          (npx vite --port 4300 --strictPort > vite.log 2>&1 &)
+          for i in $(seq 60); do curl -sf localhost:4300 > /dev/null && break; sleep 1; done
+          node shots/take.mjs out
+      - name: Hand them back
+        if: always()
+        env:
+          NAME: ${{ matrix.job.name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out && cd out && echo "$NAME ${{ job.status }}" >> "$NAME.log"
+          export GIT_AUTHOR_NAME="github-actions[bot]" GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          url="https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git"; ref=refs/heads/shots-r4dim-out
+          git init -q && git add -A && mine=$(git write-tree)
+          for i in $(seq 15); do  # the machines of one run add to one branch; an older run's pictures are replaced
+            tip=$(git ls-remote "$url" "$ref" | cut -f1); git read-tree --empty
+            if [ -n "$tip" ] && git fetch -q --depth 1 "$url" "$tip" && git cat-file -e "$tip:r010116301920660" 2> /dev/null; then git read-tree "$tip"; fi
+            git read-tree --prefix="r010116301920660/$NAME/" "$mine"
+            git push -q --force-with-lease="$ref:$tip" "$url" "$(git commit-tree "$(git write-tree)" -m Pictures):$ref" && exit 0
+            sleep $((RANDOM % 5 + 1))
+          done
+          exit 1

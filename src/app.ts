@@ -302,7 +302,7 @@ export class App {
     const steps = this.assets.refine({ nearPictures: 0, materials: -2, light: 3, skies: 6, pictures: 8, close: 9, hair: -1.5, squeeze: 0.5 }, { ...this.campus.arrivals(this.warm), hair: (hair) => this.groom(hair) }, () => slices.next());
     // The first of them are here already, the next bring everybody else who walks about.
     crowd.forEach((file, i) => i >= this.assets.people.length && steps.push(this.people(file, i, i === crowd.length - 1)));
-    if (data.light) steps.push(this.campus.wear(() => -3), this.campus.lampLight(() => 1), this.campus.smallThings(() => 4.5, this.warm));
+    if (data.light) steps.push(this.campus.wear(() => -3), this.campus.lampLight(() => 1), this.campus.roomLight(() => 0.5), this.campus.smallThings(() => 4.5, this.warm));
     this.assets.tall.forEach((part) => steps.push(this.campus.part(part, () => -1, this.warm)));
     later.forEach((part, i) => steps.push(this.campus.part(part, () => 4 + this.partRank(part.model, i), this.warm)));
     if (traffic) steps.push(this.roads(traffic));
@@ -794,7 +794,7 @@ export class App {
     environment.update(dt, this.focus, camera.position);
     this.restShadows(environment.center, environment.up);
     environment.reach.follow(camera, environment.right, environment.up);
-    campus.update(dt, this.chest, camera, environment, environment.state.night, environment.fog.color);
+    campus.update(dt, this.chest, camera, environment, environment.state.night, environment.fog.color, this.mode === 'walk' ? this.mover.position : null);
     const player = this.mode === 'walk' ? this.mover.position : null;
     this.npcs.update(dt, player, camera.position, environment.reach);
     this.events.update(dt, camera, environment, player);
