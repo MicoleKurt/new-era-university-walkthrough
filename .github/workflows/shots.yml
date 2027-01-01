@@ -1,0 +1,53 @@
+# Temporary: takes pictures of the page for one agent. Made by farmshot.sh; lives only on this branch.
+name: Shots
+on:
+  push:
+    branches: ["shots-nvdiag"]
+permissions:
+  contents: write  # only to hand the pictures back on shots-nvdiag-out
+concurrency:
+  group: shots-nvdiag
+  cancel-in-progress: true
+jobs:
+  take:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [{"name": "m00", "loads": [{"quality": "low", "time": "golden", "size": [1280, 720], "dpr": 1, "phone": false, "pictures": [{"name": "g", "cam": [9.0, 3.67, 187.0, -3.0, 5.45, 170.5, 62], "draws": 2, "frames": 1, "step": 0.5}]}]}]
+    name: ${{ matrix.job.name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund --prefer-offline
+      - run: npx playwright install --only-shell chromium
+      - name: Take the pictures
+        env:
+          JOB: ${{ toJson(matrix.job) }}
+        run: |
+          (npx vite --port 4300 --strictPort > vite.log 2>&1 &)
+          for i in $(seq 60); do curl -sf localhost:4300 > /dev/null && break; sleep 1; done
+          node shots/take.mjs out
+      - name: Hand them back
+        if: always()
+        env:
+          NAME: ${{ matrix.job.name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out && cd out && echo "$NAME ${{ job.status }}" >> "$NAME.log"
+          export GIT_AUTHOR_NAME="github-actions[bot]" GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          url="https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git"; ref=refs/heads/shots-nvdiag-out
+          git init -q && git add -A && mine=$(git write-tree)
+          for i in $(seq 15); do  # the machines of one run add to one branch; an older run's pictures are replaced
+            tip=$(git ls-remote "$url" "$ref" | cut -f1); git read-tree --empty
+            if [ -n "$tip" ] && git fetch -q --depth 1 "$url" "$tip" && git cat-file -e "$tip:r01011558328278" 2> /dev/null; then git read-tree "$tip"; fi
+            git read-tree --prefix="r01011558328278/$NAME/" "$mine"
+            git push -q --force-with-lease="$ref:$tip" "$url" "$(git commit-tree "$(git write-tree)" -m Pictures):$ref" && exit 0
+            sleep $((RANDOM % 5 + 1))
+          done
+          exit 1
