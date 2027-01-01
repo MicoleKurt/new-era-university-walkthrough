@@ -113,6 +113,16 @@ export class NpcCrowd {
     this.shadowRange = shadowRange;
   }
 
+  /** Everybody in the picture up to this far from the eye. */
+  *near(eye: Vector3, reach: number): Generator<{ character: Character; range: number }> {
+    for (const npc of this.npcs) {
+      if (!npc?.seen) continue;
+      const { x, y, z } = npc.character.root.position;
+      const range = Math.hypot(x - eye.x, y + EYES - eye.y, z - eye.z);
+      if (range < reach) yield { character: npc.character, range };
+    }
+  }
+
   get count(): number {
     return this.npcs.reduce((n) => n + 1, 0); // Some may still be missing.
   }

@@ -1,0 +1,8 @@
+// node pdump.mjs FILE OUTDIR : raw arrays of every skinned part, and the pictures
+import {NodeIO} from '@gltf-transform/core'; import {ALL_EXTENSIONS} from '@gltf-transform/extensions'; import {MeshoptDecoder} from 'meshoptimizer'; import fs from 'fs';
+await MeshoptDecoder.ready; const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder});
+const [,,f,o]=process.argv;fs.mkdirSync(o,{recursive:true});const d=await io.read(f),r=d.getRoot(),J=[];const T=r.listTextures();T.forEach((t,i)=>fs.writeFileSync(`${o}/t${i}.webp`,t.getImage()));
+r.listNodes().filter(n=>n.getMesh()).forEach((n,ni)=>n.getMesh().listPrimitives().forEach((p,k)=>{const e={node:n.getName(),mat:p.getMaterial().getName(),k,scale:n.getExtras().scale,m:n.getMatrix(),attrs:p.listSemantics(),joints:n.getSkin().listJoints().map(j=>j.getName()),tex:T.indexOf(p.getMaterial().getBaseColorTexture()),rough:T.indexOf(p.getMaterial().getMetallicRoughnessTexture()),nor:T.indexOf(p.getMaterial().getNormalTexture()),count:p.getAttribute('POSITION').getCount()};
+ for(const s of p.listSemantics()){const a=p.getAttribute(s),z=a.getElementSize(),A=new Float32Array(a.getCount()*z),v=[];for(let i=0;i<a.getCount();i++){a.getElement(i,v);A.set(v,i*z)}fs.writeFileSync(`${o}/${ni}_${k}_${s}.f32`,Buffer.from(A.buffer))}
+ fs.writeFileSync(`${o}/${ni}_${k}_I.u32`,Buffer.from(Uint32Array.from(p.getIndices().getArray()).buffer));e.id=`${ni}_${k}`;J.push(e)}));
+const sk=r.listSkins()[0],ib=sk.getInverseBindMatrices(),v=[];fs.writeFileSync(o+'/parts.json',JSON.stringify({parts:J,bones:sk.listJoints().map((j,i)=>({n:j.getName(),w:j.getWorldTranslation(),ib:[...ib.getElement(i,[])]}))}));

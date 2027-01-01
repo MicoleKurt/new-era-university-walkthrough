@@ -106,7 +106,7 @@ uniform float uDensity, uGround, uAmount;
 ${VIEW}
 void main() {
   vec4 scene = texelFetch( tScene, ivec2( gl_FragCoord.xy ), 0 );
-  outColor = vec4( scene.rgb, 1.0 );
+  outColor = vec4( scene.rgb, scene.a > 0.985 ? scene.a : 1.0 ); // the mark of people goes on to the grade
   float depth = texelFetch( tDepth, ivec2( gl_FragCoord.xy ), 0 ).x, gloss = 1.0 - scene.a;
   vec3 view = viewPosition( vUv ), way = uTurnWorld * view;
   float far = length( way );

@@ -24,7 +24,7 @@ import { type Air, Layers } from './layers';
 import { LightMeter } from './meter';
 import { Motion, type Moving } from './motion';
 import { buffer, type Screen } from './screen';
-import { Temporal } from './temporal';
+import { Temporal, type Walker } from './temporal';
 
 /** The canvas only shows the finished picture. Samples and depth belong to the target that the scene is drawn into. */
 export function createRenderer(canvas: HTMLCanvasElement): WebGLRenderer {
@@ -83,8 +83,8 @@ export class Pipeline {
   private used: number | null = null;
   /** Haze and sun of the place, set before each frame. Without it the air is clear. */
   air: Air | null = null;
-  /** Who walks with the camera, and what drives by. */
-  moving: { player: Vector3 | null; vehicles: readonly Moving[] } = { player: null, vehicles: [] };
+  /** Who walks with the camera, what drives by, and who is near. */
+  moving: { player: Vector3 | null; vehicles: readonly Moving[]; people: readonly Walker[] } = { player: null, vehicles: [], people: [] };
 
   constructor(
     readonly renderer: WebGLRenderer,
@@ -98,6 +98,11 @@ export class Pipeline {
     this.renderer.shadowMap.type = PCFShadowMap;
     // Every frame draws several times. Count them together.
     this.renderer.info.autoReset = false;
+  }
+
+  /** Rows of the scene that are really drawn. */
+  get drawnHeight(): number {
+    return this.parts?.view.height ?? 1;
   }
 
   /** A change of scale alone only changes the size of the targets. */
@@ -168,7 +173,7 @@ export class Pipeline {
     );
     if (p.temporal && p.view.depthTexture) {
       p.temporal.steady(camera);
-      p.temporal.render(renderer, p.picture, p.view.depthTexture, camera, still >= 0.5, blown);
+      p.temporal.render(renderer, p.picture, p.view.depthTexture, camera, still >= 0.5, blown, this.moving.people, dt);
     }
     let shown = p.temporal?.target ?? p.picture;
     if (p.motion && p.view.depthTexture) {

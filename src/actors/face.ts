@@ -1,4 +1,6 @@
 import type { Material, WebGLProgramParametersWithUniforms } from 'three';
+import { EYE_COLOUR, EYE_DIRECT, EYE_FRAGMENT_PARS, EYE_NORMAL, EYE_ROUGH, EYE_SKY, EYE_VERTEX_PARS, eyeVertex, LID } from './eyes';
+import { MARK, SKIN_DIRECT, SKIN_PARS, skinUniforms } from './skin';
 
 /*
  * Life in a face, for any number of people at no cost for the processor. blender/photo_faces.py found out for every point of a head where
@@ -33,17 +35,8 @@ attribute vec4 _face_a;
 attribute vec4 _face_b;
 uniform float uFaceTime;
 uniform vec3 uFaceMood; // seed, talk, smile
-varying vec2 vGaze;
 float faceHash( float n ) { return fract( sin( n * 12.9898 ) * 43758.5453 ); }
-/** One short pulse in each span of time, at another moment every time. */
-float faceBlink( float seed, float t ) {
-  float span = 2.6 + 2.8 * faceHash( seed + 0.7 ), n = floor( t / span + seed ), at = fract( t / span + seed ) * span - span * 0.7 * faceHash( n + seed * 31.0 );
-  // Shuts in a tenth of a second and opens in two.
-  float shut = smoothstep( 0.0, 0.07, at ) * ( 1.0 - smoothstep( 0.10, 0.26, at ) );
-  at -= 0.34;
-  return max( shut, step( faceHash( n * 1.7 + seed ), 0.18 ) * smoothstep( 0.0, 0.07, at ) * ( 1.0 - smoothstep( 0.10, 0.24, at ) ) );
-}
-`;
+${EYE_VERTEX_PARS}`;
 const vertexMain = (mood: string): string => /* glsl */ `#include <begin_vertex>
 {
   vec3 mood = ${mood};
@@ -54,89 +47,81 @@ const vertexMain = (mood: string): string => /* glsl */ `#include <begin_vertex>
   // Nobody holds one face: a hint of a smile comes and goes.
   float smile = clamp( 0.10 + 0.45 * faceHash( seed + 3.1 ) + 0.18 * sin( t * 0.31 + seed * 20.0 ) + mood.z * 0.75, 0.0, 1.15 ) * ( 1.0 - 0.45 * mouth );
   float brow = 0.35 * sin( t * 0.43 + seed * 11.0 ) * sin( t * 0.19 ) + 0.5 * mood.y * words * smoothstep( 0.55, 1.0, sin( t * 1.7 ) );
-  float n = floor( t * 0.55 + seed );
-  vGaze = ( vec2( faceHash( n + seed ), faceHash( n + seed + 5.0 ) ) - 0.5 ) * vec2( 0.0115, 0.0055 ) * step( 0.35, faceHash( n * 3.0 + seed ) );
-  // The lid follows the eye downwards.
-  float lid = clamp( faceBlink( seed, t ) + max( vGaze.y, 0.0 ) * 30.0, 0.0, 1.0 );
+${eyeVertex('mood.y')}
   transformed += 0.02 * ( vec3( 0.0, _face_a.xy ) * lid + vec3( 0.0, _face_a.zw ) * mouth + _face_b.xyz * smile + vec3( 0.0, _face_b.w * brow, 0.0 ) );
 }`;
 
 const FRAGMENT_PARS = /* glsl */ `
-varying vec2 vGaze;
 float skinCell( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float skinGrain( vec2 p ) {
   vec2 i = floor( p ), f = fract( p );
   f = f * f * ( 3.0 - 2.0 * f );
   return mix( mix( skinCell( i ), skinCell( i + vec2( 1.0, 0.0 ) ), f.x ), mix( skinCell( i + vec2( 0.0, 1.0 ) ), skinCell( i + 1.0 ), f.x ), f.y );
 }
-`;
-/** The iris wanders over the ball: both eyes read the same round part of the picture. */
-const GAZE = /* glsl */ `#include <map_fragment>
-#ifdef USE_MAP
-  float eyeBall = 1.0 - smoothstep( 0.036, 0.044, length( vMapUv - vec2( 0.2647, 0.9307 ) ) );
-  if ( eyeBall > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * texture2D( map, vMapUv - vGaze * eyeBall ).rgb * vec3( 0.80, 0.76, 0.74 ), eyeBall ); // The lids shade the ball, so its white is never white.
-#endif`;
+${SKIN_PARS}${EYE_FRAGMENT_PARS}`;
+const GAZE = `#include <map_fragment>\n${EYE_COLOUR}`;
+/** A head picture is 0.6 metres wide on the skin. */
+const METRES = 0.606;
 /**
- * Blood shows through living skin in patches a finger wide, more in some than in others, and a cheek is never one colour. Lips have fine lines from top to
- * bottom and are a little moist.
+ * Where on a face this point is. All heads are laid out alike: the nose ends at (0.50, 0.345), the lips lie at 0.41, the ears at 0.243 and 0.757. Forehead,
+ * nose and chin are oily, cheeks, nose and ears are full of blood, pores are largest on and beside the nose, and a forehead has lines across.
  */
 const TONE = /* glsl */ `#include <roughnessmap_fragment>
-float lipShare = 0.0;
 #ifdef USE_MAP
 {
-  float flesh = step( 0.24, roughnessFactor ) * step( roughnessFactor, 0.62 );
-  float red = ( diffuseColor.r - diffuseColor.g ) / max( diffuseColor.r, 0.02 );
-  float patches = skinGrain( vMapUv * 26.0 ) + 0.6 * skinGrain( vMapUv * 61.0 ) - 0.8;
-  float spots = skinGrain( vMapUv * 170.0 ) - 0.5;
-  diffuseColor.rgb *= 1.0 + flesh * ( vec3( 0.035, -0.055, -0.050 ) * patches - 0.045 * spots );
-  lipShare = flesh * smoothstep( 0.49, 0.58, red ) * step( 0.36, vMapUv.y ) * step( vMapUv.y, 0.46 ) * ( 1.0 - smoothstep( 0.06, 0.09, abs( vMapUv.x - 0.5 ) ) );
-  float lines = skinGrain( vec2( vMapUv.x * 620.0, vMapUv.y * 34.0 ) );
-  diffuseColor.rgb *= 1.0 - 0.16 * lipShare * smoothstep( 0.45, 0.9, lines ) * ( 1.0 - smoothstep( 0.4, 1.0, fwidth( vMapUv.x * 620.0 ) ) );
-  roughnessFactor = mix( roughnessFactor, 0.40 + 0.16 * lines, lipShare * 0.7 );
-}
-#endif`;
-/** Pores and fine lines, only as long as they are larger than a pixel. */
-const PORES = /* glsl */ `#include <normal_fragment_maps>
-#ifdef USE_MAP
-{
-  vec2 grainAt = vMapUv * 380.0;
-  float grainShare = ( 1.0 - smoothstep( 0.35, 0.9, max( length( dFdx( grainAt ) ), length( dFdy( grainAt ) ) ) ) ) * step( 0.24, roughnessFactor ) * step( roughnessFactor, 0.62 );
-  if ( grainShare > 0.0 ) {
-    float g = skinGrain( grainAt ) + 0.5 * skinGrain( grainAt * 2.3 );
-    vec2 slope = vec2( skinGrain( grainAt + vec2( 0.35, 0.0 ) ) + 0.5 * skinGrain( ( grainAt + vec2( 0.35, 0.0 ) ) * 2.3 ), skinGrain( grainAt + vec2( 0.0, 0.35 ) ) + 0.5 * skinGrain( ( grainAt + vec2( 0.0, 0.35 ) ) * 2.3 ) ) - g;
-    vec3 across = normalize( cross( normal, vec3( 0.0, 1.0, 0.02 ) ) );
-    normal = normalize( normal + ( across * slope.x + cross( normal, across ) * slope.y ) * 0.14 * grainShare );
-    roughnessFactor = clamp( roughnessFactor + ( g - 0.75 ) * 0.12 * grainShare, 0.05, 1.0 );
+  float browHair = 1.0 - smoothstep( 0.018, 0.085, diffuseColor.g );
+  skinShare = step( 0.24, roughnessFactor ) * step( roughnessFactor, 0.62 );
+  vec2 at = vMapUv * ${METRES}, dx = dFdx( at ), dy = dFdy( at ), c = vec2( abs( vMapUv.x - 0.5 ), vMapUv.y );
+  // The throat of the boys has a place of its own at the lower right.
+  if ( skinShare > 0.0 && ( c.y < 0.72 || vMapUv.x > 0.59 && c.y > 0.79 ) ) {
+    float red = ( diffuseColor.r - diffuseColor.g ) / max( diffuseColor.r, 0.02 );
+    lipShare = smoothstep( 0.42, 0.54, red ) * step( 0.37, c.y ) * step( c.y, 0.45 ) * ( 1.0 - smoothstep( 0.055, 0.075, c.x ) );
+    float nose = ( 1.0 - smoothstep( 0.014, 0.040, c.x ) ) * smoothstep( 0.24, 0.30, c.y ) * ( 1.0 - smoothstep( 0.355, 0.375, c.y ) );
+    float cheek = exp( - dot( ( c - vec2( 0.105, 0.355 ) ) * vec2( 15.0, 17.0 ), ( c - vec2( 0.105, 0.355 ) ) * vec2( 15.0, 17.0 ) ) );
+    float forehead = ( 1.0 - smoothstep( 0.05, 0.15, c.x ) ) * ( 1.0 - smoothstep( 0.20, 0.25, c.y ) );
+    float chin = ( 1.0 - smoothstep( 0.02, 0.06, c.x ) ) * smoothstep( 0.435, 0.455, c.y ) * ( 1.0 - smoothstep( 0.475, 0.51, c.y ) );
+    float ear = ( 1.0 - smoothstep( 0.022, 0.045, abs( c.x - 0.257 ) ) ) * smoothstep( 0.28, 0.31, c.y ) * ( 1.0 - smoothstep( 0.41, 0.43, c.y ) );
+    float wing = smoothstep( 0.014, 0.026, c.x ) * ( 1.0 - smoothstep( 0.040, 0.050, c.x ) ) * smoothstep( 0.325, 0.34, c.y ) * ( 1.0 - smoothstep( 0.36, 0.37, c.y ) );
+    skinOil = clamp( 0.65 * nose + 0.28 * forehead + 0.35 * chin + 0.12 * cheek, 0.0, 1.0 ) * ( 1.0 - browHair );
+    skinThin = max( ear, 0.35 * wing );
+    vec3 flesh = vec3( 1.0 ) + vec3( 0.016, -0.018, -0.008 ) * ( cheek + 0.9 * nose + 0.5 * chin + 0.5 * ear ) + vec3( 0.012, -0.010, 0.005 ) * forehead;
+    vec3 paint = diffuseColor.rgb * flesh;
+    // Where no light gets in, in an ear or a nostril, what comes out went through flesh: dark red, never grey.
+    float hollow = ( 1.0 - smoothstep( 0.02, 0.14, diffuseColor.g ) ) * max( ear, ( 1.0 - smoothstep( 0.030, 0.045, c.x ) ) * smoothstep( 0.335, 0.345, c.y ) * ( 1.0 - smoothstep( 0.365, 0.38, c.y ) ) );
+    paint = mix( paint, max( paint, vec3( 0.085, 0.026, 0.016 ) ), hollow );
+    roughnessFactor += 0.05 * ( 1.0 - skinOil ) - 0.04 * skinOil - 0.10 * lipShare;
+    diffuseColor.rgb = mix( skinPaint( paint, at, dx, dy, vec4( skinOil, cheek + nose, 0.55 + 0.75 * nose + 0.55 * cheek + 0.2 * forehead, forehead ), roughnessFactor ), diffuseColor.rgb, browHair * ( 1.0 - hollow ) );
+    roughnessFactor = clamp( roughnessFactor, 0.28, 0.69 );
   }
 }
-#endif`;
+#endif${EYE_ROUGH}`;
+const PORES = /* glsl */ `vec3 skinPlain = normal;
+#include <normal_fragment_maps>
+skinSoft = normalize( mix( skinPlain, normal, 0.5 ) );
+normal = skinBend( normal, - vViewPosition );${EYE_NORMAL}`;
 /** The painted hair shines as little as the strands on it, and the inside of the mouth gets hardly any light. The picture of roughness tells both. */
 const DARK = /* glsl */ `#include <aomap_fragment>
 {
   // Brows and lashes are matt as well: on something that dark any shine looks grey.
-  float faceHair = max( smoothstep( 0.52, 0.80, roughnessFactor ), step( 0.24, roughnessFactor ) * ( 1.0 - smoothstep( 0.015, 0.075, diffuseColor.g ) ) ), faceMouth = step( 0.895, roughnessFactor );
+  float faceHair = max( smoothstep( 0.70, 0.82, roughnessFactor ), step( 0.24, roughnessFactor ) * ( 1.0 - smoothstep( 0.015, 0.075, diffuseColor.g ) ) ), faceMouth = step( 0.895, roughnessFactor );
   reflectedLight.directSpecular *= mix( 1.0, 0.22, faceHair ) * ( 1.0 - faceMouth );
   // Pores swallow most of what a smooth cheek would mirror.
-  reflectedLight.indirectSpecular *= 0.62;
+  reflectedLight.indirectSpecular *= mix( 0.62, 0.42 + 0.20 * skinOil + 0.15 * lipShare, skinShare ) * ( 1.0 - skinPit );
   reflectedLight.indirectSpecular *= mix( 1.0, 0.35, faceHair ) * ( 1.0 - faceMouth );
   reflectedLight.directDiffuse *= 1.0 - 0.45 * faceMouth;
   reflectedLight.indirectDiffuse *= 1.0 - 0.25 * faceMouth;
-}`;
+  if ( skinShare > 0.0 ) reflectedLight.indirectDiffuse = skinSky( reflectedLight.indirectDiffuse, diffuseColor.rgb );
+}${EYE_SKY}`;
 const SKIN_LIGHT = /* glsl */ `#include <lights_physical_pars_fragment>
-void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
-  ReflectedLight own = ReflectedLight( vec3( 0.0 ), vec3( 0.0 ), vec3( 0.0 ), vec3( 0.0 ) );
-  RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, own );
-  if ( material.roughness > 0.24 && material.roughness < 0.7 ) {
-    float facing = dot( geometryNormal, directLight.direction );
-    const vec3 spread = vec3( 0.36, 0.14, 0.07 );
-    own.directDiffuse = directLight.color * saturate( ( facing + spread ) / ( ( 1.0 + spread ) * ( 1.0 + spread * 0.5 ) ) ) * BRDF_Lambert( material.diffuseColor ) * 0.97;
-    // A thin film of oil shines sharper than the skin below it.
-    PhysicalMaterial film = material;
-    film.roughness = material.roughness * 0.58;
-    own.directSpecular = own.directSpecular * 0.42 + 0.065 * saturate( facing ) * directLight.color * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, film );
+${SKIN_DIRECT}
+void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {${EYE_DIRECT}
+  if ( skinShare > 0.0 ) {
+    vec3 shine = reflectedLight.directSpecular;
+    skinDirect( directLight, geometryNormal, geometryViewDir, material, reflectedLight );
+    // The moist edge of the lid faces up, and a coarse shadow lets the sun through from behind the head.
+    reflectedLight.directSpecular = mix( reflectedLight.directSpecular, mix( shine, reflectedLight.directSpecular, 0.6 * smoothstep( 0.05, 0.35, dot( directLight.direction, eyeFrame[ 2 ] ) ) ), eyeMoist );
   }
-  reflectedLight.directDiffuse += own.directDiffuse;
-  reflectedLight.directSpecular += own.directSpecular;
+  else RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Skin`;
@@ -145,7 +130,7 @@ void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryP
  * Brings a photographed head to life. `mood`: one person's own, or null in a crowd, where the shade of each copy in `aPose` and its place
  * say the same. Materials without the ways of a face are left alone.
  */
-export function dressFace(material: Material, mood: Mood | null): void {
+export function dressFace(material: Material, mood: Mood | null, lid = LID): void {
   const before = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   const skin = /^skin/i.test(material.name);
@@ -154,13 +139,16 @@ export function dressFace(material: Material, mood: Mood | null): void {
     before.call(material, shader, renderer);
     shader.uniforms.uFaceTime = faceTime;
     shader.uniforms.uFaceMood = uniform;
+    shader.uniforms.uEyeLid = { value: lid };
     const from = mood ? 'uFaceMood' : `vec3( faceHash( instanceMatrix[ 3 ].x * 1.7 + instanceMatrix[ 3 ].z ), mod( floor( aPose.w / ${TALKS}.0 ), 2.0 ), mod( floor( aPose.w / ${SMILES}.0 ), 2.0 ) )`;
     shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <begin_vertex>', vertexMain(from));
     if (!skin) return;
+    Object.assign(shader.uniforms, skinUniforms());
     shader.fragmentShader = (FRAGMENT_PARS + shader.fragmentShader)
       .replace('#include <map_fragment>', GAZE)
       .replace('#include <roughnessmap_fragment>', TONE)
       .replace('#include <normal_fragment_maps>', PORES)
+      .replace('#include <opaque_fragment>', MARK('skinShare > 0.0'))
       .replace('#include <aomap_fragment>', DARK)
       .replace('#include <lights_physical_pars_fragment>', SKIN_LIGHT);
   };

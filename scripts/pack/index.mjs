@@ -6,7 +6,7 @@
  * - What the first view does not need goes to files of its own: the largest size of big pictures, the finest version of cars and
  *   tableware, materials that only the other buildings use.
  * - What of the city stands above the trees goes to a file that comes first.
- * - People, light maps and skies come a second time as .small, in the size that phones show.
+ * - People, fine pictures of faces, light maps and skies come a second time as .small, in the size that phones show.
  * - Every file has a name made from its content, so a browser can keep it for good and never mixes two versions of the campus.
  */
 import { createHash } from 'node:crypto';
@@ -15,7 +15,7 @@ import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { prune, readGlb, ready, writeGlb } from './glb.mjs';
-import { halfMap, halfPictures, phoneMap } from './halves.mjs';
+import { halfFace, halfMap, halfPictures, phoneMap } from './halves.mjs';
 import { shrinkLight } from './light.mjs';
 import { splitPictures, writeTops } from './pictures.mjs';
 import { boundsOf, placesOnly, splitClose, splitSurfaces, splitTall, splitWalls } from './split.mjs';
@@ -42,6 +42,7 @@ function inputs(publicDir) {
   const names = ['data/campus.json', ...listFiles(join(publicDir, 'models'), '.glb').map((f) => `models/${f}`)];
   if (existsSync(join(publicDir, 'light'))) names.push(...listFiles(join(publicDir, 'light'), '.webp').filter((f) => f !== PLAN).map((f) => `light/${f}`));
   names.push(...['.json', '.webp', '.hdr'].flatMap((e) => listFiles(join(publicDir, 'sky'), e).map((f) => `sky/${f}`)));
+  names.push(...listFiles(join(publicDir, 'faces'), '.webp').map((f) => `faces/${f}`));
   return new Map(names.map((n) => [n, readFileSync(join(publicDir, n))]));
 }
 
@@ -174,6 +175,10 @@ export async function pack(publicDir, log = () => {}) {
     put(name, bytes);
     if (name.startsWith('sky/') && name.endsWith('.webp')) {
       const small = await phoneMap(bytes, 2);
+      if (small) put(name.replace('.webp', '.small.webp'), small);
+    }
+    if (name.startsWith('faces/')) {
+      const small = await halfFace(bytes);
       if (small) put(name.replace('.webp', '.small.webp'), small);
     }
     if (!name.startsWith('light/')) continue;

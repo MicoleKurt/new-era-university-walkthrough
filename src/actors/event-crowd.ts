@@ -11,6 +11,8 @@ import { isMesh, materialsOf } from '../world/scene-utils';
 import { type Actor, cast, TONES } from './cast';
 import { type CharacterAsset, dress, isHair } from './character';
 import { converse, gather, type Group as Circle, live, loosenGroups, type Member, memberOf } from './company';
+import type { Seen } from './close-faces';
+import { lidOf } from './eyes';
 import { dressFace, HANGS, HEADS, hasFace, LOOSE, SITS, SMILES, TALKS } from './face';
 import { mingle } from './mingle';
 import { FINE_RANGE, type FineHair, isStrands } from './fine-hair';
@@ -272,6 +274,19 @@ export class EventCrowd {
     this.layers.forEach(finish);
   }
 
+  /** The faces up to this far from the eye. */
+  *faces(eye: Vector3, reach: number): Generator<Seen> {
+    for (const body of this.bodies) {
+      for (const person of body.people) {
+        const [x, y, z] = person.spec.position;
+        const range = Math.hypot(x - eye.x, y + (person.name.startsWith('Sit') ? 1.15 : 1.5) - eye.y, z - eye.z);
+        if (range > reach || !person.scene.running || this.away(person)) continue;
+        const skin = this.heads.get(body.atlas)?.get(person.head)?.near.find(({ mesh }) => !isHair(mesh.material as Material));
+        if (skin) yield { look: person.head, range, material: skin.mesh.material as MeshStandardMaterial };
+      }
+    }
+  }
+
   /** True when somebody stands close enough to greet. */
   isNear(position: Vector3): boolean {
     return this.neighbour(position) !== null;
@@ -423,7 +438,7 @@ export class EventCrowd {
     const source = materialsOf(part)[0];
     const material = source.clone();
     if (!shadow) dress(material);
-    if (!shadow && hasFace(geometry)) dressFace(material, null);
+    if (!shadow && hasFace(geometry)) dressFace(material, null, lidOf(part.geometry));
     followPoses(material, atlas, isStrands(material) ? 'strands' : isHair(material) ? 'hair' : /^skin/i.test(material.name) ? 'skin' : /^LACE/.test(material.name) ? 'plain' : 'body', look);
     const mesh = new InstancedMesh(geometry, material, capacity);
     mesh.name = part.name;

@@ -28,6 +28,12 @@ export async function phoneMap(file, by) {
   return sharp && halve(sharp, file, (LEAST * by) / 2 + 1, { quality: 92, alphaQuality: 88, by });
 }
 
+/** A fine picture of a face at half its size. */
+export async function halfFace(file) {
+  const sharp = await findSharp();
+  return sharp && halve(sharp, file, LEAST, { quality: 88 });
+}
+
 /**
  * The same for the pictures inside a model that are at least `from` pixels wide, which phones would halve after the download. Returns null
  * when there are none, and `false` without sharp. The model stays as it is; the result is a new one.

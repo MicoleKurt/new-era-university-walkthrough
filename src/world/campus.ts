@@ -1,10 +1,12 @@
-import { type Camera, type Color, Group, type Mesh, type Object3D, type Texture, type Vector3, type WebGLRenderer } from 'three';
+import { type Camera, type Color, Group, type Mesh, type Object3D, RepeatWrapping, SRGBColorSpace, type Texture, type Vector3, type WebGLRenderer } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { AssetError, parseCampusData } from '../core/campus-data';
 import { CharacterAsset } from '../actors/character';
+import type { FineFace } from '../actors/close-faces';
 import { FineHair } from '../actors/fine-hair';
+import { imageTexture } from '../core/images';
 import type { DownloadProgress } from '../core/download';
 import { Files } from '../core/files';
 import { type Step, step } from '../core/later';
@@ -67,6 +69,8 @@ export interface CampusAssets {
   /** Null when the sky of this time is here already. */
   loadSky: (time: TimeOfDay) => Promise<void> | null;
   /** Steps that bring in what the first download left out, apart from whole parts of the campus. */
+  /** The finer pictures of a face, or null if this build has none. */
+  fineFace: (look: string) => Promise<FineFace | null>;
   refine: (ranks: Refinements, use: { materials: (surfaces: Object3D) => void; close: (props: Object3D) => Promise<unknown> | void; hair: (hair: FineHair) => Promise<unknown> | void }, pause: () => Promise<unknown>) => Step[];
   /** Nothing more is coming. Ends the helpers that unpack pictures, each of which holds tens of megabytes. */
   finish: () => void;
@@ -206,6 +210,17 @@ export async function loadCampusAssets(
       const [buffer, ...rest] = await files.load([model, ...needed.map((map) => half(map, false))]);
       await light.add(groups, (map) => rest[needed.indexOf(map)]);
       return parse(buffer, model);
+    },
+    fineFace: async (look) => {
+      const names = ['head', 'nor', 'rough'].map((kind) => `faces/${look}_${kind}.webp`).map((name) => (smallScreen() && files.has(smallOf(name)) ? smallOf(name) : name));
+      if (files.packed ? !files.has(names[0]) : data.crowd.length === 0) return null;
+      const buffers = await files.load(names);
+      const [map, normalMap, roughnessMap] = await Promise.all(buffers.map((buffer, i) => imageTexture(buffer, names[i], { wrap: true })));
+      for (const t of [map, normalMap, roughnessMap]) t.wrapT = RepeatWrapping;
+      map.colorSpace = SRGBColorSpace;
+      map.anisotropy = 4;
+      if (smallMemory()) for (const t of [map, normalMap, roughnessMap]) freePicture(t);
+      return { map, normalMap, roughnessMap };
     },
     boxOf: (model) => files.info(model)?.box ?? null,
     loadSky,

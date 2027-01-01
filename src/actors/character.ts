@@ -6,6 +6,7 @@ import {
   LoopOnce,
   type Material,
   type Mesh,
+  type MeshStandardMaterial,
   type Object3D,
   type SkinnedMesh,
   Vector3,
@@ -18,11 +19,14 @@ import { clamp, damp, lerp } from '../core/math';
 import { collectMaterials, disposeTree, isMesh, isStandard, materialsOf } from '../world/scene-utils';
 import { headsFor, TONES } from './cast';
 import { dressCloth, isWorn } from './cloth';
+import { lidOf } from './eyes';
 import { dressFace, hasFace, type Mood } from './face';
+import { growLashes, LASH_RANGE } from './lashes';
 import { coverSamples, dressStrands, FINE_RANGE, type FineHair, isStrands, strandsFor } from './fine-hair';
 import { gaitFor } from './locomotion';
 import { Manner } from './manner';
 import { PoseAtlas } from './pose-atlas';
+import { bareTone, dressBareSkin, isBareSkin } from './skin';
 import { addStances, LEFT_ARM, ready } from './stances';
 import { Umbrella } from './umbrella';
 
@@ -115,6 +119,7 @@ export function dress(material: Material): void {
   if (isStrands(material)) dressStrands(material);
   else if (isHair(material)) dressHair(material);
   else if (isWorn(material)) dressCloth(material);
+  else if (isBareSkin(material)) dressBareSkin(material);
 }
 
 /**
@@ -163,9 +168,10 @@ export class CharacterAsset {
     });
     for (const m of collectMaterials(gltf.scene)) {
       if (at && isHair(m)) m.userData.crown = [at.y + 0.07, at.z];
+      if (isBareSkin(m)) m.userData.tone = bareTone(m, file);
       dress(m);
-      // Its letters are read at a slant.
-      if (/^LACE/.test(m.name) && isStandard(m) && m.map) m.map.anisotropy = 4;
+      // Letters and cheeks are seen at a slant.
+      if (/^(LACE|SKIN_[fm]\d)/.test(m.name) && isStandard(m) && m.map) m.map.anisotropy = 4;
     }
   }
 
@@ -449,11 +455,25 @@ export class Character {
 
   /** How far away the eye is, or Infinity for somebody who is not in the picture: strands are only for nearby. */
   seenFrom(range: number): void {
+    if (this.lashes) this.lashes.visible = range < LASH_RANGE;
     if (!this.hair) return;
     const near = range < FINE_RANGE;
     if (this.hair.fine.visible === near && this.hair.plain[0]?.visible !== near) return;
     this.hair.fine.visible = near;
     for (const mesh of this.hair.plain) mesh.visible = !near;
+  }
+
+  /** The bones that carry the head and the trunk. */
+  get bones(): { head: Object3D; chest: Object3D } | null {
+    this.trunk ??= { head: this.root.getObjectByName('head') ?? null, chest: this.root.getObjectByName('chest') ?? null };
+    const { head, chest } = this.trunk;
+    return head && chest ? { head, chest } : null;
+  }
+
+  /** Whose head this is, and what it is painted with. */
+  get face(): { look: string; material: MeshStandardMaterial } | null {
+    const material = this.ownMaterials.find((m) => /^SKIN_[fm]\d+$/.test(m.name));
+    return material ? { look: material.name.slice('SKIN_'.length), material: material as MeshStandardMaterial } : null;
   }
 
   eachMesh(run: (mesh: Mesh) => void): void {
@@ -482,6 +502,9 @@ export class Character {
     this.mood.talk = share;
   }
 
+  private lashes: Mesh | null = null;
+  private trunk: { head: Object3D | null; chest: Object3D | null } | null = null;
+
   /** A face of their own rhythm needs materials of its own. They share pictures and shaders with the others. */
   private liven(model: Object3D): void {
     model.traverse((o) => {
@@ -492,8 +515,10 @@ export class Character {
         this.ownMaterials.push(own);
         o.material = own;
       }
-      dressFace(o.material, this.mood);
+      dressFace(o.material, this.mood, lidOf(o.geometry));
     });
+    this.lashes = growLashes(model, this.mood);
+    if (this.lashes) this.ownMaterials.push(this.lashes.material as Material);
   }
 
   /** Small colour shifts, so students who share a model do not look like copies. Skin is left alone. */

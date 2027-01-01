@@ -6,7 +6,7 @@ const ENLARGE = /* glsl */ `
 uniform sampler2D tPicture;
 uniform vec2 uFrom;
 ${UPSCALE}
-void main() { outColor = vec4( upscale( vUv ), 1.0 ); }`;
+void main() { outColor = vec4( upscale( vUv ), texture( tPicture, vUv ).a ); }`;
 
 /**
  * What a phone does to its video. Edges are sharpened without halos (RCAS, from the same source as upscale.ts), and faint texture between
@@ -25,7 +25,8 @@ float hash( vec2 p ) {
 
 void main() {
   ivec2 at = ivec2( gl_FragCoord.xy ), last = textureSize( tFrom, 0 ) - 1;
-  vec3 e = texelFetch( tFrom, at, 0 ).rgb;
+  vec4 drawn = texelFetch( tFrom, at, 0 );
+  vec3 e = drawn.rgb;
   vec3 b = texelFetch( tFrom, min( at + ivec2( 0, 1 ), last ), 0 ).rgb, d = texelFetch( tFrom, max( at - ivec2( 1, 0 ), ivec2( 0 ) ), 0 ).rgb;
   vec3 f = texelFetch( tFrom, min( at + ivec2( 1, 0 ), last ), 0 ).rgb, h = texelFetch( tFrom, max( at - ivec2( 0, 1 ), ivec2( 0 ) ), 0 ).rgb;
   vec3 low = min( min( b, d ), min( f, h ) ), high = max( max( b, d ), max( f, h ) );
@@ -33,7 +34,9 @@ void main() {
   float lobe = clamp( max( room.r, max( room.g, room.b ) ), -0.1875, 0.0 ) * uSharp;
   vec3 c = ( e + ( b + d + f + h ) * lobe ) / ( 4.0 * lobe + 1.0 );
   float busy = smoothstep( 0.02, 0.09, max( high.g, e.g ) - min( low.g, e.g ) );
-  c = mix( e * 0.6 + ( b + d + f + h ) * 0.1, c, 0.35 + 0.65 * busy );
+  // A phone knows a face when it sees one and leaves its skin alone. So pores and lips stay.
+  float skin = 1.0 - smoothstep( 0.1, 0.4, drawn.a );
+  c = mix( e * 0.6 + ( b + d + f + h ) * 0.1, c, max( 0.35 + 0.65 * busy, 0.9 * skin ) );
   // 0 up to two thirds of the way out, 1 in the corners. There the lens is soft, and red and blue lie a fraction of a pixel apart.
   vec2 out_ = vUv * 2.0 - 1.0;
   float corner = smoothstep( 0.9, 2.0, dot( out_, out_ ) );

@@ -65,6 +65,9 @@ uniform float uKey, uExposure, uGlare, uNight, uAspect;
     }
     return 1.0 + 0.2 * most * ( 1.0 - smoothstep( 6.0, 14.0, z ) );
   }
+
+  /** In a hollow of skin light goes from skin to skin and through it, so it gets red-brown there and less dark than on paint. */
+  vec3 warmed( float open, float skin ) { return pow( vec3( max( open, 1e-3 ) ), mix( vec3( 1.0 ), vec3( 0.64, 0.86, 0.95 ), skin ) ); }
 #endif
 
 const vec3 LUMA = vec3( 0.2126, 0.7152, 0.0722 );
@@ -83,9 +86,14 @@ vec3 curve( vec3 c ) {
 }
 
 void main() {
-  vec3 x = texture( tScene, vUv ).rgb;
+  vec4 drawn = texture( tScene, vUv );
+  vec3 x = drawn.rgb;
+  // People leave a mark in the fourth channel, see skin.ts.
+  bool person = drawn.a > 0.985 && drawn.a < 0.997;
   #ifdef OCCLUSION
-    x *= occlusion( dot( x, LUMA ) ) * wornEdge();
+    // The edges of the triangles of people are not worn edges: they drew bright wires across cheeks and shirts.
+    x *= warmed( occlusion( dot( x, LUMA ) ), person && drawn.a < 0.991 ? 1.0 : 0.0 );
+    if ( ! person ) x *= wornEdge();
   #endif
   vec3 meter = texture( tMeter, vec2( 0.5 ) ).rgb;
   // Dark places are brightened more than bright ones are dimmed: a white corridor stays white, and midday runs a little hot.
@@ -137,7 +145,7 @@ void main() {
   vec2 fromCentre = ( vUv - 0.5 ) * vec2( 1.0, 1.0 / uAspect );
   // Eight bits show steps in a clear sky unless a trace of noise hides them.
   float noise = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5;
-  outColor = vec4( c * ( 1.0 - 0.06 * dot( fromCentre, fromCentre ) / 0.33 ) + noise / 255.0, 1.0 );
+  outColor = vec4( c * ( 1.0 - 0.06 * dot( fromCentre, fromCentre ) / 0.33 ) + noise / 255.0, person ? ( drawn.a < 0.991 ? 0.0 : 0.5 ) : 1.0 ); // the steps after this one know people by it, too
 }`;
 
 export interface Light {

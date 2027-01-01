@@ -28,8 +28,8 @@ bool own( vec3 p ) {
 }
 
 void main() {
-  vec3 here = texture( tPicture, vUv ).rgb;
-  outColor = vec4( here, 1.0 );
+  outColor = texture( tPicture, vUv );
+  vec3 here = outColor.rgb;
   vec3 p = place( vUv );
   if ( own( p ) ) return;
   vec3 was = p;
@@ -52,7 +52,7 @@ void main() {
     sum += texture( tPicture, uv ).rgb;
     total += 1.0;
   }
-  outColor = vec4( sum / total, 1.0 );
+  outColor.rgb = sum / total;
 }`;
 
 /** A thing that moves by itself. */

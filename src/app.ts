@@ -1,10 +1,12 @@
-import { Euler, type Object3D, PerspectiveCamera, Quaternion, Scene, type Texture, Vector3, type WebGLRenderer } from 'three';
+import { Euler, Object3D, PerspectiveCamera, Quaternion, Scene, type Texture, Vector3, type WebGLRenderer } from 'three';
 import type { Character, CharacterAsset } from './actors/character';
 import { faceTime } from './actors/face';
 import type { FineHair } from './actors/fine-hair';
 import { Mover } from './actors/mover';
 import { EventCrowd } from './actors/event-crowd';
 import { NpcCrowd } from './actors/npcs';
+import { CloseFaces, type Seen } from './actors/close-faces';
+import { skinFine } from './actors/skin';
 import { CharacterStage } from './actors/stage';
 import { Flight, viewFrom } from './camera/flight';
 import { FollowCamera, HIDE_CHARACTER_DISTANCE, swayAt } from './camera/follow';
@@ -15,7 +17,7 @@ import { type Step, step, runSteps } from './core/later';
 import { slices } from './core/slices';
 import { firstTime, PARAMS } from './core/params';
 import { AutoQuality, firstLevel, settingsOf, type Tuning } from './core/quality';
-import { freeCopies, smallMemory } from './core/memory';
+import { freeCopies, smallMemory, smallScreen } from './core/memory';
 import { renewPage } from './core/renew';
 import { isOneOf, load, save, takePlace, leavePlace } from './core/storage';
 import { type Action, Input } from './input/input';
@@ -24,6 +26,7 @@ import { Soundscape } from './sound/soundscape';
 import { prepareTraffic, Traffic } from './world/traffic';
 import { graphicsChip, Pipeline } from './render/pipeline';
 import { StillDome } from './render/still-dome';
+import type { Walker } from './render/temporal';
 import { Warmer } from './render/warm';
 import { Tour } from './tour/tour';
 import type { CharacterId, Ground, Mode, NpcSpec, Portal, QualityChoice, Stop, TimeOfDay, Vec3 } from './types';
@@ -77,6 +80,7 @@ export class App {
   private character: Character;
   private crowd: CharacterAsset[] = [];
   private hair: FineHair | null = null;
+  private readonly closeFaces: CloseFaces;
   /** Numbers of the students who walk about already. */
   private readonly walkers = new Set<number>();
   private readonly warmer: Warmer;
@@ -140,6 +144,8 @@ export class App {
     this.environment = new Environment(renderer, this.scene, assets.skies, Math.min(this.spawn.y, 0) - 6);
     this.environment.setTime(firstTime(), true);
 
+    // A phone shows people smaller and has less room: its ordinary faces are 512 points wide, its finer ones 1024.
+    this.closeFaces = new CloseFaces(assets.fineFace, (face) => this.warmer.warm(new Object3D(), Object.values(face)), smallMemory() ? 2 : 4, smallScreen() ? 512 : 1024);
     this.npcs = new NpcCrowd(this.campus.collision, (mesh) => assets.light.stand(mesh, true));
     this.scene.add(this.npcs.root);
     this.events = new EventCrowd(data.events, (mesh) => assets.light.stand(mesh, true), assets.props.scene.getObjectByName('volleyball') ?? null);
@@ -264,7 +270,7 @@ export class App {
   private stepsToCome(): Step[] {
     const { data } = this.assets;
     const { crowd, later, traffic } = data;
-    const steps = this.assets.refine({ nearPictures: 0, materials: -2, light: 3, skies: 6, pictures: 8, close: 9, hair: -1.5 }, { ...this.campus.arrivals(this.warm), hair: (hair) => this.groom(hair) }, () => slices.next());
+    const steps = this.assets.refine({ nearPictures: 0, materials: -2, light: 3, skies: 6, pictures: 8, close: 9, hair: -2.5 }, { ...this.campus.arrivals(this.warm), hair: (hair) => this.groom(hair) }, () => slices.next());
     // The first of them are here already, the next bring everybody else who walks about.
     crowd.forEach((file, i) => i >= this.assets.people.length && steps.push(this.people(file, i, i === crowd.length - 1)));
     if (data.light) steps.push(this.campus.wear(() => -3), this.campus.lampLight(() => 1), this.campus.smallThings(() => 4.5, this.warm));
@@ -441,11 +447,35 @@ export class App {
       sun: this.environment.sun, mist: this.environment.fog.color, ground: this.focus.y,
       density: state.mist * (1 + 0.8 * this.wet) * (1 - 0.75 * indoors) + 0.0007 * this.rain.share * (1 - indoors),
     };
-    this.pipeline.moving = { player: this.mode === 'walk' ? this.mover.position : null, vehicles: this.traffic?.drivers.vehicles ?? [] };
+    this.pipeline.moving = { player: this.mode === 'walk' ? this.mover.position : null, vehicles: this.traffic?.drivers.vehicles ?? [], people: this.walkersNear() };
     this.scene.environmentIntensity = lerp(state.envIntensity, interiors.envIntensity, interiors.blend);
     // Under rain clouds the picture stays a little dark, as it feels.
     const gloom = 1 - 0.24 * this.rain.share * (1 - indoors) * (1 - state.night);
     this.pipeline.render(lerp(state.exposure * gloom, interiors.exposure, interiors.blend), state.night, this.still.opacity, indoors);
+  }
+
+  /** Everybody with bones of their own who is close enough to be seen moving. */
+  private *around(reach: number): Generator<{ character: Character; range: number }> {
+    const { position } = this.camera;
+    const own = this.mode === 'start' ? Object.values(this.stage.characters) : this.mode === 'walk' ? [this.character] : [];
+    for (const character of own) {
+      const { x, y, z } = character.root.position;
+      const range = Math.hypot(x - position.x, y + 1.5 - position.y, z - position.z);
+      if (character.root.visible && range < reach) yield { character, range };
+    }
+    yield* this.npcs.near(position, reach);
+  }
+
+  private walkersNear(): Walker[] {
+    const out: Walker[] = [];
+    for (const { character } of this.around(9)) if (character.bones) out.push(character.bones);
+    return out;
+  }
+
+  private *facesNear(): Generator<Seen> {
+    const reach = 7;
+    for (const { character, range } of this.around(reach)) if (character.face) yield { ...character.face, range };
+    yield* this.events.faces(this.camera.position, reach);
   }
 
   setTime(time: TimeOfDay, instant = false): void {
@@ -516,6 +546,7 @@ export class App {
     this.abort.abort();
     this.input.dispose();
     this.npcs.dispose();
+    this.closeFaces.dispose();
     this.events.dispose();
     this.stage.dispose();
     this.campus.dispose();
@@ -744,6 +775,7 @@ export class App {
     const player = this.mode === 'walk' ? this.mover.position : null;
     this.npcs.update(dt, player, camera.position, environment.reach);
     this.events.update(dt, camera, environment, player);
+    this.closeFaces.update(dt, camera, this.pipeline.drawnHeight, () => this.facesNear());
     this.traffic?.update(dt, camera, environment.state.night, player, this.npcs.root.children);
     this.smallLife.update(dt, {
       camera, visitor: this.mode === 'walk' ? this.mover.position : this.foot.copy(camera.position).setY(camera.position.y - 1.6), people: this.npcs.root.children, vehicles: this.traffic?.drivers.vehicles ?? [],
@@ -1042,6 +1074,7 @@ export class App {
     this.campus.grass.configure(settings.grassDensity, settings.grassRadius);
     this.campus.litter.configure(settings.litterReach);
     this.campus.materials.setQuality(level);
+    skinFine.value = level === 'low' ? 0 : 1;
     this.rain.setQuality(level);
     this.campus.props.detail = settings.propDetail;
     this.campus.parts.detail = 0.3 + 0.7 * settings.propDetail;
