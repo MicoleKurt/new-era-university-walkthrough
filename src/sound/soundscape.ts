@@ -78,10 +78,10 @@ const ROOMS: Record<RoomName, Room> = {
 
 /** Loudness of each kind of sound at its reference distance. */
 const LEVEL = {
-  avenue: 0.8, hum: 0.075, leaves: 0.34, night: 0.4, air: 0.3,
+  avenue: 0.64, hum: 0.075, leaves: 0.34, night: 0.4, air: 0.3,
   step: 0.42, bird: 0.5, horn: 0.34, ball: 0.9, squeak: 0.28, whistle: 0.3, plate: 0.3, applause: 0.5,
   talk: 0.3, eat: 0.42, cook: 0.34, speaker: 0.62, crowd: 0.26,
-  car: 0.34, motorcycle: 0.5, jeepney: 0.62,
+  car: 0.3, motorcycle: 0.42, jeepney: 0.54,
   near: 0.3, unit: 0.2, cloth: 0.3, canvas: 0.4, rain: 0.2, patter: 0.2,
 };
 const LOOP_OF: Record<Company['kind'], LoopName> = { talk: 'talk', eat: 'talk', crowd: 'talk', cook: 'sizzle', speaker: 'speaker' };
@@ -89,8 +89,8 @@ const LOOP_OF: Record<Company['kind'], LoopName> = { talk: 'talk', eat: 'talk', 
 const REACH: Record<Company['kind'], number> = { talk: 2.2, eat: 4, crowd: 6, cook: 2.2, speaker: 9 };
 
 /**
- * Ears hear steps of loudness, not of pressure. At the usual setting of 0.6 a walk through the campus has about -23 LUFS and its lively
- * places about -18, as loud as a film on the same phone.
+ * Ears hear steps of loudness, not of pressure. At the usual setting of 0.6 a walk through the campus has about -20 LUFS and its lively
+ * places about -16, as loud as a film on the same phone.
  */
 const loudness = (volume: number): number => 5.8 * volume ** 2;
 

@@ -1042,6 +1042,10 @@ body:not(.has-touch) :is(.help-touch, .touch-hint, .full-button) {
   width: 112px;
   height: 112px;
 }
+/* Below the small map, which starts under the toolbar. */
+.has-touch .sound-hint {
+  top: calc(var(--top) + 184px);
+}
 .has-touch .hud-bottom {
   bottom: calc(var(--bottom) + 150px);
 }
