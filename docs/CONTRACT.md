@@ -37,6 +37,7 @@ A module sets `K.group = "<name>"` for large faces and `"<name>_d"` for fine par
 | `models/hall.glb` | University Hall, placed out of sight and entered through a door |
 | `light/<map>.webp`, `<map>_sun.webp` | Light, see below |
 | `light/lamps.bin` | Every lamp of the models and how far its light gets, written by `blender/lamp_light.mjs`. Run that again when lamps, walls or stalls have changed |
+| `light/rooms.bin` | How much light comes from each of six sides at points in the air of every room and under every large roof, for people and furniture there. Written by `blender/room_light.mjs` from the light maps. Run that again when walls, lamps or light maps of a room have changed |
 | `light/wear.webp` | A plan of the campus from above, in the bounds of the light maps: red is rubber and oil from traffic, green the nearness of an edge, blue what trees drop. Written by `blender/ground_wear.py` from `ground.json` and the places in `campus.json`. Run that again when roads, lawns or trees have moved |
 | `sky/` | Three scanned skies as pictures and as light |
 | `stills/<stop>_front.webp`, `_around.webp` | Traced pictures of the tour stops |
