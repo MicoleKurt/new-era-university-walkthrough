@@ -177,6 +177,28 @@ test('settings turn the music down and off, and remember it', async ({ page }) =
   await expect(volume).toHaveValue('25');
 });
 
+test('the loudspeaker button turns everything off and on again, for this visit only', async ({ page }) => {
+  await startWalking(page);
+  const off = page.getByRole('button', { name: 'Turn the sound off' });
+  const on = page.getByRole('button', { name: 'Turn the sound on' });
+  const box = await off.boundingBox();
+  expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  await off.click();
+  await expect(on).toBeVisible();
+  await expect(page.getByText('Tap for sound')).toBeHidden();
+  await on.click();
+  await expect(off).toBeVisible();
+  // With both switches off in the settings the button brings the campus back.
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('checkbox', { name: 'Music' }).uncheck();
+  await page.getByRole('checkbox', { name: 'Sound' }).uncheck();
+  await page.keyboard.press('Escape');
+  await on.click();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Sound' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Music' })).not.toBeChecked();
+});
+
 test('high quality draws with ambient occlusion, reflections and haze', async ({ page }) => {
   await open(page, 'fixture=1&quality=high');
   await page.evaluate(() => window.__walk?.draw());

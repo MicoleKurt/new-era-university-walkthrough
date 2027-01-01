@@ -76,6 +76,11 @@ export class SmallLife {
     return this.root.visible ? (this.birds.flock.birds.find((b) => b.doing === 'stand' || b.doing === 'hop') ?? null) : null;
   }
 
+  /** A bird that has left the ground since the last picture, whose wings one hears. */
+  get takeOff(): Place | null {
+    return this.root.visible ? (this.birds.flock.birds.find((b) => b.doing === 'fly' && !b.landing && b.flown <= 0.05) ?? null) : null;
+  }
+
   dispose(): void {
     this.birds.dispose();
     this.leaves.dispose();

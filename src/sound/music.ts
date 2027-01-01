@@ -9,8 +9,8 @@ const PIECES_BEFORE_REST = 2;
 /** Seconds until another try after a piece that would not play. */
 const RETRY = 20;
 
-/** Music lies far below steps and birds at the usual setting. The recordings have -20 LUFS. */
-export const musicGain = (volume: number): number => 1.1 * Math.min(1, Math.max(0, volume)) ** 2;
+/** Music lies below steps and birds at the usual setting. The recordings have -20 LUFS, so that is about -29. */
+export const musicGain = (volume: number): number => 2.2 * Math.min(1, Math.max(0, volume)) ** 2;
 
 /** One of two players that take turns. The browser streams the file, so minutes of music never fill the memory. */
 interface Deck {
@@ -38,19 +38,28 @@ export class Music {
     private readonly base: string,
     private readonly context: AudioContext,
     private readonly random: () => number,
+    to: AudioNode = context.destination,
   ) {
     this.output = context.createGain();
     this.output.gain.value = 0;
-    this.output.connect(context.destination);
+    this.output.connect(to);
     this.decks = [0, 1].map(() => {
       const element = new Audio();
       element.preload = 'none';
       const gain = context.createGain();
       gain.gain.value = 0;
       context.createMediaElementSource(element).connect(gain).connect(this.output);
-      // Safari lets an element play later on only if it was touched during a click. This is called from one.
-      element.load();
       return { element, gain };
+    });
+    this.touch();
+  }
+
+  /** Called from a tap. Safari lets an element play later on only if it was touched during one. */
+  touch(): void {
+    this.decks.forEach(({ element }, i) => {
+      if (!element.src) element.load();
+      // Refused before, when nobody had tapped yet.
+      else if (i === this.active && element.paused && !element.ended && this.next === null && !this.resting) this.start(element);
     });
   }
 
@@ -67,7 +76,7 @@ export class Music {
     for (const [i, { element }] of this.decks.entries()) {
       if (resting) element.pause();
       // The other deck may be fading out still. Its rest is not missed.
-      else if (i === this.active && this.next === null) void element.play().catch(() => this.fail(element));
+      else if (i === this.active && this.next === null) this.start(element);
     }
   }
 
@@ -114,7 +123,14 @@ export class Music {
     const { element, gain } = this.decks[this.active];
     element.src = `${this.base}sound/${MUSIC[this.piece]}`;
     fade(gain, 1, now, first ? RISE : CROSS, 0);
-    element.play().catch(() => this.fail(element));
+    this.start(element);
+  }
+
+  private start(element: HTMLAudioElement): void {
+    void element.play().catch((error: unknown) => {
+      // The browser waits for a tap, which calls touch().
+      if (!(error instanceof DOMException && error.name === 'NotAllowedError')) this.fail(element);
+    });
   }
 
   /** A piece that is missing or refused is left out. The walk works without it. */

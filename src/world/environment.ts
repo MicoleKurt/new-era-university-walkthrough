@@ -130,7 +130,7 @@ export class Environment implements ShadowBox {
   private readonly envScene = new Scene();
   private readonly envGround = new MeshBasicMaterial({ toneMapped: false });
   private readonly plain: Mesh<CircleGeometry, MeshStandardMaterial>;
-  private pmrem: PMREMGenerator;
+  private readonly pmrem: PMREMGenerator;
   private envTarget: WebGLRenderTarget | null = null;
   private from: Look | null = null;
   private fromTime: TimeOfDay = 'morning';
@@ -150,7 +150,7 @@ export class Environment implements ShadowBox {
   range = 60;
 
   constructor(
-    private readonly renderer: WebGLRenderer,
+    renderer: WebGLRenderer,
     private readonly scene: Scene,
     private readonly skies: SkySet,
     groundY: number,
@@ -278,18 +278,12 @@ export class Environment implements ShadowBox {
     this.sky.mesh.material.uniforms.uTurn.value = [from, this.time].map((t) => (t === 'morning' ? at : this.turn[t]));
   }
 
-  /** Redraws the image-based light. Needed after the WebGL context was restored. */
+  /** Redraws the image-based light. */
   renderEnvironment(): void {
     const target = this.pmrem.fromScene(this.envScene, 0, 0.1, 200);
     this.scene.environment = target.texture;
     this.envTarget?.dispose();
     this.envTarget = target as unknown as WebGLRenderTarget;
-  }
-
-  restore(): void {
-    this.pmrem.dispose();
-    this.pmrem = new PMREMGenerator(this.renderer);
-    this.renderEnvironment();
   }
 
   dispose(): void {

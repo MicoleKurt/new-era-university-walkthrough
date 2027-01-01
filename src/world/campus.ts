@@ -8,9 +8,10 @@ import { FineHair } from '../actors/fine-hair';
 import type { DownloadProgress } from '../core/download';
 import { Files } from '../core/files';
 import { type Step, step } from '../core/later';
-import { dropLargest, freeCopies, freePicture, halvePictures, picturesOf, smallMemory, smallScreen } from '../core/memory';
+import { dropLargest, dropsCopies, freeCopies, freePicture, halvePictures, picturesOf, smallMemory, smallScreen } from '../core/memory';
 import { HalfPictures } from '../core/pictures';
 import { slices } from '../core/slices';
+import { Squeezer } from '../core/squeeze';
 import type { CampusData, CharacterId, PlacedModel, TimeOfDay } from '../types';
 import { BakedLight, lightFiles } from './baked-light';
 import { CollisionWorld } from './collision';
@@ -30,7 +31,7 @@ import { Litter } from './litter';
 import { MaterialLibrary } from './materials';
 import { Parts } from './parts';
 import { FINEST, Props } from './props';
-import { disposeTree, isMesh } from './scene-utils';
+import { disposeTree, isMesh, isStandard, materialsOf } from './scene-utils';
 import { markWindows } from './windows';
 import { takeStains } from './wall-wear';
 import { roomSpots, SoftShade } from './soft-shade';
@@ -70,6 +71,8 @@ export interface CampusAssets {
   loadSky: (time: TimeOfDay) => Promise<void> | null;
   /** Steps that bring in what the first download left out, apart from whole parts of the campus. */
   refine: (ranks: Refinements, use: { materials: (surfaces: Object3D) => void; close: (props: Object3D) => Promise<unknown> | void; hair: (hair: FineHair) => Promise<unknown> | void }, pause: () => Promise<unknown>) => Step[];
+  /** Packs what still lies point by point in graphics memory, but for the traced light, whose fine steps would not survive it. */
+  settle: (root: Object3D) => Promise<unknown>;
   /** Nothing more is coming. Ends the helpers that unpack pictures, each of which holds tens of megabytes. */
   finish: () => void;
 }
@@ -83,6 +86,8 @@ export interface Refinements {
   light: number;
   close: number;
   hair: number;
+  /** What is kept in a packed form. */
+  squeeze: number;
   skies: number;
 }
 
@@ -140,6 +145,13 @@ export async function loadCampusAssets(
   const pictures = new KTX2Loader().setTranscoderPath('./basis/').detectSupport(renderer);
   if (smallMemory()) pictures.setWorkerLimit(2);
   loader.setKTX2Loader(pictures);
+  const squeezer = new Squeezer(renderer);
+  const packing: Promise<unknown>[] = [];
+  const squeeze = (pictures: Iterable<Texture>): Promise<unknown> => {
+    const done = squeezer.squeeze(pictures, () => slices.next()).catch(() => undefined);
+    packing.push(done);
+    return done;
+  };
   const halves = new Map<string, HalfPictures>();
   const topsOf = (name: string): string[] => files.tops(name).flatMap((t) => (t.large && smallScreen() ? [] : [t.name]));
   const parse = (buffer: ArrayBuffer, name: string): Promise<GLTF> =>
@@ -148,7 +160,7 @@ export async function loadCampusAssets(
     });
   const asPeople = async (gltf: GLTF, name: string): Promise<CharacterAsset> => {
     if (smallScreen() && !name.endsWith('.small.glb')) await halvePictures(gltf.scene, 1024);
-    if (smallMemory()) picturesOf(gltf.scene).forEach(freePicture);
+    if (dropsCopies()) picturesOf(gltf.scene).forEach(freePicture);
     return new CharacterAsset(gltf, name);
   };
   // Models are unpacked while others are still on their way, and the packed ones are dropped at once.
@@ -166,7 +178,7 @@ export async function loadCampusAssets(
   ).slice(0, models.length) as GLTF[];
   const file = (name: string): ArrayBuffer => small.get(name) as ArrayBuffer;
   const skies = await readSkies(times, (name) => file(forPhone(name)), smallSkies);
-  if (smallMemory()) for (const { scene } of [parsed[2], parsed[3]]) picturesOf(scene).forEach(freePicture);
+  if (dropsCopies()) for (const { scene } of [parsed[2], parsed[3]]) picturesOf(scene).forEach(freePicture);
   const light = new BakedLight(data.light, data.interiors);
   const later = new Set([...data.later.flatMap((part) => part.maps), ...lateMaps]);
   await light.add(Object.keys(data.light?.maps ?? {}).filter((group) => !later.has(group)), (map) => file(half(map, true)));
@@ -180,6 +192,7 @@ export async function loadCampusAssets(
     const known = skyLoads.get(wanted) ?? files.load(list.map(forPhone)).then((buffers) => fillSky(skies, wanted, (name) => buffers[list.indexOf(name)], smallSkies));
     skyLoads.set(wanted, known);
     known.catch(() => skyLoads.delete(wanted)); // It may work the next time.
+    void known.then(() => squeeze([skies[wanted].picture])).catch(() => undefined);
     return known;
   };
   return {
@@ -227,8 +240,18 @@ export async function loadCampusAssets(
       if (files.packed ? files.has(HAIR) : data.crowd.length > 0) add(ranks.hair, HAIR, async () => new FineHair(await parse((await files.load([HAIR]))[0], HAIR)), use.hair);
       if (files.has(CLOSE_PROPS)) add(ranks.close, CLOSE_PROPS, async () => parse((await files.load([CLOSE_PROPS]))[0], CLOSE_PROPS), ({ scene }) => use.close(scene));
       for (const map of maps) if (half(map, true) !== half(map, false)) add(ranks.light, map, () => files.load([map]), async ([buffer]) => light.refine(map, buffer, pause));
-      for (const t of TIMES) if (skies[t].blank) add(ranks.skies, t, async () => loadSky(t), () => undefined);
+      // What came before the first picture was needed in a hurry.
+      const first = [parsed[2], parsed[3], ...extra.slice(extra.length - peopleFirst.length)].flatMap(({ scene }) => [...picturesOf(scene)]);
+      add(ranks.squeeze, 'The packed form of the first pictures', async () => undefined, () => void squeeze([...first, ...times.map((t) => skies[t].picture)])); // The buildings do not wait for it.
+      // Phones fetch them when they are wanted. Each takes as much graphics memory as the floors of a house.
+      if (!smallMemory()) for (const t of TIMES) if (skies[t].blank) add(ranks.skies, t, async () => loadSky(t), () => undefined);
       return steps;
+    },
+    settle: async (root) => {
+      await Promise.all(packing);
+      const traced = new Set<Texture>();
+      root.traverse((o) => isMesh(o) && materialsOf(o).forEach((m) => isStandard(m) && m.lightMap && traced.add(m.lightMap)));
+      return squeeze([...picturesOf(root)].filter((t) => !traced.has(t)));
     },
     finish: () => {
       MeshoptDecoder.useWorkers(0);
@@ -240,7 +263,11 @@ export async function loadCampusAssets(
     loadPeople: async (model) => {
       const name = sized(model);
       const [buffer] = await files.load([name]);
-      return asPeople(await parse(buffer, name), name);
+      const gltf = await parse(buffer, name);
+      const asset = await asPeople(gltf, name);
+      const packed = squeeze(picturesOf(gltf.scene));
+      if (smallMemory()) await packed; // Elsewhere people need not wait for it.
+      return asset;
     },
   };
 }
@@ -298,6 +325,8 @@ export class Campus {
   private readonly shade: SoftShade;
   private readonly sources: Object3D[];
   private fittings: Fittings | null = null;
+  /** Told where air conditioners and doors are, for their sound. */
+  onFittings: ((places: FittingPlaces) => void) | null = null;
   private disposed = false;
 
   constructor(
@@ -327,7 +356,7 @@ export class Campus {
     this.props = new Props(assets.props.scene, data.instances, this.materials);
     const [minX, minZ, maxX, maxZ] = data.map.bounds;
     this.grass = new Grass(new LawnMap(assets.campus.scene, minX, minZ, maxX, maxZ));
-    light.stand(this.grass.mesh);
+    for (const mesh of this.grass.meshes) light.stand(mesh);
     // No tree drops its leaves on the floor of a room.
     const inRoom = (x: number, y: number, z: number): boolean => data.interiors.some(({ min, max }) => x > min[0] && x < max[0] && y > min[1] && y < max[1] && z > min[2] && z < max[2]);
     this.litter = new Litter({ ground: (x, y, z, drop) => (inRoom(x, y, z) ? null : this.collision.ground(x, y, z, drop)) });
@@ -335,7 +364,7 @@ export class Campus {
     const fixed = this.parts.add(assets.campus.scene, data.detail);
     this.grill = new Grill(assets.props.scene);
     if (marks) this.outside.add(marks);
-    this.outside.add(fixed, this.props.root, this.grass.mesh, this.litter.mesh, this.grill.root, this.flags.root);
+    this.outside.add(fixed, this.props.root, ...this.grass.meshes, this.litter.mesh, this.grill.root, this.flags.root);
     this.root.add(this.outside, ...placed);
     [fixed, this.props.root, ...placed].forEach(freeze);
     this.lights = new LightPool(this.props.lampPositions, data.lamps);
@@ -347,7 +376,7 @@ export class Campus {
     this.culler = new PlacedModelCuller(placed);
     this.sources = [fixed, ...(marks ? [marks] : []), assets.props.scene, ...placed, ...(assets.surfaces ? [assets.surfaces] : [])];
     assets.campus.scene.clear(); // The batches have copies of all its shapes.
-    if (smallMemory()) freeCopies(this.root);
+    if (dropsCopies()) freeCopies(this.root);
   }
 
   /** How far the light of every lamp gets, for the night. */
@@ -393,6 +422,7 @@ export class Campus {
       load: () => loadFittings(`${this.assets.base}data/fittings.json`),
       use: async (places) => {
         if (!places || this.disposed) return;
+        this.onFittings?.(places);
         const fittings = new Fittings(places);
         this.materials.dress(fittings.root);
         eachMesh(fittings.root, (mesh) => this.assets.light.light(mesh));
@@ -427,7 +457,7 @@ export class Campus {
         this.materials.prepare(scene, this.anisotropy);
         const fixed = await slices.run(this.parts.build(scene, this.assets.data.detail));
         fixed.name = part.model;
-        if (smallMemory()) freeCopies(fixed);
+        if (dropsCopies()) freeCopies(fixed);
         // Without this the picture would freeze while the graphics card takes it all in.
         await warm(fixed, this.assets.light.pictures(part.maps));
         if (this.disposed) return disposeTree(fixed);
@@ -467,7 +497,7 @@ export class Campus {
     eachMesh(root, (mesh) => this.assets.light.light(mesh));
     this.materials.prepare(root, this.anisotropy, true);
     freeze(root);
-    if (smallMemory()) freeCopies(root);
+    if (dropsCopies()) freeCopies(root);
     await warm(root, this.assets.light.pictures(maps));
     if (this.disposed) return disposeTree(root);
     this.root.add(root);
@@ -487,7 +517,7 @@ export class Campus {
       const { meshes, show } = this.props.addClose(props);
       this.sources.push(props);
       for (const mesh of meshes) {
-        if (smallMemory()) freeCopies(mesh);
+        if (dropsCopies()) freeCopies(mesh);
         if (this.props.detail >= FINEST) await warm(mesh); // Weak devices do not draw them.
       }
       show();
@@ -500,7 +530,7 @@ export class Campus {
     this.outside.visible = eye.y > UNDERGROUND;
     if (this.outside.visible) {
       this.props.update(camera, shadows);
-      this.parts.update(eye, shadows.reach);
+      this.parts.update(camera, shadows.reach);
       if (this.fittings) {
         this.fittings.detail = this.props.detail;
         this.fittings.update(eye);

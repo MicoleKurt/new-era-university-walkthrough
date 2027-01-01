@@ -14,6 +14,8 @@ export const PARAMS = {
   assetBase: fixturesAllowed && params.get('fixture') === '1' ? './__fixtures__/' : './',
   quality: pick<QualityLevel>('quality', ['low', 'medium', 'high']),
   time: pick<TimeOfDay>('time', ['morning', 'golden', 'night']),
+  /** Numbers about the speed in a corner. */
+  stats: params.get('stats') === '1',
   ground: pick<Ground>('ground', ['dry', 'wet', 'rain']),
 };
 

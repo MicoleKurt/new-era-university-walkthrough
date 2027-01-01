@@ -12,6 +12,7 @@ export interface HudActions {
   onPrompt: () => void;
   onRunToggle: () => void;
   onWave: () => void;
+  onMute: () => void;
   onMinimapClick: (x: number, y: number) => void;
 }
 
@@ -27,6 +28,8 @@ export class Hud {
   private readonly toast = h('p', { class: 'toast', role: 'status' });
   private readonly time: HTMLButtonElement;
   private readonly run: HTMLButtonElement;
+  private readonly sound: HTMLButtonElement;
+  private readonly wake = h('button', { type: 'button', class: 'sound-hint', hidden: true }, icon('loud'), h('span', {}, 'Tap for sound'));
   private readonly touch: HTMLElement;
   private readonly hint = h(
     'dl',
@@ -56,6 +59,7 @@ export class Hud {
   constructor(minimap: MapView, joystick: HTMLElement, actions: HudActions) {
     this.time = iconButton('morning', 'Time of day', actions.onTime, 'L');
     this.prompt = h('button', { type: 'button', class: 'prompt', hidden: true, onClick: actions.onPrompt }, h('kbd', {}, 'E'), this.promptText);
+    this.sound = iconButton('loud', 'Turn the sound off', actions.onMute);
     this.run = h('button', { type: 'button', class: 'run-button', 'aria-pressed': 'false', 'aria-label': 'Run', onClick: actions.onRunToggle }, icon('run'));
     const wave = h('button', { type: 'button', class: 'run-button wave-button', 'aria-label': 'Wave', onClick: actions.onWave }, icon('wave'));
     this.touch = h('div', { class: 'touch-controls' }, joystick, this.run, wave);
@@ -85,11 +89,14 @@ export class Hud {
         { class: 'toolbar', role: 'toolbar', 'aria-label': 'Walkthrough tools' },
         iconButton('map', 'Campus map', actions.onMap, 'M'),
         this.time,
+        this.sound,
         fullScreenButton(),
         iconButton('settings', 'Settings', actions.onSettings),
         iconButton('help', 'Help', actions.onHelp, 'H'),
       ),
       mapButton,
+      // Any tap brings the sound. This only says so.
+      h('div', { role: 'status' }, this.wake),
       h('div', { class: 'hud-bottom' }, this.toast, this.hint, this.touchHint, this.prompt),
     );
   }
@@ -130,6 +137,18 @@ export class Hud {
     const label = `Time of day: ${TIME_LABEL[time].toLowerCase()}`;
     this.time.setAttribute('aria-label', label);
     this.time.title = `${label} (L)`;
+  }
+
+  setSound(on: boolean): void {
+    this.sound.replaceChildren(icon(on ? 'loud' : 'muted'));
+    this.sound.title = on ? 'Turn the sound off' : 'Turn the sound on';
+    this.sound.setAttribute('aria-label', this.sound.title);
+    this.sound.classList.toggle('is-off', !on);
+  }
+
+  /** The browser holds the sound back until somebody taps. */
+  setWaiting(waiting: boolean): void {
+    if (this.wake.hidden === waiting) this.wake.hidden = !waiting;
   }
 
   setRun(on: boolean): void {

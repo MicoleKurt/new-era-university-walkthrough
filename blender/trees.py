@@ -449,7 +449,7 @@ def crown_tree(rng, bark, H, R, fork, trunk, full, size, r0, zc=0.48, up=0.52, d
 
 def bough(rng, i, bark, r, density, leaf, sub=5, share=(0.46, 0.62), flat=1.0, inside=0.22, gap=0.30, step=0.15, twig=0.005, tip=0.006, base=0.022, below=0.45, up=0.50, noise=0.36):
     """One leafy bunch of radius r, centred on the origin and fed by a branch from the inner side."""
-    if MINI: r, sub, share, inside = MINI, 3, (0.55, 0.75), 0.4
+    if MINI: r, sub, share, inside = MINI if isinstance(MINI, tuple) else (MINI, 3, (0.55, 0.75), 0.4)
     global MOOD
     MOOD = {9: dict(keep=0.07, dry=0.8), 10: dict(keep=0.55, dry=0.05), 11: dict(fresh=0.50)}.get(i, {}); G = Geo(); el = RISE[i // 3] if i < 9 else 0.45; out = np.array([math.cos(el), 0, math.sin(el)]); C = unit(rng.normal(0, 1, (sub, 3)) + out * 0.5) * r * rng.uniform(0.30, 0.62, (sub, 1)) * np.array([1, 1, flat]); s = rng.uniform(*share, sub) * r
     P, N, K = hull(rng, C, s, np.array([1, 1, flat]), density, inside, below, 0.25); foot = -out * r * 0.80 * np.array([1, 1, flat]) - UP * 0.10 * r; pos = foot + (C.mean(0) - foot) * np.linspace(0, 0.55, 4)[:, None]

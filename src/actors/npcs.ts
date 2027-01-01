@@ -22,7 +22,7 @@ const FULL_RATE_RANGE = 35;
 const REACH = 1.6;
 const CHEST = 1.1;
 
-interface Npc {
+export interface Npc {
   character: Character;
   meshes: Mesh[];
   path: LoopPath;
@@ -111,6 +111,11 @@ export class NpcCrowd {
   setRange(range: number, shadowRange: number): void {
     this.range = range;
     this.shadowRange = shadowRange;
+  }
+
+  /** Who walks about, for the sound of steps and talk. Some may still be missing. */
+  get walkers(): readonly Npc[] {
+    return this.npcs;
   }
 
   get count(): number {

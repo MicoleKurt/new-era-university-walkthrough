@@ -1,7 +1,7 @@
 import { BackSide, Color, DataTexture, LinearFilter, Mesh, RepeatWrapping, RGBAFormat, ShaderMaterial, SphereGeometry, Texture, Vector3, Vector4 } from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { imageTexture } from '../core/images';
-import { freePicture, smallMemory } from '../core/memory';
+import { dropsCopies, freePicture, smallMemory } from '../core/memory';
 import type { TimeOfDay } from '../types';
 
 /** What blender/skies.py measured in each scanned sky. */
@@ -48,7 +48,7 @@ export async function fillSky(skies: SkySet, time: TimeOfDay, file: Bytes, small
   const [image, glow] = skyFiles(time);
   const halve = smallMemory() && !small ? 1 : 0; // Phones have little graphics memory.
   const picture = await imageTexture(file(image), `${time}.webp`, { wrap: true, halve });
-  if (smallMemory()) freePicture(picture);
+  if (dropsCopies()) freePicture(picture);
   const raw = new HDRLoader().parse(file(glow));
   const light = new DataTexture(raw.data, raw.width, raw.height, RGBAFormat, raw.type);
   light.wrapS = RepeatWrapping;
