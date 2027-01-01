@@ -1,0 +1,58 @@
+# Films the story with free runners. This file works only as .github/workflows/story.yml on a branch named "story" (see scripts/story/README.md).
+name: Story
+
+on:
+  push:
+    branches: [story]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: story
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: plan
+        run: node scripts/story/plan.mjs >> "$GITHUB_OUTPUT"
+
+  film:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        job: ${{ fromJson(needs.plan.outputs.jobs) }}
+    name: ${{ matrix.job.name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Film
+        env:
+          JOB: ${{ toJson(matrix.job) }}
+          PORT: 4221
+        run: |
+          (npx vite --port 4221 --strictPort > vite.log 2>&1 &)
+          for i in $(seq 60); do curl -sf localhost:4221 > /dev/null && break; sleep 1; done
+          node scripts/story/film.mjs out "$JOB"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.job.name }}
+          path: out
+          retention-days: 3
+          compression-level: 0
