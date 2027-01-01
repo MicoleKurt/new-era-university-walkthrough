@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, type Camera, Color, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, Mesh, MeshDepthMaterial,
+  BufferAttribute, BufferGeometry, type Camera, Color, DynamicDrawUsage, Float32BufferAttribute, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, Mesh, MeshDepthMaterial,
   MeshStandardMaterial, type Object3D, RGBADepthPacking, type SkinnedMesh, SphereGeometry, Vector3,
 } from 'three';
 import { clamp } from '../core/math';
@@ -458,7 +458,12 @@ export class EventCrowd {
   private addBall(model: Object3D | null): Mesh {
     let mesh: Mesh | null = null;
     model?.traverse((o) => {
-      if (!mesh && isMesh(o)) mesh = new Mesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material);
+      if (mesh || !isMesh(o)) return;
+      // The file keeps places as whole numbers. Moved into metres they would all become 0, and nobody would see the ball.
+      const shape = o.geometry.clone();
+      const at = shape.getAttribute('position');
+      shape.setAttribute('position', new Float32BufferAttribute(Array.from({ length: at.count * 3 }, (_, i) => at.getComponent(Math.floor(i / 3), i % 3)), 3));
+      mesh = new Mesh(shape.applyMatrix4(o.matrixWorld), o.material);
     });
     mesh ??= new Mesh(new SphereGeometry(0.105, 20, 14), new MeshStandardMaterial({ color: '#e8c83a', roughness: 0.6 }));
     mesh.castShadow = true;
