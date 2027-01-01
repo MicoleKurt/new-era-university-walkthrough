@@ -29,15 +29,16 @@ const { w, h, c: channels, px } = light;
 let seed = 1;
 /** Light at a place on a surface, or null inside something else. */
 function measure(at, normal) {
-  const sum = [0, 0, 0];
+  const sum = [0, 0, 0, 0];
   seed = (seed * 16807) % 2147483647;
   const near = lamps.length > 400 ? local.filter((l) => l.at.distanceToSquared(at) < 400) : local;
-  const { inside, closest } = gather(at.clone().addScaledVector(normal, 0.04), RAYS, near, seed / 2147483647, (d, e) => { const c = Math.max(0, d.dot(normal)); for (let k = 0; k < 3; k++) sum[k] += e[k] * c; }, normal);
+  const { inside, closest } = gather(at.clone().addScaledVector(normal, 0.04), RAYS, near, seed / 2147483647, (d, e, lamp, sky) => { const c = Math.max(0, d.dot(normal)); for (let k = 0; k < 3; k++) sum[k] += e[k] * c; if (sky) sum[3] += e[1] * c; }, normal);
   return inside > 0.2 || closest < 0.012 ? null : sum;
 }
-/** Only what is dark is measured anew: bright walls were traced well, and the sky here is the same all round. From 1 in deep shade to 0 in the open. */
+/** Light from four numbers, the last of which is how much of the green came straight from the sky. Only what is dark or gets its light indoors is measured anew: open walls were traced well, and the sky here is the same all round. */
 const DARK = process.argv.includes('--all') ? [1e6, 1e7] : [0.1, 0.28];
-const dark = (before, now) => { const t = Math.min(1, Math.max(0, (Math.max(before, now) / open[1] - DARK[0]) / (DARK[1] - DARK[0]))); return 1 - t * t * (3 - 2 * t); };
+const ramp = (x, [a, b]) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return 1 - t * t * (3 - 2 * t); };
+const dark = (before, now, sky) => Math.max(ramp(Math.max(before, now) / open[1], DARK), ramp(sky / Math.max(now, 1e-5), [0.12, 0.35]));
 const feather = (p) => Math.min(1, Math.max(0, Math.min(...[0, 2].map((k) => Math.min(p.getComponent(k) - box.min[k], box.max[k] - p.getComponent(k)))) / EDGE));
 
 // Which triangle covers each texel.
@@ -101,20 +102,20 @@ for (let pass = 0; pass < PASSES; pass++) {
     if (k < 0) continue;
     const entry = list[k], at = place(entry, x, y);
     if (!inBox(at, 0.3)) continue;
-    let sum = [0, 0, 0], all = 0;
+    let sum = [0, 0, 0, 0], all = 0;
     for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) {
       const f = found.get((y + b) * w + x + a);
       if (!f || list[f.k].normal.dot(entry.normal) < 0.95) continue;
       const d = f.at.distanceTo(at), off = Math.abs(f.at.clone().sub(at).dot(entry.normal));
       if (d > 0.9 || off > 0.04) continue;
       const weight = Math.exp(-(a * a + b * b) / 7);
-      for (let c = 0; c < 3; c++) sum[c] += Math.sqrt(f.got[c]) * weight;
+      for (let c = 0; c < 4; c++) sum[c] += Math.sqrt(f.got[c]) * weight;
       all += weight;
     }
     if (all < 0.05) continue;
     const i = (y * w + x) * channels, s = [0, 1, 2].map((c) => px[i + c] / 255), g0 = (s[0] + s[1] + s[2]) / 3;
-    const before = s.map((q) => g0 + (q - g0) / 3), t = PASSES > 1 ? feather(at) : feather(at) * dark(before[1] ** 2 * SCALE, (sum[1] / all) ** 2);
-    const v = sum.map((q, c) => before[c] * (1 - t) + show((q / all) ** 2) * t);
+    const before = s.map((q) => g0 + (q - g0) / 3), t = PASSES > 1 ? feather(at) : feather(at) * dark(before[1] ** 2 * SCALE, (sum[1] / all) ** 2, (sum[3] / all) ** 2);
+    const v = sum.slice(0, 3).map((q, c) => before[c] * (1 - t) + show((q / all) ** 2) * t);
     moved += Math.abs(Math.log((v[1] + 0.02) / (before[1] + 0.02))), changed++;
     // Colours stand three times as far from grey as they are, see store() in fit_light.py. A little noise hides the steps of eight bits.
     const grey = (v[0] + v[1] + v[2]) / 3;
@@ -154,7 +155,7 @@ function corners_(write) {
     if (out.size) todo.push([p, out]);
   }
   return () => {
-    for (const [p, out] of todo) for (const [i, got] of out) { const t = PASSES > 1 ? 1 : dark((p.light[i * 4 + 1] / 255) ** 2 * SCALE, got[1]); got.forEach((v, k) => (p.light[i * 4 + k] = Math.round(p.light[i * 4 + k] * (1 - t) + show(v) * 255 * t))); }
+    for (const [p, out] of todo) for (const [i, got] of out) { const t = PASSES > 1 ? 1 : dark((p.light[i * 4 + 1] / 255) ** 2 * SCALE, got[1], got[3]); got.slice(0, 3).forEach((v, k) => (p.light[i * 4 + k] = Math.round(p.light[i * 4 + k] * (1 - t) + show(v) * 255 * t))); }
     if (!write) return;
     fs.mkdirSync(SMALL, { recursive: true });
     for (const file of new Set(todo.map(([p]) => p.file))) {
