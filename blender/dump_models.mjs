@@ -29,12 +29,17 @@ async function part(p, m, name, extra) {
   const mat = p.getMaterial(), mn = mat?.getName() ?? ''; const t0 = surf.get(mn) ?? (await mean(mat?.getBaseColorTexture())); const f = surf.has(mn) ? [1, 1, 1] : mat?.getBaseColorFactor() ?? [1, 1, 1];
   const c = p.getAttribute('COLOR_0'), col = new Uint8Array(n * 3); for (let i = 0; i < n; i++) { const q = c ? c.getElement(i, []) : [1, 1, 1]; for (let k = 0; k < 3; k++) col[i * 3 + k] = Math.round(255 * Math.sqrt(Math.min(1, q[k] * f[k] * t0[k]))); }
   const uv = p.getAttribute('TEXCOORD_1'), U = new Float32Array(n * 2); if (uv && !p.getAttribute('TEXCOORD_2')) for (let i = 0; i < n; i++) U.set(uv.getElement(i, []), i * 2);
-  head.push({ name, mat: mn, alpha: mat?.getAlphaMode(), emit: mat?.getEmissiveFactor(), pos: put(P3), nor: put(Int8Array.from(N3, (x) => Math.round(x * 127))), idx: put(new Uint32Array(p.getIndices().getArray())), col: put(col), uv: put(U), ...extra });
+  // What small parts know of the light at their corners: three colours and the sun, as room_light.mjs reads it.
+  const second = p.getAttribute('TEXCOORD_2'), own = new Uint8Array(uv && second ? n * 4 : 0); for (let i = 0; i < own.length / 4; i++) own.set([...uv.getElement(i, []).slice(0, 2), ...second.getElement(i, []).slice(0, 2)].map((x) => Math.round(Math.min(1, Math.max(0, x)) * 255)), i * 4);
+  head.push({ name, mat: mn, alpha: mat?.getAlphaMode(), emit: mat?.getEmissiveFactor(), pos: put(P3), nor: put(Int8Array.from(N3, (x) => Math.round(x * 127))), idx: put(new Uint32Array(p.getIndices().getArray())), col: put(col), uv: put(U), light: put(own), ...extra });
 }
-for (const f of ['campus', 'gym', 'library', 'lokal', 'professional', 'school', 'unlad', 'around']) {
+// University Hall lies deep under the campus, where the page puts it.
+const at0 = data.models.find((m) => m.url === 'models/hall.glb')?.position ?? [0, 0, 0];
+const placed = (f, m) => (f === 'hall' ? m.map((v, i) => (i > 11 && i < 15 ? v + at0[i - 12] : v)) : m);
+for (const f of ['campus', 'gym', 'library', 'lokal', 'professional', 'school', 'unlad', 'hall', 'around']) {
   const d = await io.read(`${P}/models/${f}.glb`);
   for (const n of d.getRoot().listNodes()) { const m = n.getMesh(); if (!m) continue; let top = n; while (top.getParentNode()) top = top.getParentNode(); const name = n.getName() || top.getName();
-    for (const p of m.listPrimitives()) { const g = f === 'around' ? null : groups.find((x) => name === x || name.startsWith(x + '_') || name.startsWith(x + '@')); const map = g && p.getAttribute('TEXCOORD_1') && !p.getAttribute('TEXCOORD_2') ? L.maps[g] ?? null : null; await part(p, n.getWorldMatrix(), name, { file: f, group: g, map, small: !!p.getAttribute('TEXCOORD_2') }); } }
+    for (const p of m.listPrimitives()) { const g = f === 'around' ? null : groups.find((x) => name === x || name.startsWith(x + '_') || name.startsWith(x + '@')); const map = g && p.getAttribute('TEXCOORD_1') && !p.getAttribute('TEXCOORD_2') ? L.maps[g] ?? null : null; await part(p, placed(f, n.getWorldMatrix()), name, { file: f, group: g, map, small: !!p.getAttribute('TEXCOORD_2') }); } }
   console.log(f, head.length, (at / 1e6).toFixed(1));
 }
 const d = await io.read(P + '/models/props.glb'); const laid = d.getRoot().listNodes().find((n) => n.getName() === 'laid')?.getExtras() ?? {}; const inst = {};

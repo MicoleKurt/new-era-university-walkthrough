@@ -102,7 +102,7 @@ function looks(skies: SkySet): Record<TimeOfDay, Look> {
 }
 
 /** Street lamps, signs and headlights of the city light walls from everywhere, so none of them is black. */
-const CITY_LIGHT = 1.7;
+const CITY_LIGHT = 2.2;
 /** The scan of the night was exposed for so long that its sky looks like early morning. What the camera sees of it is this much darker; the light it gives stays. */
 const NIGHT_SKY = 0.32;
 /** Lamps of the city colour the haze above it, so the night sky is a murky grey instead of navy. */
@@ -326,6 +326,7 @@ export class Environment implements ShadowBox {
     this.fog.density = s.fogDensity;
     this.envGround.color.copy(s.groundColor);
     lightUniforms.uBakeTint.value.copy(s.tint);
+    lightUniforms.uBakeCity.value = lerp(1, CITY_LIGHT, s.night);
     if (this.clouds > 0 || this.flash > 0) this.cloud(s.night);
     lightUniforms.uBakeSun.value = this.time === 'morning' && this.progress === 1 ? 1 : 0;
   }
