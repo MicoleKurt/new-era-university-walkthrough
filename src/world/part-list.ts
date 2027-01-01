@@ -88,7 +88,11 @@ export class PartList {
     let changed = false;
     parts: for (let i = 0; i < info.length; i++) {
       if (!info[i].visible || !info[i].active) continue;
-      const [x, y, z, r] = [balls[i * 4], balls[i * 4 + 1], balls[i * 4 + 2], balls[i * 4 + 3]];
+      // One by one: this runs for thousands of parts in every frame, and lists on the way would be thrown away at once.
+      const x = balls[i * 4];
+      const y = balls[i * 4 + 1];
+      const z = balls[i * 4 + 2];
+      const r = balls[i * 4 + 3];
       for (let k = 0; k < 24; k += 4) if (planes[k] * x + planes[k + 1] * y + planes[k + 2] * z + planes[k + 3] < -r) continue parts;
       if (reach && !reach.touches(x, y, z, r)) continue;
       if (order !== 'any') keys[n++] = Math.round((e[2] * x + e[6] * y + e[10] * z + e[14]) * sign) * ROOM + i;

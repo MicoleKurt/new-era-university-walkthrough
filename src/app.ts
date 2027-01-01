@@ -14,7 +14,7 @@ import { angleDelta, clamp, damp, lerp, smootherstep, turnToward, yawOf } from '
 import { type Step, step, runSteps } from './core/later';
 import { slices } from './core/slices';
 import { firstTime, PARAMS } from './core/params';
-import { AutoQuality, firstStep, type QualitySettings, settingsOf, type Tuning } from './core/quality';
+import { AutoQuality, firstStep, type QualitySettings, sameTuning, settingsOf, stepsFor, type Tuning } from './core/quality';
 import { freeCopies, smallMemory } from './core/memory';
 import { Endings } from './core/endings';
 import { renewPage } from './core/renew';
@@ -46,6 +46,13 @@ const TIMES: TimeOfDay[] = ['morning', 'golden', 'night'];
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
 
 const isVolume = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 1;
+
+/** The quality that suited a graphics chip at the last visit. */
+interface Found {
+  chip: string;
+  tuning: Tuning;
+}
+const isFound = (v: unknown): v is Found | null => typeof (v as Partial<Found> | null)?.chip === 'string' && typeof (v as Partial<Found>).tuning === 'object' && (v as Partial<Found>).tuning !== null;
 
 /** Runs the walkthrough: owns the parts, moves between start, walk and tour, and draws each frame. */
 export class App {
@@ -196,7 +203,11 @@ export class App {
     // Where the last visit broke off, this one starts plainly and stays modest.
     const careful = small && this.endings.broken > 0;
     this.quality = PARAMS.quality ?? (careful ? 'auto' : load('quality', 'auto', isOneOf('auto', 'low', 'medium', 'high')));
-    this.auto = new AutoQuality(firstStep({ gpu: chip, touch: this.coarse.matches, strong: isStrongInHand(renderer) && !careful }), careful ? 'careful' : small ? 'small' : 'large');
+    const steps = stepsFor(window.devicePixelRatio);
+    const guess = firstStep({ gpu: chip, touch: this.coarse.matches, strong: isStrongInHand(renderer) && !careful }, steps);
+    // What the last visit found out on this graphics chip is better than a guess.
+    const known = load<Found | null>('found', null, isFound);
+    this.auto = new AutoQuality(known?.chip === chip && !careful && steps.some((step) => sameTuning(step, known.tuning)) ? known.tuning : guess, careful ? 'careful' : small ? 'small' : 'large', steps);
     this.setStats(this.showSpeed);
     this.applyQuality();
     // Read the ground now, before its picture is gone.
@@ -648,7 +659,10 @@ export class App {
     this.lastFrame = now;
     if (elapsed <= 0) return;
     this.fps += (1000 / elapsed - this.fps) * 0.1;
-    if (this.quality === 'auto' && this.auto.sample(elapsed, this.arriving)) this.applyQuality();
+    if (this.quality === 'auto' && this.auto.sample(elapsed, this.arriving)) {
+      this.applyQuality();
+      save('found', { chip: graphicsChip(this.pipeline.renderer), tuning: this.auto.tuning } satisfies Found);
+    }
     const began = performance.now();
     this.advance(Math.min(elapsed / 1000, MAX_FRAME));
     this.draw();

@@ -224,10 +224,11 @@ export class Pipeline {
     const { kept } = this;
     this.view?.depthTexture?.dispose();
     this.view?.dispose();
-    const view = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, generateMipmaps: false });
     // Weak devices keep the plain way: 4 samples in a pixel and scaling along edges.
     const temporal = settings.bloom ? (kept.temporal ??= new Temporal()) : null;
-    if (settings.ao || temporal) view.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
+    const deep = settings.ao || temporal !== null;
+    const view = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, generateMipmaps: false, resolveDepthBuffer: deep });
+    if (deep) view.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
     this.view = view;
     if (!temporal) kept.temporal?.rest();
     if (!temporal) kept.motion?.rest();

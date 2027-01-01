@@ -241,7 +241,8 @@ export async function loadCampusAssets(
       // What came before the first picture was needed in a hurry.
       const first = [parsed[2], parsed[3], ...extra.slice(extra.length - peopleFirst.length)].flatMap(({ scene }) => [...picturesOf(scene)]);
       if (squeezer) add(ranks.squeeze, 'The packed form of the first pictures', async () => undefined, () => squeeze([...first, ...times.map((t) => skies[t].picture)]));
-      for (const t of TIMES) if (skies[t].blank) add(ranks.skies, t, async () => loadSky(t), () => undefined);
+      // Phones fetch them when they are wanted. Each takes as much graphics memory as the floors of a house.
+      if (!smallMemory()) for (const t of TIMES) if (skies[t].blank) add(ranks.skies, t, async () => loadSky(t), () => undefined);
       return steps;
     },
     settle: (root) => {
