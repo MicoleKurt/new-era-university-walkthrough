@@ -10,5 +10,8 @@ if node check.mjs $M/people_*.glb $M/student_*.glb 2>/dev/null; then
   for f in $ALL; do node pdump.mjs $W/m/$f.glb $W/dump/$f; done
   $P collar.py $W/dump $W/made; LOOKPIC=0 Q=97 ./heads.sh $W/dump $W/made; [ "$(ls $W/made/*_head.webp | wc -l)" = 24 ] || { echo "not all heads were made, nothing changed"; exit 1; }
   node shape.mjs $W/made $W/m/*.glb; rm -rf made; mkdir made; $P pull.py $W/m made/big; node mesh.mjs made/mesh $W/m/*.glb; ./paint.sh; $P put.py made/ordinary $W/m/*.glb; cp $W/m/*.glb $M/
-else $P put.py made/ordinary $M/people_*.glb $M/student_*.glb; fi
+else
+  for f in $ALL; do node check.mjs $M/$f.glb 2>/dev/null && { echo "Some files have the new shapes and $f has not. Put all eight back to the version before this step, then run again."; exit 1; }; done
+  $P put.py made/ordinary $M/people_*.glb $M/student_*.glb
+fi
 mkdir -p $M/../faces; cp made/near/*.webp $M/../faces/; du -sh $M/../faces

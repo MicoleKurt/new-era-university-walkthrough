@@ -18,7 +18,7 @@ export class FineHair {
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       const found = /^Hair_([a-z]+\d+)$/.exec(o.name);
-      if (found && isMesh(o)) this.looks.set(found[1], unpacked(o));
+      if (found && isMesh(o)) this.looks.set(found[1], unpacked(o, found[1]));
     });
     const [first] = this.looks.values();
     if (!first) throw new Error('There is no hair in this file.');
@@ -58,27 +58,50 @@ export class FineHair {
   }
 }
 
+/** Boys with short hair: a sideburn is stubble and painted. The few small cards on it looked like pieces of tape. */
+const SHORT = new Set(['m1', 'm2', 'm3', 'm5', 'm6']);
+
+/** Small cards that lie by themselves on bare skin. `rows`: how many pairs of points, `down`: metres below the crown, `ahead`: metres in front of the neck. */
+export const isStray = (look: string, rows: number, down: number, ahead: number): boolean =>
+  (SHORT.has(look) && rows <= 3 && down > 0.112 && ahead > 0.045) || (look === 'f1' && rows <= 5 && down > 0.235 && ahead > 0.018);
+
 /** Packed places are small whole numbers, which the node brings to size. A skeleton knows nothing of that node. */
-function unpacked(mesh: Mesh): Mesh {
+function unpacked(mesh: Mesh, look: string): Mesh {
   const at = mesh.geometry.getAttribute('position');
   const places = new Float32Array(at.count * 3);
   for (let i = 0; i < at.count; i++) places.set([at.getX(i), at.getY(i), at.getZ(i)], i * 3);
   mesh.geometry.setAttribute('position', new BufferAttribute(places, 3));
   mesh.geometry.getAttribute('position').applyMatrix4(mesh.matrixWorld);
   const { rows = '' } = mesh.userData as { rows?: string };
-  mesh.geometry.setIndex(new BufferAttribute(cards(rows, at.count), 1));
+  mesh.geometry.setIndex(new BufferAttribute(cards(rows, at.count, strays(look, rows, mesh.geometry.getAttribute('position').array)), 1));
   mesh.geometry.setAttribute('strand', new BufferAttribute(ways(rows, mesh.geometry.getAttribute('position').array), 3, true));
   return mesh;
 }
 
+/** The numbers of the cards to leave out. */
+function strays(look: string, rows: string, at: ArrayLike<number>): Set<number> {
+  const out = new Set<number>();
+  let crown = -Infinity;
+  for (let i = 1; i < at.length; i += 3) crown = Math.max(crown, at[i]);
+  let from = 0;
+  [...rows].forEach((letter, card) => {
+    const n = 2 * parseInt(letter, 36);
+    const mean = (axis: number): number => Array.from({ length: n }, (_, i) => at[(from + i) * 3 + axis]).reduce((a, b) => a + b, 0) / n;
+    if (isStray(look, n / 2, crown - mean(1), mean(2))) out.add(card);
+    from += n;
+  });
+  return out;
+}
+
 /** The triangles of cards whose points lie down one side and up the other. `rows`: how many pairs each card has, in one letter (base 36). */
-export function cards(rows: string, points: number): Uint16Array {
+export function cards(rows: string, points: number, without: ReadonlySet<number> = new Set()): Uint16Array {
   const out: number[] = [];
   let from = 0;
+  let card = 0;
   for (const letter of rows) {
     const m = parseInt(letter, 36);
     const end = from + 2 * m - 1;
-    for (let i = 0; i < m - 1; i++) out.push(from + i, from + i + 1, end - i, end - i, from + i + 1, end - i - 1);
+    if (!without.has(card++)) for (let i = 0; i < m - 1; i++) out.push(from + i, from + i + 1, end - i, end - i, from + i + 1, end - i - 1);
     from += 2 * m;
   }
   if (from !== points) throw new Error('The cards of the hair do not fit its points.');

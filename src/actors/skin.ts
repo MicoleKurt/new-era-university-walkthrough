@@ -123,7 +123,7 @@ vec3 skinBend( vec3 normal, vec3 place ) {
 vec3 skinSky( vec3 lit, vec3 paint ) {
   vec3 sky = lit / max( paint, vec3( 0.004 ) );
   float bright = dot( sky, vec3( 0.2126, 0.7152, 0.0722 ) ), cold = smoothstep( 0.0, 0.35, ( sky.b - sky.r ) / max( bright, 1e-5 ) );
-  sky = mix( sky, bright * vec3( 1.02, 1.0, 0.97 ), 0.65 * cold );
+  sky = mix( sky, bright * vec3( 1.05, 1.0, 0.93 ), 0.80 * cold );
   return paint * sky * 1.16;
 }
 `;
@@ -146,15 +146,15 @@ void skinDirect( const in IncidentLight directLight, const in vec3 normal, const
   if ( dot( directLight.direction, directionalLights[ 0 ].direction ) > 0.99999 ) {
     float seen = clamp( light.g / max( directionalLights[ 0 ].color.g, 1e-4 ), 0.0, 1.0 );
     if ( seen < 0.001 ) return;
-    if ( seen < 0.995 ) light = directionalLights[ 0 ].color * vec3( seen * ( 1.55 - 0.55 * seen ), seen, seen * ( 0.86 + 0.14 * seen ) );
+    if ( seen < 0.995 ) light = directionalLights[ 0 ].color * vec3( seen * ( 1.28 - 0.28 * seen ), seen, seen * ( 0.92 + 0.08 * seen ) );
   }
 #endif
   float soft = dot( skinSoft, directLight.direction ), sharp = dot( normal, directLight.direction );
-  vec3 facing = vec3( mix( soft, sharp, 0.25 ), mix( soft, sharp, 0.65 ), sharp ), spread = vec3( 0.36, 0.13, 0.065 ) * ( 1.0 + 0.5 * skinThin );
+  vec3 facing = vec3( mix( soft, sharp, 0.25 ), mix( soft, sharp, 0.65 ), sharp ), spread = vec3( 0.20, 0.10, 0.06 ) * ( 1.0 + 0.5 * skinThin );
   vec3 paint = BRDF_Lambert( material.diffuseColor );
   reflectedLight.directDiffuse += light * paint * 0.97 * saturate( ( facing + spread ) / ( ( 1.0 + spread ) * ( 1.0 + spread * 0.5 ) ) );
   // The sun behind an ear.
-  reflectedLight.directDiffuse += light * paint * skinThin * saturate( 0.15 - soft ) * vec3( 0.95, 0.20, 0.07 );
+  reflectedLight.directDiffuse += light * paint * skinThin * saturate( 0.15 - soft ) * vec3( 0.55, 0.15, 0.06 );
   if ( sharp <= 0.0 ) return;
   // Dry skin shines hardly and broadly. Where there is oil on it a second, sharper shine lies over that, broken up by the pores.
   float pits = 1.0 - 1.6 * min( skinPit, 0.5 );
