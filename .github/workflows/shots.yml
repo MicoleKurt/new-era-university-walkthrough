@@ -1,0 +1,53 @@
+# Temporary: takes pictures of the page for one agent. Made by farmshot.sh; lives only on this branch.
+name: Shots
+on:
+  push:
+    branches: ["shots-r4first"]
+permissions:
+  contents: write  # only to hand the pictures back on shots-r4first-out
+concurrency:
+  group: shots-r4first
+  cancel-in-progress: true
+jobs:
+  take:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [{"name": "m00", "loads": [{"quality": "high", "time": "night", "size": [1280, 720], "dpr": 1, "phone": false, "pictures": [{"name": "n_court", "cam": [-19.5, 0.5, -12.9, -11.6, 2.3, -12.6, 66.0], "draws": 12, "frames": 1, "step": 0.5}, {"name": "n_courte", "cam": [14.2, 0.3, -22.0, 26.0, 0.3, -15.0, 66.0], "draws": 5, "frames": 1, "step": 0.5}]}]}, {"name": "m01", "loads": [{"quality": "high", "time": "night", "size": [1280, 720], "dpr": 1, "phone": false, "pictures": [{"name": "n_second", "cam": [-10.0, 4.1, -8.7, -40.0, 3.6, -8.4, 66.0], "draws": 5, "frames": 1, "step": 0.5}, {"name": "n_stairs", "cam": [-4.2, 0.65, -9.7, -8.6, 0.6, -5.5, 66.0], "draws": 5, "frames": 1, "step": 0.5}, {"name": "n_quadw", "cam": [-38.0, 0.6, -24.0, -56.0, 2.5, -14.0, 66.0], "draws": 5, "frames": 1, "step": 0.5}]}]}, {"name": "m02", "loads": [{"quality": "high", "time": "morning", "size": [1280, 720], "dpr": 1, "phone": false, "pictures": [{"name": "m_jump", "cam": [-7.6, 0.65, -9.2, -16.0, 0.3, -8.0, 66.0], "draws": 12, "frames": 1, "step": 0.5}]}]}, {"name": "m03", "loads": [{"quality": "high", "time": "morning", "size": [1280, 720], "dpr": 1, "phone": false, "pictures": [{"name": "m_lift", "cam": [-12.9, 0.6, -7.4, -13.0, 0.35, -12.1, 62.0], "draws": 5, "frames": 1, "step": 0.5}, {"name": "m_stairs", "cam": [-4.2, 0.65, -9.7, -8.6, 0.6, -5.5, 66.0], "draws": 5, "frames": 1, "step": 0.5}]}]}, {"name": "m04", "loads": [{"quality": "high", "time": "night", "size": [1280, 720], "dpr": 1, "phone": false, "pictures": [{"name": "n_jump", "cam": [-7.6, 0.65, -9.2, -16.0, 0.3, -8.0, 66.0], "draws": 5, "frames": 1, "step": 0.5}, {"name": "n_lift", "cam": [-12.9, 0.6, -7.4, -13.0, 0.35, -12.1, 62.0], "draws": 5, "frames": 1, "step": 0.5}]}]}, {"name": "m05", "loads": [{"quality": "high", "time": "morning", "size": [1280, 720], "dpr": 1, "phone": false, "pictures": [{"name": "m_court", "cam": [-19.5, 0.5, -12.9, -11.6, 2.3, -12.6, 66.0], "draws": 5, "frames": 1, "step": 0.5}, {"name": "m_estairs", "cam": [4.2, 0.65, -9.7, 8.6, 0.6, -5.5, 66.0], "draws": 5, "frames": 1, "step": 0.5}]}]}, {"name": "m06", "loads": [{"quality": "high", "time": "golden", "size": [1280, 720], "dpr": 1, "phone": false, "pictures": [{"name": "g_jump", "cam": [-7.6, 0.65, -9.2, -16.0, 0.3, -8.0, 66.0], "draws": 5, "frames": 1, "step": 0.5}]}]}, {"name": "m07", "loads": [{"quality": "medium", "time": "night", "size": [1280, 720], "dpr": 1, "phone": false, "pictures": [{"name": "med_court", "cam": [-19.5, 0.5, -12.9, -11.6, 2.3, -12.6, 66.0], "draws": 5, "frames": 1, "step": 0.5}]}]}]
+    name: ${{ matrix.job.name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund --prefer-offline
+      - run: npx playwright install --only-shell chromium
+      - name: Take the pictures
+        env:
+          JOB: ${{ toJson(matrix.job) }}
+        run: |
+          (npx vite --port 4300 --strictPort > vite.log 2>&1 &)
+          for i in $(seq 60); do curl -sf localhost:4300 > /dev/null && break; sleep 1; done
+          node shots/take.mjs out
+      - name: Hand them back
+        if: always()
+        env:
+          NAME: ${{ matrix.job.name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out && cd out && echo "$NAME ${{ job.status }}" >> "$NAME.log"
+          export GIT_AUTHOR_NAME="github-actions[bot]" GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          url="https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git"; ref=refs/heads/shots-r4first-out
+          git init -q && git add -A && mine=$(git write-tree)
+          for i in $(seq 15); do  # the machines of one run add to one branch; an older run's pictures are replaced
+            tip=$(git ls-remote "$url" "$ref" | cut -f1); git read-tree --empty
+            if [ -n "$tip" ] && git fetch -q --depth 1 "$url" "$tip" && git cat-file -e "$tip:r010122532930725" 2> /dev/null; then git read-tree "$tip"; fi
+            git read-tree --prefix="r010122532930725/$NAME/" "$mine"
+            git push -q --force-with-lease="$ref:$tip" "$url" "$(git commit-tree "$(git write-tree)" -m Pictures):$ref" && exit 0
+            sleep $((RANDOM % 5 + 1))
+          done
+          exit 1

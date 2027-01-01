@@ -13,7 +13,7 @@ import {
 import type { QualityLevel } from '../types';
 import { WEAR_MAIN, WEAR_PARS, WEAR_RELIEF, wearUniforms } from './ground-wear';
 import { WINDOW_REACH } from './windows';
-import { WEAR_BRICK, WEAR_EAVE, WEAR_LIGHTS, WEAR_METAL, WEAR_PARS as WALL_WEAR_PARS, WEAR_TILT, WEAR_WALL } from './wall-wear';
+import { WEAR_BRICK, WEAR_EAVE, WEAR_LIFT, WEAR_LIGHTS, WEAR_METAL, WEAR_PARS as WALL_WEAR_PARS, WEAR_TILT, WEAR_WALL } from './wall-wear';
 
 /*
  * A small picture of four noises, made here instead of downloaded, varies the gloss and relief of walls, floors and windows
@@ -461,6 +461,12 @@ roughnessFactor += ( detailSlow.g + detailFine.b ) * uDetailTone.z + 0.5 * lengt
     #ifdef BAKE_FIXED
       detailAir *= uBakeSky;
     #endif
+    if ( wearClean( vDetailPos ) ) {
+      detailAir *= 0.06;
+      #ifdef BAKE_SUN_MAP
+        diffuseColor.rgb *= mix( 1.0, 0.96 / max( bakeWear, 0.3 ), 0.85 );
+      #endif
+    }
     detailRain *= detailAir;
     detailSoil *= 0.35 + 0.65 * detailAir;
     float detailRunA = texture2D( uDetailNoise, vec2( detailUv.x * 0.83, detailUv.y * 0.022 ) ).r - 0.5;
@@ -491,7 +497,7 @@ ${WEAR_WALL}    #ifdef DETAIL_PAINTED
     #endif
   }
 #endif
-${WEAR_EAVE}${WEAR_METAL}${WEAR_BRICK}
+${WEAR_EAVE}${WEAR_METAL}${WEAR_LIFT}${WEAR_BRICK}
 #ifdef DETAIL_WEATHERED
   // The undersides of roofs and floors have dull paint, and walls shine only a little.
   roughnessFactor = max( roughnessFactor, detailFloor ? ( vDetailPos.y > cameraPosition.y ? ( wearRoofed( vDetailPos ) ? 0.97 : 0.66 ) : 0.0 ) : mix( 0.4, 0.62, uLampNight ) ); // or a spot lamp close to the wall draws every dent of the scan
