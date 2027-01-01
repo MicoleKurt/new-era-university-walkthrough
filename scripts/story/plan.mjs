@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { SHOTS, VIEWS } from './shots.mjs';
 
-const { shots: asked, jobs: count = 20, pieces = {}, ...rest } = JSON.parse(readFileSync(new URL('ask.json', import.meta.url), 'utf8'));
+const { shots: asked = [], jobs: count = 20, pieces = {}, fetch, extra = [], ...rest } = JSON.parse(readFileSync(new URL('ask.json', import.meta.url), 'utf8'));
 const ids = asked.flatMap((a) => (a === 'all' ? SHOTS.map((s) => s.id) : a === 'views' ? Object.keys(VIEWS) : [a]));
 let jobs;
 if (rest.look === 'film') {
@@ -16,4 +16,6 @@ if (rest.look === 'film') {
   const n = Math.min(count, ids.length);
   jobs = Array.from({ length: n }, (_, k) => ({ ...rest, name: `look-${k}`, shots: ids.filter((_, i) => i % n === k) }));
 }
+jobs.push(...extra);
+if (fetch) console.log(`run=${fetch}`); // Only brings back what an earlier run made.
 console.log(`jobs=${JSON.stringify(jobs)}`);

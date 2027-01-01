@@ -94,6 +94,7 @@ await page.evaluate(async () => {
       app.setGround(g);
       app.rain.share = g === 'rain' ? 1 : 0;
       app.wet = g === 'dry' ? 0 : 1;
+      app.rain.storm = 1e6; // No lightning.
       aim(shot, 0);
       if (app.camera.position.y < -40) await app.campus.loadRooms(app.warm);
       const c = app.camera, v = c.position.clone(), d = c.getWorldDirection(c.position.clone());
@@ -102,7 +103,7 @@ await page.evaluate(async () => {
       for (const [id, at] of Object.entries(shot.events ?? {})) scene(id).clock = (at - 1 + scene(id).event.period) % scene(id).event.period;
       for (const [i, at] of Object.entries(shot.walkers ?? {})) {
         const n = app.npcs.npcs[i];
-        n.along = (at + n.path.length) % n.path.length;
+        n.along = (at - n.walkSpeed * (shot.before ?? 4) + n.path.length) % n.path.length;
       }
       const led = app.campus.led;
       if (led) led.time.value = shot.led ?? 1;
@@ -121,19 +122,22 @@ await page.evaluate(async () => {
     skip(shot, from, to, fps) {
       for (let i = from; i < to; i++) this.frame(shot, i, fps, false);
     },
-    frame(shot, i, fps, draw = true) {
+    /** With `q` the picture comes back as a JPEG of that quality. It has to be taken at once, before the browser shows it and forgets it. */
+    frame(shot, i, fps, draw = true, q = 0) {
       now += 1000 / fps;
       aim(shot, i / fps);
       move(1 / fps);
       if (draw) app.draw();
+      return q ? app.pipeline.renderer.domElement.toDataURL('image/jpeg', q).split(',')[1] : null;
     },
-    picture: (q) => app.pipeline.renderer.domElement.toDataURL('image/jpeg', q).split(',')[1],
     people() {
       const c = app.camera.position, near = (p) => Math.hypot(p.x - c.x, p.z - c.z);
       let m = 99;
       for (const n of app.npcs.npcs) if (n.character.root.visible && Math.abs(n.character.root.position.y - c.y) < 3) m = Math.min(m, near(n.character.root.position));
       for (const s of app.events.scenes) for (const p of s.people) if (Math.abs(p.position[1] - c.y) < 3) m = Math.min(m, Math.hypot(p.position[0] - c.x, p.position[2] - c.z));
-      return m;
+      let v = 99;
+      for (const o of app.traffic?.drivers.vehicles ?? []) if (Math.abs(o.y - c.y) < 4) v = Math.min(v, near(o));
+      return [m, v];
     },
   };
 });
@@ -142,7 +146,7 @@ const all = { ...VIEWS, ...Object.fromEntries(SHOTS.map((s) => [s.id, s])) };
 for (const id of job.shots) {
   const shot = { seconds: 2, ...all[id] };
   const total = Math.round(shot.seconds * job.fps);
-  const save = async (name) => writeFileSync(`${out}/${name}.jpg`, Buffer.from(await page.evaluate((q) => window.__film.picture(q), job.jpeg), 'base64'));
+  const save = (name, picture) => writeFileSync(`${out}/${name}.jpg`, Buffer.from(picture, 'base64'));
   const ends = job.look === 'ends';
   let begun = Date.now();
   await page.evaluate(([s, dt, drawn]) => window.__film.start(s, dt, drawn), [shot, 1 / job.fps, ends ? 6 : Math.min(job.fps, 24)]);
@@ -152,13 +156,13 @@ for (const id of job.shots) {
     const wanted = shot.camera.length > 1 ? (job.at ?? [0, 1]).map((u) => Math.round(u * (total - 1))) : [0];
     let from = 0;
     for (const [k, i] of wanted.entries()) {
-      await page.evaluate(([s, a, b, fps]) => {
-        const settle = Math.max(a, b - 6);
-        window.__film.skip(s, a, settle, fps);
-        for (let n = settle; n <= b; n++) window.__film.frame(s, n, fps);
-      }, [shot, from, i, job.fps]);
-      await save(`${id}_${k}`);
-      console.log(id, k, 'nearest person', (await page.evaluate(() => window.__film.people())).toFixed(1), 'm');
+      const settle = Math.max(from, i - 6), t = Date.now();
+      save(`${id}_${k}`, await page.evaluate(([s, a, c, b, fps, q]) => {
+        window.__film.skip(s, a, c, fps);
+        for (let n = c; n < b; n++) window.__film.frame(s, n, fps);
+        return window.__film.frame(s, b, fps, true, q);
+      }, [shot, from, settle, i, job.fps, job.jpeg]));
+      console.log(id, k, 'nearest person', (await page.evaluate(() => window.__film.people())).map((v) => v.toFixed(1)).join(' m, vehicle '), 'm,', i - settle + 1, 'frames in', Date.now() - t, 'ms');
       from = i + 1;
     }
     continue;
@@ -170,14 +174,13 @@ for (const id of job.shots) {
     window.__film.skip(s, 0, settle, fps);
     for (let i = settle; i < n; i++) window.__film.frame(s, i, fps);
   }, [shot, a, Math.max(0, a - 24), job.fps]);
-  let nearest = 99;
+  let nearest = [99, 99];
   for (let i = a; i < b; i++) {
-    await page.evaluate(([s, n, fps]) => window.__film.frame(s, n, fps), [shot, i, job.fps]);
-    await save(`${id}/${String(i - a).padStart(4, '0')}`);
-    nearest = Math.min(nearest, await page.evaluate(() => window.__film.people()));
+    save(`${id}/${String(i - a).padStart(4, '0')}`, await page.evaluate(([s, n, fps, q]) => window.__film.frame(s, n, fps, true, q), [shot, i, job.fps, job.jpeg]));
+    (await page.evaluate(() => window.__film.people())).forEach((v, k) => (nearest[k] = Math.min(nearest[k], v)));
     if (i % 15 === 0) console.log(id, i, Math.round((Date.now() - begun) / (i - a + 1)), 'ms a frame');
   }
-  console.log(id, 'nearest person', nearest.toFixed(1), 'm');
+  console.log(id, 'nearest person', nearest.map((v) => v.toFixed(1)).join(' m, vehicle '), 'm');
   if (job.encode) {
     const name = job.slice ? `${id}_${String(a).padStart(4, '0')}` : id;
     execFileSync('ffmpeg', ['-y', '-v', 'error', '-framerate', String(job.fps), '-i', `${dir}/%04d.jpg`, '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', String(job.crf ?? 11), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', `${out}/${name}.mp4`]);
