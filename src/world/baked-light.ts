@@ -94,7 +94,7 @@ const FRAGMENT_PARS: Record<Mode, string> = {
     }`,
 };
 const COMMON = /* glsl */ `
-#define BAKE_DIM 0.17
+#define BAKE_DIM 0.28
 uniform vec3 uBakeTint;
 uniform vec3 uBakeOpen;
 uniform float uBakeSun;
@@ -104,11 +104,11 @@ uniform float uBakeCity;
 uniform float uBakeFine;
 ${LAMP_GLSL}
 // Deep under a roof the traced light falls to one or two hundredths of the open sky, and a screen shows that as black, while eyes
-// get used to it, and a phone in a gallery opens up for it. So there is a sixth of the open sky more there, fading out where there is light enough.
+// get used to it, and a phone in a gallery opens up for it. So there is a quarter of the open sky more there, fading out where there is light enough.
 // This also keeps the coarse steps of a dark map from showing as clouds on a wall.
 vec3 bakeSeen( vec3 light ) {
   float share = dot( light, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) );
-  return light + uBakeOpen * BAKE_DIM * ( 1.0 - 0.4 * uLampNight ) * exp( - 7.0 * share );
+  return light + uBakeOpen * BAKE_DIM * ( 1.0 - 0.4 * uLampNight ) * exp( - 6.5 * share );
 }
 // Eight bits for each colour are too few for the faint tints of light, and packing makes them coarser. So the maps keep every colour three
 // times as far from grey as it is, see show() in blender/fit_light.py.
@@ -240,7 +240,10 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
     bakeShare *= mix( 1.0, bakeUpright / bakeFloor, uBakePerson * bakeSide );
     vec3 bakeWay = inverseTransformDirection( geometryNormal, viewMatrix );
     vec3 bakeOut = getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) ) * vGround.z * uBakeCity;
-    irradiance += vRoomShare == 0.0 ? bakeOut : mix( bakeOut, roomLight( bakeWay ) * PI, abs( vRoomShare ) );
+    vec3 bakeRoom = vRoomShare == 0.0 ? bakeOut : roomLight( bakeWay ) * PI;
+    // Under a roof in the open more light comes in low between the pillars than the points in the air know.
+    if ( vRoomShare < 0.0 ) bakeRoom = max( bakeRoom, bakeOut * 0.85 );
+    irradiance += mix( bakeOut, bakeRoom, abs( vRoomShare ) );
     // Rooms have their lamps in that light already.
     float bakeOutside = 1.0 - max( vRoomShare, 0.0 );
     // Goods in a shop keep the light of its lamps while the visitor is in there. People have the real-time lamps then.
