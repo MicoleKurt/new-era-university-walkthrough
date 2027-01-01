@@ -60,6 +60,8 @@ export class App {
   paused = false;
   /** All parts of the campus are there. */
   complete = false;
+  /** Their pictures are in their final form as well. */
+  packed = false;
   readonly mover: Mover;
   readonly pipeline: Pipeline;
   readonly camera = new PerspectiveCamera(FOV, 1, 0.15, 1600);
@@ -259,15 +261,16 @@ export class App {
       const steps = this.stepsToCome().map((s) => ({ ...s, failed: (error: unknown) => this.missed(s, error) }));
       await runSteps(steps, () => this.disposed);
       if (this.disposed) return;
-      await this.assets.settle(this.scene);
-      if (this.disposed) return;
-      this.assets.finish();
       this.complete = true;
       this.prepareNext();
     } finally {
       this.arriving = false;
       this.auto.hold();
     }
+    // Beside the walk, which takes a while on a slow machine.
+    await this.assets.settle(this.scene);
+    if (!this.disposed) this.assets.finish();
+    this.packed = true;
   }
 
   private missed(part: Step, error: unknown): void {

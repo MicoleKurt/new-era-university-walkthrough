@@ -69,7 +69,7 @@ export interface CampusAssets {
   loadSky: (time: TimeOfDay) => Promise<void> | null;
   /** Steps that bring in what the first download left out, apart from whole parts of the campus. */
   refine: (ranks: Refinements, use: { materials: (surfaces: Object3D) => void; close: (props: Object3D) => Promise<unknown> | void; hair: (hair: FineHair) => Promise<unknown> | void }, pause: () => Promise<unknown>) => Step[];
-  /** On phones: packs what still lies point by point in graphics memory, but for the traced light, whose fine steps would not survive it. */
+  /** Packs what still lies point by point in graphics memory, but for the traced light, whose fine steps would not survive it. */
   settle: (root: Object3D) => Promise<unknown>;
   /** Nothing more is coming. Ends the helpers that unpack pictures, each of which holds tens of megabytes. */
   finish: () => void;
@@ -84,7 +84,7 @@ export interface Refinements {
   light: number;
   close: number;
   hair: number;
-  /** What phones keep in a packed form. */
+  /** What is kept in a packed form. */
   squeeze: number;
   skies: number;
 }
@@ -143,10 +143,10 @@ export async function loadCampusAssets(
   const pictures = new KTX2Loader().setTranscoderPath('./basis/').detectSupport(renderer);
   if (smallMemory()) pictures.setWorkerLimit(2);
   loader.setKTX2Loader(pictures);
-  const squeezer = smallMemory() ? new Squeezer(renderer) : null;
+  const squeezer = new Squeezer(renderer);
   const packing: Promise<unknown>[] = [];
   const squeeze = (pictures: Iterable<Texture>): Promise<unknown> => {
-    const done = squeezer ? squeezer.squeeze(pictures, () => slices.next()).catch(() => undefined) : Promise.resolve();
+    const done = squeezer.squeeze(pictures, () => slices.next()).catch(() => undefined);
     packing.push(done);
     return done;
   };
@@ -240,12 +240,13 @@ export async function loadCampusAssets(
       for (const map of maps) if (half(map, true) !== half(map, false)) add(ranks.light, map, () => files.load([map]), async ([buffer]) => light.refine(map, buffer, pause));
       // What came before the first picture was needed in a hurry.
       const first = [parsed[2], parsed[3], ...extra.slice(extra.length - peopleFirst.length)].flatMap(({ scene }) => [...picturesOf(scene)]);
-      if (squeezer) add(ranks.squeeze, 'The packed form of the first pictures', async () => undefined, () => squeeze([...first, ...times.map((t) => skies[t].picture)]));
+      add(ranks.squeeze, 'The packed form of the first pictures', async () => undefined, () => squeeze([...first, ...times.map((t) => skies[t].picture)]));
       // Phones fetch them when they are wanted. Each takes as much graphics memory as the floors of a house.
       if (!smallMemory()) for (const t of TIMES) if (skies[t].blank) add(ranks.skies, t, async () => loadSky(t), () => undefined);
       return steps;
     },
-    settle: (root) => {
+    settle: async (root) => {
+      await Promise.all(packing);
       const traced = new Set<Texture>();
       root.traverse((o) => isMesh(o) && materialsOf(o).forEach((m) => isStandard(m) && m.lightMap && traced.add(m.lightMap)));
       return squeeze([...picturesOf(root)].filter((t) => !traced.has(t)));
@@ -253,7 +254,7 @@ export async function loadCampusAssets(
     finish: () => {
       MeshoptDecoder.useWorkers(0);
       pictures.dispose();
-      void Promise.all(packing).then(() => squeezer?.dispose());
+      void Promise.all(packing).then(() => squeezer.dispose());
       halves.clear();
       void files.tidy();
     },
@@ -263,7 +264,8 @@ export async function loadCampusAssets(
       const [buffer] = await files.load([name]);
       const gltf = await parse(buffer, name);
       const asset = await asPeople(gltf, name);
-      await squeeze(picturesOf(gltf.scene));
+      const packed = squeeze(picturesOf(gltf.scene));
+      if (smallMemory()) await packed; // Elsewhere people need not wait for it.
       return asset;
     },
   };

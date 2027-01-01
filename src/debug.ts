@@ -63,6 +63,9 @@ function createDebug(app: App) {
     get complete() {
       return app.complete;
     },
+    get packed() {
+      return app.packed;
+    },
     get info() {
       const { render, memory, programs } = app.pipeline.renderer.info;
       return { calls: render.calls, triangles: render.triangles, ...memory, programs: programs?.length ?? 0 };

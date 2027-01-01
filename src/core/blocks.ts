@@ -1,9 +1,10 @@
 /*
- * Packs pictures the way the graphics chips of phones read them: ASTC in blocks of 4 by 4 points, one byte for a point instead of four. Pictures
- * of people come as WebP, which is small on the way, but would lie in graphics memory point by point.
+ * Packs pictures the way graphics chips read them, in blocks of 4 by 4 points with one byte for a point instead of four: ASTC for phones, BC7 for
+ * computers. Pictures of people come as WebP, which is small on the way, but would lie in graphics memory point by point.
  *
- * Every block has the same plan: two colours with eight bits for each part, and for each point one of eight steps between the two.
+ * Every block has the same plan: two colours, and for each point one of eight or sixteen steps between the two.
  */
+export type Form = 'astc' | 'bc7';
 
 /** 4 by 4 steps with three bits each. */
 const MODE = 0x53;
@@ -11,6 +12,8 @@ const MODE = 0x53;
 const COLOURS = 8;
 /** The steps as shares of 64, as the graphics chip takes them. */
 const SHARES = [0, 9, 18, 27, 37, 46, 55, 64];
+/** The same for the sixteen steps of BC7. */
+const FINE_SHARES = [0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64];
 
 /** Two colours with clearness. Eight numbers leave room for 192 steps each: six bits and a digit that counts to three. */
 const CLEAR = 12;
@@ -55,10 +58,11 @@ const step = new Uint8Array(16);
 const byte = (v: number): number => (v <= 0 ? 0 : v >= 255 ? 255 : (v + 0.5) | 0);
 
 /** `pixels`: red, green, blue and clearness for each point. Sizes that are no multiple of 4 repeat their last row and column. `clear`: keeps the clearness. */
-export function packAstc(pixels: Uint8Array | Uint8ClampedArray, width: number, height: number, clear = false): Uint8Array {
+export function packBlocks(pixels: Uint8Array | Uint8ClampedArray, width: number, height: number, clear = false, form: Form = 'astc'): Uint8Array {
   const [across, down] = [Math.ceil(width / 4), Math.ceil(height / 4)];
   const out = new Uint8Array(across * down * 16);
   const parts = clear ? 4 : 3;
+  const shares = form === 'astc' ? SHARES : FINE_SHARES;
   for (let by = 0, at = 0; by < down; by++) {
     for (let bx = 0; bx < across; bx++, at += 16) {
       for (let k = 0; k < 16; k++) {
@@ -66,8 +70,9 @@ export function packAstc(pixels: Uint8Array | Uint8ClampedArray, width: number, 
         for (let c = 0; c < parts; c++) points[c * 16 + k] = pixels[i + c];
       }
       findEnds(parts);
-      refine(parts);
-      write(out, at, parts);
+      refine(parts, shares);
+      if (form === 'astc') write(out, at, parts);
+      else writeBc7(out, at, parts);
     }
   }
   return out;
@@ -119,24 +124,24 @@ function findEnds(parts: number): void {
 }
 
 /** Finds the step of each point between two colours. */
-function takeSteps(from: Float32Array | Uint8Array, parts: number): void {
+function takeSteps(from: Float32Array | Uint8Array, parts: number, last: number): void {
   let square = 0;
   for (let c = 0; c < parts; c++) square += (from[c + 4] - from[c]) ** 2;
-  const scale = square > 0 ? 7 / square : 0;
+  const scale = square > 0 ? last / square : 0;
   for (let k = 0; k < 16; k++) {
     let t = 0;
     for (let c = 0; c < parts; c++) t += (points[c * 16 + k] - from[c]) * (from[c + 4] - from[c]);
     t *= scale;
-    step[k] = t <= 0 ? 0 : t >= 7 ? 7 : t + 0.5;
+    step[k] = t <= 0 ? 0 : t >= last ? last : t + 0.5;
   }
 }
 
 /** Moves both colours to where the points, each on its step, come out best. */
-function refine(parts: number): void {
-  takeSteps(ends, parts);
+function refine(parts: number, shares: readonly number[]): void {
+  takeSteps(ends, parts, shares.length - 1);
   let [aa, ab, bb] = [0, 0, 0];
   for (let k = 0; k < 16; k++) {
-    const b = SHARES[step[k]] / 64;
+    const b = shares[step[k]] / 64;
     aa += (1 - b) * (1 - b);
     ab += (1 - b) * b;
     bb += b * b;
@@ -146,7 +151,7 @@ function refine(parts: number): void {
   for (let c = 0; c < parts; c++) {
     let [first, last] = [0, 0];
     for (let k = 0; k < 16; k++) {
-      const b = SHARES[step[k]] / 64;
+      const b = shares[step[k]] / 64;
       first += (1 - b) * points[c * 16 + k];
       last += b * points[c * 16 + k];
     }
@@ -166,7 +171,7 @@ function write(out: Uint8Array, at: number, parts: number): void {
   for (let c = 0; c < 8; c++) whole[c] = fine ? byte(ends[c]) : WORTH[CLOSEST[byte(ends[c])]];
   // The second colour has to be the lighter one: that is how the chip knows that they are in this order.
   if (whole[4] + whole[5] + whole[6] < whole[0] + whole[1] + whole[2]) for (let c = 0; c < parts; c++) [whole[c], whole[c + 4]] = [whole[c + 4], whole[c]];
-  takeSteps(whole, parts);
+  takeSteps(whole, parts, 7);
   cursor = 0;
   put(out, at, MODE, 13);
   put(out, at, fine ? COLOURS : CLEAR, 4);
@@ -192,6 +197,36 @@ function write(out: Uint8Array, at: number, parts: number): void {
     }
   }
 }
+/** The seventh of the eight kinds of block that BC7 knows: colours with seven bits for each part, and a last bit that all parts of one share. */
+function writeBc7(out: Uint8Array, at: number, parts: number): void {
+  const shared = [0, 0];
+  for (let e = 0; e < 2; e++) {
+    // The shared bit that fits better. Where nothing is clear it has to be one, or the picture would not be quite solid.
+    let best = Infinity;
+    for (let bit = parts === 3 ? 1 : 0; bit < 2; bit++) {
+      let off = 0;
+      for (let c = 0; c < parts; c++) {
+        const v = Math.min(127, Math.max(0, Math.round((ends[e * 4 + c] - bit) / 2)));
+        off += (v * 2 + bit - ends[e * 4 + c]) ** 2;
+      }
+      if (off < best) [best, shared[e]] = [off, bit];
+    }
+    for (let c = 0; c < 4; c++) whole[e * 4 + c] = c < parts ? Math.min(127, Math.max(0, Math.round((ends[e * 4 + c] - shared[e]) / 2))) * 2 + shared[e] : 255;
+  }
+  takeSteps(whole, parts, 15);
+  // The first point is always in the nearer half, which saves a bit.
+  if (step[0] > 7) {
+    for (let c = 0; c < 4; c++) [whole[c], whole[c + 4]] = [whole[c + 4], whole[c]];
+    for (let k = 0; k < 16; k++) step[k] = 15 - step[k];
+  }
+  cursor = 0;
+  put(out, at, 64, 7);
+  for (let c = 0; c < 4; c++) for (let e = 0; e < 2; e++) put(out, at, whole[e * 4 + c] >> 1, 7);
+  put(out, at, whole[0] & 1, 1);
+  put(out, at, whole[4] & 1, 1);
+  for (let k = 0; k < 16; k++) put(out, at, step[k], k === 0 ? 3 : 4);
+}
+
 /** Where the bits of the byte for five digits go, between the numbers. */
 const PLACE = [0, 2, 4, 5, 7, 8];
 
@@ -222,12 +257,12 @@ export interface Level {
 }
 
 /** All sizes of a picture, down to a single point. */
-export function packLevels(pixels: Uint8Array | Uint8ClampedArray, width: number, height: number, light: boolean): Level[] {
+export function packLevels(pixels: Uint8Array | Uint8ClampedArray, width: number, height: number, light: boolean, form: Form = 'astc'): Level[] {
   let clear = false;
   for (let i = 3; i < pixels.length && !clear; i += 4) clear = pixels[i] < 255;
   const levels: Level[] = [];
   for (let [now, w, h] = [pixels, width, height]; ; ) {
-    levels.push({ data: packAstc(now, w, h, clear), width: w, height: h });
+    levels.push({ data: packBlocks(now, w, h, clear, form), width: w, height: h });
     if (w === 1 && h === 1) return levels;
     now = halveColours(now, w, h, light);
     w = Math.max(1, w >> 1);
@@ -263,6 +298,30 @@ export function readAstc(blocks: Uint8Array, width: number, height: number): Uin
         }
       }
       for (let c = 0; c < 4; c++) out[(y * width + x) * 4 + c] = c * 2 < colours.length ? (((colours[c * 2] << 8) | 128) * (64 - share) + ((colours[c * 2 + 1] << 8) | 128) * share + 32) >> 14 : 255;
+    }
+  }
+  return out;
+}
+
+/** The same for BC7. */
+export function readBc7(blocks: Uint8Array, width: number, height: number): Uint8Array {
+  const out = new Uint8Array(width * height * 4);
+  const across = Math.ceil(width / 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const at = ((y >> 2) * across + (x >> 2)) * 16;
+      const number = (from: number, size: number): number => {
+        let sum = 0;
+        for (let i = 0; i < size; i++) sum += ((blocks[at + ((from + i) >> 3)] >> ((from + i) & 7)) & 1) << i;
+        return sum;
+      };
+      if (number(0, 7) !== 64) throw new Error('This is another kind of block.');
+      const k = (y & 3) * 4 + (x & 3);
+      const share = FINE_SHARES[k === 0 ? number(65, 3) : number(64 + k * 4, 4)];
+      for (let c = 0; c < 4; c++) {
+        const [a, b] = [0, 1].map((e) => number(7 + c * 14 + e * 7, 7) * 2 + number(63 + e, 1));
+        out[(y * width + x) * 4 + c] = (a * (64 - share) + b * share + 32) >> 6;
+      }
     }
   }
   return out;

@@ -1,6 +1,6 @@
-import { type CompressedTexture, type CompressedTextureMipmap, RGBA_ASTC_4x4_Format, RGBAFormat, SRGBColorSpace, type Texture, UnsignedByteType, type WebGLRenderer } from 'three';
-import type { Level } from './astc';
-import { freePicture } from './memory';
+import { type CompressedTexture, type CompressedTextureMipmap, RGBA_ASTC_4x4_Format, RGBA_BPTC_Format, RGBAFormat, SRGBColorSpace, type Texture, UnsignedByteType, type WebGLRenderer } from 'three';
+import type { Form, Level } from './blocks';
+import { freePicture, smallMemory } from './memory';
 
 /** Smaller ones are not worth the work. */
 const LEAST = 128 * 128;
@@ -12,35 +12,46 @@ interface Shared {
 }
 
 /**
- * Brings pictures that lie in graphics memory point by point into the packed form that phones read, a quarter of the size. They are read back
- * from the graphics card, so nothing is lost on the way, and a helper beside the page packs them.
+ * Brings pictures that lie in graphics memory point by point into the packed form that its chip reads, a quarter of the size. They are read back
+ * from the graphics card, so nothing is lost on the way, and helpers beside the page pack them.
  */
 export class Squeezer {
-  private readonly worker: Worker | null;
+  private readonly form: Form | null;
+  private readonly workers: Worker[] = [];
   private readonly open = new Map<number, (levels: Level[] | null) => void>();
   private count = 0;
 
   constructor(private readonly renderer: WebGLRenderer) {
-    this.worker = renderer.extensions.has('WEBGL_compressed_texture_astc') && typeof Worker !== 'undefined' ? start() : null;
-    if (!this.worker) return;
-    this.worker.onmessage = ({ data }: MessageEvent<{ id: number; levels: Level[] }>) => this.answer(data.id, data.levels);
-    this.worker.onerror = () => [...this.open.keys()].forEach((id) => this.answer(id, null));
+    const { extensions } = renderer;
+    this.form = extensions.has('WEBGL_compressed_texture_astc') ? 'astc' : extensions.has('EXT_texture_compression_bptc') ? 'bc7' : null;
+    if (!this.form || typeof Worker === 'undefined') return;
+    for (let i = 0; i < (smallMemory() || (navigator.hardwareConcurrency ?? 2) < 6 ? 1 : 2); i++) {
+      const worker = start();
+      if (!worker) break;
+      worker.onmessage = ({ data }: MessageEvent<{ id: number; levels: Level[] }>) => this.answer(data.id, data.levels);
+      worker.onerror = () => [...this.open.keys()].forEach((id) => this.answer(id, null));
+      this.workers.push(worker);
+    }
   }
 
   /** `pause` lets the page draw between two pictures. What cannot be packed stays as it is. */
   async squeeze(textures: Iterable<Texture>, pause: () => Promise<unknown>): Promise<void> {
-    if (!this.worker) return;
+    if (this.workers.length === 0) return;
     const shared = new Map<Texture['source'], Shared>();
     for (const t of textures) {
       const known = shared.get(t.source);
       if (known) known.all.push(t);
       else shared.set(t.source, { texture: t, all: [t] });
     }
-    for (const one of shared.values()) if (one.all.every(plain)) await this.one(one, pause);
+    const list = [...shared.values()].filter((one) => one.all.every(plain));
+    // Each helper has one picture in its hands.
+    await Promise.all(this.workers.map(async () => {
+      for (let one = list.shift(); one; one = list.shift()) await this.one(one, pause);
+    }));
   }
 
   dispose(): void {
-    this.worker?.terminate();
+    this.workers.forEach((worker) => worker.terminate());
     [...this.open.keys()].forEach((id) => this.answer(id, null));
   }
 
@@ -57,10 +68,11 @@ export class Squeezer {
     for (const t of all) t.dispose();
     texture.source.data = { width, height };
     for (const t of all) {
-      Object.assign(t, { isCompressedTexture: true, format: RGBA_ASTC_4x4_Format, generateMipmaps: false, flipY: false });
+      Object.assign(t, { isCompressedTexture: true, format: this.form === 'astc' ? RGBA_ASTC_4x4_Format : RGBA_BPTC_Format, generateMipmaps: false, flipY: false });
       (t as CompressedTexture).mipmaps = levels as unknown as CompressedTextureMipmap[];
       t.needsUpdate = true;
-      freePicture(t);
+      // A computer may lose what its graphics card held and has to hand it over again.
+      if (smallMemory()) freePicture(t);
     }
     for (const t of all) this.renderer.initTexture(t);
   }
@@ -113,7 +125,7 @@ export class Squeezer {
     const id = this.count++;
     return new Promise((resolve) => {
       this.open.set(id, resolve);
-      this.worker?.postMessage({ id, pixels, width, height, light }, [pixels.buffer as ArrayBuffer]);
+      this.workers[id % this.workers.length].postMessage({ id, pixels, width, height, light, form: this.form }, [pixels.buffer as ArrayBuffer]);
     });
   }
 
@@ -128,7 +140,7 @@ const plain = (t: Texture): boolean =>
 
 function start(): Worker | null {
   try {
-    return new Worker(new URL('./astc-worker.ts', import.meta.url), { type: 'module' });
+    return new Worker(new URL('./blocks-worker.ts', import.meta.url), { type: 'module' });
   } catch {
     return null;
   }
