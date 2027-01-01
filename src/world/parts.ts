@@ -143,8 +143,8 @@ export class Parts {
   private readonly seen: PartList[] = [];
   private readonly darks = new Map<Side, Material>();
   private reach: ShadowReach | null = null;
-  /** On phones. Their chips find out by themselves what hides behind something else, so nothing has to be sorted for them. And they have little memory. */
-  private readonly loose = smallMemory();
+  /** Phones have little memory. */
+  private readonly lean = smallMemory();
 
   /** Returns a drawable copy of the model. `ranges`: group of meshes -> distance in metres beyond which it is not drawn. */
   add(model: Object3D, ranges: Record<string, number>): Group {
@@ -165,7 +165,7 @@ export class Parts {
     for (const mesh of meshes) {
       const geometry = new BufferGeometry().setIndex(mesh.geometry.index);
       // The colour of a pane is its number, which needs every bit.
-      const thin = this.loose && !mesh.geometry.hasAttribute('aPane');
+      const thin = this.lean && !mesh.geometry.hasAttribute('aPane');
       for (const [name, a] of Object.entries(mesh.geometry.attributes)) geometry.setAttribute(name, thin ? slim(name, flat(a as Attribute)) : flat(a as Attribute));
       geometry.boundingBox = mesh.geometry.boundingBox;
       geometry.boundingSphere = mesh.geometry.boundingSphere;
@@ -259,9 +259,12 @@ export class Parts {
     return known;
   }
 
-  /** Near parts first for the view, and clear ones last. Phones find out by themselves what hides behind something else. */
+  /**
+   * Far parts first where one looks through them, else near ones. That hides what lies behind, and where two parts share a plane, as under some
+   * ledges, it decides for good which of them shows.
+   */
   private sortParts(batch: BatchedMesh, balls: Sphere[]): void {
-    const order = (batch.material as Material).transparent ? 'far' : this.loose ? 'any' : 'near';
+    const order = (batch.material as Material).transparent ? 'far' : 'near';
     const list = new PartList(batch, balls, order, () => this.reach);
     // What is drawn for the eye alone can be left out as a whole. The others are also asked for their shadow.
     if (!batch.castShadow) this.seen.push(list);
