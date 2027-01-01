@@ -85,7 +85,7 @@ export class PartList {
     const sign = order === 'far' ? 256 : -256;
     if (order !== 'any' && keys.length < info.length) keys = new Float64Array(info.length * 2);
     let n = 0;
-    let changed = false;
+    let changed = inside._indirectTexture.version === 0; // The graphics card has never seen it.
     parts: for (let i = 0; i < info.length; i++) {
       if (!info[i].visible || !info[i].active) continue;
       // One by one: this runs for thousands of parts in every frame, and lists on the way would be thrown away at once.

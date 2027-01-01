@@ -130,6 +130,18 @@ describe('the list of what is drawn', () => {
     const byId = (a: number[], b: number[]): number => a[0] - b[0];
     expect(drawn(ours, sun).sort(byId)).toEqual(drawn(theirs, sun).sort(byId));
   });
+  it('goes to the graphics card the first time, even when it begins like an empty one', () => {
+    const batch = new BatchedMesh(1, 100, 100, new MeshStandardMaterial());
+    batch.setMatrixAt(batch.addInstance(batch.addGeometry(new BoxGeometry())), new Matrix4());
+    const sun = new OrthographicCamera(-15, 15, 15, -15, 1, 300);
+    sun.position.z = 20;
+    sun.updateMatrixWorld();
+    const { _indirectTexture: texture } = batch as unknown as Lists;
+    texture.version = 0;
+    new PartList(batch, [new Sphere(new Vector3(), 1)], 'any', () => null);
+    expect(drawn(batch, sun).map(([id]) => id)).toEqual([0]);
+    expect(texture.version).toBeGreaterThan(0);
+  });
   it('goes to the graphics card only when it changes, and a batch out of sight is left out', () => {
     const batch = crowd();
     const list = new PartList(batch, ballsOf(batch), 'any', () => null);
