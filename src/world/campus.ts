@@ -25,6 +25,7 @@ import { disposeLampLight, loadLampLight } from './lamp-light';
 import { LedWall } from './led-wall';
 import { disposeWear, loadWear } from './ground-wear';
 import { LightPool } from './lights';
+import { disposeRooms, loadRooms, useRooms } from './room-light';
 import { Litter } from './litter';
 import { MaterialLibrary } from './materials';
 import { Parts } from './parts';
@@ -32,6 +33,7 @@ import { FINEST, Props } from './props';
 import { disposeTree, isMesh } from './scene-utils';
 import { markWindows } from './windows';
 import { takeStains } from './wall-wear';
+import { roomSpots, SoftShade } from './soft-shade';
 import { fillSky, readSkies, SKY_INFO, skyFiles, type SkySet, TIMES } from './sky';
 
 const GLB_MAGIC = 0x46546c67;
@@ -293,6 +295,7 @@ export class Campus {
   private readonly rooms = new Map<PlacedModel, Promise<void>>();
   private readonly grill: Grill;
   private readonly led: LedWall | null;
+  private readonly shade: SoftShade;
   private readonly sources: Object3D[];
   private fittings: Fittings | null = null;
   private disposed = false;
@@ -336,6 +339,9 @@ export class Campus {
     this.lights = new LightPool(this.props.lampPositions, data.lamps);
     this.root.add(this.lights.root);
     this.interiors = new Interiors(data.interiors);
+    const laid = (assets.props.scene.getObjectByName('laid')?.userData as { instances?: CampusData['instances'] } | undefined)?.instances ?? {};
+    this.shade = new SoftShade(roomSpots(data.interiors, { ...data.instances, ...laid }, data.events.flatMap((e) => e.people)));
+    this.root.add(this.shade.mesh);
     this.culler = new PlacedModelCuller(placed);
     this.sources = [fixed, ...(marks ? [marks] : []), assets.props.scene, ...placed, ...(assets.surfaces ? [assets.surfaces] : [])];
     assets.campus.scene.clear(); // The batches have copies of all its shapes.
@@ -349,6 +355,18 @@ export class Campus {
       load: () => loadLampLight(`${this.assets.base}light/lamps.bin`),
       use: (field) => {
         if (field && !this.disposed) this.lights.setField(field);
+      },
+      failed: () => undefined, // It has told so itself.
+    });
+  }
+
+  /** The light in the air of the rooms, for people and furniture there. */
+  roomLight(rank: () => number): Step {
+    return step({
+      rank,
+      load: () => loadRooms(`${this.assets.base}light/rooms.bin`),
+      use: (rooms) => {
+        if (rooms && !this.disposed) useRooms(rooms);
       },
       failed: () => undefined, // It has told so itself.
     });
@@ -396,6 +414,7 @@ export class Campus {
         if (this.disposed) return disposeTree(scene);
         if (this.assets.tall.includes(part)) this.materials.lend(scene);
         this.materials.dress(scene);
+        this.flags.take(scene, (mesh) => this.assets.light.stand(mesh));
         const marks = this.materials.marks(takeStains(scene));
         markWindows(scene);
         markHanging(scene);
@@ -473,7 +492,8 @@ export class Campus {
     },
   });
 
-  update(dt: number, focus: Vector3, camera: Camera, shadows: ShadowBox, night: number, sky: Color): void {
+  /** `feet`: where the visitor stands, if he is seen. */
+  update(dt: number, focus: Vector3, camera: Camera, shadows: ShadowBox, night: number, sky: Color, feet: Vector3 | null = null): void {
     const eye = camera.position;
     this.outside.visible = eye.y > UNDERGROUND;
     if (this.outside.visible) {
@@ -489,6 +509,7 @@ export class Campus {
       this.flags.update(dt, camera);
     }
     this.culler.update(eye);
+    this.shade.update(this.interiors.current !== null, feet);
     this.lights.update(dt, focus, night, this.interiors.lights);
     this.grill.update(dt, camera, night, sky);
     this.materials.setNight(night);
@@ -502,10 +523,12 @@ export class Campus {
     this.litter.dispose();
     this.flags.dispose();
     this.grill.dispose();
+    this.shade.dispose();
     this.led?.dispose();
     this.fittings?.dispose();
     this.lights.dispose();
     disposeLampLight();
+    disposeRooms();
     disposeWear();
     this.materials.dispose();
     this.assets.light.dispose();

@@ -17,6 +17,7 @@ import { freePicture, smallMemory } from '../core/memory';
 import { replacePicture } from '../core/pictures';
 import type { CampusData, Interior, LightFiles } from '../types';
 import { LAMP_GLSL, lampUniforms } from './lamp-light';
+import { ROOM_FRAGMENT, ROOM_VERTEX, roomUniforms } from './room-light';
 import { inGroup, isStandard, materialsOf } from './scene-utils';
 
 /*
@@ -46,7 +47,7 @@ type Mode = 'map' | 'vertex' | 'ground';
 const VERTEX_PARS: Record<Mode, string> = {
   map: '',
   vertex: 'attribute vec4 aLight;\nvarying vec4 vLight;\n',
-  ground: 'varying vec3 vGround;\nuniform vec4 uBakeBounds;\n',
+  ground: `varying vec3 vGround;\nuniform vec4 uBakeBounds;\n${ROOM_VERTEX}`,
 };
 const VERTEX_MAIN: Record<Mode, string> = {
   map: '',
@@ -62,6 +63,7 @@ const VERTEX_MAIN: Record<Mode, string> = {
     #ifdef USE_INSTANCING_COLOR
       vGround.z = max( instanceColor.r, 1.0 );
     #endif
+    roomAir( lightAnchor.xyz );
   }\n`,
 };
 const FRAGMENT_PARS: Record<Mode, string> = {
@@ -76,7 +78,9 @@ const FRAGMENT_PARS: Record<Mode, string> = {
     varying vec4 vLight;
     vec4 bakedLight() { return vec4( bakeSeen( vLight.rgb * vLight.rgb * uBakeScale ), vLight.a ); }`,
   ground: /* glsl */ `
+    #define BAKE_MOVING
     varying vec3 vGround;
+    ${ROOM_FRAGMENT}
     #define vGroundUv vGround.xy
     uniform sampler2D uBakeGround;
     uniform float uBakePerson;
@@ -84,7 +88,7 @@ const FRAGMENT_PARS: Record<Mode, string> = {
       vec3 c = bakeHue( textureLod( uBakeGround, vGroundUv, 4.0 ).rgb );
       // The map is black where a building stands. On its floors half the light of the open sky is a fair guess.
       vec3 light = mix( uBakeOpen * 0.5, c * c * uBakeScale, smoothstep( 0.04, 0.12, max( c.r, c.g ) ) );
-      return vec4( mix( uBakeOpen, light, step( 0.0, vGroundUv.x ) * step( vGroundUv.x, 1.0 ) * step( 0.0, vGroundUv.y ) * step( vGroundUv.y, 1.0 ) ), 1.0 );
+      return vec4( mix( uBakeOpen, light, step( 0.0, vGroundUv.x ) * step( vGroundUv.x, 1.0 ) * step( 0.0, vGroundUv.y ) * step( vGroundUv.y, 1.0 ) ), 1.0 - max( vRoomShare, 0.0 ) );
     }`,
 };
 const COMMON = /* glsl */ `
@@ -180,7 +184,12 @@ const POINT_LIGHT = 'getPointLightInfo( pointLight, geometryPosition, directLigh
 const SPOTS = '#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )';
 const LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin
   // Under the open sky the real-time lamps only make the highlights. What they light is in the field of all lamps, see lamp-light.ts.
-  .replace(SPOTS, `reflectedLight.directDiffuse *= uLampNear;\n${SPOTS}`)
+  .replace(SPOTS, `reflectedLight.directDiffuse *= uLampNear;
+#ifdef BAKE_MOVING
+  // Where the light of the room is known the real-time lamps only make the highlights as well.
+  reflectedLight.directDiffuse *= 1.0 - max( vRoomShare, 0.0 );
+#endif
+${SPOTS}`)
   .replace('vec3 geometryPosition = - vViewPosition;', 'vec4 bakeLight = bakedLight();\nfindRoom();\nvec3 geometryPosition = - vViewPosition;')
   .replace(
     SHADOW_CALL,
@@ -225,16 +234,22 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
     float bakeUpright = 0.6366 * ( asin( sqrt( bakeFloor ) ) + sqrt( bakeFloor * ( 1.0 - bakeFloor ) ) );
     float bakeSide = 1.0 - max( inverseTransformDirection( geometryNormal, viewMatrix ).y, 0.0 );
     bakeShare *= mix( 1.0, bakeUpright / bakeFloor, uBakePerson * bakeSide );
-    irradiance += getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) ) * vGround.z;
+    vec3 bakeWay = inverseTransformDirection( geometryNormal, viewMatrix );
+    vec3 bakeOut = getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) ) * vGround.z;
+    irradiance += vRoomShare == 0.0 ? bakeOut : mix( bakeOut, roomLight( bakeWay ) * PI, abs( vRoomShare ) );
+    // Rooms have their lamps in that light already.
+    float bakeOutside = 1.0 - max( vRoomShare, 0.0 );
     // Goods in a shop keep the light of its lamps while the visitor is in there. People have the real-time lamps then.
-    float bakeLamps = vGround.z > 1.001 ? 1.3 : 1.0 - uLampNear;
+    float bakeLamps = ( vGround.z > 1.001 ? 1.3 : 1.0 - uLampNear ) * bakeOutside;
     if ( uLampNight * bakeLamps > 0.0 ) irradiance += lampsHere( geometryNormal ) * bakeLamps;
     // What the lamps throw on the floor and on others comes back from below and from the sides. Faces live on it.
-    if ( uLampNight * uBakePerson > 0.0 ) irradiance += lampLight( lampsAt(), vec3( 0.0, 1.0, 0.0 ) ) * ( 0.42 + 0.30 * bakeSide ) * mix( 0.35, 1.0, uLampNear ) * uBakePerson * vec3( 1.0, 0.95, 0.88 );`,
+    if ( uLampNight * uBakePerson * bakeOutside > 0.0 ) irradiance += lampLight( lampsAt(), vec3( 0.0, 1.0, 0.0 ) ) * ( 0.42 + 0.30 * bakeSide ) * mix( 0.35, 1.0, uLampNear ) * uBakePerson * bakeOutside * vec3( 1.0, 0.95, 0.88 );`,
 )
     // Under a roof there is no sky to mirror, or dark cars turn pale there.
-    .replace('radiance += iblRadiance;', 'radiance += iblRadiance * clamp( bakeFloor * 1.2 + 0.1, 0.0, 1.0 );')
-    .replace(COAT, coatIn('bakeFloor * 1.2 + 0.1')),
+    .replace('radiance += iblRadiance;', /* glsl */ `vec3 bakeMirror = iblRadiance * clamp( bakeFloor * 1.2 + 0.1, 0.0, 1.0 );
+    if ( vRoomShare > 0.0 ) bakeMirror = mix( bakeMirror, roomLight( inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ) ) * 0.8, vRoomShare );
+    radiance += bakeMirror;`)
+    .replace(COAT, coatIn('( bakeFloor * 1.2 + 0.1 ) * bakeOutside')),
 };
 
 function patch(material: Material, mode: Mode, extra: Record<string, { value: unknown }>): void {
@@ -242,7 +257,7 @@ function patch(material: Material, mode: Mode, extra: Record<string, { value: un
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
     before.call(material, shader, renderer);
-    Object.assign(shader.uniforms, lightUniforms, lampUniforms, extra);
+    Object.assign(shader.uniforms, lightUniforms, lampUniforms, mode === 'ground' ? roomUniforms : {}, extra);
     shader.vertexShader = VERTEX_PARS[mode] + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX_MAIN[mode]}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${COMMON}${FRAGMENT_PARS[mode]}`)
