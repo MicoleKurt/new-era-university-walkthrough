@@ -56,6 +56,7 @@ Not everything has been photographed in public. These parts are estimates or sti
 - The way in under the front stairs of the Main Building: that it is open and leads past a guard was told by a student, and pictures of 2017 and 2019 show a porch with plain walls, short handrails and dark doorways in its back wall. The width of the second doorway, the porch's steps and everything behind that wall, up to the first-floor corridor, is a plain guess: no photograph shows it
 - The first-floor corridors of the Main Building: walls, floors, ceilings, lamps, doors, skirting and the style of the room plates are taken from the floors above. The canteen door, the walls of the rooms between the small courts, the lift's door and buttons, and the size of the two evacuation boards are plain guesses. Rooms 101 to 105 carry no number, because only a student's plan names them. The corridors really go on at both ends, past more rooms, stairs and toilets, and a large hall at the east end; here they still end in a wall
 - The boards that name the offices on the 2nd to 4th floor of the Main Building
+- The lamps that light the letters of the library at night. No picture shows the building after dark
 - Rear facades and the small inner courts of the Main Building, the west ends and three courts of the Integrated School, the north wall of the gym
 - Both long sides and the inside of the Central Recreation and Fitness Center
 - What stands under dense tree crowns, and the houses around the campus, which follow the real outlines and roof colours but not their real fronts
