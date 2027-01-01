@@ -146,6 +146,7 @@ export class Soundscape {
   private musicPlan = 0;
   private musicRoom = 1;
   private broken = false;
+  private hushed = false;
   private readonly session = new Session();
   /** Seconds for which the sound should run and does not, and for which its clock has stood still although it says that it runs. */
   private silent = 0;
@@ -388,9 +389,16 @@ export class Soundscape {
     void context.suspend().then(() => context.resume()).catch(() => undefined);
   }
 
+  /** Leaves the room to something else with sound of its own, such as the film. */
+  hush(on: boolean): void {
+    if (on === this.hushed) return;
+    this.hushed = on;
+    this.follow();
+  }
+
   /** Somebody can hear it, and wants to. */
   private get wanted(): boolean {
-    return !document.hidden && (this.volume > 0 || this.musicVolume > 0);
+    return !document.hidden && !this.hushed && (this.volume > 0 || this.musicVolume > 0);
   }
 
   /** Small loudspeakers need a little more. */
@@ -405,7 +413,7 @@ export class Soundscape {
   /** Called from a click or a key, the only moment at which browsers allow sound to begin. */
   private wake(): void {
     this.touched = true;
-    if (this.broken || (this.volume === 0 && this.musicVolume === 0)) return;
+    if (this.broken || this.hushed || (this.volume === 0 && this.musicVolume === 0)) return;
     // Before anything else: an iPhone decides by this whether its ring switch counts.
     this.session.play(true);
     if (this.context && this.revived && this.silent > PATIENCE && this.context.state === 'running') this.tearDown();
@@ -453,7 +461,7 @@ export class Soundscape {
     if (!context || this.broken || context.state === 'closed') return;
     const { wanted } = this;
     this.session.play(wanted);
-    this.music?.rest(document.hidden || this.musicVolume === 0);
+    this.music?.rest(!wanted || this.musicVolume === 0);
     if (wanted && context.state !== 'running') void context.resume().catch(() => undefined);
     if (!wanted && context.state === 'running') void context.suspend().catch(() => undefined);
   }

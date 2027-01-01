@@ -366,6 +366,11 @@ describe('Soundscape', () => {
     expect(context.state).toBe('suspended');
     sound.setVolume(0.5);
     expect(context.state).toBe('running');
+    sound.hush(true);
+    click();
+    expect(context.state).toBe('suspended');
+    sound.hush(false);
+    expect(context.state).toBe('running');
   });
 
   describe('music', () => {

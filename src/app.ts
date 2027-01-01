@@ -1165,6 +1165,7 @@ export class App {
         this.ui.settings.open();
       },
       onDialog: () => {
+        this.sound.hush(this.ui.film?.isOpen ?? false);
         this.input.release();
         this.joystick.reset();
       },
