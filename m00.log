@@ -1,0 +1,16 @@
+[m00  80s] loaded quality=high morning 1280x720
+[m00 283s] TRY 1 FAILED at gate_hm: TimeoutError: page.screenshot: Timeout 170000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[m00 363s] loaded quality=high morning 1280x720
+[m00 565s] TRY 2 FAILED at gate_hm: TimeoutError: page.screenshot: Timeout 170000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[m00 565s] NOT TAKEN: gate_hm rotunda_hm main_hm
+m00 failure
