@@ -107,8 +107,15 @@ ${LAMP_GLSL}
 // get used to it, and a phone in a gallery opens up for it. So there is a quarter of the open sky more there, fading out where there is light enough.
 // This also keeps the coarse steps of a dark map from showing as clouds on a wall.
 vec3 bakeSeen( vec3 light ) {
-  float share = dot( light, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) );
-  return light + uBakeOpen * BAKE_DIM * ( 1.0 - 0.4 * uLampNight ) * exp( - 6.5 * share );
+  float share = dot( light, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) ), dim = BAKE_DIM * ( 1.0 - 0.4 * uLampNight );
+  #ifdef BAKE_WAY
+    // From the road eyes are used to the daylight, and the way in behind the porch of the Main Building is dark to them, as in every photograph.
+    // Whoever walks in sees it open up.
+    float outside = smoothstep( 20.0, 26.0, cameraPosition.z );
+    light *= mix( 1.0, mix( 0.16, 0.32, uLampNight ), outside );
+    dim *= mix( 1.0, 0.12, outside );
+  #endif
+  return light + uBakeOpen * dim * exp( - 6.5 * share );
 }
 // Eight bits for each colour are too few for the faint tints of light, and packing makes them coarser. So the maps keep every colour three
 // times as far from grey as it is, see show() in blender/fit_light.py.
@@ -384,7 +391,7 @@ export class BakedLight {
   private variant(source: MeshStandardMaterial, mode: Mode, group: string): MeshStandardMaterial {
     const indoor = this.files?.indoor.includes(group) ?? false;
     // Parts with light in their vertices can share a material across groups, which saves draw calls.
-    const key = `${source.uuid}|${mode}|${mode === 'map' || group === 'ground' ? group : indoor && group.startsWith('unlad_in') ? 'yard' : indoor}`;
+    const key = `${source.uuid}|${mode}|${mode === 'map' || group === 'ground' ? group : indoor && group.startsWith('unlad_in') ? 'yard' : group.startsWith('entrance_in') ? 'way' : indoor}`;
     const known = this.cache.get(key);
     if (known) return known;
     const m = source.clone();
@@ -400,6 +407,7 @@ export class BakedLight {
       m.defines = { ...m.defines, BAKE_ROOMS: rooms.length };
     }
     if (source.name === 'fabric' && mode === 'vertex' && (!indoor || rooms.length > 0)) m.defines = { ...m.defines, BAKE_CLOTH: 1 };
+    if (group.startsWith('entrance_in')) m.defines = { ...m.defines, BAKE_WAY: 1 };
     if (indoor) Object.assign(extra, { uBakeTint: { value: new Color(1, 1, 1) }, uBakeSky: { value: 0 } });
     if (mode === 'map' && this.files) {
       const [light, sun] = this.mapFiles([group]);

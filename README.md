@@ -16,7 +16,7 @@ A 3D walk through the main campus of New Era University in Quezon City, Philippi
 
 - Walk freely as a student in uniform, or take a guided tour with 26 stops
 - Go up the main steps into the lobby, up to University Hall and the gym of the NEU Hunters on the 4th floor, and into the School of Management, the library, the recreation center, and the shops, the cafe and the food hall of UTC
-- Walk in through the open passage under the front stairs, past the guard, to the corridors of all four floors
+- Walk in through the open passage under the front stairs, past the guard, to the corridors of all four floors, and take the lift between them
 - Watch a volleyball game in the covered court, a program on the field stage, a forum in University Hall, and people eating at UTC
 - Switch between morning, golden hour and night, and jump to any stop on the map
 - Hear the campus: steps, voices, birds, traffic, the game and the food court, each from where it is, with a loudspeaker button on the screen
@@ -45,6 +45,7 @@ Main gate, rotunda, Main Building, University Hall, inner courtyard, NEU Gymnasi
 | Slopes | Copernicus and SRTM elevation data, corrected with levels measured in photographs, about ±1 m |
 | Interiors of the gym, University Hall and the corridors of the Main Building | Photographs published by the university and frames of public videos |
 | Food hall and shops of UTC, Embrace Cafe | A broadcast picture of October 2025, opening pictures of 2023 and pictures of the cafe from 2019 |
+| First floor of the Main Building: rooms 107 to 123 with their doors, the canteen's double door, the lobby with its posts, the lift, the corridor between the two small courts, both ends of the corridors, fire extinguishers | Photographs of the two posted evacuation plans ("Ground floor, Main Building", date unknown), laid over the model; they fit to about 0.5 m in the west and 1.5 m in the east. The place of the lift was confirmed by a student; its look follows a picture from a public video. That the picture shows this lift, and which floor, is inferred |
 | Events, clothes, lanyards | Photographs of 2024 to 2026: covered court, field stage, NEU Fair |
 | History and dates | [About us](https://neu.edu.ph/main/about-us) and the university's posts, linked at each stop |
 
@@ -53,9 +54,14 @@ Not everything has been photographed in public. These parts are estimates or sti
 - University Hall: the left half of its lobby, and the backstage. Its place, the east end of the fourth floor, was confirmed by a student; the front follows a video of about 2024, the pictures in its window are drawn anew
 - UTC: the west side of the food hall, the rear of the shops, the counter of the cafe. That the cafe of 2019 is the one at UTC is likely, not proven
 - Most gates: their places come from the map, no photograph shows them for certain
-- The passage under the front stairs of the Main Building: that it is open and leads past a guard into the building was told by a student. Its length, paint, steps, the guard's table and the hall behind it are estimates
+- The way in under the front stairs of the Main Building: that it is open and leads past a guard was told by a student, and pictures of 2017 and 2019 show a porch with plain walls, short handrails and dark doorways in its back wall. The width of the second doorway, the porch's steps and the way from there to the lobby are a plain guess: no photograph shows them
+- The lobby of the first floor: its outline, the posts and the three steps follow the posted plan. Paint, floor, lamps and the height of the steps are a guess. The plan also draws gates between the front posts; they may belong to the floor above, so they are left out
+- The first-floor corridors of the Main Building: walls, floors, ceilings, lamps, doors, skirting and the style of the room plates are taken from the floors above. The canteen door, the walls of the rooms between the small courts and the size of the two evacuation boards are plain guesses. That the wall behind the stage has no windows is a guess as well
+- Room numbers: every room has two doors, and which of them carries the number is a guess. 118 stands on the plans twice, on each side of the canteen; only the western room has a plate. Rooms 101 to 105 carry no number, because only a student's plan names them
+- The ends of the first-floor corridors: the plan shows stairs, toilets, more rooms and a large hall behind them. Here they are closed doors, in the north-west corner in another place than on the plan, and in the east the corridors open to the covered walk round the hall. The plan also hatches a strip across the quadrangle; no photograph shows one, so there is none
+- The lift: its plate with the word ELEVATOR and the same look on all four floors
+- The boards that name the offices on the 2nd to 4th floor of the Main Building
 - The lamps that light the letters of the library at night. No picture shows the building after dark
-- The boards that name the offices in the corridors of the Main Building
 - Rear facades and the small inner courts of the Main Building, the west ends and three courts of the Integrated School, the north wall of the gym
 - Both long sides and the inside of the Central Recreation and Fitness Center
 - What stands under dense tree crowns, and the houses around the campus, which follow the real outlines and roof colours but not their real fronts

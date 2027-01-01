@@ -7,9 +7,10 @@ const WEIGHTS = [0.06, 0.3, 0.14, 0.2, 0.15, 0.15];
 const SHRINK = /* glsl */ `
 uniform sampler2D tFrom;
 uniform vec2 uStep;
+// One point with a colour below nothing would spread as a dark or yellow disc.
+vec3 at( vec2 uv ) { return clamp( texture( tFrom, uv ).rgb, 0.0, 12.0 ); }
 void main() {
-  vec3 c = min( texture( tFrom, vUv + uStep ).rgb, 12.0 ) + min( texture( tFrom, vUv - uStep ).rgb, 12.0 )
-    + min( texture( tFrom, vUv + vec2( uStep.x, - uStep.y ) ).rgb, 12.0 ) + min( texture( tFrom, vUv + vec2( - uStep.x, uStep.y ) ).rgb, 12.0 );
+  vec3 c = at( vUv + uStep ) + at( vUv - uStep ) + at( vUv + vec2( uStep.x, - uStep.y ) ) + at( vUv + vec2( - uStep.x, uStep.y ) );
   outColor = vec4( c * 0.25, 1.0 );
 }`;
 
