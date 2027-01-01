@@ -20,12 +20,17 @@ export class Squeezer {
   private readonly workers: Worker[] = [];
   private readonly open = new Map<number, (levels: Level[] | null) => void>();
   private count = 0;
+  private busy = 0;
 
   constructor(private readonly renderer: WebGLRenderer) {
     const { extensions } = renderer;
     this.form = extensions.has('WEBGL_compressed_texture_astc') ? 'astc' : extensions.has('EXT_texture_compression_bptc') ? 'bc7' : null;
+  }
+
+  /** They hold memory, so they are there only while there is work. */
+  private hire(): void {
     if (!this.form || typeof Worker === 'undefined') return;
-    for (let i = 0; i < (smallMemory() || (navigator.hardwareConcurrency ?? 2) < 6 ? 1 : 2); i++) {
+    for (let i = this.workers.length; i < (smallMemory() || (navigator.hardwareConcurrency ?? 2) < 6 ? 1 : 2); i++) {
       const worker = start();
       if (!worker) break;
       worker.onmessage = ({ data }: MessageEvent<{ id: number; levels: Level[] }>) => this.answer(data.id, data.levels);
@@ -36,7 +41,6 @@ export class Squeezer {
 
   /** `pause` lets the page draw between two pictures. What cannot be packed stays as it is. */
   async squeeze(textures: Iterable<Texture>, pause: () => Promise<unknown>): Promise<void> {
-    if (this.workers.length === 0) return;
     const shared = new Map<Texture['source'], Shared>();
     for (const t of textures) {
       const known = shared.get(t.source);
@@ -44,15 +48,17 @@ export class Squeezer {
       else shared.set(t.source, { texture: t, all: [t] });
     }
     const list = [...shared.values()].filter((one) => one.all.every(plain));
-    // Each helper has one picture in its hands.
-    await Promise.all(this.workers.map(async () => {
-      for (let one = list.shift(); one; one = list.shift()) await this.one(one, pause);
-    }));
-  }
-
-  dispose(): void {
-    this.workers.forEach((worker) => worker.terminate());
-    [...this.open.keys()].forEach((id) => this.answer(id, null));
+    if (list.length === 0) return;
+    this.hire();
+    this.busy++;
+    try {
+      // Each helper has one picture in its hands.
+      await Promise.all(this.workers.map(async () => {
+        for (let one = list.shift(); one; one = list.shift()) await this.one(one, pause);
+      }));
+    } finally {
+      if (--this.busy === 0) this.workers.splice(0).forEach((worker) => worker.terminate());
+    }
   }
 
   private async one({ texture, all }: Shared, pause: () => Promise<unknown>): Promise<void> {

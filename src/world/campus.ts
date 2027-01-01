@@ -254,7 +254,6 @@ export async function loadCampusAssets(
     finish: () => {
       MeshoptDecoder.useWorkers(0);
       pictures.dispose();
-      void Promise.all(packing).then(() => squeezer.dispose());
       halves.clear();
       void files.tidy();
     },
