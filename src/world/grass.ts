@@ -74,7 +74,10 @@ export class LawnMap {
   /** Colour of the lawn at a point where at() found one. */
   color(x: number, z: number, out: Color): Color {
     const i = (Math.floor((z - this.minZ) / CELL) * this.columns + Math.floor((x - this.minX) / CELL)) * 3;
-    return out.setRGB(this.paint[i] / 255, this.paint[i + 1] / 255, this.paint[i + 2] / 255).multiplyScalar(LAWN_MEAN);
+    const [r, g, b] = [this.paint[i] / 255, this.paint[i + 1] / 255, this.paint[i + 2] / 255];
+    // The same turn to a duller, yellower green that ground-wear.ts gives the turf below.
+    const grey = 0.18 * (0.3 * r + 0.6 * g + 0.1 * b);
+    return out.setRGB((grey + 0.82 * r) * 1.42, (grey + 0.82 * g) * 1.24, (grey + 0.82 * b) * 1.15).multiplyScalar(LAWN_MEAN);
   }
 
   private addMesh(mesh: Mesh): void {
@@ -145,9 +148,9 @@ function tuftGeometry(wide: boolean): BufferGeometry {
   const blades = wide ? 5 : BLADES;
   const hair = wide ? 1 : HAIR;
   const root = new Color(0.66, 0.66, 0.60);
-  const tip = new Color(2.0, 1.88, 1.35);
+  const tip = new Color(1.66, 1.58, 1.25);
   // Among the green ones stand dry blades of last month.
-  const straw = new Color(2.9, 2.1, 3.2);
+  const straw = new Color(2.3, 1.75, 2.6);
   const shade = new Color();
   for (let b = 0; b < blades; b++) {
     const angle = random.next().value * Math.PI * 2;
