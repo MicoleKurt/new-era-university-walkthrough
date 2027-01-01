@@ -9,10 +9,6 @@ permissions:
   contents: write
   actions: read
 
-concurrency:
-  group: story
-  cancel-in-progress: true
-
 jobs:
   plan:
     runs-on: ubuntu-24.04

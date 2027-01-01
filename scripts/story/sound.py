@@ -168,7 +168,7 @@ x = file(f)[int(at[0][0] * R) : int((at[0][0] + 3.2) * R)].copy(); k = int(0.5 *
 x[:k] *= np.linspace(0, 1, k)[:, None]; x[-2 * k :] *= np.linspace(1, 0, 2 * k)[:, None]
 put(level(room(x, 1.8, 0.9), -25), AT['forum'] + 0.75)
 
-bed('rain', rain(6), -24, early=0.5, late=0.9); bed('rain', L('talk'), -39, 14); steps('rain', -38, 0.55, 0.1)
+bed('rain', rain(6), -24, early=0.5, late=1.1); bed('rain', L('avenue'), -31, 6); passing('car.mp3', 'rain', -30, 2.0, 1.9, -1)
 
 bed('lokal', L('leaves'), -36, 4); bed('lokal', L('night'), -39, 2)
 one('bulbul', 1, -31, 'lokal', 0.9, -0.4); one('dove', 0, -33, 'lokal', 2.0, 0.4)

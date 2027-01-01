@@ -81,13 +81,16 @@ await page.evaluate(async () => {
     faceTime.value = app.clock;
     setWind(app.clock, 1 + 0.4 * app.rain.share);
     app.updateWorld(dt);
+    app.rain.uniforms.uLight.value.multiplyScalar(drops);
   };
+  let drops = 1;
   const scene = (id) => app.events.scenes.find((s) => s.event.id === id);
   window.__film = {
     /** Gets everything to where it is when the shot begins. */
     async start(shot, dt, drawn) {
       window.__seed(shot.seed ?? 7);
       app.stage.root.visible = false;
+      drops = shot.drops ?? 1;
       await app.assets.loadSky(shot.time);
       app.setTime(shot.time, true);
       const g = shot.ground ?? 'dry';

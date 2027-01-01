@@ -1,1 +1,1 @@
-{"look":"ends","at":[0,0.5,1],"shots":["flags","plaza","courtyard","grill","forum","lokal","rain","night","q5","c4"],"jobs":10,"size":[540,960],"jpeg":0.92,"extra":[{"name":"rally","look":"ends","at":[0,0.24,0.5,0.7,0.85,1],"shots":["volleyball"],"size":[540,960]}]}
+{"look":"film","shots":["gate","walk","flags","hero","field","grill","forum","lokal","night"]}
