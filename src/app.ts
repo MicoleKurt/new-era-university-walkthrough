@@ -15,7 +15,7 @@ import { type Step, step, runSteps } from './core/later';
 import { slices } from './core/slices';
 import { firstTime, PARAMS } from './core/params';
 import { AutoQuality, firstStep, type QualitySettings, sameTuning, settingsOf, stepsFor, type Tuning } from './core/quality';
-import { freeCopies, smallMemory } from './core/memory';
+import { dropsCopies, freeCopies, smallMemory } from './core/memory';
 import { Endings } from './core/endings';
 import { renewPage } from './core/renew';
 import { isOneOf, load, save, takePlace, leavePlace } from './core/storage';
@@ -213,7 +213,7 @@ export class App {
     this.setStats(this.showSpeed);
     this.applyQuality();
     // Read the ground now, before its picture is gone.
-    if (smallMemory()) this.openSky(0, 0);
+    if (dropsCopies()) this.openSky(0, 0);
     this.listen(canvas);
     this.resize();
   }
@@ -339,7 +339,7 @@ export class App {
       use: async ({ scene }) => {
         await slices.run(prepareTraffic(traffic, scene));
         const cars = new Traffic(traffic, scene, (mesh) => this.assets.light.stand(mesh), this.coarse.matches ? 0.6 : 1);
-        if (smallMemory()) freeCopies(cars.root);
+        if (dropsCopies()) freeCopies(cars.root);
         cars.detail = this.settings.propDetail;
         cars.update(0, this.camera, 0, null); // Puts everybody in place, which decides what shaders are needed.
         await this.warm(cars.root);
@@ -1210,18 +1210,10 @@ export class App {
     if (this.coarse.matches) useTouch();
     window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && useTouch(), { signal, capture: true });
     canvas.addEventListener('webglcontextrestored', () => {
-      // Phones keep no copies of what the graphics card held, so the page starts again and takes the visitor back to the same place.
-      if (smallMemory()) {
-        const { x, y, z } = this.mover.position;
-        if (this.mode === 'walk') leavePlace([x, y, z, this.mover.yaw]);
-        location.reload();
-        return;
-      }
-      this.pipeline.rebuild();
-      this.environment.restore();
-      this.roof = null;
-      this.auto.hold();
-      this.run();
+      // There are no copies of what the graphics card held, so the page starts again and takes the visitor back to the same place.
+      const { x, y, z } = this.mover.position;
+      if (this.mode === 'walk') leavePlace([x, y, z, this.mover.yaw]);
+      location.reload();
     }, { signal });
     canvas.addEventListener('webglcontextlost', () => {
       this.endings.lost();

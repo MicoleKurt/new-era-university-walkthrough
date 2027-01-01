@@ -1,7 +1,7 @@
 import type { CompressedTexture, Object3D, Texture } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import { freePicture, picturesOf, smallMemory } from './memory';
+import { dropsCopies, freePicture, picturesOf } from './memory';
 
 /*
  * Big pictures arrive at half their size first. Their largest size follows in files of its own, see scripts/pack/pictures.mjs. Here the two
@@ -83,6 +83,6 @@ export function replacePicture(textures: Texture[], image: unknown, mipmaps: Com
     t.mipmaps = mipmaps;
     t.source.data = image;
     t.needsUpdate = true;
-    if (smallMemory()) freePicture(t);
+    if (dropsCopies()) freePicture(t);
   }
 }

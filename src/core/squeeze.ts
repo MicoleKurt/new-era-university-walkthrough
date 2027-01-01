@@ -71,8 +71,7 @@ export class Squeezer {
       Object.assign(t, { isCompressedTexture: true, format: this.form === 'astc' ? RGBA_ASTC_4x4_Format : RGBA_BPTC_Format, generateMipmaps: false, flipY: false });
       (t as CompressedTexture).mipmaps = levels as unknown as CompressedTextureMipmap[];
       t.needsUpdate = true;
-      // A computer may lose what its graphics card held and has to hand it over again.
-      if (smallMemory()) freePicture(t);
+      freePicture(t);
     }
     for (const t of all) this.renderer.initTexture(t);
   }

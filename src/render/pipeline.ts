@@ -206,14 +206,6 @@ export class Pipeline {
     if (this.parts) this.parts.finish.still = still;
   }
 
-  /** Starts from nothing, after the graphics card has lost everything. */
-  rebuild(): void {
-    if (!this.settings) return;
-    this.release();
-    this.parts = this.build(this.settings);
-    this.applySize();
-  }
-
   dispose(): void {
     this.release();
     this.renderer.dispose();
