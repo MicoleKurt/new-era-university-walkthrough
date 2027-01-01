@@ -19,7 +19,7 @@ const only = new RegExp(option('--only', '.'));
 const EACH = 3;
 /** Towards the edge of the box the old light takes over, in metres. */
 const EDGE = 0.6;
-const { parts, partOf, count, corners, normal: N, lightAt, lamps, gather, maps, SCALE } = await openScene(PUBLIC, DUMP, [box]);
+const { parts, partOf, count, corners, normal: N, lightAt, lamps, gather, maps, SCALE, open } = await openScene(PUBLIC, DUMP, [box]);
 const [A, B, C] = corners.points;
 const inBox = (p, m = 0) => [0, 1, 2].every((k) => p.getComponent(k) > box.min[k] - m && p.getComponent(k) < box.max[k] + m);
 const local = lamps.filter((l) => [0, 1, 2].every((k) => l.at.getComponent(k) > box.min[k] - 12 && l.at.getComponent(k) < box.max[k] + 12));
@@ -35,6 +35,9 @@ function measure(at, normal) {
   const { inside, closest } = gather(at.clone().addScaledVector(normal, 0.04), RAYS, near, seed / 2147483647, (d, e) => { const c = Math.max(0, d.dot(normal)); for (let k = 0; k < 3; k++) sum[k] += e[k] * c; }, normal);
   return inside > 0.2 || closest < 0.012 ? null : sum;
 }
+/** Only what is dark is measured anew: bright walls were traced well, and the sky here is the same all round. From 1 in deep shade to 0 in the open. */
+const DARK = process.argv.includes('--all') ? [1e6, 1e7] : [0.1, 0.28];
+const dark = (before, now) => { const t = Math.min(1, Math.max(0, (Math.max(before, now) / open[1] - DARK[0]) / (DARK[1] - DARK[0]))); return 1 - t * t * (3 - 2 * t); };
 const feather = (p) => Math.min(1, Math.max(0, Math.min(...[0, 2].map((k) => Math.min(p.getComponent(k) - box.min[k], box.max[k] - p.getComponent(k)))) / EDGE));
 
 // Which triangle covers each texel.
@@ -44,7 +47,9 @@ for (let t = 0; t < count; t++) {
   const p = parts[partOf[t]];
   if (p.map !== MAP || !only.test(p.name)) continue;
   corners(t);
-  if (![A, B, C].some((q) => inBox(q, 0.05)) && !inBox(A.clone().add(B).add(C).divideScalar(3))) continue;
+  // Both halves of a wall count as soon as they reach into the box. Which of their texels do is asked later.
+  const low = A.clone().min(B).min(C), high = A.clone().max(B).max(C);
+  if (![0, 1, 2].every((k) => low.getComponent(k) < box.max[k] && high.getComponent(k) > box.min[k])) continue;
   const i = p.near[t - p.first];
   const uv = [0, 1, 2].map((v) => [p.uv[p.idx[i + v] * 2] * w - 0.5, p.uv[p.idx[i + v] * 2 + 1] * h - 0.5]);
   const det = (uv[1][0] - uv[0][0]) * (uv[2][1] - uv[0][1]) - (uv[2][0] - uv[0][0]) * (uv[1][1] - uv[0][1]);
@@ -108,7 +113,7 @@ for (let pass = 0; pass < PASSES; pass++) {
     }
     if (all < 0.05) continue;
     const i = (y * w + x) * channels, s = [0, 1, 2].map((c) => px[i + c] / 255), g0 = (s[0] + s[1] + s[2]) / 3;
-    const before = s.map((q) => g0 + (q - g0) / 3), t = pass < PASSES - 1 ? 1 : feather(at);
+    const before = s.map((q) => g0 + (q - g0) / 3), t = PASSES > 1 ? feather(at) : feather(at) * dark(before[1] ** 2 * SCALE, (sum[1] / all) ** 2);
     const v = sum.map((q, c) => before[c] * (1 - t) + show((q / all) ** 2) * t);
     moved += Math.abs(Math.log((v[1] + 0.02) / (before[1] + 0.02))), changed++;
     // Colours stand three times as far from grey as they are, see store() in fit_light.py. A little noise hides the steps of eight bits.
@@ -149,7 +154,7 @@ function corners_(write) {
     if (out.size) todo.push([p, out]);
   }
   return () => {
-    for (const [p, out] of todo) for (const [i, got] of out) got.forEach((v, k) => (p.light[i * 4 + k] = Math.round(show(v) * 255)));
+    for (const [p, out] of todo) for (const [i, got] of out) { const t = PASSES > 1 ? 1 : dark((p.light[i * 4 + 1] / 255) ** 2 * SCALE, got[1]); got.forEach((v, k) => (p.light[i * 4 + k] = Math.round(p.light[i * 4 + k] * (1 - t) + show(v) * 255 * t))); }
     if (!write) return;
     fs.mkdirSync(SMALL, { recursive: true });
     for (const file of new Set(todo.map(([p]) => p.file))) {
