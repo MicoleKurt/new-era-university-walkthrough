@@ -151,7 +151,7 @@ one('dove', 1, -29, 'courtyard', 0.8, -0.3); one('bulbul', 1, -34, 'courtyard', 
 clock = next(s for s in SHOTS if s['id'] == 'volleyball')['events']['volleyball']
 bed('volleyball', room(L('talk'), 1.2, 0.8), -35, 1)
 for name, k, t, db, pan in (('dig', 1, 10.3, -23, 0.3), ('set', 2, 11.7, -29, 0.15), ('serve', 0, 12.8, -20, 0.1), ('bounce', 0, 13.7, -23, -0.3)): one(name, k, db, 'volleyball', t - clock, pan)
-for k, t in ((0, 9.6), (3, 10.9), (1, 12.2), (4, 13.2)): one('squeak', k, -35, 'volleyball', t - clock, rng.uniform(-0.4, 0.4))
+for k, t in ((0, 10.15), (3, 10.9), (1, 12.2), (4, 13.2)): one('squeak', k, -35, 'volleyball', t - clock, rng.uniform(-0.4, 0.4))
 one('whistle', 0, -31, 'volleyball', 13.85 - clock, 0.2)
 one('cheer', 0, -24, 'volleyball', 13.75 - clock)
 one('applause', 0, -28, 'volleyball', 13.9 - clock)
