@@ -97,9 +97,6 @@ export class App {
   private volume = load('volume', 0.6, isVolume);
   private musicOn = load('music', true, isBoolean);
   private musicVolume = load('music-volume', 0.4, isVolume);
-  /** Turned off with the button on the screen, for this visit only. */
-  private muted = false;
-  private cover: 'umbrella' | 'tent' | null = null;
   private wantedTime: TimeOfDay | null = null;
   /** Parts of the campus are still on their way. */
   private arriving = false;
@@ -161,8 +158,8 @@ export class App {
     this.scene.add(this.rain.root);
     this.smallLife = new SmallLife(this.campus.collision, data.instances, (mesh) => assets.light.stand(mesh));
     this.sound = new Soundscape(assets.base, data);
-    this.campus.onFittings = (places) => this.sound.setFittings(places);
-    this.applySound();
+    this.sound.setVolume(this.soundOn ? this.volume : 0);
+    this.sound.setMusic(this.musicOn ? this.musicVolume : 0);
     this.characterId = load('character', 'student_f', isOneOf('student_f', 'student_m'));
     this.stage = new CharacterStage(assets.characters, this.spawn, data.spawn.yaw, this.campus.collision, this.characterId);
     this.scene.add(this.stage.root);
@@ -187,7 +184,6 @@ export class App {
     this.ui = this.createUi(uiRoot);
     this.ui.hud.setTime(this.environment.time);
     this.ui.hud.setRun(this.input.runToggle);
-    this.ui.hud.setSound(this.audible);
 
     this.quality = PARAMS.quality ?? load('quality', 'auto', isOneOf('auto', 'low', 'medium', 'high'));
     this.auto = new AutoQuality(firstLevel(graphicsChip(renderer), this.coarse.matches));
@@ -234,7 +230,6 @@ export class App {
   /** Brings in what the first download left out: the rest of the campus, more people, and finer pictures. */
   async loadRest(): Promise<void> {
     this.arriving = true;
-    this.sound.prepare();
     try {
       const steps = this.stepsToCome().map((s) => ({ ...s, failed: (error: unknown) => this.missed(s, error) }));
       await runSteps(steps, () => this.disposed);
@@ -780,9 +775,7 @@ export class App {
     this.npcs.raining = this.events.raining = raining;
     const { x, z } = this.mover.position;
     const inside = this.campus.interiors.current !== null;
-    const wet = !inside && (raining?.(x, z) ?? false);
-    this.cover = this.mode !== 'walk' || inside || !raining ? null : wet ? 'umbrella' : 'tent';
-    if (this.mode === 'walk') this.character.shelter(wet, (mesh) => this.assets.light.stand(mesh, true));
+    if (this.mode === 'walk') this.character.shelter(!inside && (raining?.(x, z) ?? false), (mesh) => this.assets.light.stand(mesh, true));
     this.sound.setRain(rain.share);
   }
 
@@ -802,12 +795,7 @@ export class App {
       clock: (id) => this.events.clock(id),
       gust: gustAt(x, z, this.clock),
       birds: this.smallLife.flock,
-      takeOff: this.smallLife.takeOff,
-      wet: this.wet,
-      cover: this.cover,
-      walkers: this.npcs.walkers,
     });
-    this.ui.hud.setWaiting(this.sound.waiting);
   }
 
   /** Shadows are worth most in front of the camera, so the shadow area is centred there. */
@@ -898,7 +886,6 @@ export class App {
     const { currentPortal } = this;
     if (currentPortal) {
       const { position, yaw } = currentPortal.to;
-      this.sound.pass(currentPortal.label);
       void this.ui.curtain.through(() => {
         this.teleport(...position, yaw);
         this.auto.hold();
@@ -1081,40 +1068,6 @@ export class App {
     );
   }
 
-  /** Something can be heard, as far as the settings go. */
-  private get audible(): boolean {
-    return !this.muted && (this.soundOn || this.musicOn);
-  }
-
-  private applySound(): void {
-    this.sound.setVolume(!this.muted && this.soundOn ? this.volume : 0);
-    this.sound.setMusic(!this.muted && this.musicOn ? this.musicVolume : 0);
-  }
-
-  /** Whoever turns something up in the settings wants to hear it. */
-  private unmute(on: boolean): void {
-    if (on) this.muted = false;
-    this.applySound();
-    this.ui.hud.setSound(this.audible);
-  }
-
-  /** The loudspeaker button. */
-  private toggleSound(): void {
-    if (this.audible) this.muted = true;
-    else {
-      this.muted = false;
-      if (!this.soundOn && !this.musicOn) {
-        // Both were off in the settings. The button brings back the campus.
-        this.soundOn = true;
-        save('sound', true);
-      }
-    }
-    this.applySound();
-    this.ui.hud.setSound(this.audible);
-    this.ui.hud.say(this.audible ? 'Sound on' : 'Sound off');
-    if (this.audible) this.sound.greet();
-  }
-
   private createUi(root: HTMLElement): Ui {
     return new Ui(root, this.assets.data, this.assets.base, this.joystick.element, {
       mapState: () => this.mapState(),
@@ -1131,26 +1084,25 @@ export class App {
       onSetTime: (time) => this.setTime(time),
       onGround: (ground) => this.setGround(ground),
       onQuality: (quality) => this.setQuality(quality),
-      onMute: () => this.toggleSound(),
       onSound: (on) => {
         this.soundOn = on;
         save('sound', on);
-        this.unmute(on);
+        this.sound.setVolume(on ? this.volume : 0);
       },
       onVolume: (volume) => {
         this.volume = volume;
         save('volume', volume);
-        this.unmute(this.soundOn);
+        if (this.soundOn) this.sound.setVolume(volume);
       },
       onMusic: (on) => {
         this.musicOn = on;
         save('music', on);
-        this.unmute(on);
+        this.sound.setMusic(on ? this.musicVolume : 0);
       },
       onMusicVolume: (volume) => {
         this.musicVolume = volume;
         save('music-volume', volume);
-        this.unmute(this.musicOn);
+        if (this.musicOn) this.sound.setMusic(volume);
       },
       onAlwaysRun: (on) => this.setAlwaysRun(on),
       onWave: () => this.mode === 'walk' && this.character.wave(),
@@ -1166,7 +1118,6 @@ export class App {
         this.ui.settings.open();
       },
       onDialog: () => {
-        this.sound.hush(this.ui.film?.isOpen ?? false);
         this.input.release();
         this.joystick.reset();
       },

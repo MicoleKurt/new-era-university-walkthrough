@@ -442,30 +442,6 @@ body:has(#view:focus-visible)::after {
   background: var(--green);
   pointer-events: auto;
 }
-.icon-button.is-off {
-  color: var(--mist);
-}
-.sound-hint {
-  position: absolute;
-  top: calc(var(--top) + 60px);
-  left: 50%;
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 6px 16px 4px 12px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--white);
-  color: var(--green);
-  font-weight: 650;
-  white-space: nowrap;
-  pointer-events: auto;
-}
-.sound-hint[hidden] {
-  display: none;
-}
 .minimap {
   position: absolute;
   right: var(--edge-right);
@@ -1041,10 +1017,6 @@ body:not(.has-touch) :is(.help-touch, .touch-hint, .full-button) {
   bottom: auto;
   width: 112px;
   height: 112px;
-}
-/* Below the small map, which starts under the toolbar. */
-.has-touch .sound-hint {
-  top: calc(var(--top) + 184px);
 }
 .has-touch .hud-bottom {
   bottom: calc(var(--bottom) + 150px);
