@@ -24,6 +24,13 @@ float wearOf( vec3 at ) {
   if ( at.x < -225.0 ) return 0.4; // Professional building
   return 0.55;
 }
+/** The porch and the corridors of the Main Building, whose lamps would pass for an open sky: smallest and largest x and z. */
+bool wearRoofed( vec3 at ) {
+  if ( abs( at.x ) < 2.14 && at.z > 1.7 && at.z < 24.28 && at.y < 0.45 ) return true; // the porch under the front stairs
+  if ( at.x < -58.3 || at.x > 58.8 || at.z < -36.7 || at.z > -6.7 || at.y < -1.1 || at.y > 13.0 ) return false;
+  return at.z > -10.05 || abs( at.x ) < 9.8 && at.z > -10.35 || at.x < -9.5 && at.z < -33.5 || at.x > 9.9 && at.z > -33.7 && at.z < -30.6
+    || at.x < -54.9 || at.x > 24.45 && at.x < 41.5 && at.z > -33.7 || at.x > 55.8 && at.z > -33.7 || at.x > -13.6 && at.x < -11.5 && at.z > -12.2;
+}
 float wearTile = 0.0; // a number of its own for each light of a window
 `;
 

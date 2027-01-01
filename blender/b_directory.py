@@ -103,8 +103,8 @@ def hang(K, group, groups, key, x, y, z, n, reach=2.6):
 def places():
     """(group of the parts, groups of the wall, board, x, floor, z, direction from the wall into the room) in campus metres on the flat model."""
     import b_main as M
-    cross = (M.N_FRONT - 7.60) / 2; out = [("entrance_in_d", ("main",), "main", 1.66, M.FL[0], cross, (0, 1))]          # straight ahead of whoever comes through the entrance hall, beside the glazed cabinet
-    for i, y in enumerate(M.FL): out += [("main_d", ("main",), f"main{i + 1}", s * (M.TI + 0.95), y, cross, (0, 1)) for s in (-1, 1)]          # where the stairs meet the corridor behind the lobby
+    cross = (M.N_FRONT - 7.60) / 2; out = []          # none on the first floor: the evacuation plan and the videos show no board there
+    for i, y in list(enumerate(M.FL))[1:]: out += [("main_d", ("main",), f"main{i + 1}", s * (M.TI + 0.95), y, cross, (0, 1)) for s in (-1, 1)]          # where the stairs meet the corridor behind the lobby
     import b_management, b_management_in as I, site_plan as P
     B = b_management; base = P.ground((B.X0 + B.X1) / 2, (B.Z0 + B.Z1) / 2)
     if b_management.OPEN: out += [("management_in_d", ("management",), "som", -166.0, base + I.F1, I.HZ, (0, 1)), ("management_in_d", ("management",), "som5", I.EYE + 10.45, base + I.F5, I.HZ, (0, -1))]          # opposite the entrance; opposite the lifts

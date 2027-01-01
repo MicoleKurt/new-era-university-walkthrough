@@ -456,6 +456,13 @@ roughnessFactor += ( detailSlow.g + detailFine.b ) * uDetailTone.z + 0.5 * lengt
     #endif
     // Only where the sky is in sight, not in corridors, and each run has an end.
     float detailRain = smoothstep( 0.2, 0.42, detailSky + detailSlow.r * 0.3 ) * smoothstep( -0.22, 0.12, texture2D( uDetailNoise, detailUv * vec2( 0.31, 0.19 ) + 0.7 ).b - 0.5 );
+    // Nor in rooms, however bright their lamps are.
+    float detailAir = wearRoofed( vDetailPos ) ? 0.0 : 1.0;
+    #ifdef BAKE_FIXED
+      detailAir *= uBakeSky;
+    #endif
+    detailRain *= detailAir;
+    detailSoil *= 0.35 + 0.65 * detailAir;
     float detailRunA = texture2D( uDetailNoise, vec2( detailUv.x * 0.83, detailUv.y * 0.022 ) ).r - 0.5;
     float detailRunB = texture2D( uDetailNoise, vec2( detailUv.x * 2.9 + 0.3, detailUv.y * 0.05 + 0.6 ) ).g - 0.5;
     float detailRun = smoothstep( 0.02, 0.32, detailRunA * 0.8 + detailRunB * 0.75 + detailSlow.g * 0.35 );
