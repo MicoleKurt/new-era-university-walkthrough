@@ -11,24 +11,11 @@ export const LOOPS = {
   leaves: { file: 'leaves.mp3', start: 0.1, length: 14.0 },
   avenue: { file: 'avenue.mp3', start: 0.1, length: 20.0 },
   jeepney: { file: 'jeepney.mp3', start: 0.1, length: 6.0 },
-  // round 4 {
-  unit: { file: 'unit.mp3', start: 0.1, length: 8.0 },
-  cloth: { file: 'cloth.mp3', start: 0.1, length: 10.0 },
-  roof: { file: 'roof.mp3', start: 0.1, length: 7.0 },
-  canvas: { file: 'canvas.mp3', start: 0.1, length: 6.0 },
-  near: { file: 'near.mp3', start: 0.1, length: 18.0 },
-  rain: { file: 'rain.mp3', start: 0.1, length: 7.0 },
-  patter: { file: 'patter.mp3', start: 0.1, length: 6.0 },
-  // }
 } as const;
 export type LoopName = keyof typeof LOOPS;
 
 export type ShotName =
-  | 'concrete' | 'paver' | 'tile' | 'grass' | 'serve' | 'dig' | 'set' | 'bounce' | 'squeak' | 'whistle' | 'horn' | 'plate' | 'applause' | 'cheer' | 'sparrow' | 'bulbul' | 'dove'
-  // round 4 {
-  | 'wet' | 'stair' | 'laugh' | 'roar' | 'groan' | 'wings' | 'dog' | 'rooster' | 'page' | 'door' | 'lift' | 'bell' | 'flap' | 'drop' | 'blender' | 'chair' | 'thunder'
-  // }
-  ;
+  | 'concrete' | 'paver' | 'tile' | 'grass' | 'serve' | 'dig' | 'set' | 'bounce' | 'squeak' | 'whistle' | 'horn' | 'plate' | 'applause' | 'cheer' | 'sparrow' | 'bulbul' | 'dove';
 
 /** Where the variants of each short sound begin, and how long they are. */
 export const SHOTS: Record<ShotName, { file: string; at: [number, number][] }> = {
@@ -49,25 +36,6 @@ export const SHOTS: Record<ShotName, { file: string; at: [number, number][] }> =
   sparrow: { file: 'sparrows.mp3', at: [[0.2, 1.4114], [1.6914, 1.6943], [3.4657, 1.283], [4.8286, 1.0226], [5.9313, 1.2837], [7.295, 1.7549], [9.1298, 1.7128], [10.9226, 1.7833]] },
   bulbul: { file: 'bulbul.mp3', at: [[0.2, 1.2956], [1.5756, 1.5777], [3.2334, 1.3583]] },
   dove: { file: 'dove.mp3', at: [[0.2, 1.3245], [1.6045, 2.0312]] },
-  // round 4 {
-  wet: { file: 'wet.mp3', at: [[0.2, 0.42], [0.7, 0.42], [1.2, 0.42], [1.7, 0.42], [2.2, 0.42], [2.7, 0.42]] },
-  stair: { file: 'wet.mp3', at: [[3.2, 0.42], [3.7, 0.42], [4.2, 0.42], [4.7, 0.42], [5.2, 0.42], [5.7, 0.42]] },
-  laugh: { file: 'life.mp3', at: [[0.2, 1.668], [1.948, 1.468], [3.496, 1.868], [5.444, 2.068]] },
-  roar: { file: 'life.mp3', at: [[7.592, 2.6]] },
-  groan: { file: 'life.mp3', at: [[10.272, 1.4]] },
-  wings: { file: 'life.mp3', at: [[11.752, 0.75], [12.582, 0.75], [13.412, 0.75], [14.242, 0.75]] },
-  dog: { file: 'life.mp3', at: [[15.072, 3.64], [18.792, 3.19], [22.062, 4.09]] },
-  rooster: { file: 'life.mp3', at: [[26.232, 4.5]] },
-  page: { file: 'life.mp3', at: [[30.812, 0.7985], [31.6905, 0.6086], [32.3791, 0.6786], [33.1377, 0.7895], [34.0072, 0.6513]] },
-  door: { file: 'life.mp3', at: [[34.7385, 2.2], [37.0185, 2.2]] },
-  lift: { file: 'life.mp3', at: [[39.2985, 2.0]] },
-  bell: { file: 'life.mp3', at: [[41.3785, 4.6]] },
-  flap: { file: 'life.mp3', at: [[46.0585, 0.5], [46.6385, 0.5], [47.2185, 0.5], [47.7985, 0.5], [48.3785, 0.5]] },
-  drop: { file: 'life.mp3', at: [[48.9585, 0.16], [49.1985, 0.16], [49.4385, 0.16], [49.6785, 0.16]] },
-  blender: { file: 'life.mp3', at: [[49.9185, 4.2]] },
-  chair: { file: 'life.mp3', at: [[54.1985, 1.018], [55.2965, 0.8889]] },
-  thunder: { file: 'thunder.mp3', at: [[0.2, 7.0]] },
-  // }
 };
 
 /** Pieces of music, in the order in which they follow each other. */
