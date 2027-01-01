@@ -86,14 +86,19 @@ def sprig(h, leaf, col, lw=0.5, cell="gloss", fresh=0.4, stems=5, per=(6, 9), no
     return make, SIDE
 
 
+def OPEN(r):
+    """A bough a metre wide whose twigs end in single stars of leaves with air between them. On a picture of one twig alone every leaf would be as long as an arm."""
+    return (r, 7, (0.26, 0.40), 0.5)
+
+
 GREEN, BROAD, GOLD, RED, PALE = ("#46682f", "#8aa544"), ("#41672a", "#8fb03c"), ("#8f9f2a", "#dcd24c"), ("#46682f", "#8aa544"), ("#7c9340", "#dfe3a4")
 BUSH, WILD, COVER = ("#3c6424", "#86a83a"), ("#4a6e2c", "#8fa84a"), ("#3f6a28", "#86a83c")
 # name -> (what and from where, pixels, the older picture whose average colour it takes; how bright against that one, and how much of the colour of the leaves themselves stays)
 SPRAYS = dict(
-    mango_1=(bunch("mango_bough", 4, 0.26), 512, "mango_a"), mango_2=(bunch("mango_bough", 5, 0.26), 512, "mango_b"), mango_3=(bunch("mango_bough", 1, 0.26), 512, "mango_t"), mango_4=(bunch("mango_bough", 7, 0.24), 512, "mango_b"),
-    narra_1=(bunch("narra_bough", 4, 0.30), 512, "narra_a"), narra_2=(bunch("narra_bough", 1, 0.30), 512, "narra_t"), mahogany_1=(bunch("mahogany_bough", 4, 0.28), 512, "mahogany_a"), mahogany_2=(bunch("mahogany_bough", 1, 0.28), 512, "mahogany_t"),
-    small_1=(bunch("small_bough", 4, 0.20, leaf=(0.055, 0.085)), 512, "small_a"), small_2=(bunch("small_bough", 1, 0.20, leaf=(0.055, 0.085)), 512, "small_t"),
-    skin_green_1=(patch(0.13, 7000, (0.022, 0.036), GREEN), 256, "sprig_green"), skin_green_2=(patch(0.13, 6000, (0.024, 0.038), GREEN, fresh=0.35), 256, "sprig_green"),
+    mango_1=(bunch("mango_bough", 4, OPEN(0.56)), 512, "mango_a"), mango_2=(bunch("mango_bough", 5, OPEN(0.52)), 512, "mango_b"), mango_3=(bunch("mango_bough", 1, OPEN(0.56)), 512, "mango_t"), mango_4=(bunch("mango_bough", 7, OPEN(0.50)), 512, "mango_b"),
+    narra_1=(bunch("narra_bough", 4, OPEN(0.56)), 512, "narra_a"), narra_2=(bunch("narra_bough", 1, OPEN(0.56)), 512, "narra_t"), mahogany_1=(bunch("mahogany_bough", 4, OPEN(0.54)), 512, "mahogany_a"), mahogany_2=(bunch("mahogany_bough", 1, OPEN(0.54)), 512, "mahogany_t"),
+    small_1=(bunch("small_bough", 4, OPEN(0.33), leaf=(0.055, 0.085)), 512, "small_a"), small_2=(bunch("small_bough", 1, OPEN(0.33), leaf=(0.055, 0.085)), 512, "small_t"),
+    skin_green_1=(patch(0.185, 7000, (0.022, 0.036), GREEN), 256, "sprig_green"), skin_green_2=(patch(0.185, 6000, (0.024, 0.038), GREEN, fresh=0.35), 256, "sprig_green"),
     skin_broad_1=(patch(0.17, 3400, (0.036, 0.056), BROAD, fresh=0.28), 256, "sprig_broad"), skin_broad_2=(patch(0.17, 3000, (0.038, 0.058), BROAD, fresh=0.38), 256, "sprig_broad"),
     skin_gold_1=(patch(0.14, 5000, (0.028, 0.045), GOLD, mat="leaf_matt"), 256, "sprig_gold"), skin_red_1=(patch(0.14, 5600, (0.028, 0.044), RED, 0.40, fresh=0.12, tips=("#a8452e", 0.9), young=26), 256, "sprig_green", 1.15, 1), skin_pale_1=(patch(0.15, 4200, (0.030, 0.046), PALE, cell="small", fresh=0.35, mat="leaf_matt"), 256, "sprig_pale", 0.52, 0.4),
     twig_green=(sprig(0.17, (0.022, 0.036), GREEN, stems=6, nodes=6), 256, "sprig_green"), twig_broad=(sprig(0.24, (0.038, 0.058), BROAD, stems=5, nodes=5), 256, "sprig_broad"), twig_gold=(sprig(0.19, (0.028, 0.045), GOLD, stems=5, nodes=5, mat="leaf_matt"), 256, "sprig_gold"),
@@ -184,15 +189,18 @@ def hues(rng, n, much=0.30): return np.exp(np.clip(rng.normal(0, much, (n, 1)), 
 def near_tree(rng, wood, at, r0, flat, side, top, scale, most, shade=0.60):
     """The same bunches as light_crown, clothed in small sprays: loose at the rim, dark and twiggy inside."""
     at = at[at[:, 0] != 9]; C, s = at[:, 1:4], at[:, 6] * r0; fresh = at[:, 0] == 11; near = cKDTree(C).query(C, 3)[0][:, 2]; k = near < 1.35 * s + 0.6 * s.mean(); C, s, fresh = C[k], s[k], fresh[k]; fl = np.array([1, 1, flat])
-    mid = np.array([C[:, 0].mean(), C[:, 1].mean(), C[:, 2].min() * 0.6 + C[:, 2].mean() * 0.4]); w = BOOK[side[0]]["w"] * scale; P, N, K = trees.hull(rng, C, s * 0.96, fl, 7.0 / w**2, 0.16, 0.55, 0.42); k = spread(P, most, w); P, N, K = P[k], N[k], K[k]; n = len(P)
-    P = P + rng.normal(0, 0.12 * w, P.shape); F = unit(N + rng.normal(0, 0.62, (n, 3))); over = F[:, 2] > 0.70; up = np.where(over[:, None], unit(rng.normal(0, 1, (n, 3)) * [1, 1, 0.01]), unit(UP + rng.normal(0, 0.26, (n, 3)))); names = [(top if o else side)[int(rng.integers(len(top if o else side)))] for o in over]
+    mid = np.array([C[:, 0].mean(), C[:, 1].mean(), C[:, 2].min() * 0.6 + C[:, 2].mean() * 0.4]); w = BOOK[side[0]]["w"] * scale; P, N, K = trees.hull(rng, C, s * 0.96, fl, 7.0 / w**2, 0.16, 0.55, 0.42); # air between the boughs: where a slow wave runs low, a hole goes through the leaves
+    wave = np.sin(P @ (rng.normal(0, 1, (4, 3)) * 2.1 / s.mean()).T + rng.random(4) * 6).sum(1) / 4; k = wave > -0.34 + 0.12 * rng.normal(0, 1, len(P)); P, N, K = P[k], N[k], K[k]
+    # large pictures of whole twigs sit a little inside, half as large ones with young leaves stand out at the rim and make its outline
+    k = spread(P, int(most * 0.44), w); j = spread(P, most - len(k), w * 0.66); z = np.append(np.full(len(k), 1.06 * w), np.full(len(j), 0.64 * w)); P = np.vstack([P[k] - N[k] * 0.20 * w, P[j] + N[j] * (rng.uniform(-0.05, 0.42, len(j)) * w)[:, None]]); N, K = np.vstack([N[k], N[j]]), np.append(K[k], K[j]); n = len(P)
+    P = P + rng.normal(0, 0.14 * w, P.shape); F = unit(N + rng.normal(0, 0.80, (n, 3))); over = F[:, 2] > 0.70; up = np.where(over[:, None], unit(rng.normal(0, 1, (n, 3)) * [1, 1, 0.01]), unit(UP + N * [0.5, 0.5, 0] + rng.normal(0, 0.46, (n, 3)))); names = [(top if o else side)[int(rng.integers(len(top if o else side)))] for o in over]
     low, high = C[:, 2].min() - 0.5, max(np.ptp(C[:, 2]) + 0.5, 0.5); own = 0.82 * np.exp(np.clip(rng.normal(-0.1, 0.38, len(C))[K] + rng.normal(0, 0.35, n) + 0.9 * fresh[K], -1.2, 1.4)[:, None] * np.array([0.22, 0.07, -0.10])) * rng.normal(1, 0.08, (n, 1)).clip(0.8, 1.2)
 
     def tone(V):
         deep = np.zeros(len(V))
         for c, r in zip(C, s): deep = np.maximum(deep, 1 - np.linalg.norm((V - c) / fl, axis=1) / r)
         return (1 - shade * np.clip(deep * 1.7, 0, 1)) * (0.62 + 0.38 * np.clip((V[:, 2] - low) / high, 0, 1))
-    quads(wood, P, F, up, w * rng.uniform(0.82, 1.18, n), names, own, tone, mid, 0.70, 0.20, rng); return wood
+    quads(wood, P, F, up, z * rng.uniform(0.80, 1.22, n), names, own, tone, mid, 0.62, 0.24, rng); return wood
 
 
 def bumps(rng, size, ring, own=None):
@@ -244,7 +252,7 @@ def near_bush(rng, H, R, names, cards, scale=1.0, aspect=1.0, flat=False, light=
 
 
 # base name of a tree -> size and flatness of its bunches, pictures for sides and top, how much larger than photographed
-TREES = {"mango": (1.35, 1, ("mango_1", "mango_2", "mango_4"), ("mango_3", "mango_1"), 1.22), "narra": (1.6, 1, ("narra_1", "narra_2"), ("narra_2",), 1.12), "mahogany": (1.3, 1, ("mahogany_1", "mahogany_2"), ("mahogany_2",), 1.05), "small": (0.68, 1, ("small_1", "small_2"), ("small_2",), 1.15)}
+TREES = {"mango": (1.35, 1, ("mango_1", "mango_2", "mango_4"), ("mango_3", "mango_1"), 0.80), "narra": (1.6, 1, ("narra_1", "narra_2"), ("narra_2",), 0.80), "mahogany": (1.3, 1, ("mahogany_1", "mahogany_2"), ("mahogany_2",), 0.78), "small": (0.68, 1, ("small_1", "small_2"), ("small_2",), 0.80)}
 MOST = {"mango_big": 3000, "mango_big_high": 3000, "mango_young": 1330, "small_tree": 1200, "small_tree_high": 1200, "narra_young": 1330, "mahogany_young": 860, "mahogany_high": 1950}
 KINDS = ["mango", "mango_big", "mango_young", "mango_high", "mango_big_high", "narra", "narra_young", "narra_high", "mahogany", "mahogany_young", "mahogany_high", "small_tree", "small_tree_high",
          "ball_green", "ball_gold", "ball_red", "dome_green", "dome_gold", "dome_pale", "hedge_green", "hedge_low", "bush_green", "bush_wild", "bush_pale", "bush_gold", "cover_green", "cover_gold", "cover_purple", "rotunda_green"]
@@ -288,6 +296,8 @@ def read(sheet):
     book = json.load(open(os.path.join(CARDS, sheet + ".json"))); a = np.asarray(Image.open(os.path.join(CARDS, sheet + ".webp")).convert("RGBA")); width, height = SHEET[sheet]
     for b in book.values():          # whole eighths of the sheet pack well; the middle of the largest leaf serves plain dark surfaces
         u0, v0, u1, v1 = b["rect"]; x0, y0 = int(round(u0 * width)), int(round((1 - v1) * height)); d = ndimage.distance_transform_edt(a[y0 : int(round((1 - v0) * height)), x0 : int(round(u1 * width)), 3] > 250); y, x = np.unravel_index(d.argmax(), d.shape); b["rect"] = [round(v * 8) / 8 for v in b["rect"]]; b["solid"] = ((x0 + x + 0.5) / width, 1 - (y0 + y + 0.5) / height); b["mat"] = "LEAF_" + sheet
+    for k, b in book.items():          # clipped shrubs are planted up to 1.7 times as large as they were made, so their leaves start out smaller
+        if k.startswith("skin_green"): b["w"] *= 0.70
     return book
 
 

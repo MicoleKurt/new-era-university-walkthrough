@@ -576,6 +576,10 @@ const YARD = /* glsl */ `
   }
 #endif
 #include <lights_fragment_end>
+#ifdef GROUND_SOFT
+  // Blades stand up. In the shade they take in the light of the walls and the low sky from all sides, more than a flat floor does.
+  reflectedLight.indirectDiffuse *= 1.45;
+#endif
 #if defined( DETAIL_WINDOW ) && defined( BAKE_FIXED )
   reflectedLight.indirectDiffuse += detailRoom * ( bakeLight.rgb * bakeTint + lampsHere( geometryNormal ) * 0.3 ) + detailLit * mix( 0.14, 0.36, uLampNight );
 #endif`;
@@ -610,6 +614,7 @@ function groundFlags({ name, userData }: Material): [string, boolean][] {
   const earth = /^soil/.test(name) && !/texasphalt/.test(name);
   return [
     ['GROUND_HARD', ground && /texasphalt|^(asphalt|concrete|castcrete|slab|roadconc|pavers|brickpave|crazy)/.test(name)],
+    ['GROUND_TAR', ground && /asphalt/.test(name)],
     ['GROUND_SOFT', /^(lawn|wildgrass)/.test(name) || (ground && earth)],
     ['GROUND_EARTH', ground && earth],
     ['GROUND_PAINT', ground && /^paint/.test(name)],

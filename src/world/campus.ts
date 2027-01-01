@@ -324,13 +324,13 @@ export class Campus {
     this.props = new Props(assets.props.scene, data.instances, this.materials);
     const [minX, minZ, maxX, maxZ] = data.map.bounds;
     this.grass = new Grass(new LawnMap(assets.campus.scene, minX, minZ, maxX, maxZ));
-    light.stand(this.grass.mesh);
+    for (const mesh of this.grass.meshes) light.stand(mesh);
     this.litter = new Litter(this.collision);
     light.stand(this.litter.mesh);
     const fixed = this.parts.add(assets.campus.scene, data.detail);
     this.grill = new Grill(assets.props.scene);
     if (marks) this.outside.add(marks);
-    this.outside.add(fixed, this.props.root, this.grass.mesh, this.litter.mesh, this.grill.root, this.flags.root);
+    this.outside.add(fixed, this.props.root, ...this.grass.meshes, this.litter.mesh, this.grill.root, this.flags.root);
     this.root.add(this.outside, ...placed);
     [fixed, this.props.root, ...placed].forEach(freeze);
     this.lights = new LightPool(this.props.lampPositions, data.lamps);

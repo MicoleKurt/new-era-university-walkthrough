@@ -26,7 +26,33 @@ const TINT = /* glsl */ `
 `;
 
 // Distant leaves keep their shape: the picture is read one step sharper than usual, and multisampling smooths the edges.
-const LEAF_MAP = ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv + leafShiver( vMapUv ), -1.0 )').replace('diffuseColor *= sampledDiffuseColor;', 'diffuseColor *= sampledDiffuseColor;\n\tdiffuseColor.rgb *= leafGlint( vMapUv );');
+// From four metres on a picture of a bunch is only a few pixels wide, and its average is a smear of paint. A real crown stays a crowd of
+// single leaves there, each turned another way: some catch the sun, some show their dark side, and light falls through between them.
+// So beyond that distance leaves are drawn by number: cells of the picture, as large as a leaf or, farther away, as a few pixels.
+const LEAF_MAP = /* glsl */ `
+#if defined( USE_MAP ) && ! defined( LEAF_PALM )
+{
+  vec2 leafTexel = vMapUv * vec2( textureSize( map, 0 ) );
+  vec2 leafWide = max( abs( dFdx( leafTexel ) ), abs( dFdy( leafTexel ) ) );
+  float leafSpan = max( leafWide.x, leafWide.y );
+  float leafStage = max( log2( max( leafSpan, 0.01 ) * 1.9 / LEAF_LONG ), 0.0 ), leafFirst = floor( leafStage );
+  leafApart = smoothstep( 7.0, 26.0, leafSpan ) * ( 1.0 - smoothstep( 1.2, 2.6, leafStage ) );
+  if ( leafApart > 0.0 ) {
+    vec2 leafAt = leafTexel / ( LEAF_LONG * exp2( leafFirst ) );
+    leafTurn = mix( leafDice( leafAt ), leafDice( leafAt * 0.5 + 7.3 ), leafStage - leafFirst ) * leafApart;
+  }
+}
+#endif
+${ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv + leafShiver( vMapUv ), -1.0 )').replace('diffuseColor *= sampledDiffuseColor;', `diffuseColor *= sampledDiffuseColor;
+  diffuseColor.rgb *= leafGlint( vMapUv );
+  #ifndef LEAF_PALM
+  {
+    // The sheet against its own blur brings back what the smaller copies of the picture have lost.
+    float leafAround = dot( texture2D( map, vMapUv, 2.6 ).rgb, vec3( 0.3, 0.6, 0.1 ) );
+    diffuseColor.rgb *= mix( 1.0, clamp( dot( sampledDiffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) / max( leafAround, 0.01 ), 0.55, 1.7 ), 0.55 );
+    diffuseColor.rgb *= 1.06 * exp( leafTurn.x * 0.70 ) * vec3( 1.0 + 0.22 * leafTurn.y, 1.0, 1.0 - 0.20 * leafTurn.y );
+  }
+  #endif`)}`;
 // A mask with a hard edge turns the comb of a palm frond into a paddle as soon as its leaflets are thinner than a pixel. From there on
 // the picture's own average says how much of a pixel the leaves cover, so the sky shows between them.
 const LEAF_EDGE = /* glsl */ `
@@ -57,16 +83,22 @@ const LEAF_EDGE = /* glsl */ `
 #ifdef LEAF_SPRAY
   // A flat picture seen from its edge shows long streaks. Others stand behind it, so it may go. The dark insides of shrubs, which are one plain colour, stay.
   vec3 leafFace = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
-  if ( leafStep.x + leafStep.y > 0.0 ) diffuseColor.a *= smoothstep( 0.05, 0.25, abs( dot( leafFace, normalize( vViewPosition ) ) ) );
+  if ( leafStep.x + leafStep.y > 0.0 ) diffuseColor.a *= smoothstep( 0.10, 0.40, abs( dot( leafFace, normalize( vViewPosition ) ) ) );
 #endif
   float leafFar = smoothstep( 1.5, 5.0, max( leafStep.x, leafStep.y ) );
   float leafSharp = saturate( ( diffuseColor.a - alphaTest ) / max( fwidth( diffuseColor.a ), 0.001 ) + 0.5 );
-  diffuseColor.a = mix( leafSharp, smoothstep( 0.12, 0.88, diffuseColor.a ), leafFar );
+  diffuseColor.a = mix( leafSharp, smoothstep( 0.12, 0.88, diffuseColor.a + 0.40 * leafTurn.z ), leafFar );
   if ( diffuseColor.a < 0.1 ) discard;
 }
 #endif`;
 // The normals of a crown point outwards on both sides of a leaf card, so the back must not flip them.
 export const LEAF_NORMAL = ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '');
+// Far leaves each face their own way. What lies on top is dull with the dust of the road until the next rain.
+const LEAF_FACE = /* glsl */ `${LEAF_NORMAL}
+#ifndef LEAF_PALM
+  normal = normalize( normal + leafTurn * 1.15 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.168, 0.162, 0.132 ), 0.15 * smoothstep( 0.1, 0.9, inverseTransformDirection( normal, viewMatrix ).y ) );
+#endif`;
 // Sunlight that shines through a leaf is yellower than what it reflects. Little of it gets through the leaves deep in a crown,
 // whose vertex colour is dark, so a crown in front of the sun stays dark with a bright rim. A little sun also wanders from leaf
 // to leaf into the parts that the shadow map calls dark, most of it on the side that faces the sun.
@@ -88,13 +120,13 @@ float leafOpen = 1.0;
   float leafGain = mix( 0.3, 1.0, vLeafHigh );
   reflectedLight.directDiffuse *= mix( vec3( 1.0 ), vec3( 1.30, 1.22, 1.0 ), leafGain );
   float leafToSun = dot( normal, directLight.direction ) * 0.5 + 0.5;
-  reflectedLight.directDiffuse += directLight.color * leafThrough * ( 0.12 + 0.62 * leafAgainst * leafAgainst ) * leafRim * leafGain;
-  reflectedLight.directDiffuse += directionalLights[ 0 ].color * leafThrough * 0.13 * leafOpen * leafToSun * ( 0.35 + 0.65 * leafRim );
+  reflectedLight.directDiffuse += directLight.color * leafThrough * ( 0.14 + 0.74 * leafAgainst * leafAgainst ) * leafRim * leafGain;
+  reflectedLight.directDiffuse += directionalLights[ 0 ].color * leafThrough * 0.19 * leafOpen * leafToSun * ( 0.35 + 0.65 * leafRim );
 }
 #endif
 // From below one looks at the shaded side of a crown: other leaves, not the sky, stand over most of it.
 float leafSky = smoothstep( -0.75, 0.45, inverseTransformDirection( normal, viewMatrix ).y ) * ( 0.60 + 0.40 * leafRim );
-reflectedLight.indirectDiffuse *= mix( 0.36, 1.0, leafSky );
+reflectedLight.indirectDiffuse *= mix( mix( 0.60, 0.52, vLeafHigh ), 1.0, leafSky );
 reflectedLight.indirectSpecular *= mix( 0.20, 1.0, leafSky );`;
 
 // Dust and wax take the edge off the green. The vertex colour holds the shade between the leaves. The shadow map and the sky
@@ -103,7 +135,8 @@ const LEAF_COLOR = /* glsl */ `float leafRim = 0.0;
 #include <color_fragment>
 #ifdef USE_COLOR
   leafRim = smoothstep( 0.15, 0.85, vColor.g );
-  diffuseColor.rgb *= pow( max( vColor.g, 0.2 ), -0.42 );
+  // Between the twigs of a shrub the eye finds brown and green, never black.
+  diffuseColor.rgb *= pow( max( vColor.g, 0.12 ), mix( -0.60, -0.44, vLeafHigh ) );
 #endif
   // Red and golden leaves stay as they are.
   float leafGreen = smoothstep( 0.05, 0.35, 1.0 - diffuseColor.r / max( diffuseColor.g, 0.001 ) );
@@ -116,6 +149,16 @@ const LEAF_COLOR = /* glsl */ `float leafRim = 0.0;
   diffuseColor.r *= 1.0 - min( 0.20, leafPale * 1.6 );`;
 
 const LEAF_PARS = 'varying vec3 vLeafTint;\nvarying float vLeafHigh;\n';
+/** Length of a leaf in the sheets of pictures, and a random turn for each cell of that size, -0.5 to 0.5. The cells are bent, or they would show as squares. */
+const LEAF_DICE = /* glsl */ `#define LEAF_LONG 74.0
+vec3 leafTurn = vec3( 0.0 );
+float leafApart = 0.0;
+vec3 leafDice( vec2 at ) {
+  at += 0.33 * sin( at.yx * vec2( 2.7, 3.3 ) + vec2( 0.4, 1.9 ) );
+  vec2 cell = floor( vec2( at.x + 0.5 * at.y, at.y - 0.35 * at.x ) * 1.1 );
+  return fract( sin( vec3( dot( cell, vec2( 127.1, 311.7 ) ), dot( cell, vec2( 269.5, 183.3 ) ), dot( cell, vec2( 419.2, 371.9 ) ) ) ) * 43758.5453 ) - 0.5;
+}
+`;
 
 export const isFoliage = (m: Material): boolean => m.name.startsWith('LEAF_');
 
@@ -136,11 +179,11 @@ export function dressFoliage(material: Material): void {
   material.onBeforeCompile = (shader) => {
     bendPlant(shader);
     shader.vertexShader = `${LEAF_PARS}${SHIVER_VERTEX}${shader.vertexShader.replace('#include <project_vertex>', `${TINT}\n${SHIVER_PLACE}#include <project_vertex>`)}`;
-    shader.fragmentShader = (own + LEAF_PARS + SHIVER_FRAGMENT + shader.fragmentShader)
+    shader.fragmentShader = (own + LEAF_PARS + LEAF_DICE + SHIVER_FRAGMENT + shader.fragmentShader)
       .replace('#include <color_fragment>', LEAF_COLOR)
       .replace('#include <map_fragment>', LEAF_MAP)
       .replace('#include <alphatest_fragment>', LEAF_EDGE)
-      .replace('#include <normal_fragment_begin>', LEAF_NORMAL)
+      .replace('#include <normal_fragment_begin>', LEAF_FACE)
       .replace('#include <lights_fragment_end>', LEAF_GLOW);
   };
   material.customProgramCacheKey = () => (palm ? 'foliage-palm' : spray ? 'foliage-spray' : 'foliage');
