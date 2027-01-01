@@ -125,7 +125,7 @@ const ROAD = /* glsl */ `
     vec2 q = mat2( 0.83, 0.56, -0.56, 0.83 ) * groundAt * 71.0 + 3.2 * groundTiny.rg + 2.4 * fine.rb, cell = floor( q );
     vec4 a = fract( sin( vec4( dot( cell, vec2( 127.1, 311.7 ) ), dot( cell, vec2( 269.5, 183.3 ) ), dot( cell, vec2( 419.2, 371.9 ) ), dot( cell, vec2( 88.3, 241.1 ) ) ) ) * 43758.5453 );
     float stone = step( 0.52, a.w ) * ( 1.0 - smoothstep( 0.55, 1.0, length( q - cell - 0.28 - 0.44 * a.xy ) / ( 0.12 + 0.24 * a.z ) ) );
-    diffuseColor.rgb *= 1.0 + stones * worn * ( stone * ( 1.5 * a.x * a.y - 0.05 + 0.15 * use.r ) - 0.05 );
+    diffuseColor.rgb *= 1.0 + stones * worn * ( stone * ( 1.1 * a.x * a.y - 0.05 + 0.15 * use.r ) - 0.05 );
   }
   // It shines in places: bound tight here, open there.
   roughnessFactor = clamp( roughnessFactor + 0.05 + 0.30 * wide.b + 0.28 * fine.r - 0.10 * use.r, 0.35, 1.0 );
@@ -140,10 +140,12 @@ if ( uDetailLevel > 0.5 && detailFloor && vDetailNormal.y > 0.0 ) {
   vec2 groundAt = vDetailPos.xz;
   vec3 use = texture2D( uDetailUse, ( groundAt - uDetailBounds.xy ) / ( uDetailBounds.zw - uDetailBounds.xy ) ).rgb;
   vec4 wide = texture2D( uDetailNoise, mat2( 0.62, 0.78, -0.78, 0.62 ) * groundAt * 0.029 + 0.4 ) - 0.5;
-  groundTiny = texture2D( uDetailNoise, mat2( 0.93, -0.37, 0.37, 0.93 ) * groundAt * 3.7 + 0.17 ) - 0.5;
-  #ifdef GROUND_SOFT
-    // Turf shows its finest noise from farther away, where one alone would line up in rows.
-    groundTiny = groundTiny * 0.70 + ( texture2D( uDetailNoise, mat2( 0.28, 0.96, -0.96, 0.28 ) * groundAt * 2.17 + 0.53 ) - 0.5 ).gbar * 0.75;
+  // It repeats after a hand's width. The slow noises push it about, so that it never lines up in rows.
+  vec2 stray = 1.5 * wide.rb + 0.9 * detailSlow.ga;
+  groundTiny = texture2D( uDetailNoise, mat2( 0.93, -0.37, 0.37, 0.93 ) * groundAt * 3.7 + 0.17 + stray ) - 0.5;
+  #if defined( GROUND_SOFT ) || defined( GROUND_ROAD )
+    // Turf and roads show their finest noise from farther away, where one alone would still line up.
+    groundTiny = groundTiny * 0.70 + ( texture2D( uDetailNoise, mat2( 0.28, 0.96, -0.96, 0.28 ) * groundAt * 1.37 + 0.53 - stray.yx ) - 0.5 ).gbar * 0.75;
   #endif
   // From afar the small noises would show their repeat as a weave. Across the view they stay visible far longer than along it.
   float groundAcross = min( length( dFdx( vDetailPos ) ), length( dFdy( vDetailPos ) ) );
