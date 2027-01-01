@@ -26,9 +26,9 @@ const POWER = [
 const SKIP = /^(gym|hall|stage_x)(_|@)|rec_sky|rec_slot|rec_red|rec_glow/;
 /**
  * Lamps that no photograph shows, a guess: the library is open until seven, and a sign of that size is lit in the evening. Three small floodlights lie
- * on the blue band under the letters, just in front of its edge, and shine up at the wall.
+ * on the blue band under the letters, on short arms in front of its edge, and shine up at the wall.
  */
-const GUESSED = [39.6, 42.2, 44.8].map((z) => ({ name: 'library sign', position: [82.9, 11.2, z], normal: [0.45, 0.89, 0], cd: 4, color: [1, 0.93, 0.82] }));
+const GUESSED = [39.6, 42.2, 44.8].map((z) => ({ name: 'library sign', position: [82.2, 10.95, z], normal: [0.68, 0.73, 0], cd: 2.6, color: [1, 0.93, 0.82] }));
 /** The charcoal of blender/goods.py: a trough along x, seen here as three flat lamps that shine up through the grate. */
 const GRILL = 'goods_grill';
 const EMBERS = { color: [1, 0.25, 0.045], list: [-0.45, 0, 0.45].map((x) => ({ position: new Vector3(x, 0.95, 0), normal: new Vector3(0, 1, 0), radius: 0.12, share: 1 })) };
@@ -89,18 +89,24 @@ function pieces(points, index, gap = 0.12) {
   });
 }
 
+/** The tubes of the way in under the Main Building: outside they only show through two doorways, and twenty directions would draw that as clouds on the porch. */
+const HIDDEN = (name, { z }) => /entrance_tube/.test(name) && z > 11;
 const power = (name) => POWER.find(([p]) => p.test(name))?.[1];
 const solid = [];
 const lamps = [];
 const add = (name, color, list, matrix) => {
   const cd = power(name);
+  if (/entrance_led/.test(name)) return; // the floor number beside the lift
   if (cd === undefined) return console.warn('no strength for', name);
   const top = Math.max(...color);
   for (const p of list) {
+    if (HIDDEN(name, p.position)) continue;
     const position = p.position.clone();
     const normal = p.normal.clone();
+    // Under the ceilings of the Main Building the tubes hang close below a broad fitting, which keeps their light off the paint above.
+    if (/main_tube/.test(name)) normal.set(0, -1, 0);
     if (matrix) position.applyMatrix4(matrix), normal.transformDirection(matrix);
-    if (p.normal.lengthSq() === 0) normal.set(0, 0, 0);
+    if (p.normal.lengthSq() === 0 && !/main_tube/.test(name)) normal.set(0, 0, 0);
     lamps.push({ name, position, normal, radius: p.radius, cd: cd * p.share, color: color.map((c) => c / top) });
   }
 };

@@ -127,8 +127,10 @@ def main(out):
     pick = lambda f: [cut(a["g"]) for a in A if a["h"] == 0 and a["m"] not in G.SOFT and f(a["m"])]
     groups = [pick(lambda m: m not in asphalt and m not in paver), pick(lambda m: m in asphalt), pick(lambda m: m in paver), walk, [cut(a["g"]) for a in A if a["m"] in ("grass", "field", "wild", "verge")], [cut(a["g"]) for a in A if a["m"] in ("soil", "dirt")]]
     H = fill(hard + walk); bare = [g for g, m, _, _ in G.patches() if m in ("g_field_dry", "g_grass_worn", "g_dust", "g_verge", "g_wild", "g_soil") or m.startswith("g_dirt")]
+    # two roads of another age meet in a line of sand as well, a weaker one: nothing grows or rots there
+    meet = [pick(lambda m, k=k: m == k) for k in sorted({a["m"] for a in A if a["h"] == 0 and a["m"] not in G.SOFT})]; seams = 0.84 * edges(H, meet, [])
     small = lambda a: a.reshape(SIDE, UP, SIDE, UP).mean((1, 3))
-    rgb = np.stack([small(tyres(fill(hard))), np.maximum.reduce([small(edges(H, groups, bare)), small(mends()), trunks()]), litter()], 2) * (1 - small(fill([C]).astype(np.float32)))[..., None]          # nothing falls indoors
+    rgb = np.stack([small(tyres(fill(hard))), np.maximum.reduce([small(edges(H, groups, bare)), small(mends()), small(seams), trunks()]), litter()], 2) * (1 - small(fill([C]).astype(np.float32)))[..., None]          # nothing falls indoors
     if "--png" in sys.argv: Image.fromarray((np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)).save(out + ".png")
     Image.fromarray((np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)).save(out, quality=90, method=6, use_sharp_yuv=True); print(out, os.path.getsize(out) // 1024, "KB")
 

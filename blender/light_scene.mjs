@@ -107,7 +107,7 @@ const ray = new Ray();
 const dir = new Vector3();
 const found = { normal: new Vector3() };
 const golden = Math.PI * (3 - Math.sqrt(5));
-/** Calls `add` with the light that reaches a point from each direction: radiance times solid angle over pi, and whether it came straight from a lamp. */
+/** Calls `add` with the light that reaches a point from each direction: radiance times solid angle over pi, and whether it came straight from a lamp or from the sky. */
 function gather(at, rays, local, seed, add, half = null) {
   let inside = 0, closest = Infinity;
   for (let r = 0; r < rays; r++) {
@@ -117,7 +117,7 @@ function gather(at, rays, local, seed, add, half = null) {
     ray.origin.copy(at); ray.direction.copy(dir);
     const hit = bvh.raycastFirst(ray, DoubleSide);
     const w = 4 / rays;
-    if (!hit) { const k = dir.y > 0 ? 1 : 0.25; add(dir, open.map((v) => v * k * w), false); continue; }
+    if (!hit) { const k = dir.y > 0 ? 1 : 0.25; add(dir, open.map((v) => v * k * w), false, true); continue; }
     closest = Math.min(closest, hit.distance);
     lightAt(hit.faceIndex, hit.point, true, found);
     if (found.normal.dot(dir) > 0) { inside++; if (found.part.mat !== 'fabric') continue; }

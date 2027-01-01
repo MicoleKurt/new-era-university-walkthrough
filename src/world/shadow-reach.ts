@@ -1,10 +1,21 @@
-import { type Camera, Frustum, Matrix4, Plane, Vector3 } from 'three';
+import { type Camera, Frustum, Matrix4, MeshDepthMaterial, type Plane, Vector3 } from 'three';
 
 /** Things on this layer are drawn into the shadow map only. */
 export const SHADOW_ONLY = 1;
 /** Nothing looks at these layers. Things wait there until the graphics card has them, those for the shadow map on the second. */
 export const WAITING = 2;
 export const WAITING_SHADOW = 3;
+
+const depths = new Map<string, MeshDepthMaterial>();
+/**
+ * What closed surfaces draw into the shadow map. three.js has one material for everything, and looks for its shader anew whenever a batch follows
+ * something that is not one, many times in every frame. With one for each kind of thing it knows.
+ */
+export function depthFor(kind: 'copies' | 'parts'): MeshDepthMaterial {
+  const known = depths.get(kind) ?? new MeshDepthMaterial({ name: `depth-${kind}` });
+  depths.set(kind, known);
+  return known;
+}
 
 /**
  * Tells whether the shadow of a thing can fall into the picture. The space from which it can is the view itself, drawn out towards the

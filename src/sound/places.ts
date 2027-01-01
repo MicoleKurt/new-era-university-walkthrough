@@ -4,19 +4,21 @@ import type { CampusData, CampusEvent, Interior, Vec2, Vec3 } from '../types';
 /** What a shoe lands on. */
 export type Footing = 'concrete' | 'paver' | 'tile' | 'grass';
 /** How a place sounds. `open` places have a roof but no walls, so the campus is heard as outside. */
-export type RoomName = 'outside' | 'open' | 'court' | 'indoors' | 'gym' | 'hall';
+export type RoomName = 'outside' | 'open' | 'court' | 'indoors' | 'gym' | 'hall' | 'library';
 
 /** People who can be heard from one place. `size` counts them. */
 export interface Company {
   kind: 'talk' | 'eat' | 'cook' | 'speaker' | 'crowd';
   at: Vec3;
   size: number;
+  /** They whisper, as in a library. */
+  hush?: boolean;
 }
 
 /** Something that sounds at a fixed moment of an event. */
 export interface Cue {
   time: number;
-  name: 'serve' | 'dig' | 'set' | 'bounce' | 'whistle' | 'clap' | 'cheer';
+  name: 'serve' | 'dig' | 'set' | 'bounce' | 'whistle' | 'clap' | 'cheer' | 'groan';
   at: Vec3;
   /** How many people do it. */
   size: number;
@@ -76,7 +78,7 @@ export class Ground {
 
   /** The room at a point. `interior`: its name, if that is known already. */
   room(x: number, y: number, z: number, interior: string | null = this.interior(x, y, z)): RoomName {
-    if (interior) return /gym/i.test(interior) ? 'gym' : 'hall';
+    if (interior) return /gym|recreation/i.test(interior) ? 'gym' : /library/i.test(interior) ? 'library' : /^university hall/i.test(interior) ? 'hall' : 'indoors';
     if (y < UNDERGROUND) return 'hall';
     return this.buildings.find((b) => covers(b.shape, x, z))?.room ?? 'outside';
   }
@@ -115,10 +117,10 @@ const lift = ([x, y, z]: Vec3, by: number): Vec3 => [x, y + by, z];
 /** Who can be heard at the events: groups that talk, tables, stalls, loudspeakers, audiences. */
 export function companies(events: CampusEvent[]): Company[] {
   const out: Company[] = [];
-  for (const { people } of events) {
+  for (const { id, people } of events) {
     const doing = (test: RegExp): Vec3[] => people.filter((p) => test.test(p.clips.join(' '))).map((p) => p.position);
     const add = (kind: Company['kind'], points: Vec3[], reach: number, least = 1): void => {
-      for (const g of gather(points, reach)) if (g.length >= least) out.push({ kind, at: lift(middle(g), kind === 'cook' ? 1 : MOUTH), size: g.length });
+      for (const g of gather(points, reach)) if (g.length >= least) out.push({ kind, at: lift(middle(g), kind === 'cook' ? 1 : MOUTH), size: g.length, ...(id === 'library' && { hush: true }) });
     };
     const eaters = doing(/\bEat\b/);
     const seated = doing(/\bSit(Talk|Clap)?\b/);
@@ -167,6 +169,10 @@ export function programme(event: CampusEvent): Programme {
       cues.push({ time: first, name, at: lift(middle(wave.map((s) => s.at)), MOUTH), size: wave.length });
     }
   }
+  // The ball is on the floor: half of them had hoped for the other team. The bounces after that are nobody's business.
+  const down = cues.filter((c) => c.name === 'bounce').sort((a, b) => a.time - b.time)[0];
+  const cheer = cues.find((c) => c.name === 'cheer');
+  if (down && cheer) cues.push({ time: Math.min(period, down.time + 0.25), name: 'groan', at: cheer.at, size: Math.ceil(cheer.size / 2) });
   return { id, period, cues: cues.sort((a, b) => a.time - b.time) };
 }
 

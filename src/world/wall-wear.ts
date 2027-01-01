@@ -27,9 +27,12 @@ float wearOf( vec3 at ) {
 /** The porch and the corridors of the Main Building, whose lamps would pass for an open sky: smallest and largest x and z. */
 bool wearRoofed( vec3 at ) {
   if ( abs( at.x ) < 2.14 && at.z > 1.7 && at.z < 24.28 && at.y < 0.45 ) return true; // the porch under the front stairs
-  if ( at.x < -58.3 || at.x > 58.8 || at.z < -36.7 || at.z > -6.7 || at.y < -1.1 || at.y > 13.0 ) return false;
+  if ( abs( at.x ) < 9.72 && at.z > -10.35 && at.z < 1.6 && at.y > -1.6 && at.y < 13.0 ) return true; // the lobby, the stairs beside it and what lies above
+  if ( at.x < -67.4 || at.x > 68.4 || at.z < -36.7 || at.z > -3.7 || at.y < -1.1 || at.y > 13.0 ) return false;
+  if ( at.z > -6.7 || at.x < -58.3 || at.x > 58.8 ) return at.y < 2.4 && abs( at.x ) > 58.2 && ( at.z > -10.15 || at.z < -30.2 ); // the far ends of the first floor
+  if ( at.y < 2.0 && at.x > 23.9 && at.x < 42.0 && at.z > -33.7 ) return true; // also the plain walls of the rooms between the small courts
   return at.z > -10.05 || abs( at.x ) < 9.8 && at.z > -10.35 || at.x < -9.5 && at.z < -33.5 || at.x > 9.9 && at.z > -33.7 && at.z < -30.6
-    || at.x < -54.9 || at.x > 24.45 && at.x < 41.5 && at.z > -33.7 || at.x > 55.8 && at.z > -33.7 || at.x > -13.6 && at.x < -11.5 && at.z > -12.2;
+    || at.x < -54.9 || at.x > 24.45 && at.x < 41.5 && at.z > -33.7 || at.x > 55.8 && at.z > -33.7 || at.x > -14.4 && at.x < -9.5 && at.z > -10.2 || at.x > -14.1 && at.x < -11.9 && at.z > -12.3;
 }
 float wearTile = 0.0; // a number of its own for each light of a window
 `;
@@ -69,7 +72,7 @@ export const WEAR_EAVE = /* glsl */ `
 /** Painted metal under the open sky: a film that yellows, dull runs, and a few spots of rust. */
 export const WEAR_METAL = /* glsl */ `
 #if defined( DETAIL_METAL ) && defined( BAKE_FIXED ) && ( defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) )
-  if ( uDetailLevel > 0.5 && uBakeSky > 0.5 ) {
+  if ( uDetailLevel > 0.5 && uBakeSky > 0.5 && ! wearRoofed( vDetailPos ) ) {
     float wearPale = smoothstep( 0.25, 0.6, vColor.g ) * ( 0.1 + 0.9 * wearOf( vDetailPos ) );
     if ( wearPale > 0.05 ) {
       float wearFilm = smoothstep( -0.22, 0.30, detailSlow.b + detailFine.r * 0.7 );

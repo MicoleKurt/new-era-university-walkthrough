@@ -7,11 +7,11 @@ import type { CampusData, Interior, Vec3 } from '../types';
  */
 
 /** Half the width of a thing and how much light it takes at the middle. */
-const CHAIR = [0.26, 0.42] as const;
-const STANDING = [0.13, 0.4] as const;
+const CHAIR = [0.24, 0.27] as const;
+const STANDING = [0.13, 0.34] as const;
 const CHAIRS = /chair/;
 /** How far the patch fades out around the thing. */
-const SOFT = 0.42;
+const SOFT = 0.3;
 
 const VERTEX = /* glsl */ `
 attribute vec4 aSpot; // place on the floor, and the turn

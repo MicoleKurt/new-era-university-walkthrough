@@ -1,15 +1,21 @@
 import { type BatchedMesh, type BufferAttribute, DynamicDrawUsage, type InstancedMesh, type Material, type Mesh, type Object3D, type SkinnedMesh, Sphere, type Texture } from 'three';
+import type { Kind } from './quality';
 
 /*
  * three.js keeps a copy of every picture and shape in main memory, in case the graphics card loses its own. On a phone both come out of
- * the same small memory, and Safari closes a page that takes too much. There the copies go as soon as the graphics card has them, and if
- * it loses its own, the page loads again (see app.ts).
+ * the same small memory, and Safari closes a page that takes too much. Most laptops share their memory with the graphics chip as well, and
+ * there the copies were more than a gigabyte. So they go as soon as the graphics card has them, and if it loses its own, which hardly ever
+ * happens, the page loads again and the walk goes on at the same place (see app.ts).
  */
+export const dropsCopies = (): boolean => typeof window !== 'undefined';
 
 /** Phones and tablets. */
 export const smallMemory = (): boolean => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 /** Phones alone, whose screens are too small to show the finest pictures. */
 export const smallScreen = (): boolean => smallMemory() && Math.min(window.screen.width, window.screen.height) < 600;
+
+/** What kind of device this is, as far as its memory goes. */
+export const kindOfDevice = (): Kind => (smallScreen() ? 'phone' : smallMemory() ? 'tablet' : 'computer');
 
 /** Textures that still wait for their upload, by the picture they share. */
 const waiting = new WeakMap<Texture['source'], Set<Texture>>();

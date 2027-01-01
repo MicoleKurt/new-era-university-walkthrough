@@ -13,7 +13,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { imageTexture } from '../core/images';
-import { freePicture, smallMemory } from '../core/memory';
+import { dropsCopies, freePicture, smallMemory } from '../core/memory';
 import { replacePicture } from '../core/pictures';
 import type { CampusData, Interior, LightFiles } from '../types';
 import { LAMP_GLSL, lampUniforms } from './lamp-light';
@@ -94,7 +94,7 @@ const FRAGMENT_PARS: Record<Mode, string> = {
     }`,
 };
 const COMMON = /* glsl */ `
-#define BAKE_DIM 0.17
+#define BAKE_DIM 0.28
 uniform vec3 uBakeTint;
 uniform vec3 uBakeOpen;
 uniform float uBakeSun;
@@ -104,11 +104,18 @@ uniform float uBakeCity;
 uniform float uBakeFine;
 ${LAMP_GLSL}
 // Deep under a roof the traced light falls to one or two hundredths of the open sky, and a screen shows that as black, while eyes
-// get used to it, and a phone in a gallery opens up for it. So there is a sixth of the open sky more there, fading out where there is light enough.
+// get used to it, and a phone in a gallery opens up for it. So there is a quarter of the open sky more there, fading out where there is light enough.
 // This also keeps the coarse steps of a dark map from showing as clouds on a wall.
 vec3 bakeSeen( vec3 light ) {
-  float share = dot( light, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) );
-  return light + uBakeOpen * BAKE_DIM * ( 1.0 - 0.4 * uLampNight ) * exp( - 7.0 * share );
+  float share = dot( light, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) ), dim = BAKE_DIM * ( 1.0 - 0.4 * uLampNight );
+  #ifdef BAKE_WAY
+    // From the road eyes are used to the daylight, and the way in behind the porch of the Main Building is dark to them, as in every photograph.
+    // Whoever walks in sees it open up.
+    float outside = smoothstep( 20.0, 26.0, cameraPosition.z );
+    light *= mix( 1.0, mix( 0.16, 0.32, uLampNight ), outside );
+    dim *= mix( 1.0, 0.12, outside );
+  #endif
+  return light + uBakeOpen * dim * exp( - 6.5 * share );
 }
 // Eight bits for each colour are too few for the faint tints of light, and packing makes them coarser. So the maps keep every colour three
 // times as far from grey as it is, see show() in blender/fit_light.py.
@@ -240,7 +247,10 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
     bakeShare *= mix( 1.0, bakeUpright / bakeFloor, uBakePerson * bakeSide );
     vec3 bakeWay = inverseTransformDirection( geometryNormal, viewMatrix );
     vec3 bakeOut = getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) ) * vGround.z * uBakeCity;
-    irradiance += vRoomShare == 0.0 ? bakeOut : mix( bakeOut, roomLight( bakeWay ) * PI, abs( vRoomShare ) );
+    vec3 bakeRoom = vRoomShare == 0.0 ? bakeOut : roomLight( bakeWay ) * PI;
+    // Under a roof in the open more light comes in low between the pillars than the points in the air know.
+    if ( vRoomShare < 0.0 ) bakeRoom = max( bakeRoom, bakeOut * 0.85 );
+    irradiance += mix( bakeOut, bakeRoom, abs( vRoomShare ) );
     // Rooms have their lamps in that light already.
     float bakeOutside = 1.0 - max( vRoomShare, 0.0 );
     // Goods in a shop keep the light of its lamps while the visitor is in there. People have the real-time lamps then.
@@ -319,7 +329,7 @@ export class BakedLight {
         const t = await imageTexture(file(name), name, { grey: i === 1, halve });
         t.channel = 1;
         t.anisotropy = 4;
-        if (smallMemory()) freePicture(t);
+        if (dropsCopies()) freePicture(t);
         this.textures.set(name, t);
       }
       if (group === 'ground') lightUniforms.uBakeGround.value = this.textures.get(this.mapFiles(['ground'])[0]) ?? null;
@@ -381,7 +391,7 @@ export class BakedLight {
   private variant(source: MeshStandardMaterial, mode: Mode, group: string): MeshStandardMaterial {
     const indoor = this.files?.indoor.includes(group) ?? false;
     // Parts with light in their vertices can share a material across groups, which saves draw calls.
-    const key = `${source.uuid}|${mode}|${mode === 'map' || group === 'ground' ? group : indoor && group.startsWith('unlad_in') ? 'yard' : indoor}`;
+    const key = `${source.uuid}|${mode}|${mode === 'map' || group === 'ground' ? group : indoor && group.startsWith('unlad_in') ? 'yard' : group.startsWith('entrance_in') ? 'way' : indoor}`;
     const known = this.cache.get(key);
     if (known) return known;
     const m = source.clone();
@@ -397,6 +407,7 @@ export class BakedLight {
       m.defines = { ...m.defines, BAKE_ROOMS: rooms.length };
     }
     if (source.name === 'fabric' && mode === 'vertex' && (!indoor || rooms.length > 0)) m.defines = { ...m.defines, BAKE_CLOTH: 1 };
+    if (group.startsWith('entrance_in')) m.defines = { ...m.defines, BAKE_WAY: 1 };
     if (indoor) Object.assign(extra, { uBakeTint: { value: new Color(1, 1, 1) }, uBakeSky: { value: 0 } });
     if (mode === 'map' && this.files) {
       const [light, sun] = this.mapFiles([group]);

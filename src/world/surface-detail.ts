@@ -494,7 +494,7 @@ ${WEAR_WALL}    #ifdef DETAIL_PAINTED
 ${WEAR_EAVE}${WEAR_METAL}${WEAR_BRICK}
 #ifdef DETAIL_WEATHERED
   // The undersides of roofs and floors have dull paint, and walls shine only a little.
-  roughnessFactor = max( roughnessFactor, detailFloor ? ( vDetailPos.y > cameraPosition.y ? 0.66 : 0.0 ) : mix( 0.4, 0.62, uLampNight ) ); // or a spot lamp close to the wall draws every dent of the scan
+  roughnessFactor = max( roughnessFactor, detailFloor ? ( vDetailPos.y > cameraPosition.y ? ( wearRoofed( vDetailPos ) ? 0.97 : 0.66 ) : 0.0 ) : mix( 0.4, 0.62, uLampNight ) ); // or a spot lamp close to the wall draws every dent of the scan
 #endif
 #ifdef DETAIL_TROD
   if ( uDetailLevel > 0.5 && detailFloor && vDetailPos.y < cameraPosition.y ) {
@@ -583,6 +583,10 @@ const YARD = /* glsl */ `
   }
 #endif
 #include <lights_fragment_end>
+#ifdef GROUND_SOFT
+  // Blades stand up. In the shade they take in the light of the walls and the low sky from all sides, more than a flat floor does.
+  reflectedLight.indirectDiffuse *= 1.45;
+#endif
 #if defined( DETAIL_WINDOW ) && defined( BAKE_FIXED )
   reflectedLight.indirectDiffuse += detailRoom * ( bakeLight.rgb * bakeTint + lampsHere( geometryNormal ) * 0.3 ) + detailLit * mix( 0.14, 0.36, uLampNight );
 #endif`;
@@ -617,6 +621,7 @@ function groundFlags({ name, userData }: Material): [string, boolean][] {
   const earth = /^soil/.test(name) && !/texasphalt/.test(name);
   return [
     ['GROUND_HARD', ground && /texasphalt|^(asphalt|concrete|castcrete|slab|roadconc|pavers|brickpave|crazy)/.test(name)],
+    ['GROUND_ROAD', ground && /^(tex)?(asphalt|concrete)/.test(name) && /asphalt|floor_02/.test(name)],
     ['GROUND_SOFT', /^(lawn|wildgrass)/.test(name) || (ground && earth)],
     ['GROUND_EARTH', ground && earth],
     ['GROUND_PAINT', ground && /^paint/.test(name)],

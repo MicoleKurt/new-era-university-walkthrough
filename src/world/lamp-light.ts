@@ -1,5 +1,5 @@
 import { Data3DTexture, LinearFilter, RGBAFormat, Vector3 } from 'three';
-import { smallMemory } from '../core/memory';
+import { dropsCopies, smallMemory } from '../core/memory';
 import { LAMP_FIELD, type LampField, lampField, type Lamps, readLamps } from './lamp-field';
 
 const { CELLS, STORED, TINTS, FINE, STEPS } = LAMP_FIELD;
@@ -95,7 +95,7 @@ export async function loadLampLight(url: string): Promise<Lamps | null> {
     const atlas = new Data3DTexture(texels as Uint8Array<ArrayBuffer>, ...size);
     atlas.format = RGBAFormat;
     atlas.minFilter = atlas.magFilter = LinearFilter;
-    if (smallMemory()) atlas.onUpdate = () => ((atlas.image as { data: Uint8Array | null }).data = null);
+    if (dropsCopies()) atlas.onUpdate = () => ((atlas.image as { data: Uint8Array | null }).data = null);
     atlas.needsUpdate = true;
     lampUniforms.uLampAtlas.value.dispose();
     lampUniforms.uLampAtlas.value = atlas;
