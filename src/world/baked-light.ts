@@ -40,6 +40,8 @@ export const lightUniforms = {
   uBakeFine: { value: 1 },
   /** 1 where surfaces reflect the sky, 0 in rooms, where they reflect the light of the room. */
   uBakeSky: { value: 1 },
+  /** How much more light than the sky alone the city gives at night. The maps have it in uBakeTint. */
+  uBakeCity: { value: 1 },
 };
 
 type Mode = 'map' | 'vertex' | 'ground';
@@ -92,20 +94,22 @@ const FRAGMENT_PARS: Record<Mode, string> = {
     }`,
 };
 const COMMON = /* glsl */ `
-#define BAKE_DIM 0.085
+#define BAKE_DIM 0.17
 uniform vec3 uBakeTint;
 uniform vec3 uBakeOpen;
 uniform float uBakeSun;
 uniform float uBakeScale;
 uniform float uBakeSky;
+uniform float uBakeCity;
 uniform float uBakeFine;
+${LAMP_GLSL}
 // Deep under a roof the traced light falls to one or two hundredths of the open sky, and a screen shows that as black, while eyes
-// get used to it. A few hundredths more there, fading out where there is light enough.
+// get used to it, and a phone in a gallery opens up for it. So there is a sixth of the open sky more there, fading out where there is light enough.
+// This also keeps the coarse steps of a dark map from showing as clouds on a wall.
 vec3 bakeSeen( vec3 light ) {
   float share = dot( light, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) );
-  return light + uBakeOpen * BAKE_DIM * exp( - 9.0 * share );
+  return light + uBakeOpen * BAKE_DIM * ( 1.0 - 0.4 * uLampNight ) * exp( - 7.0 * share );
 }
-${LAMP_GLSL}
 // Eight bits for each colour are too few for the faint tints of light, and packing makes them coarser. So the maps keep every colour three
 // times as far from grey as it is, see show() in blender/fit_light.py.
 vec3 bakeHue( vec3 stored ) { float grey = dot( stored, vec3( 0.33333 ) ); return grey + ( stored - grey ) * 0.33333; }
@@ -235,7 +239,7 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
     float bakeSide = 1.0 - max( inverseTransformDirection( geometryNormal, viewMatrix ).y, 0.0 );
     bakeShare *= mix( 1.0, bakeUpright / bakeFloor, uBakePerson * bakeSide );
     vec3 bakeWay = inverseTransformDirection( geometryNormal, viewMatrix );
-    vec3 bakeOut = getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) ) * vGround.z;
+    vec3 bakeOut = getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) ) * vGround.z * uBakeCity;
     irradiance += vRoomShare == 0.0 ? bakeOut : mix( bakeOut, roomLight( bakeWay ) * PI, abs( vRoomShare ) );
     // Rooms have their lamps in that light already.
     float bakeOutside = 1.0 - max( vRoomShare, 0.0 );

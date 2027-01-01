@@ -328,7 +328,9 @@ export class Campus {
     const [minX, minZ, maxX, maxZ] = data.map.bounds;
     this.grass = new Grass(new LawnMap(assets.campus.scene, minX, minZ, maxX, maxZ));
     light.stand(this.grass.mesh);
-    this.litter = new Litter(this.collision);
+    // No tree drops its leaves on the floor of a room.
+    const inRoom = (x: number, y: number, z: number): boolean => data.interiors.some(({ min, max }) => x > min[0] && x < max[0] && y > min[1] && y < max[1] && z > min[2] && z < max[2]);
+    this.litter = new Litter({ ground: (x, y, z, drop) => (inRoom(x, y, z) ? null : this.collision.ground(x, y, z, drop)) });
     light.stand(this.litter.mesh);
     const fixed = this.parts.add(assets.campus.scene, data.detail);
     this.grill = new Grill(assets.props.scene);

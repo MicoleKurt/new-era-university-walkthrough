@@ -181,7 +181,8 @@ const HOLDS = {
   lapUnder: { wrist: [0.17, -0.65, 0.58], elbow: [-1, -0.5, -0.5], fingers: [0.85, -0.2, 0.4], palm: [0.1, 0.8, -0.4], curl: 30 },
   fold: { wrist: [0.44, -0.47, 0.5], elbow: [-0.8, -1, 0.1], fingers: [1, 0.15, -0.5], palm: [-0.4, 0.1, -1], curl: 28 },
   foldUnder: { wrist: [0.42, -0.54, 0.43], elbow: [-0.8, -1, 0.1], fingers: [1, 0.1, -0.5], palm: [-0.4, 0.1, -1], curl: 28 },
-  pocket: { wrist: [-0.07, -0.87, 0.0], elbow: [-0.6, 0, -1], fingers: [0.1, -1, 0.0], palm: [0.7, 0, -0.7], curl: 14 },
+  /** On the outside of the thigh, by the pocket: inside it the fingers came through the cloth. */
+  pocket: { wrist: [-0.16, -0.85, 0.13], elbow: [-0.6, 0, -1], fingers: [0.06, -1, 0.14], palm: [0.85, 0.05, -0.5], curl: 24 },
   low: { wrist: [0.06, -0.63, 0.52], elbow: [-0.85, -1, -0.5], fingers: [0.35, 0.0, 1], palm: [1, 0.25, -0.1], curl: 30 },
   open: { wrist: [0.04, -0.47, 0.6], elbow: [-0.85, -1, -0.3], fingers: [0.2, 0.3, 1], palm: [0.75, 0.75, 0], curl: 20 },
   point: { wrist: [0.16, -0.36, 0.56], elbow: [-0.85, -1, -0.1], fingers: [0.35, 0.6, 0.8], palm: [0.9, -0.25, -0.3], curl: 42 },
@@ -232,6 +233,8 @@ function hold(rig: Rig, side: Side, what: Hold): Map<string, Quaternion> {
   // Shirts of men stand out further.
   const wrist0 = way(what.wrist).multiplyScalar(size).add(start);
   if (size > 0.48 && what.wrist[2] > 0.2 && what.wrist[1] < -0.3) wrist0.z += 0.03;
+  // Wide blouses would swallow a hand that lies close.
+  if (size <= 0.48 && what === HOLDS.pocket) wrist0.x -= 0.035 * sign;
   const hinge = new Vector3(-0.77, 0, 0.64 * sign);
   const bend = reach(start, wrist0, upper, lower, hinge, way(what.elbow));
   const [index, others] = [rig.part(`hand_${side}`, `index1_${side}`), rig.names.has(`others1_${side}`) ? rig.part(`hand_${side}`, `others1_${side}`) : rig.part(`hand_${side}`, `ring1_${side}`)];
