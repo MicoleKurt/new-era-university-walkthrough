@@ -175,7 +175,7 @@ one('bulbul', 1, -31, 'lokal', 0.9, -0.4); one('dove', 0, -33, 'lokal', 2.0, 0.4
 
 bed('night', L('night'), -25.5, 6, early=0.8, late=0); bed('night', L('talk'), -41, 5, late=0); steps('night', -38, 0.56, 0.05)
 
-fade = int(1.6 * R)
+fade = int(1.3 * R)
 mix[-fade:] *= (np.cos(np.linspace(0, np.pi, fade)) * 0.5 + 0.5)[:, None]
 mix[: R // 3] *= np.linspace(0, 1, R // 3)[:, None]
 mix = band(mix, low=45)

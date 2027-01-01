@@ -29,8 +29,8 @@ last = 'film'
 for i, (name, a, b, f) in enumerate(WORDS):
     chains.append(f"[{k + i}:v]format=rgba,scale={W}:{H},fps={FPS},fade=in:st={a}:d={f}:alpha=1,fade=out:st={b - f}:d={f}:alpha=1[w{i}];[{last}][w{i}]overlay=eof_action=pass:format=auto[o{i}]")
     last = f'o{i}'
-chains.append(f"[{last}]fade=in:st=0:d=0.5,fade=out:st=59.0:d=0.95,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v]")
-command = ['ffmpeg', '-y', '-v', 'error', '-stats']
+chains.append(f"[{last}]fade=in:st=0:d=0.5,fade=out:st=59.25:d=0.7,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v]")
+command = ['ffmpeg', '-y', '-v', 'error']
 for p in inputs: command += ['-i', p]
 for name, *_ in WORDS: command += ['-loop', '1', '-framerate', str(FPS), '-t', '60', '-i', f'{titles}/{name}.png']
 command += ['-i', sound, '-filter_complex', ';'.join(chains), '-map', '[v]', '-map', f'{k + len(WORDS)}:a', '-frames:v', str(60 * FPS), '-t', '60',

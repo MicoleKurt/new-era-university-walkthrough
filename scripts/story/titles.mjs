@@ -11,13 +11,13 @@ const css = `${font('CampusSerif', '@fontsource-variable/source-serif-4/files/so
 *{margin:0;box-sizing:border-box}body{width:1080px;height:1920px;position:relative;color:#fff;text-align:center;-webkit-font-smoothing:antialiased;text-shadow:0 2px 22px rgba(0,0,0,.38),0 1px 3px rgba(0,0,0,.35)}
 div{position:absolute;left:90px;right:90px}.serif{font-family:CampusSerif;font-optical-sizing:auto}.sans{font-family:CampusSans}`;
 const PAGES = {
-  open: `<div style="left:0;right:0;top:0;height:900px;background:linear-gradient(rgba(8,20,40,.5),rgba(8,20,40,.34) 55%,rgba(8,20,40,0))"></div><div class="serif" style="top:330px;font-size:80px;font-weight:430;letter-spacing:.055em;line-height:1.16">NEW ERA<br>UNIVERSITY</div>
+  open: `<div style="left:0;right:0;top:0;height:900px;background:linear-gradient(rgba(8,20,40,.5),rgba(8,20,40,.34) 55%,rgba(8,20,40,0))"></div><div class="serif" style="top:330px;font-size:82px;font-weight:500;letter-spacing:.055em;line-height:1.16">NEW ERA<br>UNIVERSITY</div>
     <div style="top:541px;left:490px;right:490px;height:2px;background:#fff;opacity:.85"></div>
     <div class="sans" style="top:572px;font-size:35px;font-weight:420;letter-spacing:.2em;text-indent:.2em">Quezon City</div>`,
-  end: `<div class="serif" style="top:285px;font-size:66px;font-weight:420;letter-spacing:.008em">Walk the campus online</div>
+  end: `<div class="serif" style="top:285px;font-size:68px;font-weight:480;letter-spacing:.008em">Walk the campus online</div>
     <div style="top:388px;left:490px;right:490px;height:2px;background:#fff;opacity:.8"></div>
     <div class="sans" style="top:418px;font-size:39px;font-weight:480;letter-spacing:.012em;line-height:1.4">micolekurt.github.io/<br>new-era-university-walkthrough</div>`,
-  honest: `<div class="sans" style="top:1492px;font-size:29px;font-weight:420;letter-spacing:.03em;opacity:.95">3D walkthrough made by a student</div>`,
+  honest: `<div style="left:0;right:0;top:1180px;height:740px;background:linear-gradient(rgba(6,8,14,0),rgba(6,8,14,.62) 48%,rgba(6,8,14,.66))"></div><div class="sans" style="top:1500px;font-size:33px;font-weight:500;letter-spacing:.03em">3D walkthrough made by a student</div>`,
 };
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
