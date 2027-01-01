@@ -12,6 +12,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
+import { atOnce } from '../core/slices';
 import { isMesh, materialsOf } from './scene-utils';
 import { LEAF_NORMAL } from './foliage';
 import { GUST, windUniforms } from './wind';
@@ -247,11 +248,18 @@ export class Grass {
     this.center.value.copy(focus);
     const tx = Math.floor(focus.x / TILE);
     const tz = Math.floor(focus.z / TILE);
-    if (tx === this.tileX && tz === this.tileZ) return;
-    this.tileX = tx;
-    this.tileZ = tz;
-    this.fill(tx, tz);
+    if (tx !== this.tileX || tz !== this.tileZ) {
+      // Somewhere else, or for the first time, it is needed at once.
+      const near = Math.abs(tx - this.tileX) + Math.abs(tz - this.tileZ) <= 2;
+      this.tileX = tx;
+      this.tileZ = tz;
+      this.work = this.fill(tx, tz);
+      if (!near) atOnce(this.work);
+    }
+    // Ten thousand tufts take a while. The graphics card keeps the old ones until all new ones stand, a few pictures later.
+    for (const until = performance.now() + 1.5; this.work && performance.now() < until; ) if (this.work.next().done) this.work = null;
   }
+  private work: Generator<void, void> | null = null;
 
   dispose(): void {
     this.mesh.geometry.dispose();
@@ -259,12 +267,13 @@ export class Grass {
     this.mesh.dispose();
   }
 
-  private fill(tx: number, tz: number): void {
+  private *fill(tx: number, tz: number): Generator<void, void> {
     const reach = Math.ceil(this.radius / TILE);
     let n = 0;
     for (let i = -reach; i <= reach; i++) {
       for (let j = -reach; j <= reach; j++) {
         if (i * i + j * j > (reach + 0.5) * (reach + 0.5)) continue;
+        yield;
         const random = randoms(tx + i, tz + j);
         // Twice as many close by, where single blades can be seen, and half as many at the rim.
         const share = i * i + j * j <= 5 ? 2 : i * i + j * j <= 13 ? 1 : 0.55;
