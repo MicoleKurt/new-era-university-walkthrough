@@ -262,6 +262,21 @@ describe('Soundscape', () => {
     expect(fetched[0]).toBe('./sound/steps.mp3');
   });
 
+  it('can fetch what the first seconds need before a click', async () => {
+    vi.stubGlobal('OfflineAudioContext', FakeContext);
+    sound.prepare();
+    await settle();
+    expect(fetched).toContain('./sound/steps.mp3');
+    expect(fetched).not.toContain('./sound/court.mp3');
+    const early = fetched.length;
+    click();
+    sound.update(0.016, here);
+    await settle();
+    expect(fetched).toContain('./sound/court.mp3');
+    expect(new Set(fetched).size).toBe(fetched.length);
+    expect(early).toBe(5);
+  });
+
   it('says so while the browser holds the sound back, and wakes up after a call', async () => {
     await ready();
     const [context] = contexts;

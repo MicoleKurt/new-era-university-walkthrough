@@ -234,6 +234,7 @@ export class App {
   /** Brings in what the first download left out: the rest of the campus, more people, and finer pictures. */
   async loadRest(): Promise<void> {
     this.arriving = true;
+    this.sound.prepare();
     try {
       const steps = this.stepsToCome().map((s) => ({ ...s, failed: (error: unknown) => this.missed(s, error) }));
       await runSteps(steps, () => this.disposed);

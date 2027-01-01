@@ -92,7 +92,7 @@ const REACH: Record<Company['kind'], number> = { talk: 2.2, eat: 4, crowd: 6, co
  * Ears hear steps of loudness, not of pressure. At the usual setting of 0.6 a walk through the campus has about -23 LUFS and its lively
  * places about -18, as loud as a film on the same phone.
  */
-const loudness = (volume: number): number => 5.2 * volume ** 2;
+const loudness = (volume: number): number => 5.8 * volume ** 2;
 
 const EAR = 1.6;
 const SOUND_SPEED = 343;
@@ -153,7 +153,6 @@ export class Soundscape {
   private frozen = 0;
   private lastTime = -1;
   private revived = false;
-  private decoder: Pick<BaseAudioContext, 'decodeAudioData'> | null = null;
   private limiter!: DynamicsCompressorNode;
   private shots = 0;
   private readonly life: Life;
@@ -272,7 +271,7 @@ export class Soundscape {
     this.volume = clamp(volume, 0, 1);
     if (this.touched && !this.context) this.wake();
     if (!this.context) return;
-    this.master.gain.setTargetAtTime(this.gain, this.context.currentTime, 0.05);
+    this.master.gain.setTargetAtTime(loudness(this.volume), this.context.currentTime, 0.05);
     this.follow();
   }
 
@@ -401,13 +400,20 @@ export class Soundscape {
     return !document.hidden && !this.hushed && (this.volume > 0 || this.musicVolume > 0);
   }
 
-  /** Small loudspeakers need a little more. */
-  private get gain(): number {
-    return loudness(this.volume) * (phone() ? 1.15 : 1);
-  }
-
   private get running(): boolean {
     return !this.broken && this.volume > 0 && this.context?.state === 'running';
+  }
+
+  /**
+   * Fetches what the first seconds need, before anybody has clicked. Then the click is heard at once, and not only when a dozen files have
+   * come in behind the rest of the campus. `context`: what turns files into sound if nothing else can.
+   */
+  prepare(context?: AudioContext): void {
+    if (this.bank || this.broken || (!context && this.volume === 0)) return;
+    const decoder = decoderFor() ?? context;
+    if (!decoder) return;
+    this.bank = new Bank(this.base, decoder);
+    if (!context) void this.bank.load('first');
   }
 
   /** Called from a click or a key, the only moment at which browsers allow sound to begin. */
@@ -424,7 +430,7 @@ export class Soundscape {
         this.context = context;
         // The state also changes by itself: a call, an alarm, or another app takes the sound away and gives it back.
         context.onstatechange = () => this.follow();
-        this.bank ??= new Bank(this.base, (this.decoder ??= decoderFor(context)));
+        this.prepare(context);
       } catch {
         this.broken = true;
         return;
@@ -468,7 +474,7 @@ export class Soundscape {
 
   private build(c: AudioContext): void {
     this.master = c.createGain();
-    this.master.gain.value = this.gain;
+    this.master.gain.value = loudness(this.volume);
     // Small loudspeakers have nothing below this, and it would only push the rest down.
     const low = c.createBiquadFilter();
     low.type = 'highpass';
@@ -478,7 +484,7 @@ export class Soundscape {
     middle.type = 'peaking';
     middle.frequency.value = 1700;
     middle.Q.value = 0.5;
-    middle.gain.value = phone() ? 3.5 : 0;
+    middle.gain.value = phone() ? 3.5 : 2.5; // Laptops are not much better.
     // Brings quiet places up and loud ones down a little, as the sound of a film is.
     const even = c.createDynamicsCompressor();
     even.threshold.value = -24;
@@ -921,14 +927,13 @@ const TRIM = 0.85;
 
 const phone = (): boolean => window.matchMedia?.('(pointer: coarse)').matches ?? false;
 
-/** Turns files into sound of 32,000 Hz on phones, which takes a third less of their small memory and keeps all that they can play. */
-function decoderFor(context: AudioContext): Pick<BaseAudioContext, 'decodeAudioData'> {
+/** Turns files into sound, also before a click. On phones at 32,000 Hz, which takes a third less of their small memory and keeps all that they can play. */
+function decoderFor(): Pick<BaseAudioContext, 'decodeAudioData'> | null {
   try {
-    if (phone()) return new OfflineAudioContext(1, 1, 32000);
+    return new OfflineAudioContext(1, 1, phone() ? 32000 : 48000);
   } catch {
-    // Then at the rate of the device.
+    return null;
   }
-  return context;
 }
 
 /** Leaves everything up to 0.7 as it is, and never lets more than 0.97 through. */

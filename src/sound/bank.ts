@@ -14,7 +14,7 @@ export interface Clip {
   length: number;
 }
 
-/** Fetches the recordings two at a time and cuts them into clips. A file that is missing leaves its sounds out. */
+/** Fetches the recordings three at a time and cuts them into clips. A file that is missing leaves its sounds out. */
 export class Bank {
   private readonly loops = new Map<LoopName, Clip>();
   private readonly shots = new Map<ShotName, Clip[]>();
@@ -36,16 +36,18 @@ export class Bank {
     return this.shots.get(name) ?? [];
   }
 
-  /** `rain`: what is heard only while it rains. */
-  async load(what: 'all' | 'rain' = 'all'): Promise<void> {
+  /** `first`: what the first seconds of a walk need. `rain`: what is heard only while it rains. */
+  async load(what: 'all' | 'first' | 'rain' = 'all'): Promise<void> {
     if (this.started.has(what)) return;
     this.started.add(what);
-    const files = what === 'rain' ? [...RAIN] : [...new Set([...FIRST, ...Object.values(SHOTS).map((s) => s.file), ...Object.values(LOOPS).map((l) => l.file)])].filter((f) => !RAIN.includes(f));
+    if (what === 'all') await this.load('first');
+    const all = (): string[] => [...Object.values(SHOTS).map((s) => s.file), ...Object.values(LOOPS).map((l) => l.file)];
+    const files = what === 'rain' ? [...RAIN] : what === 'first' ? [...FIRST] : [...new Set(all())].filter((f) => !RAIN.includes(f) && !FIRST.includes(f));
     const next = async (): Promise<void> => {
       for (let file = files.shift(); file && !this.abort.signal.aborted; file = files.shift()) await this.fetch(file);
     };
-    // The campus may still be on its way. Two at a time keep the sound from waiting behind it, and the campus from waiting for the sound.
-    await Promise.all([next(), next()]);
+    // The campus may still be on its way. Three at a time keep the sound from waiting behind it, and the campus from waiting for the sound.
+    await Promise.all([next(), next(), next()]);
   }
 
   private async fetch(file: string): Promise<void> {
