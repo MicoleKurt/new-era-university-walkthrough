@@ -100,7 +100,7 @@ await page.evaluate(async () => {
       const c = app.camera, v = c.position.clone(), d = c.getWorldDirection(c.position.clone());
       window.__walk.photograph(v.x, v.y, v.z, v.x + d.x * 10, v.y + d.y * 10, v.z + d.z * 10, c.fov);
       app.clock = shot.clock ?? 40;
-      for (const [id, at] of Object.entries(shot.events ?? {})) scene(id).clock = (at - 1 + scene(id).event.period) % scene(id).event.period;
+      for (const [id, at] of Object.entries(shot.events ?? {})) scene(id).clock = (at - (shot.before ?? 4) + 2 * scene(id).event.period) % scene(id).event.period;
       for (const [i, at] of Object.entries(shot.walkers ?? {})) {
         const n = app.npcs.npcs[i];
         n.along = (at - n.walkSpeed * (shot.before ?? 4) + n.path.length) % n.path.length;
