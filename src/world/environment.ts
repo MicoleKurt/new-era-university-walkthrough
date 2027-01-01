@@ -150,7 +150,7 @@ export class Environment implements ShadowBox {
   range = 60;
 
   constructor(
-    private readonly renderer: WebGLRenderer,
+    renderer: WebGLRenderer,
     private readonly scene: Scene,
     private readonly skies: SkySet,
     groundY: number,
