@@ -1,0 +1,16 @@
+[m05  94s] loaded quality=high night 1280x720
+[m05 300s] TRY 1 FAILED at main_hn: TimeoutError: page.screenshot: Timeout 170000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[m05 392s] loaded quality=high night 1280x720
+[m05 597s] TRY 2 FAILED at main_hn: TimeoutError: page.screenshot: Timeout 170000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[m05 597s] NOT TAKEN: main_hn
+m05 failure
