@@ -73,6 +73,8 @@ npm run dev
 
 The build also packs the campus for the download (`scripts/pack/`): it reads the ordinary files in `public/`, squeezes them, and puts what the first view does not need into files of their own, which the page fetches while the visitor walks. Nothing in `public/` changes, and there is no other step after a model has changed. `node scripts/pack/index.mjs` lists the sizes. `npm run dev` uses the ordinary files; `npm run build && npm run preview` shows what visitors get.
 
+If the walk runs badly somewhere, open the page with `?stats=1` at the end of the address, or switch on *Show speed* in Settings, and take a picture of the screen: the corner then shows pictures a second, the quality in use, the size that is really drawn and an estimate of the graphics memory.
+
 Tests: `npm run test:unit` and `npm run test:e2e`.
 
 ## Rebuild the campus

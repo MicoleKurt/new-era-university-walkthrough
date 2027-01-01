@@ -12,6 +12,10 @@ import { isMesh, matchesName, materialsOf } from './scene-utils';
 const SIGHT = 150;
 /** Beyond this distance trees use fewer, larger leaf cards, and vehicles a simpler body. */
 const LOD_RANGE = 48;
+/** The shadow of a cup, a cap or a chair shows from this many times its size, where a few texels of the shadow map are left of it. */
+const SHADOW_SIGHT = 30;
+/** In metres, from corner to corner. */
+const SMALL = 1.5;
 /** Things in rooms are out of sight from here, like the other small parts of those rooms. */
 const ROOM_SIGHT = 45;
 const LOD_KEEP = 0.4;
@@ -78,6 +82,7 @@ interface Kind {
   /** Which version each copy gets now. */
   roles: Uint8Array;
   range: number;
+  shadowRange: number;
   closeRange: number;
   lodRange: number;
   close: Layer[];
@@ -205,7 +210,7 @@ export class Props {
       if (distance > limit) continue;
       const at = (i / 4) * 16;
       const margin = r + 2 + 0.05 * Math.max(distance, 0);
-      if (shadow.length > 0) {
+      if (shadow.length > 0 && distance < kind.shadowRange) {
         const dx = x - box.center.x;
         const dy = y - box.center.y;
         const dz = z - box.center.z;
@@ -293,7 +298,8 @@ export class Props {
       if (shadow) drawOnlyInShadows(mesh);
       if (shadow && !mesh.customDepthMaterial && shadowSide(part) !== null) mesh.customDepthMaterial = depthFor('copies');
       this.root.add(mesh);
-      const bright = !shadow && list.some((row) => brightness(row) !== 1) ? Float32Array.from({ length: list.length * 3 }, (_, i) => brightness(list[Math.floor(i / 3)])) : null;
+      // Goods share one material in rooms and outside. It needs a colour for each copy everywhere, or its shader changes to and fro within a frame.
+      const bright = !shadow && (list.some((row) => brightness(row) !== 1) || materialsOf(part).some((m) => m.name.startsWith('GOODS_'))) ? Float32Array.from({ length: list.length * 3 }, (_, i) => brightness(list[Math.floor(i / 3)])) : null;
       if (bright) mesh.instanceColor = new InstancedBufferAttribute(bright.slice(), 3).setUsage(DynamicDrawUsage);
       return { mesh, all, bright };
     };
@@ -306,7 +312,7 @@ export class Props {
         made.mesh.visible = false; // Until it is wanted.
         return made;
       });
-    const kind: Kind = { refine, spheres, roles: new Uint8Array(list.length), range: indoors ? Math.min(size * SIGHT, ROOM_SIGHT) : size * SIGHT, closeRange: closeRange(size), lodRange: node.name.startsWith('palm_') ? PALM_RANGE : LOD_RANGE, close: [], near: [], far: [], shadow: [] };
+    const kind: Kind = { refine, spheres, roles: new Uint8Array(list.length), range: indoors ? Math.min(size * SIGHT, ROOM_SIGHT) : size * SIGHT, shadowRange: size < SMALL && !parts.some((p) => materialsOf(p).some(isFoliage)) ? size * SHADOW_SIGHT : Infinity, closeRange: closeRange(size), lodRange: node.name.startsWith('palm_') ? PALM_RANGE : LOD_RANGE, close: [], near: [], far: [], shadow: [] };
     let lighter = simple.length > 0;
     const thin = new Map<Mesh, BufferGeometry>();
     for (const part of simple.length > 0 ? [] : parts) {
