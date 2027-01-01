@@ -7,7 +7,7 @@ import { atOnce } from '../core/slices';
 import { inGroup, isMesh } from './scene-utils';
 import { isFoliage } from './foliage';
 import { PartList } from './part-list';
-import { SHADOW_ONLY, type ShadowReach } from './shadow-reach';
+import { depthFor, SHADOW_ONLY, type ShadowReach } from './shadow-reach';
 
 interface Fine {
   /** Its places in the batch that is seen, and in the one that casts shadows. */
@@ -227,6 +227,7 @@ export class Parts {
         batch.name = 'shadow';
         batch.castShadow = true;
         batch.layers.set(SHADOW_ONLY);
+        batch.customDepthMaterial = depthFor('parts');
         out.add(batch);
         this.sortParts(batch, note(batch, pieces));
         if (batch.boundingSphere) this.casters.push({ batch, whole: batch.boundingSphere });

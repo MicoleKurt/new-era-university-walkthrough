@@ -5,7 +5,7 @@ import { isFoliage } from './foliage';
 import { thinFoliage } from './foliage-lod';
 import { learnPacking } from './wind';
 import type { MaterialLibrary } from './materials';
-import { SHADOW_ONLY } from './shadow-reach';
+import { depthFor, SHADOW_ONLY } from './shadow-reach';
 import { isMesh, matchesName, materialsOf } from './scene-utils';
 
 /** A thing disappears at this many times its own size, where it is about five pixels tall. */
@@ -291,6 +291,7 @@ export class Props {
       mesh.receiveShadow = true;
       library.useFoliageShadow(mesh);
       if (shadow) drawOnlyInShadows(mesh);
+      if (shadow && !mesh.customDepthMaterial && shadowSide(part) !== null) mesh.customDepthMaterial = depthFor('copies');
       this.root.add(mesh);
       const bright = !shadow && list.some((row) => brightness(row) !== 1) ? Float32Array.from({ length: list.length * 3 }, (_, i) => brightness(list[Math.floor(i / 3)])) : null;
       if (bright) mesh.instanceColor = new InstancedBufferAttribute(bright.slice(), 3).setUsage(DynamicDrawUsage);
