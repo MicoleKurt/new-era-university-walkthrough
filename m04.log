@@ -1,0 +1,16 @@
+[m04  80s] loaded quality=high golden 1280x720
+[m04 292s] TRY 1 FAILED at gate_hg: TimeoutError: page.screenshot: Timeout 170000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[m04 370s] loaded quality=high golden 1280x720
+[m04 582s] TRY 2 FAILED at gate_hg: TimeoutError: page.screenshot: Timeout 170000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[m04 582s] NOT TAKEN: gate_hg
+m04 failure
