@@ -1,19 +1,13 @@
 import {
-  BatchedMesh, BufferAttribute, BufferGeometry, type Camera, Group, type InterleavedBufferAttribute, type Material, type Mesh, MeshBasicMaterial, type Object3D, type OrthographicCamera,
-  type Side, Sphere, type TypedArray, type Vector3,
+  BatchedMesh, BufferAttribute, BufferGeometry, type Camera, Group, type InterleavedBufferAttribute, type Material, type Mesh, MeshBasicMaterial, type Object3D,
+  type Side, Sphere, type TypedArray,
 } from 'three';
+import { smallMemory } from '../core/memory';
 import { atOnce } from '../core/slices';
 import { inGroup, isMesh } from './scene-utils';
 import { isFoliage } from './foliage';
+import { PartList } from './part-list';
 import { SHADOW_ONLY, type ShadowReach } from './shadow-reach';
-
-/** One part in the list that three.js draws. */
-interface Item {
-  start: number;
-  count: number;
-  z: number;
-  index: number;
-}
 
 interface Fine {
   /** Its places in the batch that is seen, and in the one that casts shadows. */
@@ -49,6 +43,28 @@ function flat(a: Attribute): BufferAttribute {
   const out = new kind(count * itemSize);
   for (let i = 0, o = 0, at = offset; i < count; i++, at += stride) for (let k = 0; k < itemSize; k++) out[o++] = array[at + k];
   return new BufferAttribute(out, itemSize, normalized);
+}
+
+/**
+ * For phones: colours in four bytes instead of eight, and the places on the light map in four instead of eight. That is as fine as anybody
+ * can see, and over the whole campus it is a seventh of all lists.
+ */
+export function slim(name: string, a: BufferAttribute): BufferAttribute {
+  const { array, itemSize, count } = a;
+  if (name === 'color' && array instanceof Uint16Array && a.normalized) {
+    const out = new Uint8Array(array.length);
+    for (let i = 0; i < out.length; i++) out[i] = (array[i] + 128) / 257;
+    return new BufferAttribute(out, itemSize, true);
+  }
+  if (name === 'uv1' && array instanceof Float32Array) {
+    const out = new Uint16Array(count * itemSize);
+    for (let i = 0; i < out.length; i++) {
+      if (array[i] < 0 || array[i] > 1) return a;
+      out[i] = array[i] * 65535 + 0.5;
+    }
+    return new BufferAttribute(out, itemSize, true);
+  }
+  return a;
 }
 
 /** Closed surfaces look the same to the sun whatever they are made of. Null for those that need their own material. */
@@ -124,8 +140,11 @@ export class Parts {
   detail = 1;
   private readonly fine: Fine[] = [];
   private readonly casters: Caster[] = [];
+  private readonly seen: PartList[] = [];
   private readonly darks = new Map<Side, Material>();
   private reach: ShadowReach | null = null;
+  /** On phones. Their chips find out by themselves what hides behind something else, so nothing has to be sorted for them. And they have little memory. */
+  private readonly loose = smallMemory();
 
   /** Returns a drawable copy of the model. `ranges`: group of meshes -> distance in metres beyond which it is not drawn. */
   add(model: Object3D, ranges: Record<string, number>): Group {
@@ -145,7 +164,9 @@ export class Parts {
     });
     for (const mesh of meshes) {
       const geometry = new BufferGeometry().setIndex(mesh.geometry.index);
-      for (const [name, a] of Object.entries(mesh.geometry.attributes)) geometry.setAttribute(name, flat(a as Attribute));
+      // The colour of a pane is its number, which needs every bit.
+      const thin = this.loose && !mesh.geometry.hasAttribute('aPane');
+      for (const [name, a] of Object.entries(mesh.geometry.attributes)) geometry.setAttribute(name, thin ? slim(name, flat(a as Attribute)) : flat(a as Attribute));
       geometry.boundingBox = mesh.geometry.boundingBox;
       geometry.boundingSphere = mesh.geometry.boundingSphere;
       const layout = layoutOf(geometry);
@@ -216,8 +237,9 @@ export class Parts {
   }
 
   /** `reach`: without it everything near the sun's view casts shadows. */
-  update(eye: Vector3, reach: ShadowReach | null = null): void {
+  update(camera: Camera, reach: ShadowReach | null = null): void {
     this.reach = reach;
+    const eye = camera.position;
     for (const { batch, whole } of this.casters) batch.castShadow = !reach || reach.touches(whole.center.x, whole.center.y, whole.center.z, whole.radius);
     for (const part of this.fine) {
       const shown = eye.distanceTo(part.sphere.center) - part.sphere.radius < part.range * this.detail;
@@ -225,6 +247,8 @@ export class Parts {
       part.shown = shown;
       for (const [batch, id] of part.places) batch.setVisibleAt(id, shown);
     }
+    camera.updateMatrixWorld();
+    for (const list of this.seen) list.look(camera);
   }
 
   /** Only the depth of these is ever drawn. */
@@ -234,24 +258,11 @@ export class Parts {
     return known;
   }
 
-  /** Apart from build(), or the function would hold on to the whole model that build() works on. */
+  /** Near parts first for the view, and clear ones last. Phones find out by themselves what hides behind something else. */
   private sortParts(batch: BatchedMesh, balls: Sphere[]): void {
-    const { transparent } = batch.material as Material;
-    batch.setCustomSort((list, camera) => this.arrange(list as Item[], camera, balls, transparent));
-  }
-
-  /** Near parts first for the view. For the shadow map only those whose shadow can be seen. */
-  private arrange(list: Item[], camera: Camera, balls: Sphere[], transparent: boolean): void {
-    if (!(camera as Partial<OrthographicCamera>).isOrthographicCamera) {
-      list.sort(transparent ? (a, b) => b.z - a.z || a.index - b.index : (a, b) => a.z - b.z || a.index - b.index);
-      return;
-    }
-    if (!this.reach) return;
-    let n = 0;
-    for (const item of list) {
-      const { center, radius } = balls[item.index];
-      if (this.reach.touches(center.x, center.y, center.z, radius)) list[n++] = item;
-    }
-    list.length = n;
+    const order = (batch.material as Material).transparent ? 'far' : this.loose ? 'any' : 'near';
+    const list = new PartList(batch, balls, order, () => this.reach);
+    // What is drawn for the eye alone can be left out as a whole. The others are also asked for their shadow.
+    if (!batch.castShadow) this.seen.push(list);
   }
 }

@@ -57,7 +57,7 @@ export class Squeezer {
     for (const t of all) t.dispose();
     texture.source.data = { width, height };
     for (const t of all) {
-      Object.assign(t, { isCompressedTexture: true, format: RGBA_ASTC_4x4_Format, generateMipmaps: false });
+      Object.assign(t, { isCompressedTexture: true, format: RGBA_ASTC_4x4_Format, generateMipmaps: false, flipY: false });
       (t as CompressedTexture).mipmaps = levels as unknown as CompressedTextureMipmap[];
       t.needsUpdate = true;
       freePicture(t);
@@ -124,7 +124,7 @@ export class Squeezer {
 }
 
 const plain = (t: Texture): boolean =>
-  !(t as { isCompressedTexture?: boolean }).isCompressedTexture && !(t as { isDataTexture?: boolean }).isDataTexture && t.format === RGBAFormat && t.type === UnsignedByteType && Boolean((t.image as { width?: number } | null)?.width);
+  !(t as { isCompressedTexture?: boolean }).isCompressedTexture && !(t as { isDataTexture?: boolean }).isDataTexture && !t.isRenderTargetTexture && t.format === RGBAFormat && t.type === UnsignedByteType && Boolean((t.image as { width?: number } | null)?.width);
 
 function start(): Worker | null {
   try {

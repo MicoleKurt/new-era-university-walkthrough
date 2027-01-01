@@ -30,7 +30,7 @@ import { Litter } from './litter';
 import { MaterialLibrary } from './materials';
 import { Parts } from './parts';
 import { FINEST, Props } from './props';
-import { disposeTree, isMesh } from './scene-utils';
+import { disposeTree, isMesh, isStandard, materialsOf } from './scene-utils';
 import { markWindows } from './windows';
 import { takeStains } from './wall-wear';
 import { fillSky, readSkies, SKY_INFO, skyFiles, type SkySet, TIMES } from './sky';
@@ -69,6 +69,8 @@ export interface CampusAssets {
   loadSky: (time: TimeOfDay) => Promise<void> | null;
   /** Steps that bring in what the first download left out, apart from whole parts of the campus. */
   refine: (ranks: Refinements, use: { materials: (surfaces: Object3D) => void; close: (props: Object3D) => Promise<unknown> | void; hair: (hair: FineHair) => Promise<unknown> | void }, pause: () => Promise<unknown>) => Step[];
+  /** On phones: packs what still lies point by point in graphics memory, but for the traced light, whose fine steps would not survive it. */
+  settle: (root: Object3D) => Promise<unknown>;
   /** Nothing more is coming. Ends the helpers that unpack pictures, each of which holds tens of megabytes. */
   finish: () => void;
 }
@@ -241,6 +243,11 @@ export async function loadCampusAssets(
       if (squeezer) add(ranks.squeeze, 'The packed form of the first pictures', async () => undefined, () => squeeze([...first, ...times.map((t) => skies[t].picture)]));
       for (const t of TIMES) if (skies[t].blank) add(ranks.skies, t, async () => loadSky(t), () => undefined);
       return steps;
+    },
+    settle: (root) => {
+      const traced = new Set<Texture>();
+      root.traverse((o) => isMesh(o) && materialsOf(o).forEach((m) => isStandard(m) && m.lightMap && traced.add(m.lightMap)));
+      return squeeze([...picturesOf(root)].filter((t) => !traced.has(t)));
     },
     finish: () => {
       MeshoptDecoder.useWorkers(0);
@@ -496,7 +503,7 @@ export class Campus {
     this.outside.visible = eye.y > UNDERGROUND;
     if (this.outside.visible) {
       this.props.update(camera, shadows);
-      this.parts.update(eye, shadows.reach);
+      this.parts.update(camera, shadows.reach);
       if (this.fittings) {
         this.fittings.detail = this.props.detail;
         this.fittings.update(eye);

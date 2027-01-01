@@ -248,6 +248,8 @@ export class App {
       const steps = this.stepsToCome().map((s) => ({ ...s, failed: (error: unknown) => this.missed(s, error) }));
       await runSteps(steps, () => this.disposed);
       if (this.disposed) return;
+      await this.assets.settle(this.scene);
+      if (this.disposed) return;
       this.assets.finish();
       this.complete = true;
       this.prepareNext();

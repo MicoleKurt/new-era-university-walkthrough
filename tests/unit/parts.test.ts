@@ -1,7 +1,8 @@
-import { BatchedMesh, BoxGeometry, type BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { BatchedMesh, BoxGeometry, BufferAttribute, type BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, MeshStandardMaterial, OrthographicCamera, PerspectiveCamera, Sphere, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Slices, atOnce } from '../../src/core/slices';
-import { Parts } from '../../src/world/parts';
+import { Parts, slim } from '../../src/world/parts';
+import { PartList } from '../../src/world/part-list';
 import { SHADOW_ONLY } from '../../src/world/shadow-reach';
 
 /** A box as files hold it: three numbers for each point, and room for a fourth. */
@@ -50,9 +51,12 @@ describe('the parts of a building', () => {
   it('hides small things and their shadows far away', () => {
     const parts = new Parts();
     const [wall, , , shadow] = batches(parts.add(model(), { house_d: 100 }));
-    parts.update(new Vector3(40, 0, 300));
+    const eye = new PerspectiveCamera();
+    eye.position.set(40, 0, 300);
+    parts.update(eye);
     expect([wall.getVisibleAt(0), wall.getVisibleAt(1), shadow.getVisibleAt(0), shadow.getVisibleAt(1)]).toEqual([true, false, true, false]);
-    parts.update(new Vector3(40, 0, 50));
+    eye.position.set(40, 0, 50);
+    parts.update(eye);
     expect([wall.getVisibleAt(1), shadow.getVisibleAt(1)]).toEqual([true, true]);
   });
 });
@@ -67,5 +71,83 @@ describe('work in slices', () => {
     const slices = new Slices();
     slices.rest = () => Promise.resolve();
     expect(await slices.run(count(5))).toBe(5);
+  });
+});
+
+describe('slim', () => {
+  it('keeps colours and places on the light map, in half the bytes', () => {
+    const colour = slim('color', new BufferAttribute(Uint16Array.of(0, 65535, 32768, 65535), 4, true));
+    expect([...colour.array]).toEqual([0, 255, 128, 255]);
+    const light = slim('uv1', new BufferAttribute(Float32Array.of(0.25, 0.9999), 2));
+    expect(light.array).toBeInstanceOf(Uint16Array);
+    expect(light.getX(0)).toBeCloseTo(0.25, 4);
+    expect(light.getY(0)).toBeCloseTo(0.9999, 4);
+  });
+  it('leaves alone what would not fit', () => {
+    const tiled = new BufferAttribute(Float32Array.of(0.25, 1.5), 2);
+    expect(slim('uv1', tiled)).toBe(tiled);
+    expect(slim('uv', new BufferAttribute(Float32Array.of(0, 1), 2)).array).toBeInstanceOf(Float32Array);
+  });
+});
+
+describe('the list of what is drawn', () => {
+  /** Many boxes of three kinds, all over the place. */
+  function crowd(transparent = false): BatchedMesh {
+    const batch = new BatchedMesh(200, 1000, 2000, new MeshStandardMaterial({ transparent }));
+    const shapes = [0.5, 1, 3].map((size) => batch.addGeometry(new BoxGeometry(size, size, size)));
+    let seed = 7;
+    const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 200; i++) batch.setMatrixAt(batch.addInstance(shapes[i % 3]), new Matrix4().makeTranslation(random() * 80 - 40, random() * 20, random() * 80 - 40));
+    return batch;
+  }
+  const ballsOf = (batch: BatchedMesh): Sphere[] =>
+    Array.from({ length: 200 }, (_, i) => batch.getBoundingSphereAt(batch.getGeometryIdAt(i), new Sphere())!.applyMatrix4(batch.getMatrixAt(i, new Matrix4())));
+  interface Lists { _updateDrawParameters: (c: unknown, g: unknown, m: unknown) => void; _multiDrawCount: number; _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _indirectTexture: { image: { data: Uint32Array }; version: number } }
+  const drawn = (batch: BatchedMesh, camera: unknown): number[][] => {
+    const b = batch as unknown as Lists;
+    b._updateDrawParameters(camera, batch.geometry, batch.material);
+    return Array.from({ length: b._multiDrawCount }, (_, i) => [b._indirectTexture.image.data[i], b._multiDrawStarts[i], b._multiDrawCounts[i]]);
+  };
+  const eye = new PerspectiveCamera(50, 1.6, 0.1, 500);
+  eye.position.set(-30, 4, 35);
+  eye.lookAt(5, 6, 0);
+  eye.updateMatrixWorld();
+
+  it.each([[false, 'near'], [true, 'far']] as const)('is the same as the one of three.js (transparent: %s)', (transparent, order) => {
+    const [theirs, ours] = [crowd(transparent), crowd(transparent)];
+    new PartList(ours, ballsOf(ours), order, () => null);
+    const wanted = drawn(theirs, eye);
+    expect(wanted.length).toBeGreaterThan(20);
+    expect(drawn(ours, eye)).toEqual(wanted);
+  });
+  it('is the same for a shadow, in any order', () => {
+    const [theirs, ours] = [crowd(), crowd()];
+    new PartList(ours, ballsOf(ours), 'near', () => null);
+    const sun = new OrthographicCamera(-15, 15, 15, -15, 1, 300);
+    sun.position.set(40, 90, 20);
+    sun.lookAt(0, 0, 0);
+    sun.updateMatrixWorld();
+    const byId = (a: number[], b: number[]): number => a[0] - b[0];
+    expect(drawn(ours, sun).sort(byId)).toEqual(drawn(theirs, sun).sort(byId));
+  });
+  it('goes to the graphics card only when it changes, and a batch out of sight is left out', () => {
+    const batch = crowd();
+    const list = new PartList(batch, ballsOf(batch), 'any', () => null);
+    const { _indirectTexture: texture } = batch as unknown as Lists;
+    list.look(eye);
+    const { version } = texture;
+    drawn(batch, eye);
+    list.look(eye);
+    expect(texture.version).toBe(version);
+    expect(batch.visible).toBe(true);
+    const away = new PerspectiveCamera(50, 1.6, 0.1, 500);
+    away.position.set(0, 0, 200);
+    away.lookAt(0, 0, 400);
+    away.updateMatrixWorld();
+    list.look(away);
+    expect(batch.visible).toBe(false);
+    batch.setVisibleAt(3, false);
+    list.look(eye);
+    expect(drawn(batch, eye).some(([id]) => id === 3)).toBe(false);
   });
 });
