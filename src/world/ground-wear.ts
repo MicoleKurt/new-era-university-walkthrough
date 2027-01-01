@@ -68,11 +68,8 @@ export const WEAR_PARS = /* glsl */ `
 uniform sampler2D uDetailUse;
 uniform vec4 uDetailBounds;
 float groundRelief = 0.0;
-#ifdef GROUND_TAR
-  #define DUST_LIES 0.58
-#else
-  #define DUST_LIES 0.34
-#endif
+float groundLies = 0.34; // how thick sand lies at the edges
+float groundShows = 0.75; // and how much of the tone below it shows
 vec4 groundTiny = vec4( 0.0 );
 /** A small round spot in some of the squares of a grid: 1 inside. */
 float groundSpot( vec2 at, float size, float share, float small, float large, float ragged ) {
@@ -85,22 +82,24 @@ float groundSpot( vec2 at, float size, float share, float small, float large, fl
 #endif
 `;
 
-/** Old tarmac, with the noises `use`, `wide`, `fine` and `groundTiny` of the code below. Everything keeps to the tone of the paint on average. */
-const TAR = /* glsl */ `
-#ifdef GROUND_TAR
+/** Roads of tarmac and of old concrete that has gone as dark and rough, with the noises `use`, `wide`, `fine` and `groundTiny` of the code below. Everything keeps to the tone of the paint on average. */
+const ROAD = /* glsl */ `
+#ifdef GROUND_ROAD
 {
+  // Pale slabs keep more of their own look.
+  float worn = 1.0 - 0.55 * smoothstep( 0.10, 0.30, dot( diffuseColor.rgb, vec3( 0.333 ) ) );
   #ifdef USE_MAP
     // The even grain of the scan would run from kerb to kerb like a carpet, so most of it makes way for the marks below.
-    diffuseColor.rgb *= pow( clamp( dot( textureLod( map, vMapUv, 12.0 ).rgb, vec3( 0.333 ) ) / max( dot( detailTexel.rgb, vec3( 0.333 ) ), 0.02 ), 0.4, 2.5 ), 0.62 );
+    diffuseColor.rgb *= pow( clamp( dot( textureLod( map, vMapUv, 12.0 ).rgb, vec3( 0.333 ) ) / max( dot( detailTexel.rgb, vec3( 0.333 ) ), 0.02 ), 0.4, 2.5 ), 0.50 * worn );
   #endif
   // Sun and rain have bleached it unevenly, in clouds from a step to a lane wide.
-  float pale = wide.g * 0.75 + wide.a * 0.35 + detailSlow.r * 0.55 + fine.g * 0.35;
-  diffuseColor.rgb *= ( 1.08 + 1.25 * clamp( pale, -0.27, 0.36 ) ) * ( 1.0 + 0.55 * groundTiny.a + 0.30 * fine.b );
+  float pale = wide.g * 0.95 + wide.a * 0.50 + detailSlow.r * 0.26 + fine.g * 0.12;
+  diffuseColor.rgb *= ( 1.08 + 1.25 * worn * clamp( pale, -0.27, 0.36 ) ) * ( 1.0 + ( 0.50 * groundTiny.a + 0.22 * fine.b ) * worn );
   diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.10, 1.01, 0.88 ), smoothstep( -0.05, 0.3, wide.r + detailSlow.g * 0.5 ) );
   // Here and there a square has been cut out and filled. New tar is darker, old filling paler, and a line of sealant runs round it.
   vec2 cutAt = groundAt / vec2( 7.3, 5.1 ), cutCell = floor( cutAt );
   vec4 cut = fract( sin( vec4( dot( cutCell, vec2( 127.1, 311.7 ) ), dot( cutCell, vec2( 269.5, 183.3 ) ), dot( cutCell, vec2( 419.2, 371.9 ) ), dot( cutCell, vec2( 88.3, 241.1 ) ) ) ) * 43758.5453 );
-  if ( cut.x < 0.34 ) {
+  if ( cut.x < 0.34 * worn ) {
     vec2 half_ = mix( vec2( 0.45, 0.35 ), vec2( 1.9, 1.05 ), cut.yz * cut.yz );
     vec2 off = abs( ( cutAt - cutCell - 0.3 - 0.4 * cut.zw ) * vec2( 7.3, 5.1 ) ) - half_;
     float rim = max( off.x, off.y ) + fine.r * 0.05 + groundTiny.b * 0.035;
@@ -110,20 +109,23 @@ const TAR = /* glsl */ `
     diffuseColor.rgb *= mix( 1.0, cut.w < 0.55 ? 0.76 : 1.20, inside );
     diffuseColor.rgb *= 1.0 - 0.34 * seal * smoothstep( -0.22, 0.05, fine.b + detailSlow.g * 0.5 );
   }
+  groundLies = mix( 0.34, 0.62, worn );
+  groundShows = mix( 0.75, 0.40, worn );
   // Hairline cracks: a net of them where the ground below has given way. Sand fills the wide ones, the others stay dark.
   if ( detailPixel < 0.07 ) {
     vec2 line = textureGrad( uDetailCracks, tarPlan, tarPlanX, tarPlanY ).rg;
     float open = smoothstep( 0.02, 0.16, wide.a * 0.7 + detailSlow.b * 0.55 + 0.05 * use.r ), apart = max( abs( line.g - 0.50196 ) * 2.0, line.r - 0.2 ) * 0.036;
-    float width = 0.0038 * open * ( 1.0 + fine.a * 1.6 ), crack = ( 1.0 - smoothstep( width, width + max( detailPixel, 0.0012 ), apart ) ) * sqrt( min( 1.0, width * 2.4 / detailPixel ) ) * step( 0.001, open );
+    float width = 0.0027 * open * ( 1.0 + fine.a * 1.6 ), crack = ( 1.0 - smoothstep( width, width + max( detailPixel, 0.0012 ), apart ) ) * sqrt( min( 1.0, width * 2.4 / detailPixel ) ) * step( 0.001, open );
     diffuseColor.rgb = mix( diffuseColor.rgb, mix( diffuseColor.rgb * 0.30, vec3( 0.235, 0.205, 0.158 ), smoothstep( 0.02, 0.22, fine.b + wide.b ) * 0.75 ), 0.85 * crack );
   }
   // Stones in the tar. Their tops are worn bare, palest where wheels run, and crumbs have come out between them.
   float stones = uDetailLevel < 1.5 ? 0.0 : 1.0 - smoothstep( 0.005, 0.014, detailPixel );
   if ( stones > 0.0 ) {
-    vec2 q = mat2( 0.83, 0.56, -0.56, 0.83 ) * groundAt * 78.0 + 1.6 * fine.rb, cell = floor( q );
-    vec3 a = fract( sin( vec3( dot( cell, vec2( 127.1, 311.7 ) ), dot( cell, vec2( 269.5, 183.3 ) ), dot( cell, vec2( 419.2, 371.9 ) ) ) ) * 43758.5453 );
-    float stone = 1.0 - smoothstep( 0.20 + 0.16 * a.z, 0.34 + 0.18 * a.z, length( q - cell - 0.34 - 0.32 * a.xy ) );
-    diffuseColor.rgb *= 1.0 + stones * ( stone * ( 1.7 * a.z * a.z - 0.10 + 0.18 * use.r ) - 0.22 );
+    // Each grain of the finest noise moves them about, or they would stand in rows.
+    vec2 q = mat2( 0.83, 0.56, -0.56, 0.83 ) * groundAt * 71.0 + 3.2 * groundTiny.rg + 2.4 * fine.rb, cell = floor( q );
+    vec4 a = fract( sin( vec4( dot( cell, vec2( 127.1, 311.7 ) ), dot( cell, vec2( 269.5, 183.3 ) ), dot( cell, vec2( 419.2, 371.9 ) ), dot( cell, vec2( 88.3, 241.1 ) ) ) ) * 43758.5453 );
+    float stone = step( 0.52, a.w ) * ( 1.0 - smoothstep( 0.55, 1.0, length( q - cell - 0.28 - 0.44 * a.xy ) / ( 0.12 + 0.24 * a.z ) ) );
+    diffuseColor.rgb *= 1.0 + stones * worn * ( stone * ( 1.5 * a.x * a.y - 0.05 + 0.15 * use.r ) - 0.05 );
   }
   // It shines in places: bound tight here, open there.
   roughnessFactor = clamp( roughnessFactor + 0.05 + 0.30 * wide.b + 0.28 * fine.r - 0.10 * use.r, 0.35, 1.0 );
@@ -139,18 +141,22 @@ if ( uDetailLevel > 0.5 && detailFloor && vDetailNormal.y > 0.0 ) {
   vec3 use = texture2D( uDetailUse, ( groundAt - uDetailBounds.xy ) / ( uDetailBounds.zw - uDetailBounds.xy ) ).rgb;
   vec4 wide = texture2D( uDetailNoise, mat2( 0.62, 0.78, -0.78, 0.62 ) * groundAt * 0.029 + 0.4 ) - 0.5;
   groundTiny = texture2D( uDetailNoise, mat2( 0.93, -0.37, 0.37, 0.93 ) * groundAt * 3.7 + 0.17 ) - 0.5;
+  #ifdef GROUND_SOFT
+    // Turf shows its finest noise from farther away, where one alone would line up in rows.
+    groundTiny = groundTiny * 0.70 + ( texture2D( uDetailNoise, mat2( 0.28, 0.96, -0.96, 0.28 ) * groundAt * 2.17 + 0.53 ) - 0.5 ).gbar * 0.75;
+  #endif
   // From afar the small noises would show their repeat as a weave. Across the view they stay visible far longer than along it.
   float groundAcross = min( length( dFdx( vDetailPos ) ), length( dFdy( vDetailPos ) ) );
-  groundTiny *= 1.0 - smoothstep( 0.008, 0.035, min( detailPixel, groundAcross * 1.5 ) );
+  groundTiny *= 1.0 - smoothstep( 0.008, 0.035, min( detailPixel, groundAcross * 1.7 ) );
   vec4 fine = detailFine * ( 1.0 - smoothstep( 0.03, 0.12, detailPixel ) );
   // Two noises whose repeats never meet: one alone draws rows across a lawn.
   vec4 other = ( texture2D( uDetailNoise, mat2( 0.36, 0.93, -0.93, 0.36 ) * groundAt * 0.433 + 0.71 ) - 0.5 ) * ( 1.0 - smoothstep( 0.06, 0.2, detailPixel ) );
   fine = fine * 0.62 + other.brga * 0.72;
-  #ifdef GROUND_TAR
+  #ifdef GROUND_ROAD
     vec2 tarPlan = mat2( 0.42, 0.91, -0.91, 0.42 ) * groundAt / 5.4, tarPlanX = dFdx( tarPlan ), tarPlanY = dFdy( tarPlan );
   #endif
   #ifdef GROUND_HARD
-    ${TAR}
+    ${ROAD}
     float even = dot( diffuseColor.rgb, vec3( 0.333 ) );
     // Years of feet, tyres and rain: grey-brown stains whose outlines break up on the grain, and rubbed pale places between them.
     // Most of it lies where wheels pass and where water runs off, so the marks follow the lanes and the kerbs. Elsewhere they are faint.
@@ -169,7 +175,7 @@ if ( uDetailLevel > 0.5 && detailFloor && vDetailNormal.y > 0.0 ) {
     // Sand and dust that rain has washed to the kerbs, damp dirt and moss right in the corner.
     float toEdge = use.g + detailSlow.b * 0.55 + wide.a * 0.45 + fine.a * 0.4 + groundTiny.a * 0.15;
     float dust = smoothstep( 0.42, 1.15, toEdge );
-    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.305, 0.258, 0.190 ) * ( 1.0 + groundTiny.g * 0.7 ) * mix( 1.0, even * 3.4, 0.75 ), DUST_LIES * dust );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.305, 0.258, 0.190 ) * ( 1.0 + groundTiny.g * 0.7 ) * mix( 1.0, even * 3.4, groundShows ), groundLies * dust );
     float corner = smoothstep( 0.86, 1.02, use.g + detailSlow.r * 0.16 + fine.r * 0.22 + groundTiny.r * 0.12 );
     diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.085, 0.074, 0.052 ), vec3( 0.062, 0.075, 0.028 ), smoothstep( 0.0, 0.2, detailSlow.g ) ), 0.50 * corner );
     roughnessFactor += 0.2 * max( dust, corner );

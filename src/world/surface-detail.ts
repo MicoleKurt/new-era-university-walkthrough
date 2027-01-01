@@ -614,7 +614,7 @@ function groundFlags({ name, userData }: Material): [string, boolean][] {
   const earth = /^soil/.test(name) && !/texasphalt/.test(name);
   return [
     ['GROUND_HARD', ground && /texasphalt|^(asphalt|concrete|castcrete|slab|roadconc|pavers|brickpave|crazy)/.test(name)],
-    ['GROUND_TAR', ground && /asphalt/.test(name)],
+    ['GROUND_ROAD', ground && /^(tex)?(asphalt|concrete)/.test(name) && /asphalt|floor_02/.test(name)],
     ['GROUND_SOFT', /^(lawn|wildgrass)/.test(name) || (ground && earth)],
     ['GROUND_EARTH', ground && earth],
     ['GROUND_PAINT', ground && /^paint/.test(name)],

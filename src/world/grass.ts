@@ -156,7 +156,7 @@ function tuftGeometry(wide: boolean): BufferGeometry {
     const lean = height * (0.25 + random.next().value * 1.1);
     const x0 = (random.next().value - 0.5) * 0.24;
     const z0 = (random.next().value - 0.5) * 0.24;
-    const width = (0.0035 + random.next().value * 0.003) * (wide ? 2.6 : 1);
+    const width = (0.0045 + random.next().value * 0.0045) * (wide ? 2.4 : 1);
     const start = position.length / 3;
     const end = random.next().value < 0.2 ? straw : tip;
     for (let i = 0; i <= hair; i++) {

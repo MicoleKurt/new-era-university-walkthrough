@@ -36,7 +36,7 @@ const LEAF_MAP = /* glsl */ `
   vec2 leafWide = max( abs( dFdx( leafTexel ) ), abs( dFdy( leafTexel ) ) );
   float leafSpan = max( leafWide.x, leafWide.y );
   float leafStage = max( log2( max( leafSpan, 0.01 ) * 1.9 / LEAF_LONG ), 0.0 ), leafFirst = floor( leafStage );
-  leafApart = smoothstep( 7.0, 26.0, leafSpan ) * ( 1.0 - smoothstep( 1.2, 2.6, leafStage ) );
+  leafApart = smoothstep( 4.5, 15.0, leafSpan ) * ( 1.0 - smoothstep( 1.2, 2.6, leafStage ) );
   if ( leafApart > 0.0 ) {
     vec2 leafAt = leafTexel / ( LEAF_LONG * exp2( leafFirst ) );
     leafTurn = mix( leafDice( leafAt ), leafDice( leafAt * 0.5 + 7.3 ), leafStage - leafFirst ) * leafApart;
@@ -87,7 +87,7 @@ const LEAF_EDGE = /* glsl */ `
 #endif
   float leafFar = smoothstep( 1.5, 5.0, max( leafStep.x, leafStep.y ) );
   float leafSharp = saturate( ( diffuseColor.a - alphaTest ) / max( fwidth( diffuseColor.a ), 0.001 ) + 0.5 );
-  diffuseColor.a = mix( leafSharp, smoothstep( 0.12, 0.88, diffuseColor.a + 0.40 * leafTurn.z ), leafFar );
+  diffuseColor.a = mix( leafSharp, smoothstep( 0.12, 0.88, diffuseColor.a + 0.48 * leafTurn.z ), leafFar );
   if ( diffuseColor.a < 0.1 ) discard;
 }
 #endif`;
