@@ -192,7 +192,9 @@ def near_tree(rng, wood, at, r0, flat, side, top, scale, most, shade=0.60):
     mid = np.array([C[:, 0].mean(), C[:, 1].mean(), C[:, 2].min() * 0.6 + C[:, 2].mean() * 0.4]); w = BOOK[side[0]]["w"] * scale; P, N, K = trees.hull(rng, C, s * 0.96, fl, 7.0 / w**2, 0.16, 0.55, 0.42); # air between the boughs: where a slow wave runs low, a hole goes through the leaves
     wave = np.sin(P @ (rng.normal(0, 1, (4, 3)) * 2.1 / s.mean()).T + rng.random(4) * 6).sum(1) / 4; k = wave > -0.34 + 0.12 * rng.normal(0, 1, len(P)); P, N, K = P[k], N[k], K[k]
     # large pictures of whole twigs sit a little inside, half as large ones with young leaves stand out at the rim and make its outline
-    k = spread(P, int(most * 0.44), w); j = spread(P, most - len(k), w * 0.66); z = np.append(np.full(len(k), 1.06 * w), np.full(len(j), 0.64 * w)); P = np.vstack([P[k] - N[k] * 0.20 * w, P[j] + N[j] * (rng.uniform(-0.05, 0.42, len(j)) * w)[:, None]]); N, K = np.vstack([N[k], N[j]]), np.append(K[k], K[j]); n = len(P)
+    k = spread(P, int(most * 0.44), w); j = spread(P, most - len(k), w * 0.66); z = np.append(np.full(len(k), 1.06 * w), np.full(len(j), 0.64 * w)); P = np.vstack([P[k] - N[k] * 0.20 * w, P[j] + N[j] * (rng.uniform(-0.05, 0.42, len(j)) * w)[:, None]]); N, K = np.vstack([N[k], N[j]]), np.append(K[k], K[j])
+    # a few leaves off by themselves would seem to float
+    q = cKDTree(P).query(P, 6)[0][:, 5] < 1.15 * w; P, N, K, z = P[q], N[q], K[q], z[q]; n = len(P)
     P = P + rng.normal(0, 0.14 * w, P.shape); F = unit(N + rng.normal(0, 0.80, (n, 3))); over = F[:, 2] > 0.70; up = np.where(over[:, None], unit(rng.normal(0, 1, (n, 3)) * [1, 1, 0.01]), unit(UP + N * [0.5, 0.5, 0] + rng.normal(0, 0.46, (n, 3)))); names = [(top if o else side)[int(rng.integers(len(top if o else side)))] for o in over]
     low, high = C[:, 2].min() - 0.5, max(np.ptp(C[:, 2]) + 0.5, 0.5); own = 0.82 * np.exp(np.clip(rng.normal(-0.1, 0.38, len(C))[K] + rng.normal(0, 0.35, n) + 0.9 * fresh[K], -1.2, 1.4)[:, None] * np.array([0.22, 0.07, -0.10])) * rng.normal(1, 0.08, (n, 1)).clip(0.8, 1.2)
 

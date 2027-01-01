@@ -94,7 +94,7 @@ const ROAD = /* glsl */ `
   #endif
   // Sun and rain have bleached it unevenly, in clouds from a step to a lane wide.
   float pale = wide.g * 0.95 + wide.a * 0.50 + detailSlow.r * 0.26 + fine.g * 0.12;
-  diffuseColor.rgb *= ( 1.08 + 1.25 * worn * clamp( pale, -0.27, 0.36 ) ) * ( 1.0 + ( 0.50 * groundTiny.a + 0.22 * fine.b ) * worn );
+  diffuseColor.rgb *= ( 1.08 + 1.25 * worn * clamp( pale, -0.27, 0.36 ) ) * ( 1.0 + ( 0.50 * groundTiny.a + 0.10 * fine.b ) * worn );
   diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.06, 1.0, 0.93 ), smoothstep( -0.05, 0.3, wide.r + detailSlow.g * 0.5 ) );
   // Here and there a square has been cut out and filled. New tar is darker, old filling paler, and a line of sealant runs round it.
   vec2 cutAt = groundAt / vec2( 7.3, 5.1 ), cutCell = floor( cutAt );
@@ -215,7 +215,7 @@ if ( uDetailLevel > 0.5 && detailFloor && vDetailNormal.y > 0.0 ) {
       grown = mix( grown, body * vec3( 1.42, 1.22, 0.55 ) * ( 1.0 + 0.8 * tufts ), 0.42 * straw );
       grown = mix( grown, body * vec3( 0.52, 0.86, 0.22 ) * ( 1.0 + 1.1 * groundTiny.g ), 0.42 * weeds );
       // Grass is a duller and yellower green than it seems, and in the shade it keeps its tone.
-      grown = mix( vec3( dot( grown, vec3( 0.30, 0.60, 0.10 ) ) ), grown, 0.82 ) * vec3( 1.42, 1.24, 1.15 );
+      grown = mix( vec3( dot( grown, vec3( 0.30, 0.60, 0.10 ) ) ), grown, 0.82 ) * vec3( 1.24, 1.17, 1.10 );
       diffuseColor.rgb = mix( grown, earth, max( smoothstep( 0.2, 0.85, bare ) * 0.85, thin * 0.40 ) );
     #endif
     float fallen = use.b * smoothstep( 0.17, 0.27, groundTiny.b + fine.r * 0.6 + 0.10 * use.b );

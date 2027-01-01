@@ -77,7 +77,7 @@ export class LawnMap {
     const [r, g, b] = [this.paint[i] / 255, this.paint[i + 1] / 255, this.paint[i + 2] / 255];
     // The same turn to a duller, yellower green that ground-wear.ts gives the turf below.
     const grey = 0.18 * (0.3 * r + 0.6 * g + 0.1 * b);
-    return out.setRGB((grey + 0.82 * r) * 1.42, (grey + 0.82 * g) * 1.24, (grey + 0.82 * b) * 1.15).multiplyScalar(LAWN_MEAN);
+    return out.setRGB((grey + 0.82 * r) * 1.24, (grey + 0.82 * g) * 1.17, (grey + 0.82 * b) * 1.10).multiplyScalar(LAWN_MEAN);
   }
 
   private addMesh(mesh: Mesh): void {
@@ -150,7 +150,7 @@ function tuftGeometry(wide: boolean): BufferGeometry {
   const root = new Color(0.66, 0.66, 0.60);
   const tip = new Color(1.66, 1.58, 1.25);
   // Among the green ones stand dry blades of last month.
-  const straw = new Color(2.3, 1.75, 2.6);
+  const straw = new Color(2.1, 1.65, 2.4);
   const shade = new Color();
   for (let b = 0; b < blades; b++) {
     const angle = random.next().value * Math.PI * 2;
@@ -337,7 +337,7 @@ class Turf {
           this.m.compose(this.p.set(x, y, z), this.q, this.s.set(size, size, size));
           this.lawn.color(x, z, this.c);
           const bright = this.c.r + this.c.g;
-          this.mesh.setColorAt(n, this.c.lerp(this.straw.setRGB(0.58 * bright, 0.50 * bright, 0.25 * bright), dry * 0.85));
+          this.mesh.setColorAt(n, this.c.lerp(this.straw.setRGB(0.58 * bright, 0.50 * bright, 0.25 * bright), dry * 0.7));
           this.mesh.setMatrixAt(n++, this.m);
         }
       }
