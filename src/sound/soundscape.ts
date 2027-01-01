@@ -1,9 +1,11 @@
 import type { CampusData, Vec3 } from '../types';
 import { Bank, type Clip } from './bank';
 import type { LoopName, ShotName } from './clips';
+import { Life, type Passer, TENTS } from './life';
 import { besideSpeaker, Music } from './music';
 import { AVENUE, companies, type Company, crowns, type Cue, due, type Footing, Ground, nearestOn, type Programme, programme, type RoomName } from './places';
 import { randomFrom } from './random';
+import { Session } from './session';
 
 interface Point {
   x: number;
@@ -38,6 +40,14 @@ export interface Listener {
   birds?: Point | null;
   /** Seconds since an event began, or null while nobody can see it. */
   clock?: (event: string) => number | null;
+  /** How wet the ground is, 0 to 1. */
+  wet?: number;
+  /** What keeps the rain off, while it rains outdoors. */
+  cover?: 'umbrella' | 'tent' | null;
+  /** Students who walk about. */
+  walkers?: readonly Passer[];
+  /** Where a bird has just taken off. */
+  takeOff?: Point | null;
 }
 
 interface Room {
@@ -52,6 +62,9 @@ interface Room {
   air: number;
 }
 
+/** How loud rain is on what is overhead: sheet metal over the courts and yards, several floors of concrete elsewhere. */
+const ROOF: Record<RoomName, number> = { outside: 0, open: 0.35, court: 0.42, indoors: 0.1, gym: 0.34, hall: 0, library: 0.1 };
+
 const ROOMS: Record<RoomName, Room> = {
   outside: { outside: 1, cutoff: 20000, echo: 0, bright: 0, wet: 0, air: 0 },
   open: { outside: 0.95, cutoff: 14000, echo: 0.5, bright: 4500, wet: 0.1, air: 0 },
@@ -59,6 +72,8 @@ const ROOMS: Record<RoomName, Room> = {
   indoors: { outside: 0.3, cutoff: 1800, echo: 0.8, bright: 4200, wet: 0.24, air: 0.35 },
   gym: { outside: 0.1, cutoff: 900, echo: 2.3, bright: 3200, wet: 0.5, air: 0.5 },
   hall: { outside: 0.012, cutoff: 400, echo: 1.5, bright: 2600, wet: 0.34, air: 0.8 },
+  // Shelves and books swallow most of the echo.
+  library: { outside: 0.1, cutoff: 1100, echo: 0.7, bright: 2400, wet: 0.16, air: 0.22 },
 };
 
 /** Loudness of each kind of sound at its reference distance. */
@@ -67,18 +82,28 @@ const LEVEL = {
   step: 0.42, bird: 0.5, horn: 0.34, ball: 0.9, squeak: 0.28, whistle: 0.3, plate: 0.3, applause: 0.5,
   talk: 0.3, eat: 0.42, cook: 0.34, speaker: 0.62, crowd: 0.26,
   car: 0.34, motorcycle: 0.5, jeepney: 0.62,
+  near: 0.3, unit: 0.2, cloth: 0.3, canvas: 0.4, rain: 0.2, patter: 0.2,
 };
 const LOOP_OF: Record<Company['kind'], LoopName> = { talk: 'talk', eat: 'talk', crowd: 'talk', cook: 'sizzle', speaker: 'speaker' };
 /** Metres at which a source has the loudness of LEVEL. Twice as far away it is half as loud. */
 const REACH: Record<Company['kind'], number> = { talk: 2.2, eat: 4, crowd: 6, cook: 2.2, speaker: 9 };
 
-/** Ears hear steps of loudness, not of pressure. */
-const loudness = (volume: number): number => 2.4 * volume ** 2;
+/**
+ * Ears hear steps of loudness, not of pressure. At the usual setting of 0.6 a walk through the campus has about -23 LUFS and its lively
+ * places about -18, as loud as a film on the same phone.
+ */
+const loudness = (volume: number): number => 5.2 * volume ** 2;
 
 const EAR = 1.6;
 const SOUND_SPEED = 343;
 const AUDIBLE = 0.012;
-const COMPANY_VOICES = 4;
+const COMPANY_VOICES = 6;
+/** Short sounds at once, besides the visitor's own steps. */
+const SHOT_VOICES = 20;
+/** Seconds without sound that was asked for, before the page says so. */
+const PATIENCE = 0.8;
+const STUCK = 2;
+const DRIVE_SECONDS = 1 / 20;
 const ENGINE_VOICES = 3;
 const PLAN_SECONDS = 0.25;
 /** Length of one stride at a walk and at a run, in metres, as in actors/locomotion.ts. */
@@ -121,6 +146,20 @@ export class Soundscape {
   private musicPlan = 0;
   private musicRoom = 1;
   private broken = false;
+  private readonly session = new Session();
+  /** Seconds for which the sound should run and does not, and for which its clock has stood still although it says that it runs. */
+  private silent = 0;
+  private frozen = 0;
+  private lastTime = -1;
+  private revived = false;
+  private decoder: Pick<BaseAudioContext, 'decodeAudioData'> | null = null;
+  private limiter!: DynamicsCompressorNode;
+  private shots = 0;
+  private readonly life: Life;
+  private readonly scene: Parameters<Life['update']>[1] = { ear: { x: 0, y: 0, z: 0 }, room: 'outside', night: 0, gust: 0, rain: 0, wet: 0, walkers: [], takeOff: null };
+  private raining = 0;
+  private wantedEngines: Wanted[] = [];
+  private driven = DRIVE_SECONDS;
   /** The visitor has clicked or pressed a key. */
   private touched = false;
   private readonly abort = new AbortController();
@@ -139,8 +178,8 @@ export class Soundscape {
   private near!: GainNode;
   private send!: GainNode;
   private echo: ConvolverNode | null = null;
-  private readonly beds = new Map<LoopName, { gain: GainNode; filter: BiquadFilterNode; pan: StereoPannerNode }>();
-  private rain: { gain: GainNode; near: GainNode } | null = null;
+  private readonly beds = new Map<LoopName, { source: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode; pan: StereoPannerNode }>();
+  private readonly echoes = new Map<RoomName, AudioBuffer>();
   private readonly people = new Map<string, Voice>();
   private readonly engines = new Map<string, Voice>();
   private readonly engineKeys = new WeakMap<object, string>();
@@ -167,13 +206,64 @@ export class Soundscape {
     private readonly base: string,
     data: Pick<CampusData, 'map' | 'events' | 'instances' | 'interiors'>,
   ) {
+    const play: Life['play'] = (name, at, gain, reach, rate) => this.play(name, at, gain, reach, rate);
     this.ground = new Ground(data.map, data.interiors);
     this.companies = companies(data.events);
     this.programmes = data.events.map(programme);
     this.crowns = crowns(data.instances);
+    this.life = new Life(data, this.companies, this.random, play);
     const { signal } = this.abort;
     for (const type of ['pointerup', 'click', 'touchend', 'keydown']) window.addEventListener(type, () => this.wake(), { signal, capture: true, passive: true });
     document.addEventListener('visibilitychange', () => this.follow(), { signal });
+    // A page that Safari had put aside, and one that was behind another app, do not always change their visibility.
+    for (const type of ['pageshow', 'focus']) window.addEventListener(type, () => this.follow(), { signal });
+  }
+
+  /** The browser holds the sound back, and only a tap can bring it. */
+  get waiting(): boolean {
+    return !this.broken && this.silent > PATIENCE;
+  }
+
+  /** Where air conditioners hang and where doors are, once the campus knows it. */
+  setFittings(places: { ac: readonly number[][]; door: readonly number[][] }): void {
+    this.life.units = places.ac;
+    this.life.doors = places.door;
+  }
+
+  /** The visitor takes stairs, a lift or a door to another place. */
+  pass(label: string): void {
+    if (!this.running) return;
+    if (/lift/i.test(label)) return this.play('lift', null, 0.3, 1, 1);
+    if (!/go (up|back)/i.test(label)) return this.play('door', null, 0.4, 1, this.vary(0.05));
+    for (let i = 0; i < 4; i++) this.play('stair', null, LEVEL.step * (0.8 - i * 0.14), 1, this.vary(0.06), i % 2 ? 0.12 : -0.12, i * 0.29);
+  }
+
+  /** A short tone that shows the sound is on. */
+  private hello(): void {
+    const c = this.context;
+    if (!c || c.state !== 'running') return;
+    for (const [i, hz] of [587.3, 880].entries()) {
+      const tone = c.createOscillator();
+      const gain = c.createGain();
+      const at = c.currentTime + 0.05 + i * 0.11;
+      tone.frequency.value = hz;
+      gain.gain.value = 0;
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(0.14, at + 0.012);
+      gain.gain.setTargetAtTime(0, at + 0.03, 0.07);
+      tone.connect(gain).connect(this.limiter);
+      tone.onended = () => gain.disconnect();
+      tone.start(at);
+      tone.stop(at + 0.6);
+    }
+  }
+
+  /** Call this when the visitor has just turned the sound on. */
+  greet(): void {
+    const c = this.context;
+    if (!c) return;
+    if (c.state === 'running') this.hello();
+    else void c.resume().then(() => this.hello()).catch(() => undefined);
   }
 
   /** Loudness of the campus from 0 to 1. At 0 only the music may run. */
@@ -181,7 +271,7 @@ export class Soundscape {
     this.volume = clamp(volume, 0, 1);
     if (this.touched && !this.context) this.wake();
     if (!this.context) return;
-    this.master.gain.setTargetAtTime(loudness(this.volume), this.context.currentTime, 0.05);
+    this.master.gain.setTargetAtTime(this.gain, this.context.currentTime, 0.05);
     this.follow();
   }
 
@@ -198,52 +288,39 @@ export class Soundscape {
     if (!this.running) return;
     if (name === 'clap' || name === 'applause') this.applaud([position.x, position.y, position.z], 20, false);
     else if (name === 'cheer') this.applaud([position.x, position.y, position.z], 10, true);
+    else if (name === 'groan') this.play('groan', position, LEVEL.applause, 7, this.vary(0.05));
     else if (name === 'horn') this.play('horn', position, LEVEL.horn, 12, this.vary(0.08));
     else if (name === 'plate') this.play('plate', position, LEVEL.plate, 1.5, this.vary(0.1));
     else if (name === 'whistle') this.play('whistle', position, LEVEL.whistle, 6, 1);
     else if (name === 'serve' || name === 'dig' || name === 'set' || name === 'bounce') this.play(name, position, LEVEL.ball * (name === 'set' ? 0.4 : 1), 5.5, this.vary(0.06));
   }
 
-  /** How hard it rains, 0 to 1. The sound is made here: a hiss of many small drops and the patter of large ones. */
+  /** How hard it rains, 0 to 1. */
   setRain(share: number): void {
-    const c = this.context;
-    if (!c || !this.running) return;
-    if (!this.rain) {
-      if (share < 0.02) return;
-      const gain = c.createGain();
-      const near = c.createGain();
-      gain.gain.value = near.gain.value = 0;
-      for (const [seconds, drops, to] of [[7.3, 0, gain], [5.9, 1, near]] as const) {
-        const source = c.createBufferSource();
-        source.buffer = shower(c, seconds, drops, this.random);
-        source.loop = true;
-        source.connect(to);
-        source.start();
-      }
-      gain.connect(this.outdoors);
-      near.connect(this.outdoors);
-      this.rain = { gain, near };
-    }
-    this.rain.gain.gain.setTargetAtTime(0.55 * share, c.currentTime, 0.4);
-    this.rain.near.gain.setTargetAtTime(0.8 * share, c.currentTime, 0.4);
+    this.raining = share;
+    if (share > 0 && this.running) void this.bank?.load('rain');
   }
 
   /** Rolls in as long after the flash as sound needs for the way, duller from further away. */
   thunder(metres: number): void {
     const c = this.context;
-    if (!c || !this.running) return;
+    const [clip] = this.bank?.shot('thunder') ?? [];
+    if (!c || !clip || !this.running) return;
     const source = c.createBufferSource();
-    source.buffer = rumble(c, this.random);
+    source.buffer = clip.buffer;
+    source.playbackRate.value = this.vary(0.12);
     const dull = c.createBiquadFilter();
     dull.type = 'lowpass';
-    dull.frequency.value = clamp(900 - metres * 0.35, 160, 900);
+    dull.frequency.value = clamp(1500 - metres * 0.5, 260, 1400);
     const gain = c.createGain();
-    gain.gain.value = clamp(1.5 - metres / 1800, 0.45, 1.3);
+    gain.gain.value = clamp(0.8 - metres / 2400, 0.2, 0.7);
     source.connect(dull).connect(gain).connect(this.outdoors);
-    source.start(c.currentTime + metres / SOUND_SPEED);
+    source.onended = () => gain.disconnect();
+    source.start(c.currentTime + metres / SOUND_SPEED, clip.start, clip.length);
   }
 
   update(dt: number, listener: Listener): void {
+    this.listenIn(dt);
     this.accompany(dt, listener);
     if (!this.running || !this.bank) return;
     void this.bank.load();
@@ -260,14 +337,65 @@ export class Soundscape {
   dispose(): void {
     this.abort.abort();
     this.bank?.dispose();
+    this.tearDown();
+    this.session.play(false);
+    this.broken = true;
+  }
+
+  private tearDown(): void {
     this.music?.dispose();
     this.music = null;
     for (const voice of [...this.people.values(), ...this.engines.values()]) voice.source.stop();
     this.people.clear();
     this.engines.clear();
+    this.beds.clear();
+    this.echo = null;
+    this.room = null;
+    this.shots = 0;
+    if (this.context) this.context.onstatechange = null;
     void this.context?.close().catch(() => undefined);
     this.context = null;
-    this.broken = true;
+  }
+
+  /**
+   * Notices sound that should be heard and is not. After a call or a locked screen, iPhones sometimes leave a context that says it runs
+   * while its clock stands still. Sleeping and waking helps, and if it does not, the next tap builds a new one.
+   */
+  private listenIn(dt: number): void {
+    const { context } = this;
+    if (!this.wanted || this.broken) {
+      this.silent = this.frozen = 0;
+      return;
+    }
+    if (context?.state !== 'running') {
+      this.silent += dt;
+      return;
+    }
+    if (context.currentTime !== this.lastTime) {
+      this.lastTime = context.currentTime;
+      this.silent = this.frozen = 0;
+      this.revived = false;
+      return;
+    }
+    this.frozen += dt;
+    if (this.frozen < STUCK) return;
+    if (this.revived) {
+      this.silent += dt;
+      return;
+    }
+    this.revived = true;
+    this.frozen = 0;
+    void context.suspend().then(() => context.resume()).catch(() => undefined);
+  }
+
+  /** Somebody can hear it, and wants to. */
+  private get wanted(): boolean {
+    return !document.hidden && (this.volume > 0 || this.musicVolume > 0);
+  }
+
+  /** Small loudspeakers need a little more. */
+  private get gain(): number {
+    return loudness(this.volume) * (phone() ? 1.15 : 1);
   }
 
   private get running(): boolean {
@@ -278,12 +406,17 @@ export class Soundscape {
   private wake(): void {
     this.touched = true;
     if (this.broken || (this.volume === 0 && this.musicVolume === 0)) return;
+    // Before anything else: an iPhone decides by this whether its ring switch counts.
+    this.session.play(true);
+    if (this.context && this.revived && this.silent > PATIENCE && this.context.state === 'running') this.tearDown();
     if (!this.context) {
       try {
         const context = new AudioContext({ latencyHint: 'interactive' });
         this.build(context);
         this.context = context;
-        this.bank = new Bank(this.base, context);
+        // The state also changes by itself: a call, an alarm, or another app takes the sound away and gives it back.
+        context.onstatechange = () => this.follow();
+        this.bank ??= new Bank(this.base, (this.decoder ??= decoderFor(context)));
       } catch {
         this.broken = true;
         return;
@@ -291,12 +424,13 @@ export class Soundscape {
     }
     if (!this.music && this.musicVolume > 0) {
       try {
-        this.music = new Music(this.base, this.context, Math.random);
+        this.music = new Music(this.base, this.context, Math.random, this.limiter);
         this.music.setVolume(this.musicVolume);
       } catch {
         this.musicVolume = 0; // The campus is heard all the same.
       }
     }
+    this.music?.touch();
     this.follow();
   }
 
@@ -317,7 +451,8 @@ export class Soundscape {
   private follow(): void {
     const { context } = this;
     if (!context || this.broken || context.state === 'closed') return;
-    const wanted = !document.hidden && (this.volume > 0 || this.musicVolume > 0);
+    const { wanted } = this;
+    this.session.play(wanted);
     this.music?.rest(document.hidden || this.musicVolume === 0);
     if (wanted && context.state !== 'running') void context.resume().catch(() => undefined);
     if (!wanted && context.state === 'running') void context.suspend().catch(() => undefined);
@@ -325,14 +460,36 @@ export class Soundscape {
 
   private build(c: AudioContext): void {
     this.master = c.createGain();
-    this.master.gain.value = loudness(this.volume);
-    // Catches the moments when many things happen at once.
-    const limit = c.createDynamicsCompressor();
-    limit.threshold.value = -12;
-    limit.ratio.value = 6;
-    limit.attack.value = 0.004;
-    limit.release.value = 0.2;
-    this.master.connect(limit).connect(c.destination);
+    this.master.gain.value = this.gain;
+    // Small loudspeakers have nothing below this, and it would only push the rest down.
+    const low = c.createBiquadFilter();
+    low.type = 'highpass';
+    low.frequency.value = phone() ? 110 : 40;
+    // And where they are weakest, in steps and voices, they get a little help.
+    const middle = c.createBiquadFilter();
+    middle.type = 'peaking';
+    middle.frequency.value = 1700;
+    middle.Q.value = 0.5;
+    middle.gain.value = phone() ? 3.5 : 0;
+    // Brings quiet places up and loud ones down a little, as the sound of a film is.
+    const even = c.createDynamicsCompressor();
+    even.threshold.value = -24;
+    even.knee.value = 14;
+    even.ratio.value = 2;
+    even.attack.value = 0.008;
+    even.release.value = 0.3;
+    // Catches the moments when many things happen at once. What still gets through is rounded off below full scale.
+    this.limiter = c.createDynamicsCompressor();
+    this.limiter.threshold.value = -7;
+    this.limiter.knee.value = 4;
+    this.limiter.ratio.value = 20;
+    this.limiter.attack.value = 0.002;
+    this.limiter.release.value = 0.12;
+    const trim = c.createGain();
+    trim.gain.value = TRIM;
+    const round = c.createWaveShaper();
+    round.curve = ceiling();
+    this.master.connect(low).connect(middle).connect(even).connect(this.limiter).connect(trim).connect(round).connect(c.destination);
     this.outdoors = c.createGain();
     this.wall = c.createBiquadFilter();
     this.wall.type = 'lowpass';
@@ -355,10 +512,21 @@ export class Soundscape {
     this.flock = listener.birds ?? null;
     this.chirp(dt, night);
     this.court(dt);
+    const { scene } = this;
+    scene.ear = this.ear;
+    scene.room = this.room ?? 'outside';
+    scene.night = night;
+    scene.gust = listener.gust ?? this.gust;
+    scene.rain = this.raining;
+    scene.wet = this.room === 'outside' && listener.cover !== 'tent' ? (listener.wet ?? 0) : 0;
+    scene.walkers = listener.walkers ?? NOBODY;
+    scene.takeOff = listener.takeOff ?? null;
+    this.life.update(dt, scene);
     this.plan -= dt;
     if (this.plan > 0) return;
     this.plan = PLAN_SECONDS;
     this.air(yaw, night);
+    this.overhead(listener.cover ?? null);
     this.company();
   }
 
@@ -397,7 +565,9 @@ export class Soundscape {
     this.echo = null;
     if (room.wet === 0) return;
     const echo = c.createConvolver();
-    echo.buffer = echoes(c, room.echo, room.bright, this.random);
+    let answer = this.echoes.get(name);
+    if (!answer) this.echoes.set(name, (answer = echoes(c, room.echo, room.bright, this.random)));
+    echo.buffer = answer;
     this.send.connect(echo).connect(this.master);
     this.echo = echo;
   }
@@ -421,11 +591,22 @@ export class Soundscape {
     this.stride = stride;
     if (!landed) return;
     const footing: Footing = this.ground.footing(position.x, position.z, this.room ?? 'outside');
+    // On stairs each step changes the height by that of a tread. Ramps are never that steep.
+    const climbed = Math.abs(position.y - this.stood.y);
+    const far = Math.hypot(position.x - this.stood.x, position.z - this.stood.z);
+    const stairs = far < 2.5 && climbed > 0.1 && climbed / Math.max(far, 0.2) > 0.28;
+    Object.assign(this.stood, { x: position.x, y: position.y, z: position.z });
     // From a stroll to a run, feet land harder.
     const force = clamp(0.42 + (speed - 0.6) * 0.2, 0.3, 1.1);
     const side = half === 0 ? 0.12 : -0.12;
-    this.play(footing, null, LEVEL.step * (footing === 'grass' ? 0.5 : 1) * force * (0.82 + this.random() * 0.3), 1, this.vary(0.05) * (speed > 2.5 ? 1.06 : 1), side);
+    const gain = LEVEL.step * force * (0.82 + this.random() * 0.3);
+    const rate = this.vary(0.05) * (speed > 2.5 ? 1.06 : 1);
+    const { wet } = this.scene;
+    if (wet > 0.15) this.play('wet', null, gain * (0.15 + 0.4 * wet), 1, rate * (footing === 'grass' ? 0.78 : 1), side);
+    this.play(stairs && footing !== 'grass' ? 'stair' : footing, null, gain * (footing === 'grass' ? 0.5 : 1) * (1 - 0.35 * wet), 1, rate, side);
   }
+  /** Where the last foot landed. */
+  private readonly stood: Point = { x: 0, y: 0, z: 0 };
 
   /* Events ----------------------------------------------------------------- */
 
@@ -450,7 +631,7 @@ export class Soundscape {
 
   /** `size` people clap. One recording covers all of them. */
   private applaud([x, y, z]: Vec3, size: number, cheer: boolean): void {
-    this.play(cheer ? 'cheer' : 'applause', { x, y, z }, LEVEL.applause * clamp(Math.sqrt(size / 40), 0.3, 1.4), 7, this.vary(0.05));
+    this.play(cheer ? 'roar' : 'applause', { x, y, z }, LEVEL.applause * clamp(Math.sqrt(size / 40), 0.3, 1.4), 7, this.vary(0.05));
   }
 
   /** Shoes squeak while a game goes on. */
@@ -516,19 +697,32 @@ export class Soundscape {
     this.bed('air', LEVEL.air * ROOMS[this.room ?? 'outside'].air, 6000, 0, true);
   }
 
-  private bed(name: LoopName, level: number, cutoff: number, pan: number, indoors = false): void {
+  /** Rain on the roof, on a tent or on the umbrella. */
+  private overhead(cover: 'umbrella' | 'tent' | null): void {
+    const { raining } = this;
+    const room = this.room ?? 'outside';
+    if (raining === 0 && !this.beds.has('rain')) return;
+    this.bed('rain', LEVEL.rain * raining, 20000, 0);
+    // Under a roof the drops around are further away.
+    this.bed('patter', LEVEL.patter * raining * (room === 'outside' && cover !== 'tent' ? 1 : 0.35), 20000, 0);
+    this.bed('roof', ROOF[room] * raining, room === 'court' || room === 'gym' || room === 'open' ? 9000 : 1400, 0, true);
+    this.bed('canvas', room === 'outside' && cover ? LEVEL.canvas * raining * (cover === 'umbrella' ? 0.8 : 1) : 0, 9000, 0, true, cover === 'umbrella' ? 1.35 : 1);
+  }
+
+  private bed(name: LoopName, level: number, cutoff: number, pan: number, indoors = false, rate = 1): void {
     const c = this.context as AudioContext;
     let bed = this.beds.get(name);
     if (!bed) {
       const clip = this.bank?.loop(name);
       if (!clip || level < 0.002) return;
-      bed = { gain: c.createGain(), filter: c.createBiquadFilter(), pan: c.createStereoPanner() };
+      bed = { source: this.turn(clip, rate, this.random()), gain: c.createGain(), filter: c.createBiquadFilter(), pan: c.createStereoPanner() };
       bed.gain.gain.value = 0;
       bed.filter.type = 'lowpass';
       bed.filter.frequency.value = cutoff;
-      this.turn(clip, 1, this.random()).connect(bed.filter).connect(bed.pan).connect(bed.gain).connect(indoors ? this.master : this.outdoors);
+      bed.source.connect(bed.filter).connect(bed.pan).connect(bed.gain).connect(indoors ? this.master : this.outdoors);
       this.beds.set(name, bed);
     }
+    bed.source.playbackRate.value = rate;
     bed.gain.gain.setTargetAtTime(level, c.currentTime, 0.6);
     bed.filter.frequency.setTargetAtTime(cutoff, c.currentTime, 0.5);
     bed.pan.pan.setTargetAtTime(pan, c.currentTime, 0.15);
@@ -539,11 +733,25 @@ export class Soundscape {
   /** Gives the few voices to those who are heard best. */
   private company(): void {
     const { ear } = this;
-    const wanted = this.companies.map(({ kind, at: [x, y, z], size }, i): Wanted => {
-      const gain = LEVEL[kind] * clamp(Math.sqrt(size / (kind === 'talk' ? 3 : 12)), 0.6, 1.5);
-      const reach = REACH[kind];
-      return { key: String(i), loop: LOOP_OF[kind], at: { x, y, z }, gain, reach, rate: 0.94 + ((i * 0.37) % 1) * 0.12, heard: (gain * reach) / Math.max(reach, distance(ear, x, y, z)) };
+    const wanted: Wanted[] = [];
+    const want = (key: string, loop: LoopName, x: number, y: number, z: number, gain: number, reach: number, rate: number): void => {
+      const heard = (gain * reach) / Math.max(reach, distance(ear, x, y, z));
+      if (heard > AUDIBLE) wanted.push({ key, loop, at: { x, y, z }, gain, reach, rate, heard });
+    };
+    this.companies.forEach(({ kind, at: [x, y, z], size, hush }, i) => {
+      const few = kind === 'talk' && size <= 4;
+      const gain = LEVEL[few ? 'near' : kind] * clamp(Math.sqrt(size / (kind === 'talk' ? 3 : 12)), 0.6, 1.5) * (hush ? 0.3 : 1);
+      want(String(i), few ? 'near' : LOOP_OF[kind], x, y, z, gain, REACH[kind], 0.94 + ((i * 0.37) % 1) * 0.12);
     });
+    const { walkers, gust } = this.scene;
+    for (let i = 0; i < walkers.length; i++) {
+      const who = walkers[i];
+      if (!who?.party.length) continue;
+      const { x, y, z } = who.character.root.position;
+      want(`w${i}`, 'near', x, y + 1.5, z, LEVEL.near * 0.8, REACH.talk, 0.93 + ((i * 0.37) % 1) * 0.14);
+    }
+    for (const i of this.life.running) if (i >= 0) want(`u${i}`, 'unit', this.life.units[i][0], this.life.units[i][1], this.life.units[i][2], LEVEL.unit, 2, 0.94 + ((i * 0.37) % 1) * 0.12);
+    TENTS.forEach(([x, y, z], i) => want(`t${i}`, 'cloth', x, y, z, LEVEL.cloth * clamp(gust * 1.4 - 0.1, 0, 1), 4, 1));
     this.share(this.people, wanted, COMPANY_VOICES);
     this.nextPlate -= PLAN_SECONDS;
     if (this.nextPlate > 0) return;
@@ -556,8 +764,12 @@ export class Soundscape {
 
   private drive(dt: number, vehicles: readonly Engine[]): void {
     if (vehicles.length === 0 && this.engines.size === 0) return;
-    const { ear } = this;
-    const wanted: Wanted[] = [];
+    this.driven += dt;
+    if (this.driven < DRIVE_SECONDS && vehicles.length > 0) return;
+    dt = this.driven;
+    this.driven = 0;
+    const { ear, wantedEngines: wanted } = this;
+    wanted.length = 0;
     for (const vehicle of vehicles) {
       const { x, y, z, v, name } = vehicle;
       const d = distance(ear, x, y, z);
@@ -603,6 +815,7 @@ export class Soundscape {
       }
       voice.gain.gain.setTargetAtTime(gain, c.currentTime, 0.25);
       voice.filter.frequency.setTargetAtTime(cutoffAt(d), c.currentTime, 0.1);
+      if (key[0] === 'w') move(voice.panner, at, c.currentTime, 0.12);
       if (dt > 0) {
         move(voice.panner, at, c.currentTime);
         const closing = clamp((voice.last - d) / dt, -25, 25);
@@ -615,12 +828,13 @@ export class Soundscape {
   /* Playing ---------------------------------------------------------------- */
 
   /** Plays one of the variants of a short sound, at a place or, without one, at the visitor's own feet. */
-  private play(name: ShotName, at: Point | null, gain: number, reach: number, rate: number, side = 0): void {
+  private play(name: ShotName, at: Point | null, gain: number, reach: number, rate: number, side = 0, later = 0): void {
     const c = this.context as AudioContext;
     const variants = this.bank?.shot(name) ?? [];
     if (variants.length === 0) return;
     const d = at ? distance(this.ear, at.x, at.y, at.z) : 0;
     if ((gain * reach) / Math.max(reach, d) < AUDIBLE * 0.5) return;
+    if (at && this.shots >= SHOT_VOICES) return;
     const { buffer, start, length } = variants[this.pick(name, variants.length)];
     const source = c.createBufferSource();
     source.buffer = buffer;
@@ -641,9 +855,13 @@ export class Soundscape {
       source.connect(volume).connect(pan).connect(this.near);
       nodes.push(pan);
     }
-    source.onended = () => nodes.forEach((node) => node.disconnect());
+    this.shots++;
+    source.onended = () => {
+      this.shots = Math.max(0, this.shots - 1);
+      nodes.forEach((node) => node.disconnect());
+    };
     // Sound needs time to arrive. A clap from the far side of a field is seen first.
-    source.start(c.currentTime + d / SOUND_SPEED, start, length);
+    source.start(c.currentTime + d / SOUND_SPEED + later, start, length);
   }
 
   private readonly recent = new Map<ShotName, number>();
@@ -689,67 +907,44 @@ export class Soundscape {
   }
 }
 
-function move(panner: PannerNode, { x, y, z }: Point, now?: number): void {
+const NOBODY: readonly Passer[] = [];
+/** The compressors raise what they have pressed, so a little is taken off again. Found by measuring. */
+const TRIM = 0.85;
+
+const phone = (): boolean => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
+/** Turns files into sound of 32,000 Hz on phones, which takes a third less of their small memory and keeps all that they can play. */
+function decoderFor(context: AudioContext): Pick<BaseAudioContext, 'decodeAudioData'> {
+  try {
+    if (phone()) return new OfflineAudioContext(1, 1, 32000);
+  } catch {
+    // Then at the rate of the device.
+  }
+  return context;
+}
+
+/** Leaves everything up to 0.7 as it is, and never lets more than 0.97 through. */
+export function ceiling(steps = 2049): Float32Array<ArrayBuffer> {
+  const curve = new Float32Array(steps);
+  for (let i = 0; i < steps; i++) {
+    const v = (i / (steps - 1)) * 2 - 1;
+    const size = Math.abs(v);
+    curve[i] = Math.sign(v) * (size < 0.7 ? size : 0.7 + 0.27 * Math.tanh((size - 0.7) / 0.27));
+  }
+  return curve;
+}
+
+function move(panner: PannerNode, { x, y, z }: Point, now?: number, slow = 0.03): void {
   if (!panner.positionX) panner.setPosition(x, y, z);
   else if (now === undefined) {
     panner.positionX.value = x;
     panner.positionY.value = y;
     panner.positionZ.value = z;
   } else {
-    panner.positionX.setTargetAtTime(x, now, 0.03);
-    panner.positionY.setTargetAtTime(y, now, 0.03);
-    panner.positionZ.setTargetAtTime(z, now, 0.03);
+    panner.positionX.setTargetAtTime(x, now, slow);
+    panner.positionY.setTargetAtTime(y, now, slow);
+    panner.positionZ.setTargetAtTime(z, now, slow);
   }
-}
-
-/** Rain without a seam at the end of the loop. `drops`: 0 a far hiss, 1 single drops close by. */
-function shower(c: AudioContext, seconds: number, drops: number, random: () => number): AudioBuffer {
-  const n = Math.floor(seconds * c.sampleRate);
-  const buffer = c.createBuffer(2, n, c.sampleRate);
-  for (let side = 0; side < 2; side++) {
-    const out = buffer.getChannelData(side);
-    if (drops === 0) {
-      // Noise that loses strength slowly towards the high notes, as a million drops together do.
-      let [a, b, d] = [0, 0, 0];
-      const fade = Math.floor(c.sampleRate * 0.4);
-      const at = new Float32Array(n + fade);
-      for (let i = 0; i < n + fade; i++) {
-        const white = random() * 2 - 1;
-        a = 0.997 * a + white * 0.03;
-        b = 0.96 * b + white * 0.11;
-        d = 0.6 * d + white * 0.3;
-        at[i] = (a + b + d) * 0.16;
-      }
-      for (let i = 0; i < n; i++) out[i] = i < fade ? at[i] * Math.sqrt(i / fade) + at[n + i] * Math.sqrt(1 - i / fade) : at[i];
-      continue;
-    }
-    for (let k = 0; k < seconds * 170; k++) {
-      const start = Math.floor(random() * n);
-      const pitch = 900 + random() ** 2 * 4200;
-      const size = 0.012 + random() ** 4 * 0.13;
-      const length = Math.floor(c.sampleRate * (0.004 + random() * 0.012));
-      for (let i = 0; i < length * 5; i++) out[(start + i) % n] += size * Math.exp(-i / length) * Math.sin((i / c.sampleRate) * pitch * 2 * Math.PI * (1 + (i / length) * 0.06));
-    }
-  }
-  return buffer;
-}
-
-/** A crack that breaks up into a long roll. */
-function rumble(c: AudioContext, random: () => number): AudioBuffer {
-  const seconds = 6.5;
-  const n = Math.floor(seconds * c.sampleRate);
-  const buffer = c.createBuffer(1, n, c.sampleRate);
-  const out = buffer.getChannelData(0);
-  const claps = Array.from({ length: 9 }, (_, i) => ({ at: i === 0 ? 0 : random() * 3.6, size: i === 0 ? 1 : 0.25 + random() * 0.6, long: 0.25 + random() * 0.9 }));
-  let low = 0;
-  for (let i = 0; i < n; i++) {
-    const t = i / c.sampleRate;
-    low = 0.985 * low + (random() * 2 - 1) * 0.075;
-    let strength = 0;
-    for (const { at, size, long } of claps) if (t > at) strength += size * Math.exp(-(t - at) / long) * Math.min(1, (t - at) * 60);
-    out[i] = low * strength * Math.min(1, (seconds - t) * 2);
-  }
-  return buffer;
 }
 
 /** The echo of a room: noise that dies away, high notes first, after a few early reflections from the walls. */

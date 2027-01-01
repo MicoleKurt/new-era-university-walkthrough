@@ -25,6 +25,10 @@ The files in `public/sound` are cut, layered, filtered and levelled from the rec
 | `sizzle.mp3` | [Frying fries](https://commons.wikimedia.org/wiki/File:Frying_fries_going_in_and_out_of_oil.ogg), [Oil boiling](https://commons.wikimedia.org/wiki/File:Oil_boiling.ogg) | ezwa, pdsounds.org | Public domain |
 | `plates.mp3` | [Cutlery on table](https://commons.wikimedia.org/wiki/File:Cutlery_on_table.ogg), [Kitchen tidy up](https://commons.wikimedia.org/wiki/File:Kitchen_tidy_up.ogg) | thore; starlite, pdsounds.org | Public domain |
 | `night.mp3` | [Country night noise](https://commons.wikimedia.org/wiki/File:Country_night_noise.ogg), a village in Taiwan | hc, pdsounds.org | Public domain |
+| `near.mp3` (thinly, below voices made by calculation) | [Restaurant ambience](https://commons.wikimedia.org/wiki/File:Restaurant_ambience.ogg) | stephan, pdsounds.org | Public domain |
+| `wet.mp3` (scraping soles only) | [Sandle on brick](https://commons.wikimedia.org/wiki/File:Sandle_on_brick_(Gravity_Sound).wav), [Sandle on brick 2](https://commons.wikimedia.org/wiki/File:Sandle_on_brick_2_(Gravity_Sound).wav) | Gravity Sound | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) |
+
+Made by calculation alone: everything in `life.mp3` (laughter, a crowd that cheers or sighs, wings, dogs, a rooster, pages, doors, a lift, a school bell, flag cloth, drops, a blender, chairs), `unit.mp3` (outdoor unit of an air conditioner), `cloth.mp3` (tents in the wind), `rain.mp3`, `patter.mp3`, `roof.mp3`, `canvas.mp3` and `thunder.mp3`. The voices are nobody's, and say nothing. The school bell is an ordinary electric bell, not a recording of the one at the university.
 
 The music, `music-1.mp3` to `music-3.mp3`, consists of three pieces composed for this walkthrough and calculated from recordings of single notes. The notes were tuned, softened and given an echo. The soft strings in `music-3.mp3` are made by calculation.
 

@@ -295,6 +295,8 @@ export class Campus {
   private readonly led: LedWall | null;
   private readonly sources: Object3D[];
   private fittings: Fittings | null = null;
+  /** Told where air conditioners and doors are, for their sound. */
+  onFittings: ((places: FittingPlaces) => void) | null = null;
   private disposed = false;
 
   constructor(
@@ -373,6 +375,7 @@ export class Campus {
       load: () => loadFittings(`${this.assets.base}data/fittings.json`),
       use: async (places) => {
         if (!places || this.disposed) return;
+        this.onFittings?.(places);
         const fittings = new Fittings(places);
         this.materials.dress(fittings.root);
         eachMesh(fittings.root, (mesh) => this.assets.light.light(mesh));

@@ -19,6 +19,7 @@ A 3D walk through the main campus of New Era University in Quezon City, Philippi
 - Walk in through the open passage under the front stairs, past the guard, to the corridors of all four floors
 - Watch a volleyball game in the covered court, a program on the field stage, a forum in University Hall, and people eating at UTC
 - Switch between morning, golden hour and night, and jump to any stop on the map
+- Hear the campus: steps, voices, birds, traffic, the game and the food court, each from where it is, with a loudspeaker button on the screen
 - Listen to three quiet pieces of music made for this walk, with their own switch and volume in Settings
 
 | Control | Desktop | Phone |
