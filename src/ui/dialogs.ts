@@ -131,6 +131,8 @@ export interface SettingsValues {
   volume?: number;
   music?: boolean;
   musicVolume?: number;
+  /** Whether the numbers about the speed show. */
+  speed?: boolean;
 }
 
 /** A checkbox with a slider for loudness beside it. Loudness goes from 0 to 1. */
@@ -167,6 +169,7 @@ export class SettingsDialog extends Sheet {
   private readonly quality: ReturnType<typeof radioGroup<QualityChoice>>;
   private readonly run: HTMLInputElement;
   private readonly lock: HTMLInputElement;
+  private readonly speed: HTMLInputElement;
   private readonly sound: ReturnType<typeof levelField>;
   private readonly music: ReturnType<typeof levelField>;
   private readonly qualityNote = h('p', { class: 'field-note' });
@@ -182,6 +185,7 @@ export class SettingsDialog extends Sheet {
       onVolume?: (volume: number) => void;
       onMusic?: (on: boolean) => void;
       onMusicVolume?: (volume: number) => void;
+      onSpeed?: (on: boolean) => void;
       onChangeCharacter: () => void;
     },
     onToggle: () => void,
@@ -205,6 +209,7 @@ export class SettingsDialog extends Sheet {
     ], actions.onQuality);
     this.run = h('input', { type: 'checkbox', onChange: () => actions.onAlwaysRun(this.run.checked) });
     this.lock = h('input', { type: 'checkbox', onChange: () => actions.onPointerLock(this.lock.checked) });
+    this.speed = h('input', { type: 'checkbox', onChange: () => actions.onSpeed?.(this.speed.checked) });
     this.sound = levelField('Sound', 'Volume', actions.onSound, actions.onVolume);
     this.music = levelField('Music', 'Music volume', actions.onMusic, actions.onMusicVolume);
     this.element.append(
@@ -219,6 +224,7 @@ export class SettingsDialog extends Sheet {
         actions.onMusic !== undefined && this.music.element,
         h('label', { class: 'check' }, this.run, h('span', {}, 'Always run', h('small', {}, 'Hold Shift to walk instead'))),
         h('label', { class: 'check mouse-only' }, this.lock, h('span', {}, 'Look without dragging', h('small', {}, 'Click the view to capture the mouse, Esc to release it'))),
+        actions.onSpeed !== undefined && h('label', { class: 'check' }, this.speed, h('span', {}, 'Show speed', h('small', {}, 'Numbers in the corner, for a picture of the screen when something runs badly'))),
         h('button', { type: 'button', class: 'button', onClick: () => { this.close(); actions.onChangeCharacter(); } }, 'Change character'),
       ),
     );
@@ -230,6 +236,7 @@ export class SettingsDialog extends Sheet {
     this.quality.set(values.quality);
     this.run.checked = values.alwaysRun;
     this.lock.checked = values.pointerLock;
+    this.speed.checked = values.speed ?? false;
     this.sound.set(values.sound ?? true, values.volume ?? 0.6);
     this.music.set(values.music ?? true, values.musicVolume ?? 0.4);
     this.qualityNote.textContent = values.quality === 'auto' ? `Now using ${activeQuality}, based on how fast your device draws.` : '';

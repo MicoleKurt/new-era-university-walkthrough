@@ -380,6 +380,23 @@ body:has(#view:focus-visible)::after {
   text-wrap: pretty;
 }
 
+/* Numbers about the speed. */
+.stats {
+  position: absolute;
+  top: calc(var(--top) + 68px);
+  left: var(--edge);
+  z-index: 5;
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.62);
+  color: #fff;
+  font: 500 0.6875rem/1.45 ui-monospace, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  max-width: calc(100vw - 32px);
+  pointer-events: none;
+}
+
 /* Walking ----------------------------------------------------------------- */
 
 .hud {

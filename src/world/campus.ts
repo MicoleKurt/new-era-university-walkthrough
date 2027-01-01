@@ -11,6 +11,7 @@ import { type Step, step } from '../core/later';
 import { dropLargest, freeCopies, freePicture, halvePictures, picturesOf, smallMemory, smallScreen } from '../core/memory';
 import { HalfPictures } from '../core/pictures';
 import { slices } from '../core/slices';
+import { Squeezer } from '../core/squeeze';
 import type { CampusData, CharacterId, PlacedModel, TimeOfDay } from '../types';
 import { BakedLight, lightFiles } from './baked-light';
 import { CollisionWorld } from './collision';
@@ -81,6 +82,8 @@ export interface Refinements {
   light: number;
   close: number;
   hair: number;
+  /** What phones keep in a packed form. */
+  squeeze: number;
   skies: number;
 }
 
@@ -138,6 +141,13 @@ export async function loadCampusAssets(
   const pictures = new KTX2Loader().setTranscoderPath('./basis/').detectSupport(renderer);
   if (smallMemory()) pictures.setWorkerLimit(2);
   loader.setKTX2Loader(pictures);
+  const squeezer = smallMemory() ? new Squeezer(renderer) : null;
+  const packing: Promise<unknown>[] = [];
+  const squeeze = (pictures: Iterable<Texture>): Promise<unknown> => {
+    const done = squeezer ? squeezer.squeeze(pictures, () => slices.next()).catch(() => undefined) : Promise.resolve();
+    packing.push(done);
+    return done;
+  };
   const halves = new Map<string, HalfPictures>();
   const topsOf = (name: string): string[] => files.tops(name).flatMap((t) => (t.large && smallScreen() ? [] : [t.name]));
   const parse = (buffer: ArrayBuffer, name: string): Promise<GLTF> =>
@@ -178,6 +188,7 @@ export async function loadCampusAssets(
     const known = skyLoads.get(wanted) ?? files.load(list.map(forPhone)).then((buffers) => fillSky(skies, wanted, (name) => buffers[list.indexOf(name)], smallSkies));
     skyLoads.set(wanted, known);
     known.catch(() => skyLoads.delete(wanted)); // It may work the next time.
+    void known.then(() => squeeze([skies[wanted].picture])).catch(() => undefined);
     return known;
   };
   return {
@@ -225,12 +236,16 @@ export async function loadCampusAssets(
       if (files.packed ? files.has(HAIR) : data.crowd.length > 0) add(ranks.hair, HAIR, async () => new FineHair(await parse((await files.load([HAIR]))[0], HAIR)), use.hair);
       if (files.has(CLOSE_PROPS)) add(ranks.close, CLOSE_PROPS, async () => parse((await files.load([CLOSE_PROPS]))[0], CLOSE_PROPS), ({ scene }) => use.close(scene));
       for (const map of maps) if (half(map, true) !== half(map, false)) add(ranks.light, map, () => files.load([map]), async ([buffer]) => light.refine(map, buffer, pause));
+      // What came before the first picture was needed in a hurry.
+      const first = [parsed[2], parsed[3], ...extra.slice(extra.length - peopleFirst.length)].flatMap(({ scene }) => [...picturesOf(scene)]);
+      if (squeezer) add(ranks.squeeze, 'The packed form of the first pictures', async () => undefined, () => squeeze([...first, ...times.map((t) => skies[t].picture)]));
       for (const t of TIMES) if (skies[t].blank) add(ranks.skies, t, async () => loadSky(t), () => undefined);
       return steps;
     },
     finish: () => {
       MeshoptDecoder.useWorkers(0);
       pictures.dispose();
+      void Promise.all(packing).then(() => squeezer?.dispose());
       halves.clear();
       void files.tidy();
     },
@@ -238,7 +253,10 @@ export async function loadCampusAssets(
     loadPeople: async (model) => {
       const name = sized(model);
       const [buffer] = await files.load([name]);
-      return asPeople(await parse(buffer, name), name);
+      const gltf = await parse(buffer, name);
+      const asset = await asPeople(gltf, name);
+      await squeeze(picturesOf(gltf.scene));
+      return asset;
     },
   };
 }

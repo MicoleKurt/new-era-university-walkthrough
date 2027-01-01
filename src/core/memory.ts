@@ -1,4 +1,5 @@
 import { type BatchedMesh, type BufferAttribute, DynamicDrawUsage, type InstancedMesh, type Material, type Mesh, type Object3D, type SkinnedMesh, Sphere, type Texture } from 'three';
+import type { Kind } from './quality';
 
 /*
  * three.js keeps a copy of every picture and shape in main memory, in case the graphics card loses its own. On a phone both come out of
@@ -10,6 +11,9 @@ import { type BatchedMesh, type BufferAttribute, DynamicDrawUsage, type Instance
 export const smallMemory = (): boolean => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 /** Phones alone, whose screens are too small to show the finest pictures. */
 export const smallScreen = (): boolean => smallMemory() && Math.min(window.screen.width, window.screen.height) < 600;
+
+/** What kind of device this is, as far as its memory goes. */
+export const kindOfDevice = (): Kind => (smallScreen() ? 'phone' : smallMemory() ? 'tablet' : 'computer');
 
 /** Textures that still wait for their upload, by the picture they share. */
 const waiting = new WeakMap<Texture['source'], Set<Texture>>();
