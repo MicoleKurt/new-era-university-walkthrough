@@ -13,7 +13,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { imageTexture } from '../core/images';
-import { freePicture, smallMemory } from '../core/memory';
+import { dropsCopies, freePicture, smallMemory } from '../core/memory';
 import { replacePicture } from '../core/pictures';
 import type { CampusData, Interior, LightFiles } from '../types';
 import { LAMP_GLSL, lampUniforms } from './lamp-light';
@@ -300,7 +300,7 @@ export class BakedLight {
         const t = await imageTexture(file(name), name, { grey: i === 1, halve });
         t.channel = 1;
         t.anisotropy = 4;
-        if (smallMemory()) freePicture(t);
+        if (dropsCopies()) freePicture(t);
         this.textures.set(name, t);
       }
       if (group === 'ground') lightUniforms.uBakeGround.value = this.textures.get(this.mapFiles(['ground'])[0]) ?? null;
