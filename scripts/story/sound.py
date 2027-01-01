@@ -129,10 +129,10 @@ half = 60 / 34
 
 bed('gate', L('avenue'), -29, 2)
 bed('gate', L('sparrows'), -37, 1)
-passing('jeepney.mp3', 'gate', -23, 1.9, 2.3, 1)
-passing('motorcycle.mp3', 'gate', -27, 5.2, 1.7, -1)
+passing('jeepney.mp3', 'gate', -26.5, 1.9, 2.3, 1)
+passing('motorcycle.mp3', 'gate', -30, 5.2, 1.7, -1)
 
-bed('walk', L('leaves'), -37, 1); bed('walk', L('talk'), -35, 2)
+bed('walk', L('leaves'), -37, 1); bed('walk', L('talk'), -32, 2)
 for who, pace in ((0, 0.53), (1, 0.55), (2, 0.52)): steps('walk', -30 - who, pace, (who - 1) * 0.3, first=0.08 + who * 0.17)
 one('sparrow', 1, -32, 'walk', 0.9, -0.5); one('sparrow', 4, -33, 'walk', 3.4, 0.6)
 
@@ -141,7 +141,7 @@ one('bulbul', 0, -30, 'flags', 0.7, 0.5); one('bulbul', 2, -32, 'flags', 3.3, -0
 
 bed('plaza', L('talk'), -28, 7); bed('plaza', L('leaves'), -39, 3); steps('plaza', -37, 0.55, -0.5)
 
-bed('hero', L('leaves'), -35, 8); bed('hero', L('talk'), -38, 11); steps('hero', -33, 0.55, 0.0); steps('hero', -36, 0.52, 0.25, first=0.3)
+bed('hero', L('leaves'), -35, 8); bed('hero', L('talk'), -35, 11); steps('hero', -33, 0.55, 0.0); steps('hero', -36, 0.52, 0.25, first=0.3)
 one('sparrow', 5, -32, 'hero', 1.3, 0.5); one('sparrow', 2, -33, 'hero', 3.6, -0.5)
 
 bed('courtyard', L('leaves'), -36, 2); bed('courtyard', band(L('talk'), high=1400), -37, 4)
@@ -153,22 +153,22 @@ bed('volleyball', room(L('talk'), 1.2, 0.8), -35, 1)
 for name, k, t, db, pan in (('dig', 1, 10.3, -23, 0.3), ('set', 2, 11.7, -29, 0.15), ('serve', 0, 12.8, -20, 0.1), ('bounce', 0, 13.7, -23, -0.3)): one(name, k, db, 'volleyball', t - clock, pan)
 for k, t in ((0, 10.15), (3, 10.9), (1, 12.2), (4, 13.2)): one('squeak', k, -35, 'volleyball', t - clock, rng.uniform(-0.4, 0.4))
 one('whistle', 0, -31, 'volleyball', 13.85 - clock, 0.2)
-one('cheer', 0, -24, 'volleyball', 13.75 - clock)
-one('applause', 0, -28, 'volleyball', 13.9 - clock)
+one('cheer', 0, -27.5, 'volleyball', 13.75 - clock)
+one('applause', 0, -30.5, 'volleyball', 13.9 - clock)
 
 bed('field', room(L('speaker'), 0.9, 0.5), -33, 3); bed('field', L('leaves'), -42, 0)
 one('applause', 1, -30, 'field', 0.15); one('cheer', 0, -33, 'field', 1.0, 0.3)
 
 bed('grill', L('sizzle'), -25, 1, pan=-0.2); bed('grill', L('talk'), -31, 9); bed('grill', L('avenue'), -42, 4)
-for k, t, pan in ((1, 0.5, 0.4), (3, 1.5, 0.5), (2, 2.6, 0.2)): one('plate', k, -31, 'grill', t, pan)
+for k, t, pan in ((1, 0.5, 0.4), (3, 1.5, 0.5), (2, 2.6, 0.2)): one('plate', k, -35, 'grill', t, pan)
 
-bed('forum', room(L('speaker'), 1.8, 0.9), -32, 12, early=0.3, late=0.2)
+bed('forum', room(L('speaker'), 1.8, 0.9), -29, 2, early=0.3, late=0.2)
 f, at = CLIPS['applause']
 x = file(f)[int(at[0][0] * R) : int((at[0][0] + 3.2) * R)].copy(); k = int(0.5 * R)
 x[:k] *= np.linspace(0, 1, k)[:, None]; x[-2 * k :] *= np.linspace(1, 0, 2 * k)[:, None]
-put(level(room(x, 1.8, 0.9), -25), AT['forum'] + 0.75)
+put(level(room(x, 1.8, 0.9), -27), AT['forum'] + 0.75)
 
-bed('rain', rain(6), -24, early=0.5, late=1.1); bed('rain', L('avenue'), -31, 6); passing('car.mp3', 'rain', -30, 2.0, 1.9, -1)
+bed('rain', rain(6), -26, early=0.5, late=1.1); bed('rain', L('avenue'), -31, 6); passing('car.mp3', 'rain', -30, 2.0, 1.9, -1)
 
 bed('lokal', L('leaves'), -36, 4); bed('lokal', L('night'), -39, 2)
 one('bulbul', 1, -31, 'lokal', 0.9, -0.4); one('dove', 0, -33, 'lokal', 2.0, 0.4)
@@ -181,7 +181,10 @@ mix[: R // 3] *= np.linspace(0, 1, R // 3)[:, None]
 mix = band(mix, low=45)
 music = load(MUSIC)[: len(mix)]
 music = np.vstack([music, np.zeros((len(mix) - len(music), 2))])
-total = mix * 1.0 + music * 10 ** (2.0 / 20)
+# The opening and the last chords are played softly, so they are brought up a little.
+when = np.arange(len(music)) / R
+music *= 10 ** ((2.5 + np.interp(when, [0, 5.5, 7.5, 47, 50, 53, 60], [5, 5, 0, 0, 3, 6, 8])) / 20)[:, None]
+total = mix + music
 raw = total.astype('f4').tobytes()
 IN = ['ffmpeg', '-hide_banner', '-nostats', '-f', 'f32le', '-ar', str(R), '-ac', '2', '-i', '-']
 
