@@ -497,7 +497,7 @@ def lift(K):
                 for i in range(8): v = min(max(y + sill + (head - sill) * i / 7, y + sill + 0.02), y + head - 0.02); e = 0.02 if i in (0, 7) else 0.022 if i == 5 else 0.010; K.box("main_frame", u - 0.016, u + 0.016, v - e, v + e, za, zc, "zZ")
         for x, k in ((c - w, 1), (c + w, -1)): K.poly(m, [(x, y, zb), (x, y, zb - r), (x, y + h, zb - r), (x, y + h, zb)], (k, 0, 0))          # plaster reveal of the door
         K.poly(m, [(c - w, y + h, zb), (c + w, y + h, zb), (c + w, y + h, zb - r), (c - w, y + h, zb - r)], (0, -1, 0))
-        K.flat("main_liftfloor", rect(x0, zb - r, x1, z1 + 0.05), y + 0.004); K.flat("main_ceiling", rect(x0, zb, x1, z1 + 0.02), t, -1); deck(K, rect(x0, zb, x1, z1).buffer(0.15), y)          # over the corridor's floor, so that no light comes through the joint
+        K.flat("main_liftfloor", rect(x0, zb - r, x1, z1 + 0.05), y + 0.004); (l and K.flat("main_ceiling", rect(x0, zb, x1, z1 + 0.02), t, -1)); deck(K, rect(x0, zb, x1, z1).buffer(0.15), y)          # over the corridor's floor, so that no light comes through the joint
         with fine(K):
             for p, q in ((BLOCK[0], x0), (x1, -TO)): F.bar("main_maroon", p, q, y, y + 0.14, 0.0, 0.02, "y")
             for p, q in ((x0, c - w), (c + w, x1)): B.bar("main_liftskirt", p, q, y, y + 0.12, 0.0, 0.015, "ey")
@@ -1537,11 +1537,12 @@ def lobby(K):
 
 
 def cross_corridor(K, zc):
-    """Passage behind the lobby that joins the galleries of both wings on all four floors."""
+    """Passage behind the lobby that joins the galleries of both wings on all four floors.
+    On the first floor one ceiling runs on to the first beam on both sides and into the recess of the lift, a little under that of the galleries: where the two met in the open there was a seam."""
     K.group = "main"; B = Wall(K, zc, "z"); m = "main_inner"
     for l, (y, top) in enumerate(zip(FL, TOPS)):
         ze = -10.30 if l else N_FRONT; F = Wall(K, ze, "Z")          # on the first floor one straight wall from the lift to the far end, as on the evacuation plan
-        K.flat("main_floor" if l else "main_green", rect(-TO, ze, TO, zc).union(rect(-TO, ze, -TI, -7.5)).union(rect(TI, ze, TO, -7.5)), y); K.flat("main_ceiling", rect(-TO, ze, TO, zc if l in (1, 2) else -7.5), top, -1); deck(K, rect(-TO, ze, TO, zc).union(rect(-TO, ze, -TI, -7.4)).union(rect(TI, ze, TO, -7.4)), y)
+        K.flat("main_floor" if l else "main_green", rect(-TO, ze, TO, zc).union(rect(-TO, ze, -TI, -7.5)).union(rect(TI, ze, TO, -7.5)), y); K.flat("main_ceiling", rect(-TO, ze, TO, -7.5).union(rect(BLOCK[0] - 0.05, ze, -TO + 0.1, N_FRONT + GAL)).union(rect(RECESS[0], RECESS[2], RECESS[1], ze + 0.05)).union(rect(TO - 0.1, ze, HALL_E, N_FRONT + GAL)).union(rect(HALL_E - 0.1, ze + 0.32, 14.35, N_FRONT + GAL)) if l == 0 else rect(-TO, ze, TO, zc if l < 3 else -7.5), top - (0.004 if l == 0 else 0.0), -1); deck(K, rect(-TO, ze, TO, zc).union(rect(-TO, ze, -TI, -7.4)).union(rect(TI, ze, TO, -7.4)), y)
         F.quad(m if l else "main_corr", -TO, TO, y, top)
         if l == 0:          # the floor of the corridors runs through: pale fields between green borders
             K.flat("main_terr", unary_union([rect(-TO + 0.25 + 3.24 * i, ze + 0.45, -TO + 3.05 + 3.24 * i, zc - 0.45) for i in range(6)]), y + 0.004); col(K, -TO, TO, FOOT, top, ze - 0.3, ze)
