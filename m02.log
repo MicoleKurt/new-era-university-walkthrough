@@ -1,0 +1,16 @@
+[m02  64s] loaded quality=medium golden 960x540
+[m02 270s] TRY 1 FAILED at court_move: TimeoutError: page.screenshot: Timeout 170000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[m02 330s] loaded quality=medium golden 960x540
+[m02 535s] TRY 2 FAILED at court_move: TimeoutError: page.screenshot: Timeout 170000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[m02 535s] NOT TAKEN: court_move
+m02 failure
