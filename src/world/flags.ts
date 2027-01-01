@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, type Camera, DoubleSide, DynamicDrawUsage, Frustum, Group, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, Quaternion, Sphere, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, type Camera, DataTexture, DoubleSide, DynamicDrawUsage, Frustum, Group, Matrix4, Mesh, MeshStandardMaterial, type Object3D, Quaternion, Sphere, Vector3 } from 'three';
 import type { CampusData } from '../types';
 import { isMesh, materialsOf } from './scene-utils';
 import { gustAt, windAim, windUniforms } from './wind';
@@ -152,6 +152,12 @@ const clampTo = (v: number, most: number): number => (v > most ? most : v < -mos
 /** Length and height in metres, as in blender/b_street.py, for flags whose models say nothing else. */
 const SIZES: Record<string, [number, number]> = { flag_ph: [2.0, 1.0], flag_neu: [1.8, 1.2] };
 
+/** Poles in front of the recreation centre, x and z, and the size of their flags, as in blender/b_around.py. */
+const RECREATION: [number, number][] = [[-292.9, 175.4], [-290.2, 174.4], [-287.6, 173.4]];
+const RECREATION_SIZE = [2.2, 1.35] as const;
+/** Stripes that the stiff flags there are made of. */
+const STRIPES = 4;
+
 interface Flag {
   cloth: FlagCloth;
   mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
@@ -207,6 +213,49 @@ export class Flags {
     const [fromU, toU] = Math.abs(corner.u - u0) < Math.abs(corner.u - u1) ? [u0, u1] : [u1, u0];
     const [fromV, toV] = Math.abs(corner.v - v0) < Math.abs(corner.v - v1) ? [v0, v1] : [v1, v0];
     const cloth = new FlagCloth(long * scale, high * scale, 13, 7, long * 3);
+    const turned = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw);
+    const at = corner.at.clone().multiplyScalar(scale).applyQuaternion(turned).add(p.set(x, y, z));
+    const material = stiff.material as MeshStandardMaterial;
+    // The halyard runs beside the pole on the side to which the wind blows.
+    this.hang(cloth, material, [fromU, fromV, toU, toV], at.set(x, at.y, z), Math.hypot(corner.at.x, corner.at.z) * scale);
+    stiff.removeFromParent();
+  }
+
+  /**
+   * Flies the flags of the recreation centre, which are stiff pieces of a larger mesh in the part of the city that comes later. `light`
+   * prepares the new cloth for the light outdoors. Call it before the part is put together.
+   */
+  take(part: Object3D, light: (mesh: Mesh) => void): void {
+    part.updateMatrixWorld(true);
+    const [long, high] = RECREATION_SIZE;
+    const found = RECREATION.map(() => ({ top: -Infinity, paint: new Map<number, [number, number, number]>() }));
+    const corners = [new Vector3(), new Vector3(), new Vector3()];
+    part.traverse((mesh) => {
+      if (!isMesh(mesh) || !materialsOf(mesh)[0].name.startsWith('fabric')) return;
+      const { index, attributes: { position, color } } = mesh.geometry;
+      if (!index || !color) return;
+      for (let i = 0; i < index.count; i += 3) {
+        corners.forEach((c, k) => c.fromBufferAttribute(position, index.getX(i + k)).applyMatrix4(mesh.matrixWorld));
+        const which = RECREATION.findIndex(([x, z]) => corners.every((c) => c.x > x && c.x < x + long + 0.2 && Math.abs(c.z - z) < 0.6));
+        if (which < 0) continue;
+        const middle = (corners[0].x + corners[1].x + corners[2].x) / 3 - RECREATION[which][0] - 0.06;
+        found[which].top = Math.max(found[which].top, ...corners.map((c) => c.y));
+        found[which].paint.set(Math.floor((middle / long) * STRIPES), [color.getX(index.getX(i)), color.getY(index.getX(i)), color.getZ(index.getX(i))]);
+        for (const k of [1, 2]) index.setX(i + k, index.getX(i));
+      }
+    });
+    found.forEach(({ top, paint }, n) => {
+      if (paint.size < STRIPES) return;
+      const texels = new Uint8Array(STRIPES * 4).map((_, i) => (i % 4 === 3 ? 255 : Math.round((paint.get(Math.floor(i / 4))?.[i % 4] ?? 1) * 255)));
+      const map = new DataTexture(texels, STRIPES, 1);
+      map.needsUpdate = true;
+      const [x, z] = RECREATION[n];
+      const mesh = this.hang(new FlagCloth(long, high, 13, 7, n * 2.1), new MeshStandardMaterial({ name: 'flag', map, roughness: 0.85 }), [0, 0.5, 1, 0.5], new Vector3(x, top, z), 0.07);
+      light(mesh);
+    });
+  }
+
+  private hang(cloth: FlagCloth, material: MeshStandardMaterial, [fromU, fromV, toU, toV]: number[], at: Vector3, beside: number): Mesh {
     const { columns, rows } = cloth;
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(cloth.points, 3).setUsage(DynamicDrawUsage));
@@ -224,25 +273,18 @@ export class Flags {
     }
     geometry.setAttribute('uv', new BufferAttribute(new Float32Array(places), 2));
     geometry.setIndex(index);
-    const material = stiff.material as MeshStandardMaterial;
     material.side = DoubleSide;
     material.shadowSide = DoubleSide;
     const mesh = new Mesh(geometry, material);
     mesh.name = 'flag';
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false;
-    const turned = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw);
-    mesh.position.copy(corner.at).multiplyScalar(scale).applyQuaternion(turned).add(p.set(x, y, z));
-    // The halyard runs beside the pole on the side to which the wind blows.
-    const beside = Math.hypot(corner.at.x, corner.at.z) * scale;
-    mesh.position.x = x + windAim[0] * beside;
-    mesh.position.z = z + windAim[1] * beside;
+    mesh.position.set(at.x + windAim[0] * beside, at.y, at.z + windAim[1] * beside);
     this.root.add(mesh);
-    const ball = new Sphere(mesh.position.clone(), Math.hypot(long, high) * scale);
-    this.flags.push({ cloth, mesh, ball });
-    stiff.removeFromParent();
-    for (let i = 0; i < 80; i++) cloth.move(0.05, gustAt(x, z, i * 0.05), windAim);
+    this.flags.push({ cloth, mesh, ball: new Sphere(mesh.position.clone(), Math.hypot(cloth.long, cloth.high)) });
+    for (let i = 0; i < 80; i++) cloth.move(0.05, gustAt(at.x, at.z, i * 0.05), windAim);
     geometry.computeVertexNormals();
+    return mesh;
   }
 
   update(dt: number, camera: Camera): void {

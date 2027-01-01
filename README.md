@@ -19,6 +19,7 @@ A 3D walk through the main campus of New Era University in Quezon City, Philippi
 - Walk in through the open passage under the front stairs, past the guard, to the corridors of all four floors
 - Watch a volleyball game in the covered court, a program on the field stage, a forum in University Hall, and people eating at UTC
 - Switch between morning, golden hour and night, and jump to any stop on the map
+- Hear the campus: steps, voices, birds, traffic, the game and the food court, each from where it is, with a loudspeaker button on the screen
 - Listen to three quiet pieces of music made for this walk, with their own switch and volume in Settings
 
 | Control | Desktop | Phone |
@@ -53,6 +54,7 @@ Not everything has been photographed in public. These parts are estimates or sti
 - UTC: the west side of the food hall, the rear of the shops, the counter of the cafe. That the cafe of 2019 is the one at UTC is likely, not proven
 - Most gates: their places come from the map, no photograph shows them for certain
 - The passage under the front stairs of the Main Building: that it is open and leads past a guard into the building was told by a student. Its length, paint, steps, the guard's table and the hall behind it are estimates
+- The lamps that light the letters of the library at night. No picture shows the building after dark
 - The boards that name the offices in the corridors of the Main Building
 - Rear facades and the small inner courts of the Main Building, the west ends and three courts of the Integrated School, the north wall of the gym
 - Both long sides and the inside of the Central Recreation and Fitness Center
@@ -72,6 +74,8 @@ npm run dev
 `npm run build` writes a static site to `dist/`. Every push to `main` that changes the page deploys it to GitHub Pages.
 
 The build also packs the campus for the download (`scripts/pack/`): it reads the ordinary files in `public/`, squeezes them, and puts what the first view does not need into files of their own, which the page fetches while the visitor walks. Nothing in `public/` changes, and there is no other step after a model has changed. `node scripts/pack/index.mjs` lists the sizes. `npm run dev` uses the ordinary files; `npm run build && npm run preview` shows what visitors get.
+
+If the walk runs badly somewhere, open the page with `?stats=1` at the end of the address, or switch on *Show speed* in Settings, and take a picture of the screen: the corner then shows pictures a second, the quality in use, the size that is really drawn and an estimate of the graphics memory.
 
 Tests: `npm run test:unit` and `npm run test:e2e`.
 

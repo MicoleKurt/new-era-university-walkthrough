@@ -1,0 +1,75 @@
+# Films the story with free runners. This file works only as .github/workflows/story.yml on a branch named "story" (see scripts/story/README.md).
+name: Story
+
+on:
+  push:
+    branches: [story]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+      run: ${{ steps.plan.outputs.run }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: plan
+        run: node scripts/story/plan.mjs >> "$GITHUB_OUTPUT"
+
+  film:
+    needs: plan
+    if: needs.plan.outputs.jobs != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        job: ${{ fromJson(needs.plan.outputs.jobs) }}
+    name: ${{ matrix.job.name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Film
+        env:
+          JOB: ${{ toJson(matrix.job) }}
+          PORT: 4221
+          NAME: ${{ matrix.job.name }}
+        run: |
+          (npx vite --port 4221 --strictPort > vite.log 2>&1 &)
+          for i in $(seq 60); do curl -sf localhost:4221 > /dev/null && break; sleep 1; done
+          node scripts/story/film.mjs out "$JOB" 2>&1 | tee "$NAME.log"; r=${PIPESTATUS[0]}; mkdir -p out; mv "$NAME.log" out/; exit $r
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.job.name }}
+          path: out
+          retention-days: 3
+          compression-level: 0
+
+  # The results go to the branch "story-out", because git reaches places where the storage of the runs cannot be read.
+  collect:
+    needs: [plan, film]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: parts
+          merge-multiple: true
+          run-id: ${{ needs.plan.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+      - run: |
+          cd parts && git init -q -b story-out && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Story, run ${{ needs.plan.outputs.run || github.run_id }}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" story-out:story-out

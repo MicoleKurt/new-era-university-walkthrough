@@ -13,7 +13,8 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
-import type { QualitySettings } from '../core/quality';
+import { kindOfDevice } from '../core/memory';
+import { pictureBytes, type QualitySettings, sharpness } from '../core/quality';
 import { windUniforms } from '../world/wind';
 import { Areas } from './areas';
 import { Finish } from './finish';
@@ -32,6 +33,12 @@ export function createRenderer(canvas: HTMLCanvasElement): WebGLRenderer {
   // Asking for the messages of a shader makes the page wait for the graphics card. Only somebody who writes shaders needs them.
   renderer.debug.checkShaderErrors = import.meta.env.DEV;
   return renderer;
+}
+
+/** Reads pictures of high contrast in the packed form of phones, as the chips of iPhones from 2019 on do. */
+export function isStrongInHand(renderer: WebGLRenderer): boolean {
+  const astc = renderer.getContext().getExtension('WEBGL_compressed_texture_astc') as { getSupportedProfiles?: () => string[] } | null;
+  return astc?.getSupportedProfiles?.().includes('hdr') ?? false;
 }
 
 /** Name of the graphics chip, as far as the browser tells it. */
@@ -183,6 +190,13 @@ export class Pipeline {
     p.finish.render(renderer, shown, p.large, dt, p.temporal !== null);
   }
 
+  /** Points of the canvas and of the scene, each way, and about how many bytes they and all that belongs to them take. */
+  get size(): { canvas: [number, number]; scene: [number, number]; bytes: number } {
+    const { width, height } = this.renderer.domElement;
+    const scene: [number, number] = [this.view?.width ?? 0, this.view?.height ?? 0];
+    return { canvas: [width, height], scene, bytes: this.settings ? pictureBytes(width * height, scene[0] * scene[1], this.settings) : 0 };
+  }
+
   /** Sets the exposure for a new place at once instead of easing to it. */
   cut(): void {
     this.used = null;
@@ -197,14 +211,6 @@ export class Pipeline {
     if (this.parts) this.parts.finish.still = still;
   }
 
-  /** Starts from nothing, after the graphics card has lost everything. */
-  rebuild(): void {
-    if (!this.settings) return;
-    this.release();
-    this.parts = this.build(this.settings);
-    this.applySize();
-  }
-
   dispose(): void {
     this.release();
     this.renderer.dispose();
@@ -215,10 +221,11 @@ export class Pipeline {
     const { kept } = this;
     this.view?.depthTexture?.dispose();
     this.view?.dispose();
-    const view = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, generateMipmaps: false });
     // Weak devices keep the plain way: 4 samples in a pixel and scaling along edges.
     const temporal = settings.bloom ? (kept.temporal ??= new Temporal()) : null;
-    if (settings.ao || temporal) view.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
+    const deep = settings.ao || temporal !== null;
+    const view = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, generateMipmaps: false, resolveDepthBuffer: deep });
+    if (deep) view.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
     this.view = view;
     if (!temporal) kept.temporal?.rest();
     if (!temporal) kept.motion?.rest();
@@ -249,12 +256,11 @@ export class Pipeline {
     const { settings, parts: p } = this;
     if (!settings) return;
     // The canvas has the screen's own resolution. The scene may be drawn smaller.
-    const screen = Math.min(window.devicePixelRatio || 1, 2);
+    const { screen, share } = sharpness(this.width, this.height, window.devicePixelRatio, settings.pixelRatio, this.scale, kindOfDevice());
     this.renderer.setPixelRatio(screen);
     this.renderer.setSize(this.width, this.height, false);
     if (!p) return;
     const { width, height } = this.renderer.domElement;
-    const share = Math.min(1, settings.pixelRatio / screen) * this.scale;
     const [w, h] = [width, height].map((v) => Math.max(1, Math.round(v * share)));
     p.view.setSize(w, h);
     p.picture.setSize(w, h);

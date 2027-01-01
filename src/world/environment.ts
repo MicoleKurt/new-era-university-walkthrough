@@ -102,7 +102,7 @@ function looks(skies: SkySet): Record<TimeOfDay, Look> {
 }
 
 /** Street lamps, signs and headlights of the city light walls from everywhere, so none of them is black. */
-const CITY_LIGHT = 1.7;
+const CITY_LIGHT = 2.2;
 /** The scan of the night was exposed for so long that its sky looks like early morning. What the camera sees of it is this much darker; the light it gives stays. */
 const NIGHT_SKY = 0.32;
 /** Lamps of the city colour the haze above it, so the night sky is a murky grey instead of navy. */
@@ -130,7 +130,7 @@ export class Environment implements ShadowBox {
   private readonly envScene = new Scene();
   private readonly envGround = new MeshBasicMaterial({ toneMapped: false });
   private readonly plain: Mesh<CircleGeometry, MeshStandardMaterial>;
-  private pmrem: PMREMGenerator;
+  private readonly pmrem: PMREMGenerator;
   private envTarget: WebGLRenderTarget | null = null;
   private from: Look | null = null;
   private fromTime: TimeOfDay = 'morning';
@@ -150,7 +150,7 @@ export class Environment implements ShadowBox {
   range = 60;
 
   constructor(
-    private readonly renderer: WebGLRenderer,
+    renderer: WebGLRenderer,
     private readonly scene: Scene,
     private readonly skies: SkySet,
     groundY: number,
@@ -278,18 +278,12 @@ export class Environment implements ShadowBox {
     this.sky.mesh.material.uniforms.uTurn.value = [from, this.time].map((t) => (t === 'morning' ? at : this.turn[t]));
   }
 
-  /** Redraws the image-based light. Needed after the WebGL context was restored. */
+  /** Redraws the image-based light. */
   renderEnvironment(): void {
     const target = this.pmrem.fromScene(this.envScene, 0, 0.1, 200);
     this.scene.environment = target.texture;
     this.envTarget?.dispose();
     this.envTarget = target as unknown as WebGLRenderTarget;
-  }
-
-  restore(): void {
-    this.pmrem.dispose();
-    this.pmrem = new PMREMGenerator(this.renderer);
-    this.renderEnvironment();
   }
 
   dispose(): void {
@@ -326,6 +320,7 @@ export class Environment implements ShadowBox {
     this.fog.density = s.fogDensity;
     this.envGround.color.copy(s.groundColor);
     lightUniforms.uBakeTint.value.copy(s.tint);
+    lightUniforms.uBakeCity.value = lerp(1, CITY_LIGHT, s.night);
     if (this.clouds > 0 || this.flash > 0) this.cloud(s.night);
     lightUniforms.uBakeSun.value = this.time === 'morning' && this.progress === 1 ? 1 : 0;
   }

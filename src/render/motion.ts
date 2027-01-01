@@ -99,12 +99,15 @@ export class Motion {
     (u.uPlayer.value as Vector3).set(0, -1e4, 0);
     if (player) (u.uPlayer.value as Vector3).copy(player);
     const near = nearest(movers, camera.position);
+    // Who stands still sees everything sharp, and the picture can go on as it is.
+    const share = Math.min(1, SHUTTER / dt);
+    if (near.length === 0 && shiftOf(camera, u.uToWorld.value as Matrix4, u.uBefore.value as Matrix4) * share * Math.max(picture.width, picture.height) < 1) return picture;
     for (let i = 0; i < MOVERS; i++) {
       const c = near[i];
       (u.uMovers.value as Vector4[])[i].set(c?.x ?? 0, c?.y ?? -1e4, c?.z ?? 0, c ? c.length / 2 + 0.2 : 0);
       (u.uWays.value as Vector3[])[i].set(c ? Math.sin(c.yaw) * c.v * dt : 0, 0, c ? Math.cos(c.yaw) * c.v * dt : 0);
     }
-    u.uShare.value = Math.min(1, SHUTTER / dt);
+    u.uShare.value = share;
     this.smear.draw(renderer, this.target);
     return this.target;
   }
@@ -122,6 +125,23 @@ export class Motion {
     this.target.dispose();
     this.smear.dispose();
   }
+}
+
+const point = new Vector4();
+/** The furthest that anything from one metre on has moved over the picture since the last frame, as a share of its size. At least that of the corners and the middle. */
+export function shiftOf(camera: PerspectiveCamera, toWorld: Matrix4, before: Matrix4): number {
+  const { elements: e } = camera.projectionMatrix;
+  let most = 0;
+  for (const metres of [1, 1000]) {
+    const depth = e[14] / metres - e[10];
+    for (const [x, y] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      point.set(x, y, depth, 1).applyMatrix4(toWorld);
+      point.divideScalar(point.w).setW(1).applyMatrix4(before);
+      if (point.w <= 0) return 1;
+      most = Math.max(most, Math.hypot(point.x / point.w - x, point.y / point.w - y) / 2);
+    }
+  }
+  return most;
 }
 
 /** Those that move and are close enough for it to show. */

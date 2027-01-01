@@ -16,21 +16,23 @@ import { angleDelta, clamp, damp, lerp, smootherstep, turnToward, yawOf } from '
 import { type Step, step, runSteps } from './core/later';
 import { slices } from './core/slices';
 import { firstTime, PARAMS } from './core/params';
-import { AutoQuality, firstLevel, settingsOf, type Tuning } from './core/quality';
-import { freeCopies, smallMemory, smallScreen } from './core/memory';
+import { AutoQuality, firstStep, type QualitySettings, sameTuning, settingsOf, stepsFor, type Tuning } from './core/quality';
+import { dropsCopies, freeCopies, smallMemory, smallScreen } from './core/memory';
+import { Endings } from './core/endings';
 import { renewPage } from './core/renew';
 import { isOneOf, load, save, takePlace, leavePlace } from './core/storage';
 import { type Action, Input } from './input/input';
 import { Joystick } from './input/joystick';
 import { Soundscape } from './sound/soundscape';
 import { prepareTraffic, Traffic } from './world/traffic';
-import { graphicsChip, Pipeline } from './render/pipeline';
+import { graphicsChip, isStrongInHand, Pipeline } from './render/pipeline';
 import { StillDome } from './render/still-dome';
 import type { Walker } from './render/temporal';
 import { Warmer } from './render/warm';
 import { Tour } from './tour/tour';
 import type { CharacterId, Ground, Mode, NpcSpec, Portal, QualityChoice, Stop, TimeOfDay, Vec3 } from './types';
 import type { MapState } from './ui/map-view';
+import { StatsPanel } from './ui/stats-panel';
 import { Ui } from './ui/ui';
 import { Campus, type CampusAssets, UNDERGROUND } from './world/campus';
 import { Environment } from './world/environment';
@@ -48,12 +50,21 @@ const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
 
 const isVolume = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 1;
 
+/** The quality that suited a graphics chip at the last visit. */
+interface Found {
+  chip: string;
+  tuning: Tuning;
+}
+const isFound = (v: unknown): v is Found | null => typeof (v as Partial<Found> | null)?.chip === 'string' && typeof (v as Partial<Found>).tuning === 'object' && (v as Partial<Found>).tuning !== null;
+
 /** Runs the walkthrough: owns the parts, moves between start, walk and tour, and draws each frame. */
 export class App {
   mode: Mode = 'start';
   paused = false;
   /** All parts of the campus are there. */
   complete = false;
+  /** Their pictures are in their final form as well. */
+  packed = false;
   readonly mover: Mover;
   readonly pipeline: Pipeline;
   readonly camera = new PerspectiveCamera(FOV, 1, 0.15, 1600);
@@ -101,10 +112,17 @@ export class App {
   private volume = load('volume', 0.6, isVolume);
   private musicOn = load('music', true, isBoolean);
   private musicVolume = load('music-volume', 0.4, isVolume);
+  /** Turned off with the button on the screen, for this visit only. */
+  private muted = false;
+  private cover: 'umbrella' | 'tent' | null = null;
   private wantedTime: TimeOfDay | null = null;
   /** Parts of the campus are still on their way. */
   private arriving = false;
   private readonly auto: AutoQuality;
+  private applied: QualitySettings | null = null;
+  private readonly endings = new Endings();
+  private stats: StatsPanel | null = null;
+  private showSpeed = PARAMS.stats || load('speed', false, isBoolean);
   private flight: Flight | null = null;
   private handover: { position: Vector3; rotation: Quaternion; t: number } | null = null;
   private readonly shift = { x: 0, y: 0 };
@@ -127,7 +145,7 @@ export class App {
 
   constructor(
     renderer: WebGLRenderer,
-    uiRoot: HTMLElement,
+    private readonly uiRoot: HTMLElement,
     private readonly assets: CampusAssets,
   ) {
     const { data } = assets;
@@ -164,8 +182,8 @@ export class App {
     this.scene.add(this.rain.root);
     this.smallLife = new SmallLife(this.campus.collision, data.instances, (mesh) => assets.light.stand(mesh));
     this.sound = new Soundscape(assets.base, data);
-    this.sound.setVolume(this.soundOn ? this.volume : 0);
-    this.sound.setMusic(this.musicOn ? this.musicVolume : 0);
+    this.campus.onFittings = (places) => this.sound.setFittings(places);
+    this.applySound();
     this.characterId = load('character', 'student_f', isOneOf('student_f', 'student_m'));
     this.stage = new CharacterStage(assets.characters, this.spawn, data.spawn.yaw, this.campus.collision, this.characterId);
     this.scene.add(this.stage.root);
@@ -190,18 +208,31 @@ export class App {
     this.ui = this.createUi(uiRoot);
     this.ui.hud.setTime(this.environment.time);
     this.ui.hud.setRun(this.input.runToggle);
+    this.ui.hud.setSound(this.audible);
 
-    this.quality = PARAMS.quality ?? load('quality', 'auto', isOneOf('auto', 'low', 'medium', 'high'));
-    this.auto = new AutoQuality(firstLevel(graphicsChip(renderer), this.coarse.matches));
+    const chip = graphicsChip(renderer);
+    const small = smallMemory();
+    // Where the last visit broke off, this one starts plainly and stays modest.
+    const careful = small && this.endings.broken > 0;
+    this.quality = PARAMS.quality ?? (careful ? 'auto' : load('quality', 'auto', isOneOf('auto', 'low', 'medium', 'high')));
+    const steps = stepsFor(window.devicePixelRatio);
+    const guess = firstStep({ gpu: chip, touch: this.coarse.matches, strong: isStrongInHand(renderer) && !careful }, steps);
+    // What the last visit found out on this graphics chip is better than a guess.
+    const known = load<Found | null>('found', null, isFound);
+    this.auto = new AutoQuality(known?.chip === chip && !careful && steps.some((step) => sameTuning(step, known.tuning)) ? known.tuning : guess, careful ? 'careful' : small ? 'small' : 'large', steps);
+    this.setStats(this.showSpeed);
     this.applyQuality();
     // Read the ground now, before its picture is gone.
-    if (smallMemory()) this.openSky(0, 0);
+    if (dropsCopies()) this.openSky(0, 0);
     this.listen(canvas);
     this.resize();
   }
 
   get tuning(): Tuning {
     return this.quality === 'auto' ? this.auto.tuning : { level: this.quality, scale: 1 };
+  }
+  private get settings(): QualitySettings {
+    return settingsOf(this.tuning, smallMemory());
   }
   get discovered(): string[] {
     return [...this.discovery.found];
@@ -236,17 +267,21 @@ export class App {
   /** Brings in what the first download left out: the rest of the campus, more people, and finer pictures. */
   async loadRest(): Promise<void> {
     this.arriving = true;
+    this.sound.prepare();
     try {
       const steps = this.stepsToCome().map((s) => ({ ...s, failed: (error: unknown) => this.missed(s, error) }));
       await runSteps(steps, () => this.disposed);
       if (this.disposed) return;
-      this.assets.finish();
       this.complete = true;
       this.prepareNext();
     } finally {
       this.arriving = false;
       this.auto.hold();
     }
+    // Beside the walk, which takes a while on a slow machine.
+    await this.assets.settle(this.scene);
+    if (!this.disposed) this.assets.finish();
+    this.packed = true;
   }
 
   private missed(part: Step, error: unknown): void {
@@ -270,10 +305,10 @@ export class App {
   private stepsToCome(): Step[] {
     const { data } = this.assets;
     const { crowd, later, traffic } = data;
-    const steps = this.assets.refine({ nearPictures: 0, materials: -2, light: 3, skies: 6, pictures: 8, close: 9, hair: -2.5 }, { ...this.campus.arrivals(this.warm), hair: (hair) => this.groom(hair) }, () => slices.next());
+    const steps = this.assets.refine({ nearPictures: 0, materials: -2, light: 3, skies: 6, pictures: 8, close: 9, hair: -2.5, squeeze: 0.5 }, { ...this.campus.arrivals(this.warm), hair: (hair) => this.groom(hair) }, () => slices.next());
     // The first of them are here already, the next bring everybody else who walks about.
     crowd.forEach((file, i) => i >= this.assets.people.length && steps.push(this.people(file, i, i === crowd.length - 1)));
-    if (data.light) steps.push(this.campus.wear(() => -3), this.campus.lampLight(() => 1), this.campus.smallThings(() => 4.5, this.warm));
+    if (data.light) steps.push(this.campus.wear(() => -3), this.campus.lampLight(() => 1), this.campus.roomLight(() => 0.5), this.campus.smallThings(() => 4.5, this.warm));
     this.assets.tall.forEach((part) => steps.push(this.campus.part(part, () => -1, this.warm)));
     later.forEach((part, i) => steps.push(this.campus.part(part, () => 4 + this.partRank(part.model, i), this.warm)));
     if (traffic) steps.push(this.roads(traffic));
@@ -315,8 +350,8 @@ export class App {
       use: async ({ scene }) => {
         await slices.run(prepareTraffic(traffic, scene));
         const cars = new Traffic(traffic, scene, (mesh) => this.assets.light.stand(mesh), this.coarse.matches ? 0.6 : 1);
-        if (smallMemory()) freeCopies(cars.root);
-        cars.detail = settingsOf(this.tuning).propDetail;
+        if (dropsCopies()) freeCopies(cars.root);
+        cars.detail = this.settings.propDetail;
         cars.update(0, this.camera, 0, null); // Puts everybody in place, which decides what shaders are needed.
         await this.warm(cars.root);
         if (this.disposed) return cars.dispose();
@@ -511,6 +546,20 @@ export class App {
     this.applyQuality();
   }
 
+  /** Numbers about the speed in the corner, for a picture of the screen. */
+  private setStats(on: boolean): void {
+    this.showSpeed = on;
+    this.stats?.element.remove();
+    this.stats = null;
+    if (!on) return;
+    const { renderer } = this.pipeline;
+    this.stats = new StatsPanel(renderer, this.scene, graphicsChip(renderer), () => ({
+      tuning: this.tuning, automatic: this.quality === 'auto', loading: this.arriving, size: this.pipeline.size, broken: this.endings.broken,
+      place: `${this.mode} ${this.camera.position.toArray().map((v) => v.toFixed(0)).join(' ')} ${this.environment.time}`,
+    }));
+    this.uiRoot.append(this.stats.element);
+  }
+
   chooseCharacter(id: CharacterId): void {
     this.characterId = id;
     save('character', id);
@@ -649,9 +698,14 @@ export class App {
     this.lastFrame = now;
     if (elapsed <= 0) return;
     this.fps += (1000 / elapsed - this.fps) * 0.1;
-    if (this.quality === 'auto' && this.auto.sample(elapsed, this.arriving)) this.applyQuality();
+    if (this.quality === 'auto' && this.auto.sample(elapsed, this.arriving)) {
+      this.applyQuality();
+      save('found', { chip: graphicsChip(this.pipeline.renderer), tuning: this.auto.tuning } satisfies Found);
+    }
+    const began = performance.now();
     this.advance(Math.min(elapsed / 1000, MAX_FRAME));
     this.draw();
+    this.stats?.frame(began, elapsed);
   }
 
   private updateStart(dt: number): void {
@@ -764,14 +818,14 @@ export class App {
     const { campus, environment, camera } = this;
     this.still.update(dt, camera.position);
     campus.interiors.update(dt, this.chest);
-    const { shadowSize, shadowRange } = settingsOf(this.tuning);
+    const { shadowSize, shadowRange } = this.settings;
     // Tour views look across the campus, so their shadows reach further and are a little softer.
     this.weather(dt);
     environment.setShadow(shadowSize, this.mode === 'tour' ? shadowRange * 1.35 : shadowRange);
     environment.update(dt, this.focus, camera.position);
     this.restShadows(environment.center, environment.up);
     environment.reach.follow(camera, environment.right, environment.up);
-    campus.update(dt, this.chest, camera, environment, environment.state.night, environment.fog.color);
+    campus.update(dt, this.chest, camera, environment, environment.state.night, environment.fog.color, this.mode === 'walk' ? this.mover.position : null);
     const player = this.mode === 'walk' ? this.mover.position : null;
     this.npcs.update(dt, player, camera.position, environment.reach);
     this.events.update(dt, camera, environment, player);
@@ -807,7 +861,9 @@ export class App {
     this.npcs.raining = this.events.raining = raining;
     const { x, z } = this.mover.position;
     const inside = this.campus.interiors.current !== null;
-    if (this.mode === 'walk') this.character.shelter(!inside && (raining?.(x, z) ?? false), (mesh) => this.assets.light.stand(mesh, true));
+    const wet = !inside && (raining?.(x, z) ?? false);
+    this.cover = this.mode !== 'walk' || inside || !raining ? null : wet ? 'umbrella' : 'tent';
+    if (this.mode === 'walk') this.character.shelter(wet, (mesh) => this.assets.light.stand(mesh, true));
     this.sound.setRain(rain.share);
   }
 
@@ -827,14 +883,19 @@ export class App {
       clock: (id) => this.events.clock(id),
       gust: gustAt(x, z, this.clock),
       birds: this.smallLife.flock,
+      takeOff: this.smallLife.takeOff,
+      wet: this.wet,
+      cover: this.cover,
+      walkers: this.npcs.walkers,
     });
+    this.ui.hud.setWaiting(this.sound.waiting);
   }
 
   /** Shadows are worth most in front of the camera, so the shadow area is centred there. */
   private focusAhead(from: Vector3, share: number): void {
     this.camera.getWorldDirection(this.ahead).setY(0);
     if (this.ahead.lengthSq() > 1e-6) this.ahead.normalize();
-    this.focus.copy(from).addScaledVector(this.ahead, settingsOf(this.tuning).shadowRange * share);
+    this.focus.copy(from).addScaledVector(this.ahead, this.settings.shadowRange * share);
     this.focus.y = this.mover.position.y;
   }
 
@@ -918,6 +979,7 @@ export class App {
     const { currentPortal } = this;
     if (currentPortal) {
       const { position, yaw } = currentPortal.to;
+      this.sound.pass(currentPortal.label);
       void this.ui.curtain.through(() => {
         this.teleport(...position, yaw);
         this.auto.hold();
@@ -1068,8 +1130,16 @@ export class App {
 
   private applyQuality(): void {
     const { level, scale } = this.tuning;
-    const settings = settingsOf(this.tuning);
+    const { settings } = this;
     this.pipeline.configure(settings, scale);
+    if (this.applied === settings) {
+      // Only the sharpness is another.
+      this.auto.hold();
+      this.syncSettings();
+      if (this.complete) this.prepareNext();
+      return;
+    }
+    this.applied = settings;
     this.campus.lights.setCount(settings.lampLights);
     this.campus.grass.configure(settings.grassDensity, settings.grassRadius);
     this.campus.litter.configure(settings.litterReach);
@@ -1091,14 +1161,48 @@ export class App {
   /** Builds what the next better quality needs, in a quiet moment. */
   private prepareNext(): void {
     const next = this.quality === 'auto' ? this.auto.next : null;
-    if (next) window.setTimeout(() => !this.disposed && void this.pipeline.prepare(settingsOf(next)), 1500);
+    if (next) window.setTimeout(() => !this.disposed && void this.pipeline.prepare(settingsOf(next, smallMemory())), 1500);
   }
 
   private syncSettings(): void {
     this.ui.settings.set(
-      { time: this.environment.time, ground: this.ground, quality: this.quality, alwaysRun: this.input.runToggle, pointerLock: this.input.pointerLock, sound: this.soundOn, volume: this.volume, music: this.musicOn, musicVolume: this.musicVolume },
+      { time: this.environment.time, ground: this.ground, quality: this.quality, alwaysRun: this.input.runToggle, pointerLock: this.input.pointerLock, sound: this.soundOn, volume: this.volume, music: this.musicOn, musicVolume: this.musicVolume, speed: this.showSpeed },
       this.tuning.level,
     );
+  }
+
+  /** Something can be heard, as far as the settings go. */
+  private get audible(): boolean {
+    return !this.muted && (this.soundOn || this.musicOn);
+  }
+
+  private applySound(): void {
+    this.sound.setVolume(!this.muted && this.soundOn ? this.volume : 0);
+    this.sound.setMusic(!this.muted && this.musicOn ? this.musicVolume : 0);
+  }
+
+  /** Whoever turns something up in the settings wants to hear it. */
+  private unmute(on: boolean): void {
+    if (on) this.muted = false;
+    this.applySound();
+    this.ui.hud.setSound(this.audible);
+  }
+
+  /** The loudspeaker button. */
+  private toggleSound(): void {
+    if (this.audible) this.muted = true;
+    else {
+      this.muted = false;
+      if (!this.soundOn && !this.musicOn) {
+        // Both were off in the settings. The button brings back the campus.
+        this.soundOn = true;
+        save('sound', true);
+      }
+    }
+    this.applySound();
+    this.ui.hud.setSound(this.audible);
+    this.ui.hud.say(this.audible ? 'Sound on' : 'Sound off');
+    if (this.audible) this.sound.greet();
   }
 
   private createUi(root: HTMLElement): Ui {
@@ -1117,25 +1221,30 @@ export class App {
       onSetTime: (time) => this.setTime(time),
       onGround: (ground) => this.setGround(ground),
       onQuality: (quality) => this.setQuality(quality),
+      onMute: () => this.toggleSound(),
       onSound: (on) => {
         this.soundOn = on;
         save('sound', on);
-        this.sound.setVolume(on ? this.volume : 0);
+        this.unmute(on);
       },
       onVolume: (volume) => {
         this.volume = volume;
         save('volume', volume);
-        if (this.soundOn) this.sound.setVolume(volume);
+        this.unmute(this.soundOn);
       },
       onMusic: (on) => {
         this.musicOn = on;
         save('music', on);
-        this.sound.setMusic(on ? this.musicVolume : 0);
+        this.unmute(on);
       },
       onMusicVolume: (volume) => {
         this.musicVolume = volume;
         save('music-volume', volume);
-        if (this.musicOn) this.sound.setMusic(volume);
+        this.unmute(this.musicOn);
+      },
+      onSpeed: (on) => {
+        this.setStats(on);
+        save('speed', on);
       },
       onAlwaysRun: (on) => this.setAlwaysRun(on),
       onWave: () => this.mode === 'walk' && this.character.wave(),
@@ -1151,6 +1260,7 @@ export class App {
         this.ui.settings.open();
       },
       onDialog: () => {
+        this.sound.hush(this.ui.film?.isOpen ?? false);
         this.input.release();
         this.joystick.reset();
       },
@@ -1164,6 +1274,7 @@ export class App {
       'visibilitychange',
       () => {
         this.paused = document.hidden;
+        this.endings.inSight(!document.hidden);
         if (document.hidden) {
           this.stop();
           this.input.release();
@@ -1175,24 +1286,21 @@ export class App {
       },
       { signal },
     );
+    window.addEventListener('pagehide', () => this.endings.inSight(false), { signal });
+    window.addEventListener('pageshow', () => this.endings.inSight(true), { signal });
     const useTouch = (): void => document.body.classList.add('has-touch');
     if (this.coarse.matches) useTouch();
     window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && useTouch(), { signal, capture: true });
     canvas.addEventListener('webglcontextrestored', () => {
-      // Phones keep no copies of what the graphics card held, so the page starts again and takes the visitor back to the same place.
-      if (smallMemory()) {
-        const { x, y, z } = this.mover.position;
-        if (this.mode === 'walk') leavePlace([x, y, z, this.mover.yaw]);
-        location.reload();
-        return;
-      }
-      this.pipeline.rebuild();
-      this.environment.restore();
-      this.roof = null;
-      this.auto.hold();
-      this.run();
+      // There are no copies of what the graphics card held, so the page starts again and takes the visitor back to the same place.
+      const { x, y, z } = this.mover.position;
+      if (this.mode === 'walk') leavePlace([x, y, z, this.mover.yaw]);
+      location.reload();
     }, { signal });
-    canvas.addEventListener('webglcontextlost', () => this.stop(), { signal });
+    canvas.addEventListener('webglcontextlost', () => {
+      this.endings.lost();
+      this.stop();
+    }, { signal });
   }
 
   private resize(): void {

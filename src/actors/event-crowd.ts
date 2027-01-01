@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, type Camera, Color, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, Mesh, MeshDepthMaterial,
+  BufferAttribute, BufferGeometry, type Camera, Color, DynamicDrawUsage, Float32BufferAttribute, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, Mesh, MeshDepthMaterial,
   MeshStandardMaterial, type Object3D, RGBADepthPacking, type SkinnedMesh, SphereGeometry, Vector3,
 } from 'three';
 import { clamp } from '../core/math';
@@ -39,6 +39,8 @@ interface Layer {
   tint: InstancedBufferAttribute;
   /** How many people stand in it in this frame. */
   count: number;
+  /** Always holds the same people as another layer, and takes their places from there. */
+  follows: boolean;
 }
 
 /** The same thing for people nearby, for those further away, and for the shadows of all. */
@@ -171,7 +173,7 @@ export class EventCrowd {
     atOnce(atlas.bake); // Nothing to do if it has been worked out before.
     if (!this.atlases.includes(atlas)) this.atlases.push(atlas);
     for (const [model, list] of wanted) {
-      const layers = (parts: SkinnedMesh[], shadow = false): Layer[] => parts.map((part) => this.layer(part, atlas, list.length, shadow, model));
+      const layers = (parts: SkinnedMesh[], shadow = false): Layer[] => this.together(parts, (part, first) => this.layer(part, atlas, list.length, shadow, model, first));
       const { near, far } = levels(asset, model, (part) => !isHead(part));
       const body: Body = {
         model,
@@ -219,8 +221,9 @@ export class EventCrowd {
       made.set(part, known);
       return known;
     };
-    const layers = (parts: SkinnedMesh[], shadow = false): Layer[] => parts.map((part) => this.layer(fitted(part), atlas, many, shadow));
-    const level: Level = { near: layers(near), far: layers(far), shadow: layers(far, true) };
+    const layers = (parts: SkinnedMesh[], shadow = false): Layer[] => this.together(parts, (part, first) => this.layer(fitted(part), atlas, many, shadow, '', first));
+    // From close by the skin goes with other hair, so it counts for itself.
+    const level: Level = { near: near.map((part) => this.layer(fitted(part), atlas, many, false)), far: layers(far), shadow: layers(far, true) };
     own.set(head, level);
     const groom = (hair: FineHair): void => {
       const skin = near.findIndex((part) => !isHair(materialsOf(part)[0]));
@@ -426,13 +429,20 @@ export class EventCrowd {
     };
   }
 
-  private layer(part: SkinnedMesh, atlas: PoseAtlas, capacity: number, shadow: boolean, look = ''): Layer {
+  /** The parts of one body always stand in the same places, which then go to the graphics card once and not for each part. */
+  private together(parts: SkinnedMesh[], make: (part: SkinnedMesh, first: Layer | null) => Layer): Layer[] {
+    const out: Layer[] = [];
+    for (const part of parts) out.push(make(part, out[0] ?? null));
+    return out;
+  }
+
+  private layer(part: SkinnedMesh, atlas: PoseAtlas, capacity: number, shadow: boolean, look = '', first: Layer | null = null): Layer {
     // Each layer has its own list of people, and shares the shape itself with the others.
     const geometry = new BufferGeometry();
     geometry.setIndex(part.geometry.index);
     for (const [name, attribute] of Object.entries(part.geometry.attributes)) geometry.setAttribute(name, attribute);
-    const pose = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
-    const tint = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    const pose = first?.pose ?? new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    const tint = first?.tint ?? new InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
     geometry.setAttribute('aPose', pose);
     geometry.setAttribute('aTint', tint);
     const source = materialsOf(part)[0];
@@ -442,7 +452,8 @@ export class EventCrowd {
     followPoses(material, atlas, isStrands(material) ? 'strands' : isHair(material) ? 'hair' : /^skin/i.test(material.name) ? 'skin' : /^LACE/.test(material.name) ? 'plain' : 'body', look);
     const mesh = new InstancedMesh(geometry, material, capacity);
     mesh.name = part.name;
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    if (first) mesh.instanceMatrix = first.mesh.instanceMatrix;
+    else mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.frustumCulled = false; // People are culled one by one.
     mesh.receiveShadow = true;
     mesh.castShadow = shadow;
@@ -454,7 +465,7 @@ export class EventCrowd {
     }
     this.light(mesh);
     this.root.add(mesh);
-    const layer = { mesh, pose, tint, count: 0 };
+    const layer = { mesh, pose, tint, count: 0, follows: first !== null };
     this.layers.push(layer);
     return layer;
   }
@@ -462,7 +473,12 @@ export class EventCrowd {
   private addBall(model: Object3D | null): Mesh {
     let mesh: Mesh | null = null;
     model?.traverse((o) => {
-      if (!mesh && isMesh(o)) mesh = new Mesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material);
+      if (mesh || !isMesh(o)) return;
+      // The file keeps places as whole numbers. Moved into metres they would all become 0, and nobody would see the ball.
+      const shape = o.geometry.clone();
+      const at = shape.getAttribute('position');
+      shape.setAttribute('position', new Float32BufferAttribute(Array.from({ length: at.count * 3 }, (_, i) => at.getComponent(Math.floor(i / 3), i % 3)), 3));
+      mesh = new Mesh(shape.applyMatrix4(o.matrixWorld), o.material);
     });
     mesh ??= new Mesh(new SphereGeometry(0.105, 20, 14), new MeshStandardMaterial({ color: '#e8c83a', roughness: 0.6 }));
     mesh.castShadow = true;
@@ -507,6 +523,7 @@ function write(layers: Layer[], person: Person): void {
   for (const layer of layers) {
     const { mesh, pose, tint: tints } = layer;
     const n = layer.count++;
+    if (layer.follows) continue;
     const m = mesh.instanceMatrix.array;
     const i = n * 16;
     // The matrix has places that are always 0. The shader takes these out again, see crowdPlace() in pose-atlas.ts.
@@ -531,7 +548,7 @@ function finish(layer: Layer): void {
   layer.count = 0;
   mesh.visible = count > 0;
   mesh.count = count;
-  if (count === 0) return;
+  if (count === 0 || layer.follows) return;
   send(mesh.instanceMatrix, count * 16);
   send(pose, count * 4);
   send(tint, count * 3);

@@ -100,3 +100,15 @@ test('a phone that lost its graphics loads the page again and goes on at the sam
   expect(after.mode).toBe('walk');
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(0.5);
 });
+
+test('numbers about the speed show when the address or the settings ask for them, and not otherwise', async ({ page }) => {
+  await open(page, 'fixture=1&quality=low&stats=1');
+  await page.evaluate(() => window.__walk?.freeze(false));
+  await expect(page.locator('.stats')).toContainText(/\d+ fps[\s\S]*quality low \(fixed\)[\s\S]*memory ~\d+ MB/);
+  await open(page);
+  await expect(page.locator('.stats')).toHaveCount(0);
+  await page.getByRole('button', { name: /Walk freely/ }).tap();
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await page.getByRole('checkbox', { name: /Show speed/ }).check();
+  await expect(page.locator('.stats')).toHaveCount(1);
+});
