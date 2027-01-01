@@ -53,6 +53,7 @@ Not everything has been photographed in public. These parts are estimates or sti
 - UTC: the west side of the food hall, the rear of the shops, the counter of the cafe. That the cafe of 2019 is the one at UTC is likely, not proven
 - Most gates: their places come from the map, no photograph shows them for certain
 - The passage under the front stairs of the Main Building: that it is open and leads past a guard into the building was told by a student. Its length, paint, steps, the guard's table and the hall behind it are estimates
+- The lamps that light the letters of the library at night. No picture shows the building after dark
 - The boards that name the offices in the corridors of the Main Building
 - Rear facades and the small inner courts of the Main Building, the west ends and three courts of the Integrated School, the north wall of the gym
 - Both long sides and the inside of the Central Recreation and Fitness Center
