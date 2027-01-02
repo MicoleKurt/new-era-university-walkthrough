@@ -142,8 +142,8 @@ def main(mesh, src, out, k):
             else:
                 good = ((lum > .34) & (pic[..., 0] > pic[..., 2] * 1.15)).astype('f4'); far = gaussian_filter(good, 26) + 1e-4; flat = np.stack([gaussian_filter(pic[..., i] * good, 26) for i in range(3)], -1) / far[..., None]; odd = np.clip(gaussian_filter(np.abs(lum - flat @ [.2126, .7152, .0722]), 3) / .03, 0, 1)[..., None] * (far > .02)[..., None]; pic = pic * (1 - box * odd) + flat * box * odd
     if k in FOREHEAD: pic = forehead(k, pic)
-    if k == 'f3':                            # hair on her back came from another head: reddish brown, with flat grey patches in it
-        flat = (X > .205) & (X < .36) & (Y > .62) & (Y < .866) | (X >= .36) & (X < .44) & (Y > .79) & (Y < .885); m = np.clip(gaussian_filter(flat.astype('f4'), 3), 0, 1); z = exact(r.normal(size=(S, S)).astype('f4'), (1.2, 30)) + exact(r.normal(size=(S, S)).astype('f4'), (30, 1.2)) * (X < .30); z = np.clip(z / z.std(), -2, 2)
+    if k == 'f3':                            # hair on her back came from another head: reddish brown, with flat grey patches in it. Her throat lies right above
+        flat = (X > .205) & (X < .36) & (Y > .775) & (Y < .866) | (X >= .36) & (X < .44) & (Y > .79) & (Y < .885); m = np.clip(gaussian_filter(flat.astype('f4'), 3), 0, 1); z = exact(r.normal(size=(S, S)).astype('f4'), (1.2, 30)) + exact(r.normal(size=(S, S)).astype('f4'), (30, 1.2)) * (X < .30); z = np.clip(z / z.std(), -2, 2)
         pic = mixed(pic, np.clip(pic @ LUM, .03, .11)[..., None] * np.array([1.12, 1., .88]) * (1 + .28 * z)[..., None] * .85, m)
     pic = skin_first(k, pic, r).astype('f4')
     lum = pic @ [.2126, .7152, .0722]; warm = pic[..., 0] - pic[..., 2]; dark = gaussian_filter((lum < .24) & (warm < .16), 1.) > .5
