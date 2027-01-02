@@ -135,7 +135,13 @@ class Head:
         uv, v = p.a['TEXCOORD_0'], p.v; c = abs(uv[:, 0] - .5); w = step(.050, .030, abs(c - .257)) * step(.27, .30, uv[:, 1]) * step(.44, .415, uv[:, 1]) * (abs(v[:, 0]) > .04); p.v = v - np.sign(v[:, :1]) * [1, 0, 0] * (w * mm / 1000)[:, None]
     def high(me, p, tri):
         """Puff, tail or bun goes up and forward."""
-        o = me.o; q = np.zeros(len(p.v), bool); q[np.unique(p.t[tri])] = True; free = Part.__new__(Part); free.a = {s: x.copy() for s, x in p.a.items()}; free.t = p.t.copy(); free.keep(tri); me.patch(free, True); up, size, lean = o['high']; v = free.v; at = v[v[:, 2] > np.percentile(v[:, 2], 88)].mean(0) if 'root' not in o else np.array(o['root']); a = np.radians(lean); rel = (v - at) * size; rot = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]); v = rel @ rot.T + np.array(up) + [0, me.eye[1], 0]; n = free.a['NORMAL'] @ rot.T
+        o = me.o; q = np.zeros(len(p.v), bool); q[np.unique(p.t[tri])] = True; free = Part.__new__(Part); free.a = {s: x.copy() for s, x in p.a.items()}; free.t = p.t.copy(); free.keep(tri); me.patch(free, True)
+        # pieces of a bun that lie beside the mouth in the picture were lit like a mouth, red: they get hair from the large piece
+        uv = free.a['TEXCOORD_0']; c = islands(uv, free.t)
+        for i in np.unique(c):
+            m = c == i; lo, hi = uv[m].min(0), uv[m].max(0)
+            if lo[0] < .37 and lo[1] > .55: uv[m] = (uv[m] - (lo + hi) / 2) * min(1, .16 / max(hi - lo)) + [.80, .84]
+        up, size, lean = o['high']; v = free.v; at = v[v[:, 2] > np.percentile(v[:, 2], 88)].mean(0) if 'root' not in o else np.array(o['root']); a = np.radians(lean); rel = (v - at) * size; rot = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]); v = rel @ rot.T + np.array(up) + [0, me.eye[1], 0]; n = free.a['NORMAL'] @ rot.T
         v[:, 0] += o.get('aside', 0) * step(.0, .09, up[1] + me.eye[1] - v[:, 1]); nm = me.names[id(p)]; J = np.zeros((len(v), 4)); J[:, 0] = nm.index('head'); W = np.zeros((len(v), 4)); W[:, 0] = 1; return v, n, free.a['TEXCOORD_0'], J, W, free.t
     def work(me):
         o, near = me.o, me.near; lum = None
