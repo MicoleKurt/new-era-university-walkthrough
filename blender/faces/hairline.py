@@ -20,17 +20,26 @@ def gaussian_filter(z, s, mode='reflect'):
 
 step = lambda a, b, t: (lambda q: q * q * (3 - 2 * q))(np.clip((t - a) / (b - a), 0, 1))
 # How the hair lies: back from the forehead, down over it, or short. Long fringes hang further and denser.
-FRINGE = {'f1', 'f4', 'f10', 'f5', 'f9', 'f7'}
+FRINGE = {'f5', 'f9', 'f7'}
 # Marks that the originals have: place and radius. And a strip of bare skin between long and short hair.
 SPOTS = {'f1': [(1212, 419, 13)], 'm11': [(1290, 483, 30)], 'm2': [(1503, 730, 17), (545, 730, 17)]}
 # Boxes, the same on both sides. Hair: what is light there gets dark. Skin: what is dark there gets light.
-HAIR = {'m7': [(1395, 288, 1730, 415)], 'm6': [(1645, 615, 1728, 690)]}
+# Foreheads below a painted fringe, which ended in a straight bar. A fringe is made of strands now, and the skin and the hair line behind it come from another head with the same
+# layout, in the tone of this one. Whose, how far down (the brows are at 0.235 to 0.26), how far to the sides, and whether the temples in front of the ears come along.
+FOREHEAD = {'f4': ('f8', .264, .205, True), 'f10': ('f12', .264, .122, False), 'f1': ('f2', .226, .116, False), 'f5': ('f8', .206, .105, False), 'f6': ('f8', .172, .205, False), 'f7': ('f12', .236, .152, False)}
+# Below a modelled fringe the picture is stretched over a longer way, so the hair line of the other head has to lie lower in it: what is above 0.222 is pressed together so many times.
+PRESS = {'f1': 2.5, 'f4': 2.5, 'f10': 2.9}
+# Hair that hangs beside the face: how far its edge runs out over the cheek, and how far in, in points of the picture (3.4 to a millimetre).
+SIDES = {'f1': (34, 40), 'f7': (34, 42), 'f10': (34, 42), 'f9': (20, 26), 'm9': (20, 24), 'm10': (16, 20), 'm4': (18, 22), 'f2': (12, 16), 'f4': (12, 16), 'f6': (12, 16), 'f8': (12, 16), 'f11': (12, 16), 'f12': (12, 16)}
+HAIR = {'f10': [(1480, 770, 1575, 870)], 'f7': [(1470, 740, 1590, 890)], 'm7': [(1395, 288, 1730, 415)], 'm6': [(1645, 615, 1728, 690)]}
+# Brows: above 0 fuller and darker, below 0 thinner, so that not all have the same pair.
+BROWS = {'f2': .55, 'f10': .6, 'f1': .25, 'f11': .35, 'f7': .15, 'm8': -.30, 'm9': -.22, 'm5': -.18, 'm3': .15}
 SKIN = {'f1': [(1268, 1025, 1500, 1135)], 'f8': [(1600, 845, 1760, 1040)]}
 # Boys whose sides are cut very short: there the fade is wider.
 BUZZ = {'m7', 'm8', 'm11', 'm12'}
 LONG = {'m4', 'm9', 'm10'}
 # Dark strokes behind an ear: boxes in the picture, both sides.
-CLEAN = {'f1': [(1024, 398, 1090, 482)], 'f10': [(1068, 436, 1185, 530)], 'f4': [(1275, 770, 1490, 1075)], 'f8': [(1650, 585, 1785, 850), (1430, 880, 1700, 1090), (1470, 640, 1530, 720)], 'f12': [(1560, 860, 1800, 1075)], 'm6': [(1375, 690, 1462, 870)], 'm7': [(1350, 600, 1462, 810)], 'm2': [(1385, 590, 1476, 870)], 'm12': [(1385, 600, 1476, 860)], 'f2': [(1412, 640, 1492, 930)], 'm3': [(1385, 640, 1455, 800)], 'm9': [(1700, 900, 1800, 1075)]}
+CLEAN = {'f7': [(1235, 455, 1286, 522), (1310, 985, 1440, 1110)], 'f5': [(1180, 430, 1265, 500)], 'f10': [(1238, 520, 1284, 640)], 'f1': [(1238, 520, 1284, 640)], 'm4': [(1110, 380, 1265, 428)], 'f4': [(1275, 770, 1490, 1075)], 'f8': [(1650, 585, 1785, 850), (1430, 880, 1700, 1090), (1470, 640, 1530, 720)], 'f12': [(1560, 860, 1800, 1075)], 'm6': [(1375, 690, 1462, 870)], 'm7': [(1350, 600, 1462, 810)], 'm2': [(1385, 590, 1476, 870)], 'm12': [(1385, 600, 1476, 860)], 'f2': [(1412, 640, 1492, 930)], 'm3': [(1385, 640, 1455, 800)], 'm9': [(1700, 900, 1800, 1075)]}
 mixed = lambda pic, other, m: pic * (1 - m[..., None]) + other * m[..., None]
 
 
@@ -57,10 +66,10 @@ def skin_first(k, pic, r):
     Y, X = np.mgrid[:S, :S].astype('f4') / S; c = abs(X - .5); lum = pic @ [.2126, .7152, .0722]; warm = pic[..., 0] - pic[..., 2]
     flesh_ = (lum > .33) & (pic[..., 0] > pic[..., 2] * 1.15) & (Y < .62)
     if k in CLEAN:
-        flat, w = even(pic, flesh_, 24); m = box(CLEAN[k], 9) * (w > .03); ear = 0 * c
+        flat, w = even(pic, flesh_, 44 if k == 'f7' else 24); m = box(CLEAN[k], 9) * (w > .03); ear = 0 * c
         odd = np.clip((abs(lum - flat @ [.2126, .7152, .0722]) - .012) / .03, 0, 1); m = m * (1 - ear) * np.clip(gaussian_filter(odd, 4) * 1.6, 0, 1); pic = mixed(pic, flat, np.clip(m * 1.4, 0, 1))
-    if k == 'f10':                             # her brows were cut off by the fringe of the original, so she gets those of f5, which lie in the same place
-        other = np.asarray(Image.open(f'{SRC}/f5_head.webp').convert('RGB')).astype('f4') / 255; l2 = other @ [.2126, .7152, .0722]; ok = (l2 > .30) & (Y > .15) & (Y < .5); base = even(other, ok, 30)[0]; m = np.clip(gaussian_filter(((c > .022) & (c < .128) & (Y > .212) & (Y < .2585)).astype('f4'), 5), 0, 1); pic = pic * (1 + m[..., None] * (np.clip(other / np.maximum(base, .05), .1, 1.05) - 1))
+    if k in BROWS:
+        ok = flesh_ & ~((c > .015) & (c < .135) & (Y > .212) & (Y < .268)); base = even(pic, ok, 26)[0]; m = np.clip(gaussian_filter(((c > .018) & (c < .130) & (Y > .212) & (Y < .262)).astype('f4'), 6), 0, 1); q = np.clip(pic / np.maximum(base, .05), .1, 1.0); pic = pic * (1 + m[..., None] * (q ** BROWS[k] - 1))
     # the upper lip: shade of a shaven beard, which reads as dirt when there is no sun. It keeps its grain and loses its grey.
     flat, _ = even(pic, flesh_ & (Y < .5) & ~((c < .06) & (Y > .33) & (Y < .46)) & ~((c < .13) & (Y > .20) & (Y < .315)), 60); own_, _ = even(pic, flesh_, 9)
     m = np.exp(-((c / .060) ** 4) - ((Y - .385) / .017) ** 4) * (lum > .25); pic = pic * (1 + m[..., None] * (np.clip(flat / np.maximum(own_, .05), .9, 1.35) - 1) * .75)
@@ -75,6 +84,35 @@ def skin_first(k, pic, r):
         grain = np.clip(pic / np.maximum(even(pic, flesh_, 8)[0], .05), .8, 1.2) * flesh_[..., None] + ~flesh_[..., None]; cut = flat * grain * (1 - .42 * a[..., None] * np.array([1, .97, .92])); cut = mixed(cut, full * (1 + .5 * (1 - a[..., None])) * np.array([1.06, 1., .93]), dots); solid = step(.86, .97, d)
         pic = mixed(pic, cut, where * (1 - solid))
     return np.clip(pic, 0, 1)
+
+
+LUM = np.array([.2126, .7152, .0722])
+
+
+def window(k, S=S):
+    """Where the forehead of the other head goes."""
+    who, low, wide, temples = FOREHEAD[k]; Y, X = (np.mgrid[:S, :S].astype('f4') + .5) / S; c = abs(X - .5)
+    q = PRESS.get(k, 1); top = .222 - .132 / q; m = ((c < wide) if temples else ((c / wide) ** 2.6 + (np.clip(.235 - Y, 0, 1) / (.235 - top)) ** 2.6 < 1)) & (Y < low) & (Y > top)
+    if temples: m |= (c > .104) & (c < .212) & (Y < .375) & (Y > top)
+    if k == 'f5': m &= (Y > .135)
+    if k == 'f6': m = (c < .11) & (Y < low) & (Y > .088)
+    return m
+
+
+def forehead(k, pic):
+    """Skin, brows and hair line of another head, in the colours of this one. """
+    who, low, wide, temples = FOREHEAD[k]; Y, X = (np.mgrid[:S, :S].astype('f4') + .5) / S; c = abs(X - .5); flesh_ = lambda p: (p @ LUM > .33) & (p[..., 0] > p[..., 2] * 1.15) & (Y < .6) & (Y > .05)
+    if k == 'f1':                            # her fringe lay over one brow: it gets the other one
+        half = np.clip(gaussian_filter(((X < .5) & (c < .118) & (Y < .268) & (Y > .14)).astype('f4'), 6), 0, 1); pic = mixed(pic, pic[:, ::-1], half)
+    d = np.asarray(Image.open(f'{SRC}/{who}_head.webp').convert('RGB')).astype('f4') / 255
+    if k in PRESS: y = np.arange(S) + .5; y = np.where(y / S < .222, .222 * S - (.222 * S - y) * PRESS[k], y).clip(0, S - 1).astype(int); d = d[y]
+    brow = (c > .015) & (c < .135) & (Y > .212) & (Y < .268); lum = d @ LUM; f = flesh_(d) & ~brow & (Y < .5); base, near_skin = even(d, f, 26)
+    # from the hair line down all is skin; brows count as skin with something dark on it
+    a = np.clip((base @ LUM * .80 - lum) / np.maximum(base @ LUM * .80 - .13, .05), 0, 1) * ~brow; a = np.where((near_skin < .03) & (lum < .28) & ~brow, 1, a); black = a > .9; hair = np.median(d[black & (Y < .2) & (c < .25)], axis=0)
+    mine = flesh_(pic) & (c < .15) & (Y > .225) & (Y < .42) & ~brow & ~((c < .06) & (Y > .32)); near_, w = even(pic, mine, 90); tone = np.median(pic[mine], axis=0); near_ = np.where((w > 1e-5)[..., None], near_, tone); near_ = mixed(near_, np.broadcast_to(tone, near_.shape), .55 * step(.24, .14, Y)); own = pic[(pic @ LUM < .16) & (Y < .3) & (Y > .05)]; own = np.median(own, axis=0)
+    new = mixed(near_ * np.clip(d / np.maximum(base, .05), .08, 1.15), np.clip(d / np.maximum(hair, .02), .4, 2.2) * own, a)
+    m = window(k)
+    return mixed(pic, new, np.clip(gaussian_filter(m.astype('f4'), 7), 0, 1))
 
 
 disc = lambda r: np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r
@@ -103,9 +141,13 @@ def main(mesh, src, out, k):
             if table is HAIR: pic = pic * (1 - .80 * box * gaussian_filter((lum > .2).astype('f4'), 2)[..., None])
             else:
                 good = ((lum > .34) & (pic[..., 0] > pic[..., 2] * 1.15)).astype('f4'); far = gaussian_filter(good, 26) + 1e-4; flat = np.stack([gaussian_filter(pic[..., i] * good, 26) for i in range(3)], -1) / far[..., None]; odd = np.clip(gaussian_filter(np.abs(lum - flat @ [.2126, .7152, .0722]), 3) / .03, 0, 1)[..., None] * (far > .02)[..., None]; pic = pic * (1 - box * odd) + flat * box * odd
+    if k in FOREHEAD: pic = forehead(k, pic)
+    if k == 'f3':                            # hair on her back came from another head: reddish brown, with flat grey patches in it
+        flat = (X > .205) & (X < .36) & (Y > .62) & (Y < .866) | (X >= .36) & (X < .44) & (Y > .79) & (Y < .885); m = np.clip(gaussian_filter(flat.astype('f4'), 3), 0, 1); z = exact(r.normal(size=(S, S)).astype('f4'), (1.2, 30)) + exact(r.normal(size=(S, S)).astype('f4'), (30, 1.2)) * (X < .30); z = np.clip(z / z.std(), -2, 2)
+        pic = mixed(pic, np.clip(pic @ LUM, .03, .11)[..., None] * np.array([1.12, 1., .88]) * (1 + .28 * z)[..., None] * .85, m)
     pic = skin_first(k, pic, r).astype('f4')
     lum = pic @ [.2126, .7152, .0722]; warm = pic[..., 0] - pic[..., 2]; dark = gaussian_filter((lum < .24) & (warm < .16), 1.) > .5
-    own = binary_opening(np.pad(dark, 30), disc(20))[30:-30, 30:-30]; lab, n = label(own); big = np.bincount(lab.ravel()); big[0] = 0; own = (big > 15000)[lab] & ~((np.abs(X - .5) < .14) & (Y > .262)); own = binary_closing(np.pad(own, 50), disc(36 if k in FRINGE else 9))[50:-50, 50:-50]
+    own = binary_opening(np.pad(dark, 30), disc(20))[30:-30, 30:-30]; lab, n = label(own); big = np.bincount(lab.ravel()); big[0] = 0; own = (big > 15000)[lab] & ~((np.abs(X - .5) < .14) & (Y > .262)) & ~((k in FOREHEAD) & (np.abs(X - .5) < .112) & (Y > .208)); own = binary_closing(np.pad(own, 50), disc(36 if k in FRINGE else 9))[50:-50, 50:-50]
     # Hair that has a shape of its own and hangs over the skin.
     tone = lum[np.clip((uv[:, 1] * S).astype(int), 0, S - 1), np.clip((uv[:, 0] * S).astype(int), 0, S - 1)]; mid = uv[t].mean(1); ml = np.stack([gaussian_filter(lum, 4)[np.clip((mid[:, 1] * S).astype(int), 0, S - 1), np.clip((mid[:, 0] * S).astype(int), 0, S - 1)]], 0)[0]
     inside = (mid[:, 0] < .36) & (mid[:, 1] > .83) | (mid[:, 0] < .22) & (mid[:, 1] > .62); hair = (ml < .24) & ~inside & (v[t][..., 1].mean(1) > v[:, 1].max() - .40)
@@ -142,9 +184,14 @@ def main(mesh, src, out, k):
             solid = binary_fill_holes(binary_closing(np.pad(own, 50), disc(26 if k in BUZZ else 12))[50:-50, 50:-50]); reach_ = .62 if k in BUZZ or fringe else 1; into = distance_transform_edt(solid) - distance_transform_edt(~solid)
             front = ((step(.285, .262, Y) if k != 'f10' else step(.245, .222, Y)) * (c < .185) if fringe else step(.225, .190, Y) * (step(.150, .105, c) if k in BUZZ else c < .2)) * (face & known) * step(-26., -12., into); reach = np.maximum(34 + 12 * np.clip(locks, -1.6, 2) + 12 * np.clip(noise(40), -1.5, 1.5), 12) * reach_; flat, fw = even(pic2, skin & (D > 14), 40); a = np.clip((into + 10) / reach, 0, 1) ** .75
             hair_, _ = even(pic2, own & (inner > 12), 16); dots = stubble(r, a * .97 + .015, (6.5, .62)); thin = mixed(flat * (1 - .38 * a[..., None]), np.minimum(hair_, .16) * np.array([1.16, 1.04, .93]), dots); pic2 = mixed(pic2, thin, front * (a < 1) * (fw > 1e-4) * step(1., .80, a))
+        if k in SIDES:
+            # Beside the face hair gets thinner lock by lock, each of them a bundle of long hairs, and the skin below is in its shade.
+            out_, in_ = SIDES[k]; s_ = gaussian_filter((inner - D).clip(-120, 120), 9) + 8 * np.clip(noise((70, 9)), -1.8, 1.8) * out_ / 34 + 6 * np.clip(noise((60, 3)), -1.8, 1.8); a = step(-out_, in_, s_); z = exact(r.normal(size=(S, S)).astype('f4'), (44, .8)) ; z /= z.std(); z2 = exact(r.normal(size=(S, S)).astype('f4'), (60, 2.)); z = .75 * z + .66 * z2 / z2.std(); q = .5 * (1 + np.tanh(.85 * z)); dots = np.clip((a - q) / .42 + .5, 0, 1) * step(.05, .30, a)
+            where = face & known & ~eyes & ~ears & (c > .085) & (Y > .19) & (Y < .47) & (s_ > -out_ - 4) & (s_ < in_ + 6); where = np.clip(gaussian_filter(where.astype('f4'), 3), 0, 1) * step(.085, .11, c) * step(.185, .215, Y); flat, fw = even(pic2, skin & (D > 8), 30); hair_, hw = even(pic2, own & (inner > 14), 20); hair_ = np.where((hw > 1e-4)[..., None], np.minimum(hair_, .17), tint)
+            grain = np.where((skin & (D > 2))[..., None], np.clip(pic2 / np.maximum(flat, .05), .8, 1.15), 1); thin = mixed(flat * grain * (1 - .34 * a[..., None] * np.array([.8, 1., 1.05])), hair_ * (1 + .22 * np.clip(z, -1.5, 1.5))[..., None], dots); pic2 = mixed(pic2, thin, where * (fw > 1e-5))
         w = gaussian_filter(skin.astype('f4'), 14); flesh = np.stack([gaussian_filter(pic2[..., i] * skin, 14) for i in range(3)], -1) / (w[..., None] + 1e-4) * .86
         A = hairs(len(ys) * (.8 if fringe else .35), True) * .8 * (w > .01)[..., None] * own[..., None]; pic2 = pic2 * (1 - A) + flesh * A
-        A = hairs(len(ys) * (1.1 if fringe else .40), False) * .85; near_ = np.where(gaussian_filter(own.astype('f4'), 24)[..., None] > .01, even(pic2, own & (inner > 10), 24)[0], tint); pic2 = pic2 * (1 - A) + np.minimum(near_, .2) * np.array([1.08, 1., .93]) * A
+        A = hairs(len(ys) * (1.1 if fringe else .55 if k in SIDES and SIDES[k][0] > 25 else .40), False) * .85; near_ = np.where(gaussian_filter(own.astype('f4'), 24)[..., None] > .01, even(pic2, own & (inner > 10), 24)[0], tint); pic2 = pic2 * (1 - A) + np.minimum(near_, .2) * np.array([1.08, 1., .93]) * A
     Image.fromarray((np.clip(pic2, 0, 1) * 255 + .5).astype('u1')).save(f'{out}/{k}_head.webp', quality=97, method=2); print(k, 'painted', int(own.sum()), 'covered', int(cov.sum()), 'edge', len(ys), flush=True)
 
 

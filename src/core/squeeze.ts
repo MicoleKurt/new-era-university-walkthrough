@@ -65,6 +65,10 @@ export class Squeezer {
     const { width, height } = texture.image as { width: number; height: number };
     if (width * height < LEAST) return;
     await pause();
+    // Somebody else may have packed it in the meantime, or its copy went and the graphics card has none: a mere size cannot be uploaded.
+    const { __version: known } = this.renderer.properties.get(texture) as { __version?: number };
+    const empty = Object.getPrototypeOf(texture.image as object) === Object.prototype && !(texture.image as { data?: unknown }).data;
+    if (!all.every(plain) || (empty && known !== texture.version)) return;
     this.renderer.initTexture(texture);
     const pixels = await this.read(texture, width, height);
     const levels = pixels && (await this.pack(pixels, width, height, texture.colorSpace === SRGBColorSpace));

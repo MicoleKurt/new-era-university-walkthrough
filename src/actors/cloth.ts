@@ -13,9 +13,11 @@ export const isWorn = (m: Material): boolean => /^(BODY|CLOTH|TRIM)/.test(m.name
 const VERTEX_PARS = /* glsl */ `
 uniform float uClothTime;
 varying vec4 vCloth; // where the cloth is on the pattern, in metres, and how sharply the body bends below it
+varying vec3 vCut; // the same place without the shift from person to person
 `;
 const VERTEX = /* glsl */ `#include <begin_vertex>
 vCloth = vec4( position, 0.0 );
+vCut = position;
 #ifdef CROWD_POSES
   vCloth.x += fract( instanceMatrix[ 3 ].x * 1.7 + instanceMatrix[ 3 ].z ) * 9.0;
   vCloth.w = poseBend;
@@ -33,6 +35,7 @@ vCloth = vec4( position, 0.0 );
 
 const FRAGMENT_PARS = /* glsl */ `
 varying vec4 vCloth;
+varying vec3 vCut;
 ${SKIN_PARS}
 uniform vec3 uBareTone; // from the skin of the picture to that of the head this body wears
 float skinRough = 0.0;
@@ -111,8 +114,12 @@ if ( clothShare > 0.0 ) {
     float ridge = smoothstep( 0.30, 0.78, lies ) * smoothstep( 0.25, 0.60, clothNoise( p * 6.0 + 11.0 ) );
     // A shirt that is too wide falls in slanted folds a hand apart.
     float drape = clothNoise( vec3( p.x * 9.0 + p.y * 5.0, p.y * 3.2 - p.x * 4.0, p.z * 8.0 ) + 3.0 );
+    // Where a sleeve is sewn on, the weight of the cloth pulls folds out of the armpit, across the chest and down the side.
+    vec2 pit = vec2( abs( vCut.x ) - 0.158, vCut.y - 1.275 );
+    float reach = length( pit ), fan = atan( pit.y, - pit.x ) * 3.4 + 2.2 * clothNoise( p * vec3( 7.0, 5.0, 7.0 ) + 21.0 );
+    float pulls = pow( 0.5 + 0.5 * sin( fan * 2.6 ), 2.0 ) * smoothstep( 0.02, 0.07, reach ) * ( 1.0 - smoothstep( 0.10, 0.21, reach ) ) * smoothstep( 0.2, 0.55, clothNoise( p * 9.0 + 5.0 ) ) * clothPale;
     // Washed cotton lies flat over most of the back and the chest. Too many waves look like satin.
-    float height = creaseShare * ( 0.0048 * wave + 0.0105 * drape * drape + ridge * ( 0.0011 + 0.0066 * bend ) );
+    float height = creaseShare * ( 0.0048 * wave + 0.0125 * drape * drape + 0.0042 * pulls + ridge * ( 0.0011 + 0.0066 * bend ) );
     clothCrease = creaseShare * ( 1.0 - smoothstep( 0.12, 0.46, lies ) ) * ( 0.10 + 0.42 * bend ) * mix( 0.4, 1.0, clothPale );
     vec3 r1 = cross( acrossY, normal ), r2 = cross( normal, acrossX );
     float det = dot( acrossX, r1 );
@@ -142,6 +149,8 @@ if ( clothShare > 0.0 ) {
   float edge = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 3.0 );
   float deep = 1.0 - ( 0.34 + 0.16 * clothPale ) * clothCrease;
   reflectedLight.indirectDiffuse *= deep * ( 1.0 + 0.45 * edge );
+  // White cloth lights its own inside: behind a neck it is grey, not black.
+  if ( ! gl_FrontFacing ) reflectedLight.indirectDiffuse *= 1.0 + 1.3 * clothPale;
   // A camera that is set for faces takes some of the blue of the sky out of white cloth as well.
   reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, dot( reflectedLight.indirectDiffuse, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( 1.02, 1.0, 0.97 ), 0.45 * clothPale );
   reflectedLight.directDiffuse *= ( 0.5 + 0.5 * deep ) * ( 1.0 + 0.25 * edge );

@@ -11,6 +11,15 @@ def slim(k, v, head):
     v = v.copy(); d = v - head; low = np.clip((d[:, 1] + .15) / .05, 0, 1); low = low * low * (3 - 2 * low); up = np.clip((.135 - d[:, 1]) / .07, 0, 1); low *= up * up * (3 - 2 * up); x = abs(d[:, 0]); w = .0765 if k[0] == 'f' else .0835; out = np.maximum(x - w, 0) * (1 - SLIM[k]) * low; v[:, 0] -= np.sign(v[:, 0]) * out
     return v
 PICS = os.environ.get('PICS')
+def brow(k, s):
+    """The forehead without the step of the old fringe, as keep/face/brow.mjs left it in the files."""
+    f = f'{K}/../face/made/mesh/{k}_'
+    if not os.path.exists(f + 'v.f32'): return s['v']
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    v, t = np.fromfile(f + 'v.f32', 'f4').reshape(-1, 3), np.fromfile(f + 't.u32', 'u4').reshape(-1, 3).astype(int); tree = BVHTree.FromPolygons(v.tolist(), t.tolist()); out = s['v'].copy(); c = abs(s['uv'][:, 0] - .5); Y = s['uv'][:, 1]
+    for i in np.nonzero((c < .135) & (Y > .135) & (Y < .238))[0]: out[i] = tree.find_nearest(Vector(out[i].tolist()))[0]
+    return out
 def all_heads():
     out = {}
     for f in FILES:
@@ -28,6 +37,7 @@ def all_heads():
     for k, h in out.items():
         for p in ('skin', 'hair'):
             if p in h: h[p]['v'] = slim(k, h[p]['v'], h['head'])
+        if k in ('f1', 'f4', 'f10'): h['skin']['v'] = brow(k, h['skin'])
         if PICS: h['skin']['tex'] = f'{PICS}/{k}_head.webp'
     return out
 def picture(path):

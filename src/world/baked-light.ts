@@ -239,6 +239,10 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
     float bakeSide = 1.0 - max( inverseTransformDirection( geometryNormal, viewMatrix ).y, 0.0 );
     bakeShare *= mix( 1.0, bakeUpright / bakeFloor, uBakePerson * bakeSide );
     vec3 bakeWay = inverseTransformDirection( geometryNormal, viewMatrix );
+    #ifdef SKIN_COVER
+      // By day. At night the lamps do this.
+      skinCover = max( abs( vRoomShare ), ( 1.0 - smoothstep( 0.25, 0.75, bakeFloor ) ) ) * ( vRoomShare > 0.0 ? 1.0 : 1.0 - uLampNight );
+    #endif
     vec3 bakeOut = getIBLIrradiance( geometryNormal ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) ) * vGround.z * uBakeCity;
     vec3 bakeRoom = vRoomShare == 0.0 ? bakeOut : roomLight( bakeWay ) * PI;
     // Under a roof in the open more light comes in low between the pillars than the points in the air know.

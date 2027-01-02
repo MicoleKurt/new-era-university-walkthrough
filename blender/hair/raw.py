@@ -1,5 +1,5 @@
 """raw.py : made/*.npz -> made/raw/ for pack.mjs"""
-import json
+import json, bpy  # noqa: F401 (brings mathutils)
 from heads import *
 os.makedirs(f'{K}/made/raw', exist_ok=True); out = {}
 for k in all_heads():

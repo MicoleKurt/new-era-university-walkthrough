@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, type InterleavedBufferAttribute, type Matrix4, Mesh, type Object3D, ShaderMaterial, type SkinnedMesh, Vector3, Vector4 } from 'three';
-import { EYE_VERTEX_PARS, lidOf } from './eyes';
+import { EYE_VERTEX_PARS, lidOf, widen } from './eyes';
 import { faceTime, type Mood } from './face';
 
 /*
@@ -150,7 +150,7 @@ void main() {
   float seed = fract( uFaceMood.x ), t = uFaceTime + seed * 97.0;
   mat3 turn = mat3( normalize( modelMatrix[ 0 ].xyz ), normalize( modelMatrix[ 1 ].xyz ), normalize( modelMatrix[ 2 ].xyz ) );
   vec3 ways = eyeLook( turn, ( modelMatrix * vec4( aEye.xyz, 1.0 ) ).xyz, aEye.w, seed, t, uFaceMood.y );
-  float lid = mix( ways.y < 0.0 ? - ways.y * 1.45 : - ways.y * 1.1, 1.07, ways.z );
+  float lid = eyeLid( ways.y, ways.z );
   vec3 at = position;
   at.yz += 0.02 * aMove.xy * lid;
   at.y -= aMove.z * 0.75 * max( lid, 0.0 );
@@ -191,7 +191,7 @@ export function growLashes(root: Object3D, mood: Mood, long = 0.0070): Mesh | nu
   if (!found || !shape) return null;
   const material = new ShaderMaterial({
     name: 'lashes', vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: DoubleSide,
-    uniforms: { uFaceTime: faceTime, uFaceMood: { get value(): number[] { return [mood.seed, mood.talk, mood.smile]; } }, uTall: lashTall },
+    uniforms: { uFaceTime: faceTime, uFaceMood: { get value(): number[] { return [mood.seed, mood.talk, mood.smile]; } }, uTall: lashTall, uEyeWiden: { value: widen(lidOf(found.geometry)) } },
   });
   const mesh = new Mesh(shape, material);
   mesh.name = 'lashes';

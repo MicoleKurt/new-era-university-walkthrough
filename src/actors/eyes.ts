@@ -63,11 +63,19 @@ export function lidOf(geometry: BufferGeometry): number {
   return lid;
 }
 
+/** How high the upper lid of somebody who is awake lies. */
+const AWAKE = 0.225;
+/** Heads with heavier lids than that looked half asleep. This share of the way of a blink lifts them, a millimetre or two. */
+export const widen = (lid: number): number => Math.min(0.28, Math.max(0, (AWAKE - lid) / 0.43));
+
 /** Goes before the other declarations of the vertex shader of a face. Needs faceHash(). */
 export const EYE_VERTEX_PARS = /* glsl */ `
 varying vec4 vGaze; // turned to the left, up, lid, side
 varying vec4 vEyeX; // last: how much of the lid's way a place on the lid goes, while it goes
 varying vec3 vEyeY;
+uniform float uEyeWiden;
+/** Where the lid is for an eye that looks up or down by \`y\`, and for a blink. */
+float eyeLid( float y, float blink ) { return mix( ( y < 0.0 ? - y * 1.25 : - y * 1.1 ) - uEyeWiden, 1.07, blink ); }
 /** Shut in 80 ms, open again in 170. Some blinks come in pairs, and some lids go only half the way. */
 float eyeShut( float at ) { return smoothstep( 0.0, 0.08, at ) * ( 1.0 - smoothstep( 0.11, 0.28, at ) ); }
 float faceBlink( float seed, float t ) {
@@ -136,7 +144,7 @@ export const eyeVertex = (talks: string): string => /* glsl */ `
       eyeTurn = mat3( normalize( eyeTurn[ 0 ] ), normalize( eyeTurn[ 1 ] ), normalize( eyeTurn[ 2 ] ) );
       vec3 eyeWays = eyeLook( eyeTurn, eyeAt, side, seed, t, ${talks} );
       // The upper lid goes with the eye, down further than up.
-      lid = mix( eyeWays.y < 0.0 ? - eyeWays.y * 1.45 : - eyeWays.y * 1.1, 1.07, eyeWays.z );
+      lid = eyeLid( eyeWays.y, eyeWays.z );
       vGaze = vec4( eyeWays.xy, lid, side );
       const vec2 outwards = ${OUTWARDS};
       vEyeX = vec4( ( viewMatrix * vec4( eyeTurn * vec3( outwards.y, 0.0, - side * outwards.x ), 0.0 ) ).xyz, eyeBallHere ? 0.0 : clamp( - _face_a.x / 0.32, 0.0, 1.0 ) );
@@ -197,6 +205,8 @@ export const EYE_COLOUR = /* glsl */ `
     float vein = abs( skinGrain( run * vec2( 2.6, 1.0 ) + 3.0 * skinGrain( run * 1.7 + 4.0 * vGaze.w ) + 20.0 * vGaze.w + 40.0 ) - 0.5 );
     white *= 1.0 - vec3( 0.03, 0.20, 0.21 ) * ( 1.0 - smoothstep( 0.0, 0.075 + 2.0 * fine, vein ) ) * smoothstep( 1.05, 1.9, rim ) * ( 1.0 - smoothstep( 0.02, 0.10, fine ) );
     white *= 1.0 - 0.10 * ( skinGrain( q.xy * 9.0 + 7.0 ) - 0.5 );
+    // Where an eye is a few pixels wide, white and iris must stay apart.
+    white *= 1.0 + 0.30 * smoothstep( 0.05, 0.20, fine );
 
     // Iris: a disc behind the window of the eye. Light bends at the window, so the disc moves below it when the eye is seen from the side.
     vec3 bulge = normalize( vec3( q.xy, max( q.z - 0.58, 0.05 ) ) );
@@ -227,15 +237,26 @@ export const EYE_COLOUR = /* glsl */ `
     // The disc is a shallow bowl: light from the left falls on its right half.
     eyeDeep = normalize( mix( eyeDot, turned * vec3( - disc * 0.45, 1.0 ), eyeIris ) );
   } else if ( vMapUv.y > 0.25 && vMapUv.y < 0.30 && abs( vMapUv.x - 0.5 ) < 0.115 ) {
-    // A lid that comes down pulls a narrow strip of the picture, with painted lashes on it, over the whole eye. Then it takes the plain skin from above.
-    float pulled = smoothstep( 0.04, 0.50, vEyeX.w ) * ( 1.0 - smoothstep( 0.86, 0.96, vEyeX.w ) ) * smoothstep( 0.12, 0.45, vGaze.z );
-    float level = log2( float( textureSize( map, 0 ).x ) );
-    if ( pulled > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * 0.5 * ( textureLod( map, vMapUv - vec2( 0.0, 0.0115 ), level - 8.0 ).rgb + textureLod( map, vMapUv - vec2( 0.0, 0.0030 ), level - 7.0 ).rgb ) * mix( 1.0, 0.86, vEyeX.w ), pulled );
-    eyeShut = 0.55 * pulled;
+    // A lid that comes down pulls a narrow strip of the picture over the whole eye. What is stretched that far gets a skin of its own: the tone below
+    // the eye, a little browner, darker towards both corners and in the fold above, and in the shade of the lashes along its edge.
+    float way = clamp( vEyeX.w, 0.0, 1.0 ), down = smoothstep( 0.12, 0.45, vGaze.z ), pulled = smoothstep( 0.02, 0.30, way ) * down;
+    if ( pulled > 0.0 ) {
+      float level = log2( float( textureSize( map, 0 ).x ) ), across = ( abs( vMapUv.x - 0.5 ) - 0.0663 ) / 0.0345;
+      vec3 bare = textureLod( map, vec2( 0.5 + sign( vMapUv.x - 0.5 ) * ( 0.0663 + 0.020 * across ), 0.3165 ), level - 6.0 ).rgb;
+      bare = mix( bare, textureLod( map, vMapUv - vec2( 0.0, 0.0080 ), level - 7.0 ).rgb, 0.35 );
+      bare *= vec3( 0.93, 0.865, 0.845 ) * ( 1.0 - 0.30 * smoothstep( 0.30, 1.0, abs( across ) ) ) * ( 1.0 - 0.34 * exp( - pow2( ( way - 0.10 ) / 0.11 ) ) );
+      bare *= 1.0 - 0.18 * smoothstep( 0.62, 0.95, way ) + 0.05 * ( skinGrain( vec2( across * 30.0, way * 14.0 ) ) - 0.5 );
+      // Its edge lies in the shade of the lashes, which are hairs of their own close by, see lashes.ts.
+      bare *= 1.0 - vec3( 0.34, 0.40, 0.42 ) * smoothstep( 0.80, 1.0, way );
+      diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * bare, pulled );
+    }
+    eyeShut = 0.75 * pulled * ( 1.0 - smoothstep( 0.90, 0.98, way ) );
     // The edge of the lower lid is bare, moist and a little red.
     float along = abs( vMapUv.x - 0.5 ) - 0.0755;
     eyeMoist = ( 1.0 - smoothstep( 0.0007, 0.0016, abs( vMapUv.y - 0.2940 + 10.0 * along * along ) ) ) * ( 1.0 - smoothstep( 0.020, 0.030, abs( along ) ) );
-    diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.12, 0.92, 0.90 ), eyeMoist );
+    // Where the two lids meet is the dark line of a closed eye.
+    diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 1.12, 0.92, 0.90 ), vec3( 0.16, 0.12, 0.11 ), smoothstep( 0.72, 0.98, vGaze.z ) ), eyeMoist );
+    eyeMoist *= 1.0 - smoothstep( 0.72, 0.98, vGaze.z );
     eyeFrame = mat3( normalize( vEyeX.xyz + vec3( 1e-4, 0.0, 0.0 ) ), normalize( vEyeY + vec3( 0.0, 1e-4, 0.0 ) ), vec3( 0.0 ) );
     eyeFrame[ 2 ] = normalize( cross( eyeFrame[ 0 ], eyeFrame[ 1 ] ) );
     // A lid that is down lies on the ball and is as round.
@@ -247,6 +268,7 @@ export const EYE_COLOUR = /* glsl */ `
 
 /** After <roughnessmap_fragment>: as smooth as water, a little less where one pixel holds much of the ball. */
 export const EYE_ROUGH = /* glsl */ `
+if ( eyeShut > 0.0 ) roughnessFactor = mix( roughnessFactor, 0.56, eyeShut );
 if ( eyeHere ) roughnessFactor = clamp( 0.07 + 0.9 * length( fwidth( eyeDot.xy ) ), 0.07, 0.23 );
 roughnessFactor = mix( roughnessFactor, 0.25, eyeMoist );`;
 

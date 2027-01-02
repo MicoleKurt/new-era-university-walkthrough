@@ -83,7 +83,14 @@ export const skinUniforms = (): Record<string, { value: unknown }> => {
 
 export const SKIN_PARS = /* glsl */ `
 uniform sampler2D tSkin;
+#define SKIN_COVER
 uniform float uSkinFine;
+/** 1 in a room or deep below a roof, 0 under the open sky. Set where the light of the place is known, see baked-light.ts. */
+float skinCover = 0.0;
+/** What blood added to the paint. */
+vec3 skinFlush = vec3( 1.0 );
+/** How far the skin faces the camera. */
+float skinAhead = 1.0;
 /** How far this point is skin, how oily, how thin (ears, the wings of a nose), lips, pores, and the height of the skin in metres. */
 float skinShare = 0.0, skinOil = 0.0, skinThin = 0.0, lipShare = 0.0, skinPit = 0.0, skinHeight = 0.0;
 /** The shape without pores and folds. Red light comes out so far from where it went in that it knows only this one. */
@@ -93,13 +100,14 @@ vec3 skinPaint( vec3 paint, vec2 at, vec2 dx, vec2 dy, vec4 zone, inout float ro
   // In the sun a phone shows skin a little paler than its paint.
   paint = mix( vec3( dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) ), paint, 0.90 ) * 0.95;
   // The sun burns fair skin out long before it does so in a photograph.
-  paint *= 1.0 - 0.19 * smoothstep( 0.20, 0.40, dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+  paint *= 1.0 - 0.25 * smoothstep( 0.18, 0.40, dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) );
   float pixel = max( length( dx ), length( dy ) );
   float wide = 1.0 - smoothstep( 0.004, 0.012, pixel );
   if ( wide <= 0.0 ) return paint;
   vec4 far = textureLod( tSkin, at / ${WIDE}, log2( pixel * ${(SIZE / WIDE).toFixed(1)} ) - 0.5 ) - vec4( 0.5 );
   float blood = far.a * ( 0.75 + zone.y ) * ( 1.0 - 0.5 * lipShare ), spots = far.r * ( 1.0 - lipShare ) * clamp( 0.55 + 2.2 * far.a, 0.15, 1.2 );
   // Blood takes green and blue out of the light, hardly any red. Spots are the brown of the skin itself.
+  skinFlush *= 1.0 + wide * vec3( 0.045, -0.150, -0.130 ) * blood;
   paint *= 1.0 + wide * ( vec3( 0.045, -0.150, -0.130 ) * blood + vec3( 0.22, 0.28, 0.30 ) * spots + 0.17 * far.a );
   rough += wide * 0.17 * far.a;
   skinHeight = wide * ( 0.00020 * spots + 0.00022 * far.a );
@@ -116,6 +124,7 @@ vec3 skinPaint( vec3 paint, vec2 at, vec2 dx, vec2 dy, vec4 zone, inout float ro
 }
 /** Bends the normal by skinHeight. */
 vec3 skinBend( vec3 normal, vec3 place ) {
+  skinAhead = max( dot( skinSoft, normalize( - place ) ), 0.0 );
   vec3 x = dFdx( place ), y = dFdy( place ), a = cross( y, normal ), b = cross( normal, x );
   float det = dot( x, a );
   vec3 slope = sign( det ) * ( dFdx( skinHeight ) * a + dFdy( skinHeight ) * b );
@@ -123,10 +132,15 @@ vec3 skinBend( vec3 normal, vec3 place ) {
 }
 /** Light from the sky, as a camera that is set for faces shows it on skin: a part of its blue goes, and hollows get what comes back from the skin around them. */
 vec3 skinSky( vec3 lit, vec3 paint ) {
+  // A phone that sees a face in a room or in the shade sets itself for the face. The light there comes from lamps, windows and the open side, so it has a
+  // direction: brow, nose and chin shade what is below them. Red patches are a thing of the sun.
+  paint /= mix( vec3( 1.0 ), skinFlush, 0.6 * skinCover );
+  float above = dot( skinSoft, viewMatrix[ 1 ].xyz );
+  float gain = mix( 1.30, 1.78 * ( 0.70 + 0.20 * above + 0.34 * skinAhead * skinAhead ), skinCover );
   vec3 sky = lit / max( paint, vec3( 0.004 ) );
   float bright = dot( sky, vec3( 0.2126, 0.7152, 0.0722 ) ), cold = smoothstep( 0.0, 0.35, ( sky.b - sky.r ) / max( bright, 1e-5 ) );
   sky = mix( sky, bright * vec3( 1.05, 1.0, 0.93 ), 0.80 * cold );
-  return paint * sky * 1.30;
+  return paint * sky * gain;
 }
 `;
 

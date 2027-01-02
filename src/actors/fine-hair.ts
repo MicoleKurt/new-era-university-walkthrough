@@ -141,6 +141,9 @@ export const isStrands = (m: Material): boolean => STRANDS.test(m.name);
 /** Black hair is a very dark brown, and the sky gets into it. Painted hair and strands get the same, so that one can lie over the other. */
 export const HAIR_TONE = 'diffuseColor.rgb = diffuseColor.rgb * vec3( 1.10, 1.04, 1.00 ) + vec3( 0.0042, 0.0032, 0.0026 );';
 
+/** Black hair stays black in the evening. Its brown, times a red sun, was the colour of wine. */
+export const HAIR_CALM = ['directDiffuse', 'directSpecular'].map((part) => `\nreflectedLight.${part} = mix( reflectedLight.${part}, vec3( dot( reflectedLight.${part}, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.5 );`).join('');
+
 /** The light on hair, for strands and for the painted hair between them: where they differed, every gap between two cards was a black chip. */
 export const HAIR_LIGHT = /* glsl */ `
 vec3 strandWay = vec3( 0.0, - 1.0, 0.0 );
@@ -228,7 +231,7 @@ export function dressStrands(material: Material): void {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${HAIR_TONE}`)
       .replace('#include <alphatest_fragment>', EDGE)
       .replace('#include <normal_fragment_begin>', NORMAL)
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 0.30 + 0.45 * strandLight;');
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 0.30 + 0.45 * strandLight;' + HAIR_CALM);
   };
   material.customProgramCacheKey = () => 'strands';
 }

@@ -1,6 +1,6 @@
 import type { Material, Texture, WebGLProgramParametersWithUniforms } from 'three';
-import { EYE_COLOUR, EYE_DIRECT, EYE_FRAGMENT_PARS, EYE_NORMAL, EYE_ROUGH, EYE_SKY, EYE_VERTEX_PARS, eyeVertex, LID } from './eyes';
-import { HAIR_LIGHT, HAIR_TONE } from './fine-hair';
+import { EYE_COLOUR, EYE_DIRECT, EYE_FRAGMENT_PARS, EYE_NORMAL, EYE_ROUGH, EYE_SKY, EYE_VERTEX_PARS, eyeVertex, LID, widen } from './eyes';
+import { HAIR_CALM, HAIR_LIGHT, HAIR_TONE } from './fine-hair';
 import { MARK, SKIN_DIRECT, SKIN_PARS, skinUniforms } from './skin';
 
 /*
@@ -44,11 +44,21 @@ const vertexMain = (mood: string): string => /* glsl */ `#include <begin_vertex>
   float seed = fract( mood.x ), t = uFaceTime + seed * 97.0;
   float words = smoothstep( -0.25, 0.35, sin( t * 1.1 + seed * 40.0 ) + 0.5 * sin( t * 0.63 ) );
   // Words part the lips by a few millimetres. Wider, the dark inside looks like a hole. The jaw of the clips stays shut, see calmJaw().
-  float mouth = 0.6 * mood.y * words * ( 0.10 + 0.55 * abs( sin( t * 7.3 ) * sin( t * 3.1 + 1.0 ) ) + 0.35 * abs( sin( t * 11.9 + seed * 9.0 ) ) );
+  float mouth = 0.85 * mood.y * words * ( 0.10 + 0.55 * abs( sin( t * 7.3 ) * sin( t * 3.1 + 1.0 ) ) + 0.35 * abs( sin( t * 11.9 + seed * 9.0 ) ) );
+  // Lips that rest are closed. Words are wide or round in turn, and a round one draws the corners in and the lips forward.
+  float speaks = mood.y * words, round = speaks * smoothstep( -0.2, 0.9, sin( t * 5.3 + seed * 17.0 ) * sin( t * 2.3 ) + 0.4 * sin( t * 8.1 ) );
+  mouth -= 0.045 * ( 1.0 - smoothstep( 0.0, 0.10, mouth ) );
   // Nobody holds one face: a hint of a smile comes and goes.
-  float smile = clamp( 0.10 + 0.45 * faceHash( seed + 3.1 ) + 0.18 * sin( t * 0.31 + seed * 20.0 ) + mood.z * 0.75, 0.0, 1.15 ) * ( 1.0 - 0.45 * mouth );
+  float smile = clamp( 0.10 + 0.45 * faceHash( seed + 3.1 ) + 0.18 * sin( t * 0.31 + seed * 20.0 ) + mood.z * 0.75, 0.0, 1.15 ) * ( 1.0 - 0.60 * speaks );
   float brow = 0.35 * sin( t * 0.43 + seed * 11.0 ) * sin( t * 0.19 ) + 0.5 * mood.y * words * smoothstep( 0.55, 1.0, sin( t * 1.7 ) );
 ${eyeVertex('mood.y')}
+  // Who smiles does it with the eyes as well: the lower lids come up.
+  if ( _face_a.x > 0.0 ) lid = max( lid, 0.0 ) + 0.38 * smile * ( 1.0 - clamp( lid, 0.0, 1.0 ) );
+  #ifdef USE_MAP
+    vec2 lips = vec2( ( vMapUv.x - 0.5 ) / 0.085, ( vMapUv.y - 0.411 ) / 0.040 );
+    float near = vMapUv.x > 0.3 && vMapUv.x < 0.7 ? exp( - dot( lips, lips ) ) : 0.0;
+    transformed += near * vec3( - position.x * 0.30 * round, 0.0006 * max( mouth, 0.0 ), 0.0024 * round );
+  #endif
   transformed += 0.02 * ( vec3( 0.0, _face_a.xy ) * lid + vec3( 0.0, _face_a.zw ) * mouth + _face_b.xyz * smile + vec3( 0.0, _face_b.w * brow, 0.0 ) );
 }`;
 
@@ -89,7 +99,7 @@ const METRES = 0.606;
  */
 const TONE = /* glsl */ `#include <roughnessmap_fragment>
 #ifdef USE_MAP
-if ( roughnessFactor > 0.70 && roughnessFactor < 0.895 && ( vMapUv.y < 0.60 || vMapUv.x > 0.62 ) ) {
+if ( roughnessFactor > 0.62 && roughnessFactor < 0.895 && ( vMapUv.y < 0.60 || vMapUv.x > 0.62 ) ) {
   // The picture of roughness knows one border. Skin that shows between hairs along it is skin.
   float hairy = 1.0 - smoothstep( 0.030, 0.075, diffuseColor.g );
   if ( hairy < 0.5 ) roughnessFactor = 0.47;
@@ -101,7 +111,7 @@ if ( roughnessFactor > 0.70 && roughnessFactor < 0.895 && ( vMapUv.y < 0.60 || v
   }
   // Hair that is part of the shape of a head ends in single hairs along its outline, not like a helmet.
   float turned = abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) ), near = 1.0 - smoothstep( 3.5, 5.5, vViewPosition.z );
-  if ( faceHairy && near * ( 1.0 - smoothstep( 0.05, 0.42, turned ) ) > 0.15 + 0.85 * skinGrain( vMapUv * vec2( 620.0, 70.0 ) ) ) discard;
+  if ( faceHairy && near * ( 1.0 - smoothstep( 0.02, 0.20, turned ) ) > 0.15 + 0.85 * skinGrain( vMapUv * vec2( 620.0, 70.0 ) ) ) discard;
 }
 // Teeth and tongue are lit by what the lips let in. Without that an open mouth is a black slot.
 if ( roughnessFactor >= 0.895 ) diffuseColor.rgb *= 1.0 + 1.4 * smoothstep( 0.02, 0.16, diffuseColor.g );
@@ -123,6 +133,7 @@ if ( roughnessFactor >= 0.895 ) diffuseColor.rgb *= 1.0 + 1.4 * smoothstep( 0.02
     skinThin = max( ear, 0.35 * wing );
     vec3 flesh = vec3( 1.0 ) + vec3( 0.030, -0.050, -0.040 ) * ( cheek + 1.1 * nose + 0.5 * chin + 0.6 * ear ) + vec3( 0.010, 0.004, -0.035 ) * forehead;
     vec3 paint = diffuseColor.rgb * flesh;
+    skinFlush = flesh;
     // Where no light gets in, in an ear or a nostril, what comes out went through flesh: dark red, never grey.
     float hollow = ( 1.0 - smoothstep( 0.02, 0.14, diffuseColor.g ) ) * max( ear, ( 1.0 - smoothstep( 0.030, 0.045, c.x ) ) * smoothstep( 0.335, 0.345, c.y ) * ( 1.0 - smoothstep( 0.365, 0.38, c.y ) ) );
     paint = mix( paint, max( paint, vec3( 0.085, 0.026, 0.016 ) ), hollow );
@@ -145,6 +156,8 @@ const DARK = /* glsl */ `#include <aomap_fragment>
   reflectedLight.directSpecular *= mix( 1.0, 0.22, faceHair ) * ( 1.0 - faceMouth );
   // Pores swallow most of what a smooth cheek would mirror.
   reflectedLight.indirectSpecular *= mix( 0.62, 0.42 + 0.20 * skinOil + 0.15 * lipShare, skinShare ) * ( 1.0 - skinPit );
+  if ( faceHairy ) {${HAIR_CALM}
+  }
   if ( faceHairy ) reflectedLight.indirectSpecular *= 0.85; // strands: 0.30 + 0.45 of their light, at a rougher surface
   reflectedLight.indirectSpecular *= mix( 1.0, 0.35, faceHair ) * ( 1.0 - faceMouth );
   reflectedLight.directDiffuse *= 1.0 - 0.30 * faceMouth;
@@ -183,6 +196,7 @@ export function dressFace(material: Material, mood: Mood | null, lid = LID): voi
     shader.uniforms.uFaceTime = faceTime;
     shader.uniforms.uFaceMood = uniform;
     shader.uniforms.uEyeLid = { value: lid };
+    shader.uniforms.uEyeWiden = { value: widen(lid) };
     const from = mood ? 'uFaceMood' : `vec3( faceHash( instanceMatrix[ 3 ].x * 1.7 + instanceMatrix[ 3 ].z ), mod( floor( aPose.w / ${TALKS}.0 ), 2.0 ), mod( floor( aPose.w / ${SMILES}.0 ), 2.0 ) )`;
     shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <begin_vertex>', vertexMain(from));
     if (!skin) return;
