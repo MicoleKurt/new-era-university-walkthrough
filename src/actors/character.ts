@@ -21,6 +21,7 @@ import { headsFor, TONES } from './cast';
 import { dressCloth, isWorn } from './cloth';
 import { lidOf } from './eyes';
 import { dressFace, hasFace, type Mood } from './face';
+import { fitLenses } from './glasses';
 import { growLashes, LASH_RANGE } from './lashes';
 import { coverSamples, dressStrands, FINE_RANGE, type FineHair, HAIR_TONE, isStrands, strandsFor } from './fine-hair';
 import { gaitFor } from './locomotion';
@@ -457,6 +458,7 @@ export class Character {
   /** How far away the eye is, or Infinity for somebody who is not in the picture: strands are only for nearby. */
   seenFrom(range: number): void {
     if (this.lashes) this.lashes.visible = range < LASH_RANGE;
+    if (this.lenses) this.lenses.visible = range < FINE_RANGE * 2;
     if (!this.hair) return;
     const near = range < FINE_RANGE;
     if (this.hair.fine.visible === near && this.hair.plain[0]?.visible !== near) return;
@@ -504,6 +506,7 @@ export class Character {
   }
 
   private lashes: Mesh | null = null;
+  private lenses: Mesh | null = null;
   private trunk: { head: Object3D | null; chest: Object3D | null } | null = null;
 
   /** A face of their own rhythm needs materials of its own. They share pictures and shaders with the others. */
@@ -518,6 +521,7 @@ export class Character {
       }
       dressFace(o.material, this.mood, lidOf(o.geometry));
     });
+    this.lenses = fitLenses(model);
     this.lashes = growLashes(model, this.mood);
     if (this.lashes) this.ownMaterials.push(this.lashes.material as Material);
   }

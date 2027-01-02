@@ -7,7 +7,7 @@
 set -e; M=$(realpath "$1"); cd "$(dirname "$0")"; P=/tmp/claude-0/s/677024716647/scratchpad/venv/bin/python; ALL="people_f_1 people_f_2 people_f_3 people_m_1 people_m_2 people_m_3 student_f student_m"
 n=$(node marked.mjs $M/people_*.glb $M/student_*.glb); W=$(mktemp -d /tmp/claude-0/s/677024716647/scratchpad/r5.XXXX); trap 'rm -rf "$W"' EXIT; mkdir $W/m; for f in $ALL; do cp $M/$f.glb $W/m/; done
 if [ "$n" = 0 ]; then
-  for f in $ALL; do node pdump.mjs $W/m/$f.glb $W/a/$f; done; $P shape5.py $W/a; node put5.mjs $W/a $W/m/*.glb; $P body5.py $W/body $W/m/*.glb
+  for f in $ALL; do node pdump.mjs $W/m/$f.glb $W/a/$f; done; $P shape5.py $W/a; node put5.mjs $W/a $W/m/*.glb; node glasses5.mjs $W/m/people_*.glb; node wear5.mjs $W/m/people_f_*.glb; $P body5.py $W/body $W/m/*.glb
 elif [ "$n" != 8 ]; then echo "Some files have the heads of round 5 and some have not. Put all eight back first."; exit 1; fi
 for f in $ALL; do node pdump.mjs $W/m/$f.glb $W/d/$f; done
 if [ "$n" = 0 ] || [ ! -d made/big ]; then mkdir -p made/big; $P paint5.py base $W/p $HEADS; ./pics.sh $W/d $W/p made/big $HEADS; $P sizes.py made/big made/big made/ordinary made/near; fi

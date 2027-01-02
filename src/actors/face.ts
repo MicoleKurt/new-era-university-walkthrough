@@ -146,10 +146,11 @@ float headPixel = max( length( dFdx( vMapUv ) ), length( dFdy( vMapUv ) ) );
 if ( roughnessFactor > 0.62 && roughnessFactor < 0.895 && ( vMapUv.y < 0.60 || vMapUv.x > 0.62 ) ) {
   // The picture of roughness knows one border. Skin that shows between hairs along it is skin.
   float hairy = 1.0 - smoothstep( 0.030, 0.075, diffuseColor.g );
-  if ( hairy < 0.5 ) roughnessFactor = 0.47;
+  if ( hairy < 0.68 ) roughnessFactor = 0.47;
   else {
-    strandLight = clamp( 0.40 + 4.0 * dot( diffuseColor.rgb, vec3( 0.3333 ) ), 0.4, 0.62 );
-    diffuseColor.rgb *= mix( 0.84, 0.48, smoothstep( 0.012, 0.045, diffuseColor.g ) );
+    strandLight = clamp( 0.40 + 4.0 * dot( diffuseColor.rgb, vec3( 0.3333 ) ), 0.4, 0.62 ) * ( 1.0 - 0.8 * smoothstep( 0.022, 0.044, diffuseColor.g ) );
+    // Along the hair line the paint is half skin and keeps more of its tone.
+    diffuseColor.rgb *= mix( mix( 0.84, 0.48, smoothstep( 0.012, 0.030, diffuseColor.g ) ), 0.60, smoothstep( 0.030, 0.045, diffuseColor.g ) );
     ${HAIR_TONE}
     faceHairy = true;
   }

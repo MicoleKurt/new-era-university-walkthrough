@@ -52,5 +52,8 @@ LOOKS = {
  'm12': dict(jaw=1.0, bone=.8, cheek=1.5, hollow=1.5, long=.97, chin=1.04, nose=.97, bridge=-.5, mouth=.94, lips=1.06, ridge=-.6, eye=1.02, open=.03, smile=.15),
 }
 LOOKS = {k: {**BASE, **v} for k, v in LOOKS.items()}
+# They looked like fourteen: longer below the eyes, less baby fat, smaller eyes.
+for k, v in dict(f1=dict(long=1.03, cheek=1.2), f2=dict(long=1.06, cheek=.6, hollow=.9, chin=.95), f4=dict(long=1.07, temple=-2.2, eye=.95, chin=.90), f5=dict(long=1.055, cheek=1.0, hollow=1.0, chinup=0, noseup=.5, eye=.97, chin=1.0), f7=dict(long=1.01),
+                 f9=dict(long=1.06, cheek=.7, hollow=1.0, chinup=0, noseup=.2, eye=.98), f10=dict(long=1.045, cheek=1.2, hollow=1.8, eye=1.01), f11=dict(long=1.05, cheek=.7, hollow=1.0, eye=.98), f12=dict(long=1.045, cheek=1.0, eye=1.0), f8=dict(long=1.02)).items(): LOOKS[k].update(v)
 # Tone of the skin against the one it had, for head, arms and hands (linear light).
 TONE = {'m5': (.84, .80, .76), 'm9': (.83, .80, .76), 'm8': (1.20, 1.24, 1.24), 'm11': (1.17, 1.21, 1.20), 'm7': (.95, .94, .92)}

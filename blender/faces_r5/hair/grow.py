@@ -18,8 +18,8 @@ STYLE = {
     'f8': dict(kind='tied', tie=(0, 1.544, -.056), tail=(0, 0, -1), over=.03), 'f9': dict(kind='tied', tie=(0, 1.432, -.04), tail=(0, -1, -.3), part=.025, over=.03), 'f11': dict(kind='tied', tie=(0, 1.585, -.048), tail=(0, 0, -1), over=.03),
     'f12': dict(kind='tied', tie=(0, 1.483, -.032), bun=((0, 1.483, -.060), .040), part=.02, over=.012),
     'm1': dict(kind='short', top=.032, lift=.50, side=.011, quiff=.5), 'm2': dict(kind='short', top=.026, lift=.45, side=.007), 'm3': dict(kind='short', top=.034, lift=.34, side=.010, sweep=-.8), 'm4': dict(kind='short', top=.040, lift=.24, side=.026, fringe=True),
-    'm5': dict(kind='short', top=.032, lift=.34, side=.012, sweep=.9), 'm6': dict(kind='short', top=.024, lift=.32, side=.009, sweep=.5), 'm7': dict(kind='short', top=.034, lift=.40, side=.006), 'm8': dict(kind='short', top=.012, lift=.35, side=.006),
-    'm9': dict(kind='short', top=.045, lift=.12, side=.024, part=.03), 'm10': dict(kind='short', top=.040, lift=.30, side=.022, back=True), 'm11': dict(kind='short', top=.012, lift=.35, side=.006), 'm12': dict(kind='short', top=.024, lift=.45, side=.006, quiff=-.3)}
+    'm5': dict(kind='short', top=.032, lift=.34, side=.012, sweep=.9), 'm6': dict(kind='short', top=.024, lift=.32, side=.009, sweep=.5), 'm7': dict(kind='short', top=.034, lift=.40, side=.006), 'm8': dict(kind='short', top=.012, lift=.10, side=.006),
+    'm9': dict(kind='short', top=.045, lift=.12, side=.024, part=.03), 'm10': dict(kind='short', top=.040, lift=.30, side=.022, back=True), 'm11': dict(kind='short', top=.012, lift=.10, side=.006), 'm12': dict(kind='short', top=.024, lift=.45, side=.006, quiff=-.3)}
 unit = lambda a: a / (np.linalg.norm(a) + 1e-9)
 DOWN = np.array([0, -1., 0])
 class Grower:
@@ -85,7 +85,6 @@ class Grower:
         """One card from the surface point p. h0, h1: height over the head at the root and further on; free: how far it may hang beyond the painted hair."""
         r = me.r; q, n, d, c, _ = me.on(p)
         if me.edge and me.way is None and col == 'dense' and -30 < me.edge.over(q)[0] < 24: col, width = 'middle', width * .55          # no broad strand next to the skin
-        if not me.edge and me.girl and col == 'dense' and me.inside(p) < .97: col, width = 'middle', width * .5
         n_steps = steps or max(3, int(round(length / .019))); ds = length / n_steps; rows = []; w = me.comb(q, n); gone = 0.; air = False; ph = r.uniform(0, 6.28); pos = q
         if turn: s = np.cross(n, w); w = unit(w * np.cos(turn) + s * np.sin(turn))
         for i in range(n_steps + 1):
@@ -146,10 +145,7 @@ class Grower:
     def front(me):
         """A fringe one can see through (f1), or hair swept over the forehead from the parting (f10)."""
         r = me.r
-        if not me.edge:          # the long rim of hair swept to one side ends in single hairs
-            rim = [p for p in me.seeds(520, .0034, .30, .9, where=lambda P, N: (P[:, 1] > me.eye + .012) & (P[:, 2] > me.h['head'][2] + .02))]
-            for p in rim[:260]: q, n, *_ = me.on(p); up = me.on(q - me.comb(q, n) * r.uniform(.006, .020))[0]; me.card(up, 'wispy' if r.random() < .55 else 'middle', r.uniform(.030, .060), r.uniform(.0022, .0048), .0009, r.uniform(.0018, .0034), float(np.clip(r.normal(1, .07), .85, 1.15)), .018, .0010, tip=.6, steps=4, turn=r.normal(0, .16))
-            return
+        if not me.edge: return          # f5, f9 and m9: more strands over the rim of hair swept to one side made it look like a saw
         on = lambda a, b, lo, hi: (lambda P, N: (lambda o, t: (o > a) & (o < b) & (t > lo) & (t < hi))(me.edge.over(P), me.edge.turn(P)))
         if me.st['kind'] == 'tied' and me.k != 'f6':          # thin locks that came loose in front of the ears
             for s in (-1, 1):
@@ -176,7 +172,7 @@ class Grower:
     def line(me, count, gap):
         """Places on the skin just before the hair begins."""
         out = []
-        if me.edge: return me.seeds(int(count * 1.3), gap, -1, 2, lambda P, N: (lambda o, t: (o > -1) & (o < 12) & (t < me.edge.o['cut'] - 4))(me.edge.over(P), abs(me.edge.turn(P))), True)
+        if me.edge: return me.seeds(int(count * 1.3), gap, -1, 2, lambda P, N: (lambda o, t: (o > (6 if me.st['kind'] == 'tied' else -1)) & (o < (16 if me.st['kind'] == 'tied' else 12)) & (t < me.edge.o['cut'] - 4))(me.edge.over(P), abs(me.edge.turn(P))), True)
         for p in me.seeds(count, gap, .12, .75, lambda P, N: P[:, 1] > me.eye - .05):
             q, n, d, c, _ = me.on(p); w = me.comb(q, n); q2, _, d2, _, _ = me.on(q + w * .010)
             if d2 > d + .1: out.append(p)
@@ -207,7 +203,7 @@ class Grower:
                 else:
                     for p in me.seeds(110, .0085, .3, where=tail): me.card(p, 'dense', r.uniform(.07, .13), r.uniform(.011, .017), .0008, r.uniform(.002, .005), tone(.15) * .92, st['over'] * r.uniform(.4, 1.2), wavy * 1.5, bow=.6)
                     for p in me.seeds(80, .010, .3, where=tail): me.card(p, 'middle', r.uniform(.07, .15), r.uniform(.008, .013), .002, r.uniform(.004, .008), tone(.18), st['over'] * r.uniform(.8, 1.8), wavy * 2, bow=.6)
-            for p in me.line(230 if me.edge else 320, .0040 if me.edge else .0034):
+            for p in me.line(230, .0040):
                 if me.edge: me.card(p, 'line' if r.random() < .6 else 'wispy', r.uniform(.014, .044), r.uniform(.0030, .0075), .0003, r.uniform(.0008, .0016), tone(.12), .012, .0008, steps=3, turn=r.normal(0, .24) + me.group(p) * .35)
                 else: me.card(p, 'line', r.uniform(.020, .038), r.uniform(.0040, .0075), .0003, .0011, tone(.12), .012, .0006, steps=3, turn=r.normal(0, .22))
             me.front()
@@ -230,7 +226,7 @@ class Grower:
         for p in me.seeds(0 if few else 300 if S > .008 else 120, .0058, .85, where=firm): me.card(p, 'middle', S * r.uniform(1.1, 2.1), r.uniform(.0024, .0042), .0003, .0010, tone(.2) * 1.08, .006, .0008, steps=3 if S > .015 else 2, lift=.07 * me.inside(p), turn=r.normal(0, .14) + .18 * me.group(p), bow=.08, tip=.6)
         # the hair line in front is soft; the fade at the sides is painted
         for p in (me.line(260, .0040) if me.edge else me.seeds(260, .0042, .30, .85, where=lambda P, N: (P[:, 1] > me.eye + (.045 if S < .02 else -.07)) & (not cap))): me.card(p, 'line' if r.random() < .55 else 'wispy', r.uniform(.006, .022) * (1 + .5 * me.group(p)), r.uniform(.002, .005), .0002, r.uniform(.0004, .0016), tone(.1), .004, .0006, steps=2, turn=r.normal(0, .30) + .55 * me.group(p), tip=.5)
-        for p in me.seeds(24, .012, .6, where=on_top): me.card(p, 'fly', L * r.uniform(1, 1.5), .007, .001, .003, tone(.2), .015, .003, steps=4, lift=.2, turn=r.normal(0, .7), tip=0)
+        for p in me.seeds(0 if L < .018 else 24, .012, .6, where=on_top): me.card(p, 'fly', L * r.uniform(1, 1.5), .007, .001, .003, tone(.2), .015, .003, steps=4, lift=.2, turn=r.normal(0, .7), tip=0)
         if not me.edge: me.front()
         if S > .015: me.veil(90, .006, (.022, .045), .25)
 if __name__ == '__main__':

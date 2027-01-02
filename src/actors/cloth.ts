@@ -1,5 +1,6 @@
 import { BackSide, DoubleSide, type Material, type WebGLProgramParametersWithUniforms } from 'three';
 import { faceTime } from './face';
+import { WIRE_VERTEX, wireTall } from './glasses';
 import { MARK, SKIN_AT, SKIN_DIRECT, SKIN_PARS, skinUniforms } from './skin';
 
 /*
@@ -12,6 +13,8 @@ export const isWorn = (m: Material): boolean => /^(BODY|CLOTH|TRIM)/.test(m.name
 
 const VERTEX_PARS = /* glsl */ `
 uniform float uClothTime;
+uniform float uWireTall;
+varying float vWire;
 varying vec4 vCloth; // where the cloth is on the pattern, in metres, and how sharply the body bends below it
 varying vec3 vCut; // the same place without the shift from person to person
 `;
@@ -31,9 +34,12 @@ vCut = position;
     float gust = 0.35 + 0.65 * smoothstep( -0.4, 0.9, sin( uClothTime * 0.7 + vCloth.x * 0.9 ) );
     transformed += objectNormal * hang * gust * 0.0075 * ( 1.0 + sin( uClothTime * 4.3 + position.x * 21.0 + position.y * 9.0 + position.z * 13.0 ) );
   }
-#endif`;
+#endif
+{${WIRE_VERTEX}
+}`;
 
 const FRAGMENT_PARS = /* glsl */ `
+varying float vWire;
 varying vec4 vCloth;
 varying vec3 vCut;
 ${SKIN_PARS}
@@ -83,6 +89,30 @@ const BARE = {
   plain: '',
 };
 
+/** Close by the picture of the clothes is coarser than the screen, and trimmings and letters get stairs. Their edges are drawn anew, smooth and sharp. */
+const PRINT = /* glsl */ `#include <map_fragment>
+#ifdef USE_MAP
+{
+  vec2 dot1 = 1.0 / vec2( textureSize( map, 0 ) ), step1 = max( abs( dFdx( vMapUv ) ), abs( dFdy( vMapUv ) ) ) / dot1;
+  float coarse = 1.0 - smoothstep( 0.45, 0.85, max( step1.x, step1.y ) );
+  if ( coarse > 0.0 && vMapUv.y > 0.4385 ) {
+    const vec3 LUMA = vec3( 0.2126, 0.7152, 0.0722 );
+    vec3 mean = vec3( 0.0 ), low = vec3( 1.0 ), high = vec3( 0.0 );
+    float dark = 9.0, light = -1.0;
+    for ( int i = 0; i < 8; i ++ ) {
+      float a = 0.7854 * float( i );
+      vec3 c = textureLod( map, vMapUv + dot1 * vec2( cos( a ), sin( a ) ) * ( ( i & 1 ) == 0 ? 1.35 : 1.0 ), 0.0 ).rgb;
+      float l = dot( c, LUMA );
+      mean += c * 0.125;
+      if ( l < dark ) { dark = l; low = c; }
+      if ( l > light ) { light = l; high = c; }
+    }
+    float edge = smoothstep( 0.10, 0.25, light - dark ), share = ( dot( mean, LUMA ) - dark ) / max( light - dark, 1e-3 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * mix( low, high, smoothstep( 0.28, 0.72, share ) ), coarse * edge );
+  }
+}
+#endif`;
+
 const colour = (share: string, worn: string, skin: string): string => /* glsl */ `#include <color_fragment>
 {
   ${share}
@@ -93,6 +123,8 @@ const colour = (share: string, worn: string, skin: string): string => /* glsl */
   // lie there in any light, which looks like marble, so they are lifted.
   float clothLight = dot( diffuseColor.rgb, vec3( 0.3333 ) );
   diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.655, 0.640, 0.624 ) * clamp( pow( max( clothLight, 0.05 ) / 0.70, -0.25 ), 0.96, 1.14 ), clothPale );
+  // A wire thinner than a pixel is drawn a pixel wide and lets the skin behind it show.
+  if ( vWire > 0.0 ) diffuseColor.rgb = mix( vec3( 0.30, 0.19, 0.13 ), diffuseColor.rgb, clamp( 0.15 + 1.1 * vWire, 0.0, 1.0 ) );
 }`;
 
 const NORMAL = /* glsl */ `vec3 clothFlat = normal;
@@ -195,9 +227,11 @@ export function dressCloth(material: Material): void {
     before.call(material, shader, renderer);
     Object.assign(shader.uniforms, skinUniforms());
     shader.uniforms.uClothTime = faceTime;
+    shader.uniforms.uWireTall = wireTall;
     shader.uniforms.uBareTone = { value: (material.userData as { tone?: number[] }).tone ?? [1, 1, 1] };
     shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <begin_vertex>', VERTEX);
     shader.fragmentShader = (FRAGMENT_PARS + shader.fragmentShader)
+      .replace('#include <map_fragment>', share === 'atlas' ? PRINT : '#include <map_fragment>')
       .replace('#include <color_fragment>', colour(SHARE[share], WORN[share], BARE[share]))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = skinShare > 0.0 ? 0.56 + skinRough : mix( roughnessFactor, 0.30, clothShine );')
       .replace('#include <normal_fragment_maps>', NORMAL)

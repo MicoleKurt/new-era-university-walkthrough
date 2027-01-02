@@ -139,7 +139,7 @@ const STRANDS = /^HAIR_STRANDS/;
 export const isStrands = (m: Material): boolean => STRANDS.test(m.name);
 
 /** Black hair is a very dark brown, and the sky gets into it. Painted hair and strands get the same, so that one can lie over the other. */
-export const HAIR_TONE = 'diffuseColor.rgb = diffuseColor.rgb * vec3( 1.25, 1.10, 0.98 ) + vec3( 0.0085, 0.0060, 0.0046 );';
+export const HAIR_TONE = 'diffuseColor.rgb = diffuseColor.rgb * vec3( 1.22, 1.09, 0.98 ) + vec3( 0.0056, 0.0042, 0.0034 );';
 
 /**
  * Hair keeps its own brown in every light: times a red sun it was the colour of wine, below a blue sky it was ink. Then comes the sky as it lies on the crown,
@@ -148,17 +148,19 @@ export const HAIR_TONE = 'diffuseColor.rgb = diffuseColor.rgb * vec3( 1.25, 1.10
 export const HAIR_CALM = /* glsl */ `
 {
   const vec3 LUMA = vec3( 0.2126, 0.7152, 0.0722 );
-  reflectedLight.directDiffuse = mix( reflectedLight.directDiffuse, dot( reflectedLight.directDiffuse, LUMA ) * vec3( 1.42, 0.95, 0.66 ), 0.75 );
-  reflectedLight.directSpecular = mix( reflectedLight.directSpecular, dot( reflectedLight.directSpecular, LUMA ) * vec3( 1.14, 0.98, 0.84 ), 0.65 );
+  reflectedLight.directDiffuse = mix( reflectedLight.directDiffuse, dot( reflectedLight.directDiffuse, LUMA ) * vec3( 1.30, 0.96, 0.74 ), 0.80 );
+  // Locks lie at different heights, so some get less light than their neighbours.
+  reflectedLight.directDiffuse *= 0.55 + 0.60 * smoothstep( 0.20, 1.0, strandLight );
+  reflectedLight.directSpecular = mix( reflectedLight.directSpecular, dot( reflectedLight.directSpecular, LUMA ) * vec3( 1.14, 0.98, 0.84 ), 0.65 ) * 0.8;
   vec3 up = viewMatrix[ 1 ].xyz;
   // As on skin: the camera opens up in the shade, see skin.ts.
   reflectedLight.indirectDiffuse *= 1.2 + 1.2 * skinCover;
   float open = dot( reflectedLight.indirectDiffuse, LUMA ) / max( dot( diffuseColor.rgb, LUMA ), 0.002 );
   float across = dot( normalize( strandWay + normal * 0.12 ), normalize( up + 0.9 * normalize( vViewPosition ) ) );
   float band = pow( max( 0.0, 1.0 - across * across ), 5.0 ) * saturate( 0.45 + 0.55 * dot( normal, up ) );
-  reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, dot( reflectedLight.indirectDiffuse, LUMA ) * vec3( 1.26, 0.97, 0.80 ), 0.7 );
+  reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, dot( reflectedLight.indirectDiffuse, LUMA ) * vec3( 1.18, 0.98, 0.84 ), 0.75 );
   reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, dot( reflectedLight.indirectSpecular, LUMA ) * vec3( 1.05, 1.0, 0.94 ), 0.8 );
-  reflectedLight.indirectSpecular += open * ( 0.35 + 0.65 * smoothstep( 0.25, 1.05, strandLight ) ) * ( 0.003 + 0.027 * band ) * vec3( 1.03, 1.0, 0.97 );
+  reflectedLight.indirectSpecular += open * ( 0.35 + 0.65 * smoothstep( 0.25, 1.05, strandLight ) ) * ( 0.0022 + 0.021 * band ) * vec3( 1.03, 1.0, 0.97 );
 }`;
 
 /** The light on hair, for strands and for the painted hair between them: where they differed, every gap between two cards was a black chip. */
@@ -220,6 +222,8 @@ float blurred = 0.0;
   blurred = smoothstep( 0.2, 1.8, level );
   diffuseColor.a *= 1.0 + 0.16 * min( level, 4.0 );
 }
+// Roots are never seen side by side in a row: on the skin before the hair line they were dark crumbs.
+diffuseColor.a *= smoothstep( 0.0, 0.16, vMapUv.y );
 #ifdef ALPHA_TO_COVERAGE
   diffuseColor.a = mix( clamp( ( diffuseColor.a - 0.36 ) / max( fwidth( diffuseColor.a ), 0.0001 ) + 0.5, 0.0, 1.0 ), smoothstep( 0.26, 0.98, diffuseColor.a ), blurred );
   if ( diffuseColor.a < 0.125 ) discard;

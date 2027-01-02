@@ -157,7 +157,9 @@ vec3 skinSky( vec3 lit, vec3 paint ) {
   // Whoever stands in the shade has the same skin as in the sun, a trace cooler. Light from leaves would make it olive.
   float bright = dot( sky, vec3( 0.2126, 0.7152, 0.0722 ) ), cold = smoothstep( 0.0, 0.35, ( sky.b - sky.r ) / max( bright, 1e-5 ) );
   float leafy = smoothstep( 0.0, 0.12, ( sky.g - 0.5 * ( sky.r + sky.b ) ) / max( bright, 1e-5 ) );
-  sky = mix( sky, bright * mix( vec3( 1.05, 1.0, 0.93 ), vec3( 1.06, 0.995, 0.93 ), shaded ), 0.82 * max( max( cold, leafy ), 0.90 * skinCover ) );
+  // An evening sky is violet, which makes a face look ill.
+  float violet = smoothstep( 0.0, 0.15, ( 0.5 * ( sky.r + sky.b ) - sky.g ) / max( bright, 1e-5 ) );
+  sky = mix( sky, bright * mix( vec3( 1.05, 1.0, 0.93 ), vec3( 1.06, 0.995, 0.93 ), shaded ), 0.82 * max( max( max( cold, leafy ), violet ), 0.90 * skinCover ) );
   return paint * sky * gain;
 }
 `;

@@ -116,7 +116,7 @@ mat3 eyeFrame = mat3( 1.0 ); // from the frame of the eye to that of the camera
 vec3 eyeDot = vec3( 0.0, 0.0, 1.0 ); // this place on the ball
 vec3 eyeShine = vec3( 0.0, 0.0, 1.0 ); // which way the tears on it face
 vec3 eyeDeep = vec3( 0.0, 0.0, 1.0 ); // which way what lies below them faces
-float eyeTop = 0.0, eyeLow = 0.0, eyeOpen = 1.0, eyeIris = 0.0, eyeMoist = 0.0, eyeShut = 0.0, eyeFar = 0.0, eyeRim = 0.0;
+float eyeTop = 0.0, eyeLow = 0.0, eyeOpen = 1.0, eyeIris = 0.0, eyeMoist = 0.0, eyeShut = 0.0, eyeFar = 0.0, eyeRim = 0.0, eyeDrawn = 0.0;
 /** How much of what comes from that side gets past lids, lashes and brow. */
 float eyeSees( vec3 from, float soft, float lift ) {
   float up = from.y / max( from.z, 0.05 );
@@ -198,6 +198,8 @@ export const EYE_COLOUR = /* glsl */ `
     float fold = vMapUv.y - 0.2667 - ( beside > 0.0 ? 13.0 : 9.0 ) * beside * beside;
     float place = clamp( vEyeX.w, 0.0, 1.0 ), down = smoothstep( 0.03, 0.40, vGaze.z ) * middle;
     float pulled = smoothstep( -0.0042, 0.0004, fold ) * mix( 1.0, smoothstep( -0.7, 0.0, vEyeX.w ), smoothstep( 0.0005, 0.0040, fold ) ) * down;
+    // The skin above the fold and beside the corners is drawn along, and would face the ceiling in a pale ridge.
+    eyeDrawn = max( pulled, smoothstep( 0.03, 0.40, vGaze.z ) * smoothstep( -0.0130, -0.0060, fold ) * ( 1.0 - smoothstep( 0.0, 0.0060, vMapUv.y - 0.2960 ) ) * ( 1.0 - smoothstep( 0.95, 1.30, abs( across ) ) ) );
     if ( pulled > 0.0 ) {
       float size = float( textureSize( map, 0 ).x ), tall = mix( 0.0060, 0.0190, clamp( vGaze.z, 0.0, 1.0 ) );
       vec2 from = vec2( vMapUv.x, 0.3035 + place * tall );
@@ -240,10 +242,10 @@ roughnessFactor = mix( roughnessFactor, 0.25, eyeMoist );`;
 /** After <normal_fragment_maps>. */
 export const EYE_NORMAL = /* glsl */ `
 if ( eyeHere ) normal = normalize( eyeFrame * eyeShine );
-else if ( eyeShut > 0.0 ) {
-  normal = normalize( mix( normal, eyeFrame * eyeShine, eyeShut ) );
+else if ( eyeShut + eyeDrawn > 0.0 ) {
+  normal = normalize( mix( normal, eyeFrame * eyeShine, max( eyeShut, 0.9 * eyeDrawn ) ) );
   // The stretched lid's own shape faces anywhere, even the sun behind the head. Soft light has to go by the ball below it, too.
-  skinSoft = normalize( mix( skinSoft, eyeFrame * eyeShine, smoothstep( 0.0, 0.2, eyeShut ) ) );
+  skinSoft = normalize( mix( skinSoft, eyeFrame * eyeShine, max( smoothstep( 0.0, 0.2, eyeShut ), 0.9 * eyeDrawn ) ) );
 }`;
 
 /** First thing in the light of sun and lamps: an eye goes its own way. */
@@ -269,4 +271,7 @@ if ( eyeHere ) {
   reflectedLight.indirectDiffuse = skinSky( reflectedLight.indirectDiffuse, diffuseColor.rgb ) * mix( eyeOpen * 0.66, 1.9 * ( 0.35 + 0.65 * eyeOpen ), eyeIris );
   reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, vec3( dot( reflectedLight.indirectSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.70 );
   reflectedLight.indirectSpecular *= ( 0.10 + 0.90 * eyeSees( eyeBack, 0.22, mix( 0.30, 0.62, eyeIris ) ) ) * mix( 0.8, mix( 0.45, 1.25, smoothstep( 0.16, 0.34, eyeBack.y ) ), eyeIris ) * ( 1.0 - 0.6 * eyeFar ); // the sky stands in the window, the ground hardly
+} else if ( eyeDrawn > 0.0 ) {
+  // A lid lies below the brow, which takes the light of a ceiling or of the sky from it.
+  reflectedLight.indirectDiffuse *= 1.0 - 0.20 * eyeDrawn;
 }`;
