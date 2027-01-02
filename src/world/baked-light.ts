@@ -107,8 +107,16 @@ ${LAMP_GLSL}
 // get used to it, and a phone in a gallery opens up for it. So there is a quarter of the open sky more there, fading out where there is light enough.
 // This also keeps the coarse steps of a dark map from showing as clouds on a wall.
 vec3 bakeSeen( vec3 light ) {
-  float share = dot( light, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) );
-  return light + uBakeOpen * BAKE_DIM * ( 1.0 - 0.4 * uLampNight ) * exp( - 6.5 * share );
+  float share = dot( light, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) ), dim = BAKE_DIM * ( 1.0 - 0.4 * uLampNight );
+  #ifdef BAKE_WAY
+    // From the road eyes are used to the daylight, and the way in behind the porch of the Main Building is dark to them, as in every photograph.
+    // Whoever walks in sees it open up.
+    float outside = smoothstep( 20.0, 26.0, cameraPosition.z );
+    // At night the same holds for whoever stands in the corridors, whose eyes are open three times as wide as in the lobby.
+    light *= mix( mix( 1.0, 0.42, uLampNight * ( 1.0 - uLampNear ) ), mix( 0.16, 0.32, uLampNight ), outside );
+    dim *= mix( 1.0, 0.12, outside );
+  #endif
+  return light + uBakeOpen * dim * exp( - 6.5 * share );
 }
 // Eight bits for each colour are too few for the faint tints of light, and packing makes them coarser. So the maps keep every colour three
 // times as far from grey as it is, see show() in blender/fit_light.py.
@@ -147,6 +155,48 @@ vec4 bakeRead( sampler2D map, vec2 uv ) {
 vec3 lampsAt() { return cameraPosition - vViewPosition * mat3( viewMatrix ); }
 /** The light of the lamps on the point that is being drawn. */
 vec3 lampsHere( vec3 normal ) { return lampLight( lampsAt(), inverseTransformDirection( normal, viewMatrix ) ); }
+/** How far a place lies outside an open court, given by its middle and half its width and depth, and how much a surface there looks into it. */
+void bakeCourt( vec4 court, vec3 at, vec3 normal, inout float far, inout float facing ) {
+  vec2 off = at.xz - court.xy, past = abs( off ) - court.zw;
+  float d = max( past.x, past.y );
+  vec2 away = sign( off ) * normal.xz;
+  if ( d < far ) { far = d; facing = past.x > past.y ? - away.x : - away.y; }
+  // At the corners of a court a wall of the corridor belongs to both of its sides.
+  if ( ( past.x > - 0.05 && away.x > 0.5 || past.y > - 0.05 && away.y > 0.5 ) && d < 1.0 && d > - 0.05 ) facing = - 1.0;
+}
+/**
+ * 0 in the three courts and on what looks out into them: parapets, edges of the slabs, outer sides of the posts, the lift shaft and the walls
+ * of the canteen. 1 in the galleries, in the recess of the lift and on everything that looks away from the courts.
+ */
+float bakeRoofed( vec3 at, vec3 normal ) {
+  // The recess of the lift, the side of the post next to it, and floor and ceiling up to the corner of the canteen.
+  if ( at.x > -14.06 && at.x < -11.94 && at.z > -13.7 || at.x > -14.4 && ( at.x < 10.3 && at.z > -10.15 && abs( normal.y ) > 0.5 || at.x < -9.6 && at.z > -10.1 && normal.x > 0.5 ) ) return 1.0;
+  float far = 1000.0, facing = 0.0;
+  bakeCourt( vec4( -32.05, -21.65, 22.45, 11.55 ), at, normal, far, facing );
+  bakeCourt( vec4( 17.075, -20.2, 7.025, 10.1 ), at, normal, far, facing );
+  bakeCourt( vec4( 48.65, -20.2, 6.85, 10.1 ), at, normal, far, facing );
+  if ( facing < - 0.5 ) return step( - 0.05, far );
+  return mix( smoothstep( 0.05, 0.3, far ), smoothstep( 0.40, 0.48, far ), smoothstep( 0.3, 0.7, facing ) );
+}
+/**
+ * 1 under the roofs of the Main Building, 0 outside. What reaches its corridors has met cream walls and sunlit concrete first, and a camera in there
+ * sets its white by that light: in the pictures of the corridors ceilings are cream and the floor is a green grey, never blue.
+ */
+float bakeHall( vec3 at, vec3 light, vec3 normal ) {
+  #ifdef BAKE_WAY
+    return 1.0;
+  #endif
+  if ( abs( at.x ) > 69.0 || at.z < -36.8 || at.y < -1.7 || at.y > 12.95 || at.z > ( abs( at.x ) < 9.74 ? 1.8 : at.y < 2.4 && abs( at.x ) > 58.2 ? -3.6 : -6.8 ) ) return 0.0;
+  return bakeRoofed( at, normal ) * ( 1.0 - smoothstep( 0.16, 0.50, dot( light, vec3( 1.0 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) ) );
+}
+/** The colour of that light by day, and under the tubes at night. Ceilings (over = 1) have cream paint themselves and turned yellow in it. */
+vec3 bakeCream( float over ) {
+  #ifdef BAKE_WAY
+    over = 0.0; // the ceiling of the lobby is white
+  #endif
+  return mix( mix( vec3( 1.14, 0.98, 0.81 ), vec3( 1.05, 0.99, 0.95 ), smoothstep( 0.6, 0.9, over ) ), vec3( 1.07, 0.99, 0.91 ), uLampNight );
+}
+float bakeGrey( vec3 light ) { return dot( light, vec3( 0.3, 0.55, 0.15 ) ); }
 /** uBakeSky and uBakeTint for this point. */
 float bakeSky;
 vec3 bakeTint;
@@ -224,8 +274,22 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
   // Traced light replaces the sky's even glow. Reflections fade in the same places.
   fixed: ShaderChunk.lights_fragment_maps
     .replace('irradiance += lightMapIrradiance;', '')
-    .replace(IRRADIANCE, 'irradiance += bakeLight.rgb * bakeTint * PI;\nif ( bakeSky * uLampNight > 0.0 ) irradiance += lampsHere( geometryNormal ) * bakeSky;')
-    .replace('radiance += iblRadiance;', 'radiance += mix( bakeLight.rgb * 0.2, iblRadiance * clamp( dot( bakeLight.rgb, vec3( 0.6 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) + 0.12, 0.0, 1.0 ), bakeSky );')
+    .replace(IRRADIANCE, /* glsl */ `vec3 bakeFound = bakeLight.rgb * bakeTint * PI;
+    if ( bakeSky * uLampNight > 0.0 ) bakeFound += lampsHere( geometryNormal ) * bakeSky;
+    vec3 bakeFace = inverseTransformDirection( geometryNormal, viewMatrix );
+    float bakeIn = bakeHall( lampsAt(), bakeLight.rgb, bakeFace ), bakeOver = - bakeFace.y;
+    if ( bakeIn > 0.0 ) {
+      // Eyes open up a little more in there.
+      bakeFound += bakeIn * bakeSky * 0.05 * bakeGrey( uBakeOpen * bakeTint ) * PI;
+      // The fittings keep the light of the tubes off the ceiling. It gets what floor and walls send back.
+      if ( bakeSky * uLampNight > 0.0 && bakeOver > 0.6 ) bakeFound += bakeIn * ( 0.5 * lampLight( lampsAt() - vec3( 0.0, 1.5, 0.0 ), vec3( 0.0, 1.0, 0.0 ) ) - 0.6 * lampsHere( geometryNormal ) );
+      // The bright lobby is drawn with a third of the exposure of the night. Seen from there the corridors beside it would be black, which no eye would see so.
+      bakeFound *= 1.0 + 1.9 * bakeIn * uLampNight * uLampNear * smoothstep( 5.5, 11.0, abs( lampsAt().x ) ) * bakeSky;
+      reflectedLight.directSpecular *= 1.0 - 0.6 * bakeIn * uLampNight; // cold smears of the tubes on the paint
+      bakeFound = mix( bakeFound, bakeGrey( bakeFound ) * bakeCream( bakeOver ), 0.93 * bakeIn );
+    }
+    irradiance += bakeFound;`)
+    .replace('radiance += iblRadiance;', 'radiance += mix( bakeLight.rgb * 0.2, iblRadiance * clamp( dot( bakeLight.rgb, vec3( 0.6 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) + 0.12, 0.0, 1.0 ), bakeSky );\nradiance = mix( radiance, bakeGrey( radiance ) * bakeCream( bakeOver ) * 0.7, bakeIn );')
     .replace(COAT, coatIn('dot( bakeLight.rgb, vec3( 0.6 ) ) / dot( uBakeOpen, vec3( 1.0 ) ) + 0.12')),
   // Things that move or stand in a crowd keep the direction of the sky's light and take only its strength from the ground.
   moving: ShaderChunk.lights_fragment_maps.replace(
@@ -388,7 +452,7 @@ export class BakedLight {
   private variant(source: MeshStandardMaterial, mode: Mode, group: string): MeshStandardMaterial {
     const indoor = this.files?.indoor.includes(group) ?? false;
     // Parts with light in their vertices can share a material across groups, which saves draw calls.
-    const key = `${source.uuid}|${mode}|${mode === 'map' || group === 'ground' ? group : indoor && group.startsWith('unlad_in') ? 'yard' : indoor}`;
+    const key = `${source.uuid}|${mode}|${mode === 'map' || group === 'ground' ? group : indoor && group.startsWith('unlad_in') ? 'yard' : group.startsWith('entrance_in') ? 'way' : indoor}`;
     const known = this.cache.get(key);
     if (known) return known;
     const m = source.clone();
@@ -404,6 +468,7 @@ export class BakedLight {
       m.defines = { ...m.defines, BAKE_ROOMS: rooms.length };
     }
     if (source.name === 'fabric' && mode === 'vertex' && (!indoor || rooms.length > 0)) m.defines = { ...m.defines, BAKE_CLOTH: 1 };
+    if (group.startsWith('entrance_in')) m.defines = { ...m.defines, BAKE_WAY: 1 };
     if (indoor) Object.assign(extra, { uBakeTint: { value: new Color(1, 1, 1) }, uBakeSky: { value: 0 } });
     if (mode === 'map' && this.files) {
       const [light, sun] = this.mapFiles([group]);

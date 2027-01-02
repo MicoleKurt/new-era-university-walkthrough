@@ -89,18 +89,26 @@ function pieces(points, index, gap = 0.12) {
   });
 }
 
+/** The tubes of the way in under the Main Building: outside they only show through two doorways, and twenty directions would draw that as clouds on the porch. */
+const HIDDEN = (name, { z }) => /entrance_tube/.test(name) && z > 11;
+/** Tubes of the old galleries that now hang in the closed rooms CEA and CSD on the first floor, a hand behind the wall to the court, where they came through. */
+const CLOSED = (name, { x, y, z }) => /main_tube/.test(name) && y < 2.4 && z > -30.3 && z < -10.1 && ((x > 24 && x < 30) || (x > 34.3 && x < 42));
 const power = (name) => POWER.find(([p]) => p.test(name))?.[1];
 const solid = [];
 const lamps = [];
 const add = (name, color, list, matrix) => {
   const cd = power(name);
+  if (/entrance_led/.test(name)) return; // the floor number beside the lift
   if (cd === undefined) return console.warn('no strength for', name);
   const top = Math.max(...color);
   for (const p of list) {
+    if (HIDDEN(name, p.position) || CLOSED(name, p.position)) continue;
     const position = p.position.clone();
     const normal = p.normal.clone();
+    // Under the ceilings of the Main Building the tubes hang close below a broad fitting, which keeps their light off the paint above.
+    if (/main_tube/.test(name)) normal.set(0, -1, 0);
     if (matrix) position.applyMatrix4(matrix), normal.transformDirection(matrix);
-    if (p.normal.lengthSq() === 0) normal.set(0, 0, 0);
+    if (p.normal.lengthSq() === 0 && !/main_tube/.test(name)) normal.set(0, 0, 0);
     lamps.push({ name, position, normal, radius: p.radius, cd: cd * p.share, color: color.map((c) => c / top) });
   }
 };

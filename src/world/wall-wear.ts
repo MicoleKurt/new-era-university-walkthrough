@@ -24,6 +24,18 @@ float wearOf( vec3 at ) {
   if ( at.x < -225.0 ) return 0.4; // Professional building
   return 0.55;
 }
+/** The porch and the corridors of the Main Building, whose lamps would pass for an open sky: smallest and largest x and z. */
+bool wearRoofed( vec3 at ) {
+  if ( abs( at.x ) < 2.14 && at.z > 1.7 && at.z < 24.28 && at.y < 0.45 ) return true; // the porch under the front stairs
+  if ( abs( at.x ) < 9.72 && at.z > -10.35 && at.z < 1.6 && at.y > -1.6 && at.y < 13.0 ) return true; // the lobby, the stairs beside it and what lies above
+  if ( at.x < -67.4 || at.x > 68.4 || at.z < -36.7 || at.z > -3.7 || at.y < -1.1 || at.y > 13.0 ) return false;
+  if ( at.z > -6.7 || at.x < -58.3 || at.x > 58.8 ) return at.y < 2.4 && abs( at.x ) > 58.2 && ( at.z > -10.15 || at.z < -30.2 ); // the far ends of the first floor
+  if ( at.y < 2.0 && at.x > 23.9 && at.x < 42.0 && at.z > -33.7 ) return true; // also the plain walls of the rooms between the small courts
+  return at.z > -10.05 || abs( at.x ) < 9.8 && at.z > -10.35 || at.x < -9.5 && at.z < -33.5 || at.x > 9.9 && at.z > -33.7 && at.z < -30.6
+    || at.x < -54.9 || at.x > 24.45 && at.x < 41.5 && at.z > -33.7 || at.x > 55.8 && at.z > -33.7 || at.x > -14.4 && at.x < -9.5 && at.z > -10.2 || at.x > -14.1 && at.x < -11.9 && at.z > -12.3;
+}
+/** The lift shaft in the large court, which fair_2.jpg shows pale and almost clean. */
+bool wearClean( vec3 at ) { return at.x > -14.45 && at.x < -11.65 && at.z > -14.45 && at.z < -10.12; }
 float wearTile = 0.0; // a number of its own for each light of a window
 `;
 
@@ -62,7 +74,7 @@ export const WEAR_EAVE = /* glsl */ `
 /** Painted metal under the open sky: a film that yellows, dull runs, and a few spots of rust. */
 export const WEAR_METAL = /* glsl */ `
 #if defined( DETAIL_METAL ) && defined( BAKE_FIXED ) && ( defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) )
-  if ( uDetailLevel > 0.5 && uBakeSky > 0.5 ) {
+  if ( uDetailLevel > 0.5 && uBakeSky > 0.5 && ! wearRoofed( vDetailPos ) ) {
     float wearPale = smoothstep( 0.25, 0.6, vColor.g ) * ( 0.1 + 0.9 * wearOf( vDetailPos ) );
     if ( wearPale > 0.05 ) {
       float wearFilm = smoothstep( -0.22, 0.30, detailSlow.b + detailFine.r * 0.7 );
@@ -75,6 +87,38 @@ export const WEAR_METAL = /* glsl */ `
       }
       roughnessFactor += 0.15 * wearFilm * wearPale;
     }
+  }
+#endif
+`;
+
+/**
+ * The doors of the lift: stainless steel, brushed upwards. Such a sheet smears what it mirrors to the sides and keeps the heights, so it shows level bands:
+ * the lit wall across the corridor, below it the dark floor, above it the dim ceiling (video picture 95JtXQUU2jI).
+ */
+export const WEAR_LIFT = /* glsl */ `
+#if defined( DETAIL_METAL ) && ( defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) )
+  if ( ! detailFloor && vColor.g > 0.3 && abs( vDetailPos.z + 12.216 ) < 0.012 && abs( vDetailPos.x + 13.0 ) < 0.48 ) {
+    vec3 liftLook = normalize( vDetailPos - cameraPosition );
+    float liftUp = mod( vDetailPos.y + 0.97, 3.47 ), liftLeaf = vDetailPos.x < -13.0 ? 1.0 : -1.0;
+    vec4 liftBrush = texture2D( uDetailNoise, vec2( vDetailPos.x * 9.0, vDetailPos.y * 0.07 ) ) - 0.5, liftFine = texture2D( uDetailNoise, vec2( vDetailPos.x * 31.0, vDetailPos.y * 0.23 ) ) - 0.5;
+    // Where the mirrored look meets the wall across the corridor. No two sheets hang quite alike, and none is quite flat.
+    float liftHit = liftUp + liftLook.y / max( - liftLook.z, 0.2 ) * 5.37 + 0.035 * liftLeaf + 0.10 * detailSlow.r;
+    float liftTone = mix( 0.15, 0.58, smoothstep( -0.10, 0.06, liftHit ) ) + 0.22 * exp( - pow( ( liftHit - 0.95 ) / 0.62, 2.0 ) ) + 0.10 * exp( - pow( ( liftHit - 0.34 ) / 0.10, 2.0 ) ) + 0.10 * exp( - pow( ( liftHit + 1.15 ) / 0.28, 2.0 ) );
+    liftTone = mix( liftTone, 0.17, smoothstep( 1.35, 2.5, liftHit ) );
+    // The windows at both sides brighten the middle of each leaf, and the seam lies darker.
+    float liftSide = vDetailPos.x + 13.0;
+    liftTone *= 0.86 + 0.22 * exp( - pow( ( abs( liftSide + 0.03 ) - 0.20 ) / 0.17, 2.0 ) ) + 0.05 * liftLeaf;
+    liftTone *= 1.0 + 0.20 * liftBrush.r + 0.16 * liftFine.g * detailNear;
+    diffuseColor.rgb = vec3( 1.04, 0.965, 0.89 ) * liftTone;
+    roughnessFactor = 0.42;
+  }
+#endif
+#ifdef DETAIL_POURED
+  // Trodden smooth, with the grain of the ground stone, and a little of both windows in it.
+  if ( detailFloor && wearClean( vDetailPos ) && vDetailPos.z > -12.3 && vDetailPos.x > -14.01 && vDetailPos.x < -11.99 && vDetailPos.y < cameraPosition.y ) {
+    float liftGrain = uDetailLevel > 0.5 ? texture2D( uDetailNoise, vDetailPos.xz * 7.0 ).r + texture2D( uDetailNoise, vDetailPos.zx * 17.0 ).g - 1.0 : 0.0;
+    diffuseColor.rgb *= 1.35 + 1.2 * liftGrain * detailNear;
+    roughnessFactor = 0.36 + 0.10 * detailSlow.g + 0.06 * liftGrain;
   }
 #endif
 `;

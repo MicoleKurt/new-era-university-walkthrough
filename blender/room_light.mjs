@@ -10,11 +10,11 @@ import { openScene } from './light_scene.mjs';
 const [PUBLIC, DUMP] = process.argv.slice(2);
 const only = process.argv[4] && new RegExp(process.argv[4]);
 const RAYS = 320;
-/** Covered places without walls, where the traced light follows the time of day. */
+/** Covered places without walls, where the traced light follows the time of day, and with "roof": false those with lamps of their own. */
 const ROOFS = JSON.parse(fs.readFileSync(new URL('./roofs.json', import.meta.url)));
 
 const data = JSON.parse(fs.readFileSync(`${PUBLIC}/data/campus.json`));
-const boxes = [...data.interiors.map((r) => ({ name: r.name, min: r.min, max: r.max, roof: false })), ...ROOFS.map((r) => ({ ...r, roof: true }))].filter((r) => !only || only.test(r.name));
+const boxes = [...data.interiors.map((r) => ({ name: r.name, min: r.min, max: r.max, roof: false })), ...ROOFS.map((r) => ({ roof: true, ...r }))].filter((r) => !only || only.test(r.name));
 const { parts, partOf, count, corners, normal: N, lightAt, lamps, gather, SCALE } = await openScene(PUBLIC, DUMP, boxes);
 const [A, B, C] = corners.points;
 const found = { normal: new Vector3() };

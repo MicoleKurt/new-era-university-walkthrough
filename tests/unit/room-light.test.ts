@@ -14,7 +14,8 @@ describe('the light in the air of rooms', () => {
       rooms[i].min.forEach((v, k) => expect(v).toBeCloseTo(min[k], 3));
       rooms[i].max.forEach((v, k) => expect(v).toBeCloseTo(max[k], 3));
     });
-    expect(rooms.slice(interiors.length).every((r) => r.roof)).toBe(true);
+    expect(rooms[interiors.length].roof).toBe(false); // the way in under the front stairs has lamps that stay on
+    expect(rooms.slice(interiors.length + 1).every((r) => r.roof)).toBe(true);
     expect(rooms.length).toBeLessThanOrEqual(20); // As many as the shader has room for.
   });
 
