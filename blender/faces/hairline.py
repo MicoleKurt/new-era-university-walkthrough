@@ -26,7 +26,7 @@ SPOTS = {'f1': [(1212, 419, 13)], 'm11': [(1290, 483, 30)], 'm2': [(1503, 730, 1
 # Boxes, the same on both sides. Hair: what is light there gets dark. Skin: what is dark there gets light.
 # Foreheads below a painted fringe, which ended in a straight bar. A fringe is made of strands now, and the skin and the hair line behind it come from another head with the same
 # layout, in the tone of this one. Whose, how far down (the brows are at 0.235 to 0.26), how far to the sides, and whether the temples in front of the ears come along.
-FOREHEAD = {'f4': ('f8', .264, .205, True), 'f10': ('f12', .264, .122, False), 'f1': ('f2', .226, .116, False), 'f5': ('f8', .206, .105, False), 'f6': ('f8', .172, .205, False), 'f7': ('f12', .236, .152, False)}
+FOREHEAD = {'f4': ('f8', .264, .205, True), 'f10': ('f12', .264, .122, False), 'f1': ('f2', .226, .116, False), 'f5': ('f8', .206, .105, False), 'f6': ('f8', .172, .205, False), 'f7': ('f12', .236, .152, False), 'm11': ('m8', .188, .150, False)}
 # Below a modelled fringe the picture is stretched over a longer way, so the hair line of the other head has to lie lower in it: what is above 0.222 is pressed together so many times.
 PRESS = {'f1': 2.5, 'f4': 2.5, 'f10': 2.9}
 # Hair that hangs beside the face: how far its edge runs out over the cheek, and how far in, in points of the picture (3.4 to a millimetre).
@@ -147,6 +147,7 @@ def main(mesh, src, out, k):
         pic = mixed(pic, np.clip(pic @ LUM, .03, .11)[..., None] * np.array([1.12, 1., .88]) * (1 + .28 * z)[..., None] * .85, m)
     pic = skin_first(k, pic, r).astype('f4')
     lum = pic @ [.2126, .7152, .0722]; warm = pic[..., 0] - pic[..., 2]; dark = gaussian_filter((lum < .24) & (warm < .16), 1.) > .5
+    if k in BUZZ: dark = binary_closing(dark, disc(6))          # light flecks between cut hairs are hair as well
     own = binary_opening(np.pad(dark, 30), disc(20))[30:-30, 30:-30]; lab, n = label(own); big = np.bincount(lab.ravel()); big[0] = 0; own = (big > 15000)[lab] & ~((np.abs(X - .5) < .14) & (Y > .262)) & ~((k in FOREHEAD) & (np.abs(X - .5) < .112) & (Y > .208)); own = binary_closing(np.pad(own, 50), disc(36 if k in FRINGE else 9))[50:-50, 50:-50]
     # Hair that has a shape of its own and hangs over the skin.
     tone = lum[np.clip((uv[:, 1] * S).astype(int), 0, S - 1), np.clip((uv[:, 0] * S).astype(int), 0, S - 1)]; mid = uv[t].mean(1); ml = np.stack([gaussian_filter(lum, 4)[np.clip((mid[:, 1] * S).astype(int), 0, S - 1), np.clip((mid[:, 0] * S).astype(int), 0, S - 1)]], 0)[0]

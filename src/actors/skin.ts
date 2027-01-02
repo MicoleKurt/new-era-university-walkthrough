@@ -136,7 +136,7 @@ vec3 skinSky( vec3 lit, vec3 paint ) {
   // direction: brow, nose and chin shade what is below them. Red patches are a thing of the sun.
   paint /= mix( vec3( 1.0 ), skinFlush, 0.6 * skinCover );
   float above = dot( skinSoft, viewMatrix[ 1 ].xyz );
-  float gain = mix( 1.30, 1.78 * ( 0.70 + 0.20 * above + 0.34 * skinAhead * skinAhead ), skinCover );
+  float gain = mix( 1.38, 2.02 * ( 0.70 + 0.20 * above + 0.34 * skinAhead * skinAhead ), skinCover );
   vec3 sky = lit / max( paint, vec3( 0.004 ) );
   float bright = dot( sky, vec3( 0.2126, 0.7152, 0.0722 ) ), cold = smoothstep( 0.0, 0.35, ( sky.b - sky.r ) / max( bright, 1e-5 ) );
   sky = mix( sky, bright * vec3( 1.05, 1.0, 0.93 ), 0.80 * cold );
