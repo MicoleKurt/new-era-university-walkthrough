@@ -1,5 +1,3 @@
-import { type BufferGeometry } from 'three';
-
 /*
  * Eyes that live, for every head of blender/photo_faces.py. All those heads carry the same two balls, and every ball reads the same round
  * part of the picture: the distance from its middle is the angle on the ball. So the graphics card knows for every pixel where on the eye
@@ -15,53 +13,7 @@ const TURN = '0.0430';
 /** The middles look this far outwards (sine and cosine). */
 const OUTWARDS = 'vec2( 0.125, 0.99216 )';
 
-/** Where the edge of the upper lid lies above the middle of the eye, if nobody measured it. */
-export const LID = 0.15;
-
-/**
- * Measures how far a head has its eyes open: looks onto the ball from the front and goes up until skin covers it. Once for each head; the
- * lids of one person hang lower than those of another, and their shade has to begin where they end.
- */
-export function lidOf(geometry: BufferGeometry): number {
-  const known = geometry.userData.lid as number | undefined;
-  if (known !== undefined) return known;
-  let lid = LID;
-  const { position, uv } = geometry.attributes;
-  const index = geometry.index;
-  if (position && uv && index) {
-    const ball = (i: number): boolean => Math.hypot(uv.getX(i) - 0.2647, uv.getY(i) - 0.9307) < 0.0605;
-    const low = [Infinity, Infinity, Infinity];
-    const high = [-Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < position.count; i++) {
-      // Only the front half of the left ball: its rim gives the height and the width.
-      if (position.getX(i) < 0.01 || position.getZ(i) < 0.08 || Math.hypot(uv.getX(i) - 0.2647, uv.getY(i) - 0.9307) > 0.0605) continue;
-      const p = [position.getX(i), position.getY(i), position.getZ(i)];
-      for (let k = 0; k < 3; k++) [low[k], high[k]] = [Math.min(low[k], p[k]), Math.max(high[k], p[k])];
-    }
-    const radius = (high[1] - low[1]) / 2;
-    if (radius > 0.01 && radius < 0.022) {
-      const [x, y] = [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2];
-      const front = high[2];
-      let edge = Infinity;
-      for (let t = 0; t < index.count; t += 3) {
-        const [a, b, c] = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
-        if (ball(a) || ball(b) || ball(c) || Math.min(position.getZ(a), position.getZ(b), position.getZ(c)) < front - radius) continue;
-        // Where the upright line through the middle of the eye cuts the sides of this triangle.
-        for (const [i, j] of [[a, b], [b, c], [c, a]]) {
-          const [from, to] = [position.getX(i) - x, position.getX(j) - x];
-          if (from * to > 0 || from === to) continue;
-          const k = from / (from - to);
-          const up = (position.getY(i) + (position.getY(j) - position.getY(i)) * k - y) / radius;
-          const out = position.getZ(i) + (position.getZ(j) - position.getZ(i)) * k;
-          if (up > -0.12 && up < edge && out > front - radius * 0.25) edge = up;
-        }
-      }
-      if (edge < 0.4) lid = edge;
-    }
-  }
-  geometry.userData.lid = lid;
-  return lid;
-}
+export { LID, lidOf } from './lids';
 
 /** How high the upper lid of somebody who is awake lies. */
 const AWAKE = 0.225;
@@ -71,11 +23,11 @@ export const widen = (lid: number): number => Math.min(0.28, Math.max(0, (AWAKE 
 /** Goes before the other declarations of the vertex shader of a face. Needs faceHash(). */
 export const EYE_VERTEX_PARS = /* glsl */ `
 varying vec4 vGaze; // turned to the left, up, lid, side
-varying vec4 vEyeX; // last: how much of the lid's way a place on the lid goes, while it goes
+varying vec4 vEyeX; // last: where on the upper lid: 0 in its fold, 1 at its edge, below 0 above it
 varying vec3 vEyeY;
 uniform float uEyeWiden;
 /** Where the lid is for an eye that looks up or down by \`y\`, and for a blink. */
-float eyeLid( float y, float blink ) { return mix( ( y < 0.0 ? - y * 1.25 : - y * 1.1 ) - uEyeWiden, 1.07, blink ); }
+float eyeLid( float y, float blink ) { return mix( ( y < 0.0 ? - y * 1.25 : - y * 1.1 ) - uEyeWiden, 1.04, blink ); }
 /** Shut in 80 ms, open again in 170. Some blinks come in pairs, and some lids go only half the way. */
 float eyeShut( float at ) { return smoothstep( 0.0, 0.08, at ) * ( 1.0 - smoothstep( 0.11, 0.28, at ) ); }
 float faceBlink( float seed, float t ) {
@@ -96,7 +48,7 @@ vec3 eyeLook( mat3 turn, vec3 eye, float side, float seed, float t, float talks 
   float far = length( to );
   vec2 you = vec2( atan( to.x, to.z ), atan( to.y, length( to.xz ) ) );
   float can = step( 0.0, to.z ) * ( 1.0 - smoothstep( 0.40, 0.56, abs( you.x ) ) ) * ( 1.0 - smoothstep( 0.30, 0.42, abs( you.y ) ) ) * ( 1.0 - smoothstep( 7.0, 10.0, far ) );
-  float often = mix( 0.90, 0.70, smoothstep( 2.0, 4.5, far ) ) - 0.20 * talks;
+  float often = mix( 0.80, 0.66, smoothstep( 2.0, 4.5, far ) ) - 0.20 * talks;
   float now = step( faceHash( n * 2.3 + seed + 8.0 ), often ), past = step( faceHash( ( n - 1.0 ) * 2.3 + seed + 8.0 ), often );
   float jump = smoothstep( 0.0, 0.055, since );
   // Even a steady look moves a little: from one eye of the other to the mouth and back, two or three times a second.
@@ -124,10 +76,10 @@ export const eyeVertex = (talks: string): string => /* glsl */ `
   {
     bool eyeBallHere = length( vMapUv - ${AT} ) < 0.0605;
     vGaze = vec4( 0.0, 0.0, 0.0, 1.0 );
-    vEyeX = vec4( 1.0, 0.0, 0.0, 0.0 );
+    vEyeX = vec4( 1.0, 0.0, 0.0, -1.0 );
     vEyeY = vec3( 0.0, 1.0, 0.0 );
     // Only lids and balls need to know: the rest of the head is spared the work.
-    if ( eyeBallHere || _face_a.x != 0.0 || _face_a.y != 0.0 ) {
+    if ( eyeBallHere || _face_a.x != 0.0 || _face_a.y != 0.0 || abs( vMapUv.y - 0.2850 ) < 0.03 && abs( abs( vMapUv.x - 0.5 ) - 0.067 ) < 0.045 ) {
       float side = position.x < 0.0 ? -1.0 : 1.0;
       #if defined( CROWD_POSES )
         mat4 eyePlace = modelMatrix * instanceMatrix * pose;
@@ -147,7 +99,7 @@ export const eyeVertex = (talks: string): string => /* glsl */ `
       lid = eyeLid( eyeWays.y, eyeWays.z );
       vGaze = vec4( eyeWays.xy, lid, side );
       const vec2 outwards = ${OUTWARDS};
-      vEyeX = vec4( ( viewMatrix * vec4( eyeTurn * vec3( outwards.y, 0.0, - side * outwards.x ), 0.0 ) ).xyz, eyeBallHere ? 0.0 : clamp( - _face_a.x / 0.32, 0.0, 1.0 ) );
+      vEyeX = vec4( ( viewMatrix * vec4( eyeTurn * vec3( outwards.y, 0.0, - side * outwards.x ), 0.0 ) ).xyz, _face_a.x < 0.0 ? 2.0 * _face_a.z : -1.0 );
       vEyeY = ( viewMatrix * vec4( eyeTurn[ 1 ], 0.0 ) ).xyz;
     }
   }
@@ -156,7 +108,7 @@ export const eyeVertex = (talks: string): string => /* glsl */ `
 /** Declarations for the fragment shader of a face. Needs skinGrain(). */
 export const EYE_FRAGMENT_PARS = /* glsl */ `
 varying vec4 vGaze;
-varying vec4 vEyeX; // last: how much of the lid's way a place on the lid goes, while it goes
+varying vec4 vEyeX; // last: where on the upper lid: 0 in its fold, 1 at its edge, below 0 above it
 varying vec3 vEyeY;
 uniform float uEyeLid;
 bool eyeHere = false;
@@ -164,7 +116,7 @@ mat3 eyeFrame = mat3( 1.0 ); // from the frame of the eye to that of the camera
 vec3 eyeDot = vec3( 0.0, 0.0, 1.0 ); // this place on the ball
 vec3 eyeShine = vec3( 0.0, 0.0, 1.0 ); // which way the tears on it face
 vec3 eyeDeep = vec3( 0.0, 0.0, 1.0 ); // which way what lies below them faces
-float eyeTop = 0.0, eyeLow = 0.0, eyeOpen = 1.0, eyeIris = 0.0, eyeMoist = 0.0, eyeShut = 0.0;
+float eyeTop = 0.0, eyeLow = 0.0, eyeOpen = 1.0, eyeIris = 0.0, eyeMoist = 0.0, eyeShut = 0.0, eyeFar = 0.0, eyeRim = 0.0;
 /** How much of what comes from that side gets past lids, lashes and brow. */
 float eyeSees( vec3 from, float soft, float lift ) {
   float up = from.y / max( from.z, 0.05 );
@@ -195,8 +147,8 @@ export const EYE_COLOUR = /* glsl */ `
 
     // The edges of the lids, as they are on all heads: see ap.py in the notes of this part.
     float lidNow = vGaze.z;
-    eyeTop = uEyeLid - 0.43 * lidNow - ( 0.42 - 0.62 * max( lidNow, 0.0 ) ) * eyeDot.x * eyeDot.x;
     eyeLow = -0.305 + 0.29 * eyeDot.x * eyeDot.x;
+    eyeTop = mix( uEyeLid - 0.42 * eyeDot.x * eyeDot.x, eyeLow, lidNow );
 
     // White: never white. Warm towards the corners, with a few fine veins, blueish next to the iris.
     float inner = - eyeDot.x * vGaze.w, corner = smoothstep( 0.30, 0.78, abs( eyeDot.x ) );
@@ -205,8 +157,9 @@ export const EYE_COLOUR = /* glsl */ `
     float vein = abs( skinGrain( run * vec2( 2.6, 1.0 ) + 3.0 * skinGrain( run * 1.7 + 4.0 * vGaze.w ) + 20.0 * vGaze.w + 40.0 ) - 0.5 );
     white *= 1.0 - vec3( 0.03, 0.20, 0.21 ) * ( 1.0 - smoothstep( 0.0, 0.075 + 2.0 * fine, vein ) ) * smoothstep( 1.05, 1.9, rim ) * ( 1.0 - smoothstep( 0.02, 0.10, fine ) );
     white *= 1.0 - 0.10 * ( skinGrain( q.xy * 9.0 + 7.0 ) - 0.5 );
-    // Where an eye is a few pixels wide, white and iris must stay apart.
-    white *= 1.0 + 0.30 * smoothstep( 0.05, 0.20, fine );
+    // Where an eye is a few pixels wide it is calm: no veins, no bright white, and hardly a light in it, see EYE_DIRECT.
+    eyeFar = smoothstep( 0.05, 0.16, fine );
+    white *= 1.0 - 0.10 * eyeFar;
 
     // Iris: a disc behind the window of the eye. Light bends at the window, so the disc moves below it when the eye is seen from the side.
     vec3 bulge = normalize( vec3( q.xy, max( q.z - 0.58, 0.05 ) ) );
@@ -217,8 +170,8 @@ export const EYE_COLOUR = /* glsl */ `
     vec2 ray = disc / max( k, 1e-3 );
     float near = 1.0 - smoothstep( 0.03, 0.11, wide );
     float fibre = mix( 0.5, skinGrain( ray * 13.0 + 31.0 ) * 0.6 + 0.4 * skinGrain( ray * 27.0 + vec2( k * 2.5, 9.0 ) + 50.0 ), near );
-    vec3 iris = mix( vec3( 0.027, 0.0138, 0.0076 ), vec3( 0.0135, 0.0072, 0.0046 ), smoothstep( 0.38, 0.72, k + 0.14 * ( fibre - 0.5 ) ) );
-    iris *= 0.45 + 1.1 * fibre;
+    vec3 iris = mix( vec3( 0.035, 0.0172, 0.0092 ), vec3( 0.0185, 0.0096, 0.0056 ), smoothstep( 0.38, 0.72, k + 0.14 * ( fibre - 0.5 ) ) );
+    iris *= 0.55 + 0.9 * fibre;
     iris *= 1.0 - 0.72 * smoothstep( 0.70, 1.0, k ); // the dark ring around it
     iris *= 1.0 - 0.95 * ( 1.0 - smoothstep( 0.31 - wide, 0.35 + wide, k ) );
     eyeIris = 1.0 - smoothstep( 0.95 - 0.5 * wide, 1.09 + 0.8 * wide, rim );
@@ -236,31 +189,43 @@ export const EYE_COLOUR = /* glsl */ `
     eyeShine = normalize( wet );
     // The disc is a shallow bowl: light from the left falls on its right half.
     eyeDeep = normalize( mix( eyeDot, turned * vec3( - disc * 0.45, 1.0 ), eyeIris ) );
-  } else if ( vMapUv.y > 0.25 && vMapUv.y < 0.30 && abs( vMapUv.x - 0.5 ) < 0.115 ) {
-    // A lid that comes down pulls a narrow strip of the picture over the whole eye. What is stretched that far gets a skin of its own: the tone below
-    // the eye, a little browner, darker towards both corners and in the fold above, and in the shade of the lashes along its edge.
-    float way = clamp( vEyeX.w, 0.0, 1.0 ), down = smoothstep( 0.12, 0.45, vGaze.z ), pulled = smoothstep( 0.02, 0.30, way ) * down;
+  } else if ( vMapUv.y > 0.25 && vMapUv.y < 0.31 && abs( vMapUv.x - 0.5 ) < 0.115 ) {
+    // A lid that comes down unrolls skin from its fold that no picture shows. It gets the fine skin from below the eye, as large as skin is:
+    // a little browner, darker towards both corners and in the fold, and dark along the edge, where the lashes stand.
+    float side = vMapUv.x - 0.5, across = ( abs( side ) - 0.0670 ) / 0.0285, middle = 1.0 - smoothstep( 1.05, 1.40, abs( across ) );
+    float ends = smoothstep( 0.60, 0.92, abs( across ) ), beside = abs( side ) - 0.0670;
+    // Above the fold nothing is stretched, so the picture tells where it is. Below it the place on the lid does.
+    float fold = vMapUv.y - 0.2667 - ( beside > 0.0 ? 13.0 : 9.0 ) * beside * beside;
+    float place = clamp( vEyeX.w, 0.0, 1.0 ), down = smoothstep( 0.03, 0.40, vGaze.z ) * middle;
+    float pulled = smoothstep( -0.0042, 0.0004, fold ) * mix( 1.0, smoothstep( -0.7, 0.0, vEyeX.w ), smoothstep( 0.0005, 0.0040, fold ) ) * down;
     if ( pulled > 0.0 ) {
-      float level = log2( float( textureSize( map, 0 ).x ) ), across = ( abs( vMapUv.x - 0.5 ) - 0.0663 ) / 0.0345;
-      vec3 bare = textureLod( map, vec2( 0.5 + sign( vMapUv.x - 0.5 ) * ( 0.0663 + 0.020 * across ), 0.3165 ), level - 6.0 ).rgb;
-      bare = mix( bare, textureLod( map, vMapUv - vec2( 0.0, 0.0080 ), level - 7.0 ).rgb, 0.35 );
-      bare *= vec3( 0.93, 0.865, 0.845 ) * ( 1.0 - 0.30 * smoothstep( 0.30, 1.0, abs( across ) ) ) * ( 1.0 - 0.34 * exp( - pow2( ( way - 0.10 ) / 0.11 ) ) );
-      bare *= 1.0 - 0.18 * smoothstep( 0.62, 0.95, way ) + 0.05 * ( skinGrain( vec2( across * 30.0, way * 14.0 ) ) - 0.5 );
-      // Its edge lies in the shade of the lashes, which are hairs of their own close by, see lashes.ts.
-      bare *= 1.0 - vec3( 0.34, 0.40, 0.42 ) * smoothstep( 0.80, 1.0, way );
+      float size = float( textureSize( map, 0 ).x ), tall = mix( 0.0060, 0.0190, clamp( vGaze.z, 0.0, 1.0 ) );
+      vec2 from = vec2( vMapUv.x, 0.3035 + place * tall );
+      vec3 bare = textureLod( map, from, max( 0.0, log2( size * length( vec2( dFdx( side ), dFdy( side ) ) ) ) ) ).rgb / max( textureLod( map, from, log2( size ) - 7.0 ).rgb, vec3( 0.01 ) );
+      // Its tone goes from the one above the fold to the one below the eye.
+      vec3 tone = textureLod( map, vec2( 0.5 + sign( side ) * ( 0.0670 + 0.020 * across ), 0.3165 ), log2( size ) - 6.0 ).rgb * vec3( 0.955, 0.900, 0.885 );
+      vec3 above = clamp( textureLod( map, vec2( vMapUv.x, min( vMapUv.y, 0.2625 + 0.010 * across * across ) ), log2( size ) - 7.0 ).rgb, tone * 0.60, tone * 1.10 );
+      bare *= mix( above, tone, 0.15 + 0.60 * smoothstep( 0.0, 0.90, place ) );
+      bare *= ( 1.0 - 0.20 * smoothstep( 0.35, 1.0, abs( across ) ) ) * ( 1.0 - 0.10 * smoothstep( 0.55, 0.95, place ) );
+      bare *= 1.0 + 0.10 * ( skinGrain( vec2( across * 9.0, place * 23.0 + across * across * 3.0 ) ) - 0.5 );
+      // The fold is a soft shade that runs out towards the corners.
+      bare *= 1.0 - vec3( 0.17, 0.21, 0.22 ) * exp( - pow2( ( place - 0.06 ) / 0.17 ) ) * ( 1.0 - smoothstep( 0.35, 0.85, abs( across ) ) );
+      // Roots of the lashes, close to each other.
+      bare = mix( bare, vec3( 0.011, 0.0075, 0.006 ), 0.92 * ( 1.0 - ends ) * smoothstep( 0.81, 0.93, place + 0.03 * ( skinGrain( vec2( across * 34.0, 3.0 ) ) - 0.5 ) ) );
       diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * bare, pulled );
     }
-    eyeShut = 0.75 * pulled * ( 1.0 - smoothstep( 0.90, 0.98, way ) );
+    eyeShut = 0.85 * smoothstep( -0.10, 0.70, place ) * down * ( 1.0 - smoothstep( 0.90, 0.98, place ) );
     // The edge of the lower lid is bare, moist and a little red.
     float along = abs( vMapUv.x - 0.5 ) - 0.0755;
     eyeMoist = ( 1.0 - smoothstep( 0.0007, 0.0016, abs( vMapUv.y - 0.2940 + 10.0 * along * along ) ) ) * ( 1.0 - smoothstep( 0.020, 0.030, abs( along ) ) );
+    eyeRim = ( 1.0 - smoothstep( 0.0020, 0.0050, abs( vMapUv.y - 0.2940 + 10.0 * along * along ) ) ) * ( 1.0 - smoothstep( 0.024, 0.036, abs( along ) ) );
     // Where the two lids meet is the dark line of a closed eye.
-    diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 1.12, 0.92, 0.90 ), vec3( 0.16, 0.12, 0.11 ), smoothstep( 0.72, 0.98, vGaze.z ) ), eyeMoist );
+    diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 1.0, 0.84, 0.82 ), vec3( 0.16, 0.12, 0.11 ), smoothstep( 0.72, 0.98, vGaze.z ) ), eyeMoist );
     eyeMoist *= 1.0 - smoothstep( 0.72, 0.98, vGaze.z );
     eyeFrame = mat3( normalize( vEyeX.xyz + vec3( 1e-4, 0.0, 0.0 ) ), normalize( vEyeY + vec3( 0.0, 1e-4, 0.0 ) ), vec3( 0.0 ) );
     eyeFrame[ 2 ] = normalize( cross( eyeFrame[ 0 ], eyeFrame[ 1 ] ) );
     // A lid that is down lies on the ball and is as round.
-    vec2 on = vec2( vGaze.w * ( abs( vMapUv.x - 0.5 ) - 0.0663 ) / 0.0345, mix( 0.40, uEyeLid - 0.43 * vGaze.z, vEyeX.w ) );
+    vec2 on = vec2( vGaze.w * ( abs( vMapUv.x - 0.5 ) - 0.0663 ) / 0.0345, mix( 0.42, mix( uEyeLid, -0.305, vGaze.z ), place ) );
     eyeShine = vec3( on, sqrt( max( 1.0 - dot( on, on ), 0.04 ) ) );
   }
 }
@@ -292,7 +257,7 @@ export const EYE_DIRECT = /* glsl */ `
     ReflectedLight eyeOwn = ReflectedLight( vec3( 0.0 ), vec3( 0.0 ), vec3( 0.0 ), vec3( 0.0 ) );
     RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, eyeOwn );
     reflectedLight.directDiffuse += directLight.color * saturate( ( eyeFacing + eyeWrap ) / ( ( 1.0 + eyeWrap ) * ( 1.0 + eyeWrap ) ) ) * BRDF_Lambert( material.diffuseColor ) * ( 0.16 + 0.84 * eyeLit ) * mix( 1.0, eyeOpen, 0.55 ) * ( 1.0 + 0.9 * eyeIris );
-    reflectedLight.directSpecular += min( eyeOwn.directSpecular, vec3( mix( 0.7, 9.0, eyeIris ) ) ) * ( 0.15 + 0.85 * eyeGlint );
+    reflectedLight.directSpecular += min( eyeOwn.directSpecular, vec3( mix( 0.25, 9.0, eyeIris ) ) ) * ( 0.10 + 0.90 * eyeGlint ) * ( 1.0 - 0.88 * eyeFar );
     return;
   }`;
 
@@ -301,7 +266,7 @@ export const EYE_SKY = /* glsl */ `
 if ( eyeHere ) {
   vec3 eyeBack = reflect( - normalize( vViewPosition ), normal ) * eyeFrame;
   // Brown stays brown below a blue sky, and the white is as dark as the face around it: both lie behind lids and brow.
-  reflectedLight.indirectDiffuse = skinSky( reflectedLight.indirectDiffuse, diffuseColor.rgb ) * eyeOpen * mix( 0.66, 1.15, eyeIris );
+  reflectedLight.indirectDiffuse = skinSky( reflectedLight.indirectDiffuse, diffuseColor.rgb ) * mix( eyeOpen * 0.66, 1.9 * ( 0.35 + 0.65 * eyeOpen ), eyeIris );
   reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, vec3( dot( reflectedLight.indirectSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.70 );
-  reflectedLight.indirectSpecular *= ( 0.10 + 0.90 * eyeSees( eyeBack, 0.22, mix( 0.30, 0.62, eyeIris ) ) ) * mix( 0.8, mix( 0.45, 1.25, smoothstep( 0.16, 0.34, eyeBack.y ) ), eyeIris ); // the sky stands in the window, the ground hardly
+  reflectedLight.indirectSpecular *= ( 0.10 + 0.90 * eyeSees( eyeBack, 0.22, mix( 0.30, 0.62, eyeIris ) ) ) * mix( 0.8, mix( 0.45, 1.25, smoothstep( 0.16, 0.34, eyeBack.y ) ), eyeIris ) * ( 1.0 - 0.6 * eyeFar ); // the sky stands in the window, the ground hardly
 }`;
