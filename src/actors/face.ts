@@ -186,7 +186,7 @@ if ( roughnessFactor >= 0.895 ) {
     float jaw = smoothstep( 0.40, 0.46, c.y ) * ( 1.0 - smoothstep( 0.50, 0.55, c.y ) ) * smoothstep( 0.045, 0.085, c.x ) * ( 1.0 - smoothstep( 0.19, 0.23, c.x ) );
     vec2 socket = ( c - vec2( 0.066, 0.300 ) ) * vec2( 20.0, 32.0 );
     float below = exp( - dot( socket, socket ) );
-    vec3 flesh = vec3( 1.0 ) + vec3( 0.040, -0.085, -0.070 ) * ( cheek + 1.1 * nose + 0.5 * chin + 0.9 * ear ) + vec3( 0.010, 0.004, -0.045 ) * forehead
+    vec3 flesh = vec3( 1.0 ) + vec3( 0.040, -0.085, -0.070 ) * ( 0.85 * cheek + 0.55 * nose + 0.4 * chin + 0.9 * ear ) + vec3( 0.006, 0.003, -0.020 ) * forehead
       + vec3( -0.030, -0.018, 0.010 ) * jaw + vec3( -0.075, -0.095, -0.050 ) * below;
     vec3 paint = diffuseColor.rgb * flesh;
     skinFlush = flesh;

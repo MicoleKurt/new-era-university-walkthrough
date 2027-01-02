@@ -149,9 +149,16 @@ export const HAIR_CALM = /* glsl */ `
 {
   const vec3 LUMA = vec3( 0.2126, 0.7152, 0.0722 );
   reflectedLight.directDiffuse = mix( reflectedLight.directDiffuse, dot( reflectedLight.directDiffuse, LUMA ) * vec3( 1.30, 0.96, 0.74 ), 0.80 );
+#if NUM_DIR_LIGHTS > 0
+  // Below lamps black hair stays black. Only its shine is warm.
+  reflectedLight.directDiffuse *= mix( 0.50, 1.0, smoothstep( 0.3, 1.2, directionalLights[ 0 ].color.r ) );
+#endif
   // Locks lie at different heights, so some get less light than their neighbours.
   reflectedLight.directDiffuse *= 0.55 + 0.60 * smoothstep( 0.20, 1.0, strandLight );
   reflectedLight.directSpecular = mix( reflectedLight.directSpecular, dot( reflectedLight.directSpecular, LUMA ) * vec3( 1.14, 0.98, 0.84 ), 0.65 ) * 0.8;
+#if NUM_DIR_LIGHTS > 0
+  reflectedLight.directSpecular *= mix( 0.65, 1.0, smoothstep( 0.3, 1.2, directionalLights[ 0 ].color.r ) );
+#endif
   vec3 up = viewMatrix[ 1 ].xyz;
   // As on skin: the camera opens up in the shade, see skin.ts.
   reflectedLight.indirectDiffuse *= 1.2 + 1.2 * skinCover;

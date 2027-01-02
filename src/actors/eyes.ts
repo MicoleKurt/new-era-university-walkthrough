@@ -205,15 +205,15 @@ export const EYE_COLOUR = /* glsl */ `
       vec2 from = vec2( vMapUv.x, 0.3035 + place * tall );
       vec3 bare = textureLod( map, from, max( 0.0, log2( size * length( vec2( dFdx( side ), dFdy( side ) ) ) ) ) ).rgb / max( textureLod( map, from, log2( size ) - 7.0 ).rgb, vec3( 0.01 ) );
       // Its tone goes from the one above the fold to the one below the eye.
-      vec3 tone = textureLod( map, vec2( 0.5 + sign( side ) * ( 0.0670 + 0.020 * across ), 0.3165 ), log2( size ) - 6.0 ).rgb * vec3( 0.955, 0.900, 0.885 );
-      vec3 above = clamp( textureLod( map, vec2( vMapUv.x, min( vMapUv.y, 0.2625 + 0.010 * across * across ) ), log2( size ) - 7.0 ).rgb, tone * 0.60, tone * 1.10 );
+      vec3 tone = textureLod( map, vec2( 0.5 + sign( side ) * ( 0.0670 + 0.020 * across ), 0.3165 ), log2( size ) - 6.0 ).rgb * vec3( 0.985, 0.950, 0.940 );
+      vec3 above = clamp( textureLod( map, vec2( vMapUv.x, min( vMapUv.y, 0.2625 + 0.010 * across * across ) ), log2( size ) - 7.0 ).rgb, tone * 0.84, tone * 1.10 );
       bare *= mix( above, tone, 0.15 + 0.60 * smoothstep( 0.0, 0.90, place ) );
-      bare *= ( 1.0 - 0.20 * smoothstep( 0.35, 1.0, abs( across ) ) ) * ( 1.0 - 0.10 * smoothstep( 0.55, 0.95, place ) );
+      bare *= ( 1.0 - 0.09 * smoothstep( 0.35, 1.0, abs( across ) ) ) * ( 1.0 - 0.06 * smoothstep( 0.55, 0.95, place ) );
       bare *= 1.0 + 0.10 * ( skinGrain( vec2( across * 9.0, place * 23.0 + across * across * 3.0 ) ) - 0.5 );
       // The fold is a soft shade that runs out towards the corners.
-      bare *= 1.0 - vec3( 0.17, 0.21, 0.22 ) * exp( - pow2( ( place - 0.06 ) / 0.17 ) ) * ( 1.0 - smoothstep( 0.35, 0.85, abs( across ) ) );
+      bare *= 1.0 - vec3( 0.09, 0.115, 0.12 ) * exp( - pow2( ( place - 0.06 ) / 0.19 ) ) * ( 1.0 - smoothstep( 0.35, 0.85, abs( across ) ) );
       // Roots of the lashes, close to each other.
-      bare = mix( bare, vec3( 0.011, 0.0075, 0.006 ), 0.92 * ( 1.0 - ends ) * smoothstep( 0.81, 0.93, place + 0.03 * ( skinGrain( vec2( across * 34.0, 3.0 ) ) - 0.5 ) ) );
+      bare = mix( bare, vec3( 0.011, 0.0075, 0.006 ), 0.80 * ( 1.0 - smoothstep( 0.45, 1.0, abs( across ) ) * 0.85 ) * ( 1.0 - ends ) * smoothstep( 0.80, 0.99, place + 0.10 * ( skinGrain( vec2( across * 34.0, 3.0 ) ) - 0.5 ) ) );
       diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * bare, pulled );
     }
     eyeShut = 0.85 * smoothstep( -0.10, 0.70, place ) * down * ( 1.0 - smoothstep( 0.90, 0.98, place ) );
@@ -222,8 +222,9 @@ export const EYE_COLOUR = /* glsl */ `
     eyeMoist = ( 1.0 - smoothstep( 0.0007, 0.0016, abs( vMapUv.y - 0.2940 + 10.0 * along * along ) ) ) * ( 1.0 - smoothstep( 0.020, 0.030, abs( along ) ) );
     eyeRim = ( 1.0 - smoothstep( 0.0020, 0.0050, abs( vMapUv.y - 0.2940 + 10.0 * along * along ) ) ) * ( 1.0 - smoothstep( 0.024, 0.036, abs( along ) ) );
     // Where the two lids meet is the dark line of a closed eye.
-    diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 1.0, 0.84, 0.82 ), vec3( 0.16, 0.12, 0.11 ), smoothstep( 0.72, 0.98, vGaze.z ) ), eyeMoist );
-    eyeMoist *= 1.0 - smoothstep( 0.72, 0.98, vGaze.z );
+    diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 1.0, 0.84, 0.82 ), vec3( 0.30, 0.235, 0.22 ), smoothstep( 0.72, 0.98, vGaze.z ) ), eyeMoist );
+    // No water shows between lids that close. It left light dots beside the outer corner.
+    eyeMoist *= 1.0 - smoothstep( 0.20, 0.55, vGaze.z );
     eyeFrame = mat3( normalize( vEyeX.xyz + vec3( 1e-4, 0.0, 0.0 ) ), normalize( vEyeY + vec3( 0.0, 1e-4, 0.0 ) ), vec3( 0.0 ) );
     eyeFrame[ 2 ] = normalize( cross( eyeFrame[ 0 ], eyeFrame[ 1 ] ) );
     // A lid that is down lies on the ball and is as round.
@@ -273,5 +274,5 @@ if ( eyeHere ) {
   reflectedLight.indirectSpecular *= ( 0.10 + 0.90 * eyeSees( eyeBack, 0.22, mix( 0.30, 0.62, eyeIris ) ) ) * mix( 0.8, mix( 0.45, 1.25, smoothstep( 0.16, 0.34, eyeBack.y ) ), eyeIris ) * ( 1.0 - 0.6 * eyeFar ); // the sky stands in the window, the ground hardly
 } else if ( eyeDrawn > 0.0 ) {
   // A lid lies below the brow, which takes the light of a ceiling or of the sky from it.
-  reflectedLight.indirectDiffuse *= 1.0 - 0.20 * eyeDrawn;
+  reflectedLight.indirectDiffuse *= 1.0 - 0.08 * eyeDrawn;
 }`;

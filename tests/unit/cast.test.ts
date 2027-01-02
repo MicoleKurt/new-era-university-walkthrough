@@ -21,6 +21,13 @@ describe('cast', () => {
     expect(cast(people, 3)).toEqual(cast(people, 3));
   });
 
+  it('gives glasses only to heads they were made for', () => {
+    const all = events.flatMap(({ people }, n) => cast(mingle(people), n));
+    const worn = all.filter((p) => p.glasses);
+    expect(worn.length).toBeGreaterThan(0);
+    for (const { head } of worn) expect(['f6', 'm4', 'm11']).toContain(head);
+  });
+
   it('fills the hall with many faces, and nobody sits within two seats of the same one', () => {
     const hall = events.find(({ id }) => id === 'forum');
     const people = cast(mingle(hall?.people ?? []), 2);

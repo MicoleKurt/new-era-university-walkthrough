@@ -7,7 +7,7 @@ mouth: width. lips: fullness. lipout: both lips forwards. mouthup: mouth up.
 apart: each eye outwards. eye: size. tilt: outer corners up, degrees. open: upper lids up, share of a blink. ridge: bone above the eyes forwards. brow: forehead rounder.
 smile: what stays in the face at rest; the page adds 0.1 to 0.55. Below 0: a mouth that rests."""
 from collections import defaultdict
-BASE = dict(jaw=0, bone=0, temple=0, cheek=0, hollow=0, long=1., chin=1., chinout=0, chinup=0, nose=1., bridge=0, tip=0, noseup=0, mouth=1., lips=1., lipout=0, mouthup=0, apart=0, eye=1., tilt=0, open=0, ridge=0, brow=0, smile=None)
+BASE = dict(jaw=0, bone=0, temple=0, cheek=0, hollow=0, long=1., chin=1., chinout=0, chinup=0, nose=1., bridge=0, tip=0, noseup=0, mouth=1., lips=1., lipout=0, mouthup=0, apart=0, eye=1., tilt=0, open=0, teeth=0, ridge=0, brow=0, smile=None)
 DROP = dict(f=.0135, m=.005)          # the head sits lower on the neck, in metres
 LOOKS = {
  # chinita, round and soft, small nose, small full mouth
@@ -52,8 +52,21 @@ LOOKS = {
  'm12': dict(jaw=1.0, bone=.8, cheek=1.5, hollow=1.5, long=.97, chin=1.04, nose=.97, bridge=-.5, mouth=.94, lips=1.06, ridge=-.6, eye=1.02, open=.03, smile=.15),
 }
 LOOKS = {k: {**BASE, **v} for k, v in LOOKS.items()}
+for k, v in dict(f5=.20, f10=.16, f9=.20, m2=.18, m6=.20, m11=.16).items(): LOOKS[k].update(teeth=v, smile=max(LOOKS[k]['smile'], .85))          # they laugh with open lips
 # They looked like fourteen: longer below the eyes, less baby fat, smaller eyes.
 for k, v in dict(f1=dict(long=1.03, cheek=1.2), f2=dict(long=1.06, cheek=.6, hollow=.9, chin=.95), f4=dict(long=1.07, temple=-2.2, eye=.95, chin=.90), f5=dict(long=1.055, cheek=1.0, hollow=1.0, chinup=0, noseup=.5, eye=.97, chin=1.0), f7=dict(long=1.01),
                  f9=dict(long=1.06, cheek=.7, hollow=1.0, chinup=0, noseup=.2, eye=.98), f10=dict(long=1.045, cheek=1.2, hollow=1.8, eye=1.01), f11=dict(long=1.05, cheek=.7, hollow=1.0, eye=.98), f12=dict(long=1.045, cheek=1.0, eye=1.0), f8=dict(long=1.02)).items(): LOOKS[k].update(v)
 # Tone of the skin against the one it had, for head, arms and hands (linear light).
 TONE = {'m5': (.84, .80, .76), 'm9': (.83, .80, .76), 'm8': (1.20, 1.24, 1.24), 'm11': (1.17, 1.21, 1.20), 'm7': (.95, .94, .92)}
+# The hair of the girls as a shape, see hair6.py. Millimetres. volume: how far it stands off the crown. long: how far below the joint of the neck it ends. locks: side and length of hair in front of a shoulder.
+# high: where a puff, a tail or a bun sits (from the middle of the eyes), its size, how far it leans back. ears: so far into the head, below a bob.
+HAIR6 = {
+ 'f1': dict(ears=8), 'f3': dict(ears=10, volume=7, long=185, round=136, wavy=.0025), 'f7': dict(ears=10), 'f10': dict(ears=9), 'f5': dict(ears=10, volume=6, long=-20, round=138),
+ 'f2': dict(volume=8, high=((0, .086, -.022), .86, 62)),
+ 'f4': dict(volume=10, long=150, locks=((1, 150),)),
+ 'f6': dict(volume=8, high=((0, .093, -.026), 1.1, 42)),
+ 'f8': dict(volume=11, long=190, locks=((-1, 150),)),
+ 'f9': dict(volume=6, long=90, wavy=.006, locks=((1, 110),)),
+ 'f11': dict(volume=10, long=170, wavy=.004),
+ 'f12': dict(volume=10, high=((0, .087, -.014), 1.0, 68)),
+}

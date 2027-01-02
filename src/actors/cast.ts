@@ -20,6 +20,9 @@ const ALONE = 'm12';
 /** People further apart than this are not compared by anybody. */
 const REACH = 7;
 
+/** Heads that glasses were made for. On others the arms would end in the air. */
+const WEARS = new Set(['f6', 'm4', 'm11']);
+
 /** The look whose head somebody has. */
 export interface Actor extends EventPerson {
   head: string;
@@ -68,5 +71,5 @@ export function cast(people: readonly EventPerson[], salt = 0): Actor[] {
       count(best, 1);
     });
   }
-  return people.map((p, i) => ({ ...p, head: heads[i] ?? p.model, glasses: chance(i, 41) < 0.24 }));
+  return people.map((p, i) => ({ ...p, head: heads[i] ?? p.model, glasses: WEARS.has(heads[i] ?? p.model) && chance(i, 41) < 0.8 }));
 }

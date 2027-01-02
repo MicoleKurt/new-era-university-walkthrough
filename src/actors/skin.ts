@@ -93,6 +93,8 @@ vec3 skinFlush = vec3( 1.0 );
 float skinAhead = 1.0;
 /** 1 where the sun stands behind the person: the camera opens up for the face. Set by the light of the sun. */
 float skinBehind = 0.0;
+/** 1 when there is no sun in the sky: lamps are yellow, and a camera at night shows neither that nor the red of cheeks in full. */
+float skinNight = 0.0;
 /** To which side of the camera the sun is. Nothing if there is none. */
 vec3 skinSun = vec3( 0.0 );
 /** Oil lies in patches, so a shine is never one clean streak. */
@@ -145,13 +147,13 @@ vec3 skinBend( vec3 normal, vec3 place ) {
 vec3 skinSky( vec3 lit, vec3 paint ) {
   // A phone that sees a face in a room or in the shade sets itself for the face. The light there comes from lamps, windows and the open side, so it has a
   // direction: brow, nose and chin shade what is below them. Red patches are a thing of the sun.
-  float shaded = max( skinCover, skinBehind );
+  float shaded = max( max( skinCover, skinBehind ), 0.8 * skinNight );
   paint /= mix( vec3( 1.0 ), skinFlush, 0.80 * shaded );
   // Soft light also shows less of the yellow and grey spots that a photograph of a face holds.
   paint = mix( paint, dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( 1.47, 0.900, 0.59 ), 0.55 * shaded * ( 1.0 - lipShare ) );
   float above = dot( skinSoft, viewMatrix[ 1 ].xyz );
   // Seen against the sun, the side of the face next to it gets more of the bright ground and the bright sky.
-  float shape = 0.60 + 0.24 * above + 0.42 * skinAhead * skinAhead + 0.22 * dot( skinSoft, skinSun );
+  float shape = 0.66 + 0.20 * max( above, -0.45 ) + 0.34 * skinAhead + 0.22 * dot( skinSoft, skinSun );
   float gain = mix( mix( 1.38, 2.25 * shape, skinBehind ), 2.70 * shape, skinCover );
   vec3 sky = lit / max( paint, vec3( 0.004 ) );
   // Whoever stands in the shade has the same skin as in the sun, a trace cooler. Light from leaves would make it olive.
@@ -176,21 +178,27 @@ export const MARK = (skin: string): string => `#include <opaque_fragment>\ngl_Fr
 /** Needs BRDF_GGX, so it goes behind lights_physical_pars_fragment. */
 export const SKIN_DIRECT = /* glsl */ `
 void skinDirect( const in IncidentLight directLight, const in vec3 normal, const in vec3 view, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
-  vec3 light = directLight.color;
+  vec3 light = directLight.color, own = material.diffuseColor;
 #if NUM_DIR_LIGHTS > 0
   // At the edge of a shadow there is light that went in next to it: most of the red, little of the blue.
   if ( dot( directLight.direction, directionalLights[ 0 ].direction ) > 0.99999 ) {
     float seen = clamp( light.g / max( directionalLights[ 0 ].color.g, 1e-4 ), 0.0, 1.0 );
     float day = smoothstep( 0.3, 1.2, directionalLights[ 0 ].color.r );
+    skinNight = 1.0 - day;
     skinBehind = smoothstep( 0.05, 0.75, - directLight.direction.z ) * day;
     skinSun = vec3( directLight.direction.xy, 0.0 ) * day;
     if ( seen < 0.001 ) return;
     if ( seen < 0.995 ) light = directionalLights[ 0 ].color * vec3( seen * ( 1.42 - 0.42 * seen ), seen, seen * ( 0.88 + 0.12 * seen ) );
+  } else {
+    // Lamps: what they add to the red of nose and cheeks looked like sunburn next to a grey forehead.
+    light = mix( light, dot( light, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( 1.10, 1.0, 0.84 ), 0.45 );
+    own /= mix( vec3( 1.0 ), skinFlush, 0.75 );
+    own = mix( own, dot( own, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( 1.47, 0.900, 0.59 ), 0.50 * ( 1.0 - lipShare ) );
   }
 #endif
   float soft = dot( skinSoft, directLight.direction ), sharp = dot( normal, directLight.direction );
   vec3 facing = vec3( mix( soft, sharp, 0.20 ), mix( soft, sharp, 0.55 ), mix( soft, sharp, 0.85 ) ), spread = vec3( 0.22, 0.14, 0.10 ) * ( 1.0 + 0.3 * skinThin );
-  vec3 paint = BRDF_Lambert( material.diffuseColor );
+  vec3 paint = BRDF_Lambert( own );
   reflectedLight.directDiffuse += light * paint * 0.93 * saturate( ( facing + spread ) / ( ( 1.0 + spread ) * ( 1.0 + spread * 0.5 ) ) );
   // The sun behind an ear.
   reflectedLight.directDiffuse += light * paint * skinThin * saturate( 0.15 - soft ) * vec3( 0.26, 0.085, 0.04 );

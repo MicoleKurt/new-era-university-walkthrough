@@ -311,7 +311,16 @@ const LIGHTS_MAPS: Record<'fixed' | 'moving', string> = {
     vec3 bakeRoom = vRoomShare == 0.0 ? bakeOut : roomLight( bakeWay ) * PI;
     // Under a roof in the open more light comes in low between the pillars than the points in the air know.
     if ( vRoomShare < 0.0 ) bakeRoom = max( bakeRoom, bakeOut * 0.85 );
-    irradiance += mix( bakeOut, bakeRoom, abs( vRoomShare ) );
+    vec3 bakeHere = mix( bakeOut, bakeRoom, abs( vRoomShare ) );
+    #ifdef SKIN_COVER
+      // Below a roof light comes from both open sides. A nose that points along the roof would be a dark patch in the middle of a face; in truth the cheeks light it.
+      if ( skinCover > 0.02 ) {
+        vec3 bakeAside = vec3( viewMatrix[ 0 ].x, viewMatrix[ 1 ].x, viewMatrix[ 2 ].x );
+        vec3 bakeSides = vRoomShare == 0.0 ? 0.5 * ( getIBLIrradiance( vec3( 1.0, 0.0, 0.0 ) ) + getIBLIrradiance( vec3( -1.0, 0.0, 0.0 ) ) ) * clamp( bakeShare * 0.92 + 0.10, vec3( 0.0 ), vec3( 1.35 ) ) * vGround.z * uBakeCity : 0.5 * ( roomLight( bakeAside ) + roomLight( - bakeAside ) ) * PI;
+        bakeHere = mix( bakeHere, max( bakeHere, 0.94 * bakeSides ), 0.75 * skinCover );
+      }
+    #endif
+    irradiance += bakeHere;
     // Rooms have their lamps in that light already.
     float bakeOutside = 1.0 - max( vRoomShare, 0.0 );
     // Goods in a shop keep the light of its lamps while the visitor is in there. People have the real-time lamps then.

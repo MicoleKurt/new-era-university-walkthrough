@@ -50,6 +50,8 @@ interface Level {
   shadow: Layer[];
   /** Right in front of the visitor, where that differs from `near`. */
   close?: Layer[];
+  /** The glasses that were made for this head. */
+  glasses?: Layer[];
 }
 
 /** One look, shared by everybody who has it. */
@@ -126,7 +128,6 @@ export class EventCrowd {
   /** Puts strands on a head once they are there. */
   private readonly toGroom: ((hair: FineHair) => void)[] = [];
   private hair: FineHair | null = null;
-  private readonly spectacles = new Map<PoseAtlas, Layer[]>();
   private readonly assets: CharacterAsset[] = [];
   private readonly layers: Layer[] = [];
   private readonly frustum = new Frustum();
@@ -192,7 +193,6 @@ export class EventCrowd {
     // Heads: first everybody's own, then those that other files have brought already.
     for (const body of this.bodies) if (body.atlas === atlas) this.fit(body, asset, body.model);
     this.assets.forEach((from) => this.lend(from));
-    this.spectaclesOf(asset, atlas);
   }
 
   /** Puts the heads of a file onto everybody who waits for one of them. */
@@ -224,6 +224,8 @@ export class EventCrowd {
     const layers = (parts: SkinnedMesh[], shadow = false): Layer[] => this.together(parts, (part, first) => this.layer(fitted(part), atlas, many, shadow, '', first));
     // From close by the skin goes with other hair, so it counts for itself.
     const level: Level = { near: near.map((part) => this.layer(fitted(part), atlas, many, false)), far: layers(far), shadow: layers(far, true) };
+    const rim = from.parts(`Crowd_${head}`).map(glassesOf).find((part) => part !== null);
+    if (rim) level.glasses = [this.layer(fitted(rim), atlas, many, false)];
     own.set(head, level);
     const groom = (hair: FineHair): void => {
       const skin = near.findIndex((part) => !isHair(materialsOf(part)[0]));
@@ -239,18 +241,6 @@ export class EventCrowd {
   groom(hair: FineHair): void {
     this.hair = hair;
     this.toGroom.forEach((run) => run(hair));
-  }
-
-  /** One pair of glasses for all who wear some in a file. */
-  private spectaclesOf(asset: CharacterAsset, atlas: PoseAtlas): void {
-    if (this.spectacles.has(atlas)) return;
-    const people = this.bodies.reduce((n, b) => (b.atlas === atlas ? n + b.people.length : n), 0);
-    for (const part of asset.allParts()) {
-      const only = glassesOf(part);
-      if (!only) continue;
-      this.spectacles.set(atlas, [this.layer(only, atlas, people, false)]);
-      return;
-    }
   }
 
   /** `player`: the visitor on foot, to greet and to make way for. */
@@ -370,8 +360,7 @@ export class EventCrowd {
     if (distance > this.fullRange) return put('far');
     write(body.near, person);
     if (head) write((distance < FINE_RANGE && head.close) || head.near, person);
-    const glasses = person.spec.glasses && this.spectacles.get(body.atlas);
-    if (glasses) write(glasses, person);
+    if (head?.glasses && person.spec.glasses) write(head.glasses, person);
     const held = body.items.get(person.name);
     if (held) write(held, person);
   }

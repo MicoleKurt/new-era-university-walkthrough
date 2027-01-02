@@ -57,6 +57,10 @@ def field(p, L, M, man, glass=False):
     return d * s / 1000
 
 
+def up_(h):
+    return h['fa'][:, 0] >= 0
+
+
 def drop(p, neck, M, man):
     """The head comes down, and the neck gets shorter by as much."""
     low, high = neck[1] + .012, M['eye'][1] - (.100 if man else .088); d = np.zeros_like(p); d[:, 1] = -DROP['m' if man else 'f'] * np.clip((p[:, 1] - low) / (high - low), 0, 1); return d
@@ -101,6 +105,8 @@ def main():
             if h['kind'] == 'SKIN': v = v + even(h, M2)
             if 'fa' in h:
                 was = OLD.get(k, {}).get('smile', .42 if man else .34); ds = (L['smile'] if L['smile'] is not None else was) - was; up = h['fa'][:, 0] > 0; d = h['fb'][:, :3] * .02 * ds; d[:, 1:] += h['fa'][:, :2] * .02 * .38 * max(ds, 0) * up[:, None]; d[:, 1:] -= h['fa'][:, :2] * .02 * L['open'] * (~up)[:, None]; v = v + d
+                if L['teeth']:          # lips apart as face.ts does it: wide in the middle, hardly at the corners
+                    U, Y = h['uv'].T; side = abs(U - .5); behind = (U < .205) & (Y > .62); corner = step(.008, .0265, abs(v0[:, 0])) * np.where(behind, 1., np.where(side < .07, step(.395, .404, Y) * (1 - step(.409, .432, Y)), 0)); v[:, 1:] += h['fa'][:, 2:4] * .02 * (L['teeth'] * (1 - .8 * corner) * up_(h))[:, None]
             v = v + field(v, L, M, man); v = v + drop(v, h['neck'], M, man)
             if k == 'f4' and h['kind'] == 'HAIR': v[fringe(v0, h['t'])] = [0, M['eye'][1], 0]          # she ties her hair back
             if h['kind'] == 'SKIN':          # nobody is the same on both sides, but only just
