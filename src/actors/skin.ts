@@ -91,6 +91,12 @@ float skinCover = 0.0;
 vec3 skinFlush = vec3( 1.0 );
 /** How far the skin faces the camera. */
 float skinAhead = 1.0;
+/** 1 where the sun stands behind the person: the camera opens up for the face. Set by the light of the sun. */
+float skinBehind = 0.0;
+/** To which side of the camera the sun is. Nothing if there is none. */
+vec3 skinSun = vec3( 0.0 );
+/** Oil lies in patches, so a shine is never one clean streak. */
+float skinGloss = 1.0;
 /** How far this point is skin, how oily, how thin (ears, the wings of a nose), lips, pores, and the height of the skin in metres. */
 float skinShare = 0.0, skinOil = 0.0, skinThin = 0.0, lipShare = 0.0, skinPit = 0.0, skinHeight = 0.0;
 /** The shape without pores and folds. Red light comes out so far from where it went in that it knows only this one. */
@@ -100,16 +106,21 @@ vec3 skinPaint( vec3 paint, vec2 at, vec2 dx, vec2 dy, vec4 zone, inout float ro
   // In the sun a phone shows skin a little paler than its paint.
   paint = mix( vec3( dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) ), paint, 0.90 ) * 0.95;
   // The sun burns fair skin out long before it does so in a photograph.
-  paint *= 1.0 - 0.25 * smoothstep( 0.18, 0.40, dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+  float seen = dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) );
+  paint *= 1.0 - 0.28 * smoothstep( 0.18, 0.40, seen );
+  // The photographs hold grey and olive patches around the mouth and along the jaw, which shade turns to mud. Skin is never paler in colour than this.
+  float redness = paint.r / max( seen, 0.004 );
+  paint = mix( paint, dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( 1.50, 0.895, 0.57 ), 0.80 * ( 1.0 - smoothstep( 1.34, 1.56, redness ) ) * ( 1.0 - lipShare ) );
   float pixel = max( length( dx ), length( dy ) );
   float wide = 1.0 - smoothstep( 0.004, 0.012, pixel );
   if ( wide <= 0.0 ) return paint;
   vec4 far = textureLod( tSkin, at / ${WIDE}, log2( pixel * ${(SIZE / WIDE).toFixed(1)} ) - 0.5 ) - vec4( 0.5 );
   float blood = far.a * ( 0.75 + zone.y ) * ( 1.0 - 0.5 * lipShare ), spots = far.r * ( 1.0 - lipShare ) * clamp( 0.55 + 2.2 * far.a, 0.15, 1.2 );
   // Blood takes green and blue out of the light, hardly any red. Spots are the brown of the skin itself.
-  skinFlush *= 1.0 + wide * vec3( 0.045, -0.150, -0.130 ) * blood;
-  paint *= 1.0 + wide * ( vec3( 0.045, -0.150, -0.130 ) * blood + vec3( 0.22, 0.28, 0.30 ) * spots + 0.17 * far.a );
+  skinFlush *= 1.0 + wide * vec3( 0.060, -0.190, -0.165 ) * blood;
+  paint *= 1.0 + wide * ( vec3( 0.060, -0.190, -0.165 ) * blood + vec3( 0.24, 0.31, 0.33 ) * spots + 0.19 * far.a );
   rough += wide * 0.17 * far.a;
+  skinGloss = 1.0 + wide * ( 1.1 * far.a + 0.8 * far.r );
   skinHeight = wide * ( 0.00020 * spots + 0.00022 * far.a );
   float close = uSkinFine * ( 1.0 - smoothstep( 0.0006, 0.0013, pixel ) );
   if ( close > 0.0 ) {
@@ -134,12 +145,19 @@ vec3 skinBend( vec3 normal, vec3 place ) {
 vec3 skinSky( vec3 lit, vec3 paint ) {
   // A phone that sees a face in a room or in the shade sets itself for the face. The light there comes from lamps, windows and the open side, so it has a
   // direction: brow, nose and chin shade what is below them. Red patches are a thing of the sun.
-  paint /= mix( vec3( 1.0 ), skinFlush, 0.6 * skinCover );
+  float shaded = max( skinCover, skinBehind );
+  paint /= mix( vec3( 1.0 ), skinFlush, 0.80 * shaded );
+  // Soft light also shows less of the yellow and grey spots that a photograph of a face holds.
+  paint = mix( paint, dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( 1.47, 0.900, 0.59 ), 0.55 * shaded * ( 1.0 - lipShare ) );
   float above = dot( skinSoft, viewMatrix[ 1 ].xyz );
-  float gain = mix( 1.38, 2.02 * ( 0.70 + 0.20 * above + 0.34 * skinAhead * skinAhead ), skinCover );
+  // Seen against the sun, the side of the face next to it gets more of the bright ground and the bright sky.
+  float shape = 0.60 + 0.24 * above + 0.42 * skinAhead * skinAhead + 0.22 * dot( skinSoft, skinSun );
+  float gain = mix( mix( 1.38, 2.25 * shape, skinBehind ), 2.70 * shape, skinCover );
   vec3 sky = lit / max( paint, vec3( 0.004 ) );
+  // Whoever stands in the shade has the same skin as in the sun, a trace cooler. Light from leaves would make it olive.
   float bright = dot( sky, vec3( 0.2126, 0.7152, 0.0722 ) ), cold = smoothstep( 0.0, 0.35, ( sky.b - sky.r ) / max( bright, 1e-5 ) );
-  sky = mix( sky, bright * vec3( 1.05, 1.0, 0.93 ), 0.80 * cold );
+  float leafy = smoothstep( 0.0, 0.12, ( sky.g - 0.5 * ( sky.r + sky.b ) ) / max( bright, 1e-5 ) );
+  sky = mix( sky, bright * mix( vec3( 1.05, 1.0, 0.93 ), vec3( 1.06, 0.995, 0.93 ), shaded ), 0.82 * max( max( cold, leafy ), 0.90 * skinCover ) );
   return paint * sky * gain;
 }
 `;
@@ -161,25 +179,28 @@ void skinDirect( const in IncidentLight directLight, const in vec3 normal, const
   // At the edge of a shadow there is light that went in next to it: most of the red, little of the blue.
   if ( dot( directLight.direction, directionalLights[ 0 ].direction ) > 0.99999 ) {
     float seen = clamp( light.g / max( directionalLights[ 0 ].color.g, 1e-4 ), 0.0, 1.0 );
+    float day = smoothstep( 0.3, 1.2, directionalLights[ 0 ].color.r );
+    skinBehind = smoothstep( 0.05, 0.75, - directLight.direction.z ) * day;
+    skinSun = vec3( directLight.direction.xy, 0.0 ) * day;
     if ( seen < 0.001 ) return;
-    if ( seen < 0.995 ) light = directionalLights[ 0 ].color * vec3( seen * ( 1.28 - 0.28 * seen ), seen, seen * ( 0.92 + 0.08 * seen ) );
+    if ( seen < 0.995 ) light = directionalLights[ 0 ].color * vec3( seen * ( 1.42 - 0.42 * seen ), seen, seen * ( 0.88 + 0.12 * seen ) );
   }
 #endif
   float soft = dot( skinSoft, directLight.direction ), sharp = dot( normal, directLight.direction );
-  vec3 facing = vec3( mix( soft, sharp, 0.25 ), mix( soft, sharp, 0.65 ), sharp ), spread = vec3( 0.16, 0.10, 0.07 ) * ( 1.0 + 0.3 * skinThin );
+  vec3 facing = vec3( mix( soft, sharp, 0.20 ), mix( soft, sharp, 0.55 ), mix( soft, sharp, 0.85 ) ), spread = vec3( 0.22, 0.14, 0.10 ) * ( 1.0 + 0.3 * skinThin );
   vec3 paint = BRDF_Lambert( material.diffuseColor );
-  reflectedLight.directDiffuse += light * paint * 0.97 * saturate( ( facing + spread ) / ( ( 1.0 + spread ) * ( 1.0 + spread * 0.5 ) ) );
+  reflectedLight.directDiffuse += light * paint * 0.93 * saturate( ( facing + spread ) / ( ( 1.0 + spread ) * ( 1.0 + spread * 0.5 ) ) );
   // The sun behind an ear.
   reflectedLight.directDiffuse += light * paint * skinThin * saturate( 0.15 - soft ) * vec3( 0.26, 0.085, 0.04 );
   if ( sharp <= 0.0 ) return;
   // Dry skin shines hardly and broadly. Where there is oil on it a second, sharper shine lies over that, broken up by the pores.
-  float pits = 1.0 - 1.6 * min( skinPit, 0.5 );
+  float pits = ( 1.0 - 1.7 * min( skinPit, 0.5 ) ) * clamp( skinGloss, 0.35, 1.5 );
   PhysicalMaterial film = material;
   film.roughness = clamp( material.roughness * mix( 1.12, 1.0, skinOil ), 0.05, 1.0 );
-  vec3 shine = BRDF_GGX( directLight.direction, view, normal, film ) * ( 0.34 + 0.16 * skinOil );
+  vec3 shine = BRDF_GGX( directLight.direction, view, normal, film ) * ( 0.34 + 0.16 * skinOil - 0.12 * lipShare );
   if ( uSkinFine > 0.5 ) {
-    film.roughness = material.roughness * 0.62;
-    shine += BRDF_GGX( directLight.direction, view, normal, film ) * ( 0.02 + 0.13 * skinOil + 0.10 * lipShare );
+    film.roughness = material.roughness * 0.78;
+    shine += BRDF_GGX( directLight.direction, view, normal, film ) * ( 0.02 + 0.09 * skinOil + 0.06 * lipShare );
   }
   reflectedLight.directSpecular += sharp * light * shine * pits;
 }

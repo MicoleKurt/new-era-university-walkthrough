@@ -31,11 +31,12 @@ void main() {
   vec3 f = texelFetch( tFrom, min( at + ivec2( 1, 0 ), last ), 0 ).rgb, h = texelFetch( tFrom, max( at - ivec2( 0, 1 ), ivec2( 0 ) ), 0 ).rgb;
   vec3 low = min( min( b, d ), min( f, h ) ), high = max( max( b, d ), max( f, h ) );
   vec3 room = max( - min( low, e ) / max( 4.0 * high, 1e-4 ), ( 1.0 - max( high, e ) ) / min( 4.0 * low - 4.0, -1e-4 ) );
-  float lobe = clamp( max( room.r, max( room.g, room.b ) ), -0.1875, 0.0 ) * uSharp;
+  // A phone knows a face when it sees one and leaves its skin alone. Sharpened, a face three metres away looks painted.
+  float skin = 1.0 - smoothstep( 0.1, 0.4, drawn.a );
+  float lobe = clamp( max( room.r, max( room.g, room.b ) ), -0.1875, 0.0 ) * uSharp * ( 1.0 - 0.7 * skin );
   vec3 c = ( e + ( b + d + f + h ) * lobe ) / ( 4.0 * lobe + 1.0 );
   float busy = smoothstep( 0.02, 0.09, max( high.g, e.g ) - min( low.g, e.g ) );
-  // A phone knows a face when it sees one and leaves its skin alone. So pores and lips stay.
-  float skin = 1.0 - smoothstep( 0.1, 0.4, drawn.a );
+  // Nor does it smooth it: pores and lips stay.
   c = mix( e * 0.6 + ( b + d + f + h ) * 0.1, c, max( 0.35 + 0.65 * busy, 0.9 * skin ) );
   // 0 up to two thirds of the way out, 1 in the corners. There the lens is soft, and red and blue lie a fraction of a pixel apart.
   vec2 out_ = vUv * 2.0 - 1.0;
