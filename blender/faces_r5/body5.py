@@ -1,0 +1,14 @@
+"""body5.py TMP FILE.glb ... : arms and hands of those whose face has another tone now (looks.TONE), in the picture of the body, whatever clothes it shows."""
+import glob, io, json, os, re, struct, subprocess, sys
+import numpy as np
+from PIL import Image
+from looks import TONE
+tmp, *files = sys.argv[1:]; os.makedirs(tmp, exist_ok=True); step = lambda a, b, t: np.clip((t - a) / (b - a), 0, 1)
+for f in files:
+    b = open(f, 'rb').read(); l = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + l])
+    for i in j['images']:
+        m = re.fullmatch(r'(m\d+|f\d+)_body\.webp', i.get('name') or '')
+        if not m or m[1] not in TONE: continue
+        v = j['bufferViews'][i['bufferView']]; o = 28 + l + v.get('byteOffset', 0); a = np.asarray(Image.open(io.BytesIO(b[o:o + v['byteLength']])).convert('RGB')).astype('f4') / 255; s = len(a); Y, X = (np.mgrid[:s, :s] + .5) / s
+        w = ((Y > .058) & (Y < .4375) & (X < .4375) | (Y < .283) & (X > .4375) & (X < .722)) * step(1.15, 1.3, a[..., 0] / np.maximum(a[..., 2], .02)); g = np.array(TONE[m[1]]) ** (1 / 2.25); Image.fromarray(((a * (1 + w[..., None] * (g - 1))).clip(0, 1) * 255 + .5).astype('u1')).save(f'{tmp}/{m[1]}_body.webp', quality=88, method=6); print(m[1], 'arms and hands', v['byteLength'], '->', os.path.getsize(f'{tmp}/{m[1]}_body.webp'))
+subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'put.py'), tmp, *files], check=True)
