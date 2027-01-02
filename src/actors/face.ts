@@ -169,7 +169,10 @@ ${SKIN_DIRECT}${HAIR_LIGHT}
 void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {${EYE_DIRECT}
   if ( skinShare > 0.0 ) {
     vec3 shine = reflectedLight.directSpecular;
-    skinDirect( directLight, geometryNormal, geometryViewDir, material, reflectedLight );
+    IncidentLight onSkin = directLight;
+    // No light gets to a closed lid from behind the head, whatever the coarse shadow says.
+    if ( eyeShut > 0.0 ) onSkin.color *= mix( 1.0, smoothstep( -0.05, 0.25, dot( directLight.direction, eyeFrame[ 2 ] ) ), smoothstep( 0.0, 0.2, eyeShut ) );
+    skinDirect( onSkin, geometryNormal, geometryViewDir, material, reflectedLight );
     // The moist edge of the lid faces up, and a coarse shadow lets the sun through from behind the head.
     reflectedLight.directSpecular = mix( reflectedLight.directSpecular, mix( shine, reflectedLight.directSpecular, 0.6 * smoothstep( 0.05, 0.35, dot( directLight.direction, eyeFrame[ 2 ] ) ) ), eyeMoist );
   }

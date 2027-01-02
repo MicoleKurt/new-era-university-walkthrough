@@ -134,7 +134,7 @@ export const eyeVertex = (talks: string): string => /* glsl */ `
         vec3 eyeAt = ( eyePlace * vec4( mannerSpin * ( position - normal * 0.0165 ) + mannerMove, 1.0 ) ).xyz;
         mat3 eyeTurn = mat3( eyePlace ) * mannerSpin;
       #elif defined( USE_SKINNING )
-        mat4 eyePlace = modelMatrix * bindMatrixInverse * skinMatrix * bindMatrix;
+        mat4 eyePlace = modelMatrix * skinMatrix; // <skinnormal_vertex> put both bind matrices into it already
         vec3 eyeAt = ( eyePlace * vec4( position - normal * 0.0165, 1.0 ) ).xyz;
         mat3 eyeTurn = mat3( eyePlace );
       #else
@@ -275,7 +275,11 @@ roughnessFactor = mix( roughnessFactor, 0.25, eyeMoist );`;
 /** After <normal_fragment_maps>. */
 export const EYE_NORMAL = /* glsl */ `
 if ( eyeHere ) normal = normalize( eyeFrame * eyeShine );
-else if ( eyeShut > 0.0 ) normal = normalize( mix( normal, eyeFrame * eyeShine, eyeShut ) );`;
+else if ( eyeShut > 0.0 ) {
+  normal = normalize( mix( normal, eyeFrame * eyeShine, eyeShut ) );
+  // The stretched lid's own shape faces anywhere, even the sun behind the head. Soft light has to go by the ball below it, too.
+  skinSoft = normalize( mix( skinSoft, eyeFrame * eyeShine, smoothstep( 0.0, 0.2, eyeShut ) ) );
+}`;
 
 /** First thing in the light of sun and lamps: an eye goes its own way. */
 export const EYE_DIRECT = /* glsl */ `
