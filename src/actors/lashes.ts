@@ -1,6 +1,7 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, type InterleavedBufferAttribute, type Matrix4, Mesh, type Object3D, ShaderMaterial, type SkinnedMesh, Vector3, Vector4 } from 'three';
-import { EYE_VERTEX_PARS, lidOf, widen } from './eyes';
+import { BufferAttribute, BufferGeometry, DoubleSide, type Matrix4, Mesh, type Object3D, ShaderMaterial, type SkinnedMesh, Vector3, Vector4 } from 'three';
+import { EYE_VERTEX_PARS, widen } from './eyes';
 import { faceTime, type Mood } from './face';
+import { ballOf, lidOf, type Rim, rimsOf } from './lids';
 
 /*
  * Real lashes for the few heads somebody stands right in front of. The picture of a head has lashes painted on the lids, which is enough from two
@@ -15,67 +16,14 @@ const LOWER = 38;
 /** Radius of a hair, in metres. */
 const THICK = 0.000055;
 
-type Attribute = BufferAttribute | InterleavedBufferAttribute;
-
-interface Root {
-  at: Vector3;
-  /** How the place moves when the lid shuts, up and forward, as in _face_a. */
-  way: [number, number];
-  out: Vector3;
-}
-
-/** Cuts the skin along upright lines through an eye and finds where the lids end. */
-function rootsOf(geometry: BufferGeometry, side: number): { upper: (Root | null)[]; lower: (Root | null)[]; radius: number; centre: Vector3 } | null {
-  const { position, uv, _face_a: way } = geometry.attributes as Record<string, Attribute>;
-  const index = geometry.index;
-  if (!position || !uv || !way || !index) return null;
-  const ball = new Uint8Array(position.count);
-  const low = new Vector3(Infinity, Infinity, Infinity);
-  const high = new Vector3(-Infinity, -Infinity, -Infinity);
-  const p = new Vector3();
-  for (let i = 0; i < position.count; i++) {
-    p.fromBufferAttribute(position, i);
-    if (p.x * side < 0.01 || p.z < 0.08 || Math.hypot(uv.getX(i) - 0.2647, uv.getY(i) - 0.9307) > 0.0605) continue;
-    ball[i] = 1;
-    low.min(p);
-    high.max(p);
-  }
-  const radius = (high.y - low.y) / 2;
-  if (!(radius > 0.01 && radius < 0.022)) return null;
-  const centre = new Vector3((low.x + high.x) / 2, (low.y + high.y) / 2, high.z - radius);
-  const near: number[] = [];
-  for (let t = 0; t < index.count; t += 3) {
-    const corners = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
-    if (corners.every((i) => !ball[i] && p.fromBufferAttribute(position, i).distanceTo(centre) < radius * 1.7 && p.z > centre.z + radius * 0.15)) near.push(...corners);
-  }
+/** Where the lashes of both lids of one eye grow. */
+function rootsOf(geometry: BufferGeometry, side: number): { upper: (Rim | null)[]; lower: (Rim | null)[]; radius: number; centre: Vector3 } | null {
   const open = lidOf(geometry);
-  const find = (x: number, upper: boolean): Root | null => {
-    let best: Root | null = null;
-    let least = Infinity;
-    for (let t = 0; t < near.length; t += 3) {
-      for (let e = 0; e < 3; e++) {
-        const [i, j] = [near[t + e], near[t + ((e + 1) % 3)]];
-        const [a, b] = [position.getX(i) - centre.x - x * radius, position.getX(j) - centre.x - x * radius];
-        if (a * b > 0 || a === b) continue;
-        const k = a / (a - b);
-        const mix = (from: number, to: number): number => from + (to - from) * k;
-        const at = new Vector3(centre.x + x * radius, mix(position.getY(i), position.getY(j)), mix(position.getZ(i), position.getZ(j)));
-        const out = at.clone().sub(centre).divideScalar(radius);
-        const middle = -0.085 - 0.06 * x * x;
-        const up = (out.y - middle) * (upper ? 1 : -1);
-        const far = out.length();
-        // The outer edge of the rim: as near to the gap and as far out as can be.
-        const cost = up - 1.1 * far;
-        // Not the fold above it.
-        if ((upper && out.y > open - 0.42 * x * x + 0.10) || up < 0.01 || far < 1.0 || far > 1.3 || cost >= least) continue;
-        least = cost;
-        best = { at, way: [mix(way.getX(i), way.getX(j)), mix(way.getY(i), way.getY(j))], out: out.normalize() };
-      }
-    }
-    return best;
-  };
-  const row = (count: number, upper: boolean): (Root | null)[] => Array.from({ length: count }, (_, n) => find((-0.66 + (1.40 * (n + 0.5)) / count) * side, upper));
-  return { upper: row(UPPER, true), lower: row(LOWER, false), radius, centre };
+  const ball = geometry.index && ballOf(geometry, side);
+  if (!ball) return null;
+  const find = rimsOf(geometry, ball, open);
+  const row = (count: number, upper: boolean): (Rim | null)[] => Array.from({ length: count }, (_, n) => find((-0.66 + (1.40 * (n + 0.5)) / count) * side, upper));
+  return { upper: row(UPPER, true), lower: row(LOWER, false), ...ball };
 }
 
 const shapes = new WeakMap<BufferGeometry, BufferGeometry | null>();
