@@ -64,7 +64,7 @@ HAIR6 = {
  'f1': dict(ears=8), 'f3': dict(ears=10, volume=7, long=185, round=136, wavy=.0025), 'f7': dict(ears=10), 'f10': dict(ears=9), 'f5': dict(ears=10, volume=6, long=-20, round=138),
  'f2': dict(volume=8, high=((0, .086, -.022), .86, 62)),
  'f4': dict(volume=10, long=150, locks=((1, 150),)),
- 'f6': dict(volume=8, high=((0, .093, -.026), 1.1, 42)),
+ 'f6': dict(volume=11, high=((0, .101, -.018), 1.25, 50)),
  'f8': dict(volume=11, long=190, locks=((-1, 150),)),
  'f9': dict(volume=6, long=90, wavy=.006, locks=((1, 110),)),
  'f11': dict(volume=10, long=170, wavy=.004),
