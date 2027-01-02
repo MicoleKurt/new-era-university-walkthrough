@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { packRooms, readRooms, type RoomAir } from '../../src/world/room-light';
+import { packRooms, readRooms, roomUniforms, type RoomAir } from '../../src/world/room-light';
 
 const shipped = (): RoomAir[] => readRooms(new Uint8Array(inflateSync(readFileSync('public/light/rooms.bin'))).buffer);
 
@@ -14,9 +14,23 @@ describe('the light in the air of rooms', () => {
       rooms[i].min.forEach((v, k) => expect(v).toBeCloseTo(min[k], 3));
       rooms[i].max.forEach((v, k) => expect(v).toBeCloseTo(max[k], 3));
     });
-    expect(rooms[interiors.length].roof).toBe(false); // the way in under the front stairs has lamps that stay on
-    expect(rooms.slice(interiors.length + 1).every((r) => r.roof)).toBe(true);
-    expect(rooms.length).toBeLessThanOrEqual(20); // As many as the shader has room for.
+    // The way in under the front stairs has lamps that stay on. Four boxes follow the slope of the stairs.
+    expect(rooms.slice(interiors.length, interiors.length + 4).every((r) => !r.roof)).toBe(true);
+    expect(rooms.slice(interiors.length + 4).every((r) => r.roof)).toBe(true);
+    expect(rooms.length).toBeLessThanOrEqual(roomUniforms.uRoomMin.value.length); // As many as the shader has room for.
+  });
+
+  it('leaves everybody on the front stairs and the plaza to the light outside', () => {
+    const rooms = shipped().filter((r) => !r.roof);
+    const { npcs, events } = JSON.parse(readFileSync('public/data/campus.json', 'utf8')) as { npcs: { path: number[][] }[]; events: { people: { at?: number[] }[] }[] };
+    const feet = [...npcs.flatMap((n) => n.path), ...events.flatMap((e) => e.people.flatMap((p) => (p.at ? [p.at] : [])))].filter(([x, y, z]) => Math.abs(x) < 8 && y > -0.2 && y < 4 && z > 1.6 && z < 26);
+    expect(feet.length).toBeGreaterThan(100);
+    for (const [x, y, z] of feet) {
+      for (const height of [0, 0.5, 1, 1.7]) {
+        const away = Math.min(...rooms.map(({ min, max }) => Math.max(0, ...[x, y + height, z].flatMap((v, k) => [min[k] - v, v - max[k]]))));
+        expect(away, `${x}, ${y + height}, ${z}`).toBeGreaterThanOrEqual(0.349);
+      }
+    }
   });
 
   it('has no black corner in a room with lamps', () => {

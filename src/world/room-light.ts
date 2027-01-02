@@ -7,7 +7,7 @@ import { Data3DTexture, LinearFilter, RGBAFormat, Vector3, Vector4 } from 'three
  */
 
 /** More rooms than the campus has. */
-const MOST = 20;
+const MOST = 24;
 /** The air beside a room takes part of its light up to this far from it, in metres, so that nobody changes in the middle of a doorway. */
 const SOFT = 0.35;
 
