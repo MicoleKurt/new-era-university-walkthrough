@@ -110,7 +110,7 @@ vec3 skinPaint( vec3 paint, vec2 at, vec2 dx, vec2 dy, vec4 zone, inout float ro
   paint *= 1.0 - 0.28 * smoothstep( 0.18, 0.40, seen );
   // The photographs hold grey and olive patches around the mouth and along the jaw, which shade turns to mud. Skin is never paler in colour than this.
   float redness = paint.r / max( seen, 0.004 );
-  paint = mix( paint, dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( 1.58, 0.875, 0.53 ), 0.80 * ( 1.0 - smoothstep( 1.38, 1.62, redness ) ) * ( 1.0 - lipShare ) );
+  paint = mix( paint, dot( paint, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( 1.50, 0.895, 0.57 ), 0.80 * ( 1.0 - smoothstep( 1.34, 1.56, redness ) ) * ( 1.0 - lipShare ) );
   float pixel = max( length( dx ), length( dy ) );
   float wide = 1.0 - smoothstep( 0.004, 0.012, pixel );
   if ( wide <= 0.0 ) return paint;
@@ -157,7 +157,7 @@ vec3 skinSky( vec3 lit, vec3 paint ) {
   // Whoever stands in the shade has the same skin as in the sun, a trace cooler. Light from leaves would make it olive.
   float bright = dot( sky, vec3( 0.2126, 0.7152, 0.0722 ) ), cold = smoothstep( 0.0, 0.35, ( sky.b - sky.r ) / max( bright, 1e-5 ) );
   float leafy = smoothstep( 0.0, 0.12, ( sky.g - 0.5 * ( sky.r + sky.b ) ) / max( bright, 1e-5 ) );
-  sky = mix( sky, bright * mix( vec3( 1.05, 1.0, 0.93 ), vec3( 1.05, 0.985, 0.97 ), shaded ), 0.82 * max( max( cold, leafy ), 0.90 * skinCover ) );
+  sky = mix( sky, bright * mix( vec3( 1.05, 1.0, 0.93 ), vec3( 1.06, 0.995, 0.93 ), shaded ), 0.82 * max( max( cold, leafy ), 0.90 * skinCover ) );
   return paint * sky * gain;
 }
 `;
@@ -197,10 +197,10 @@ void skinDirect( const in IncidentLight directLight, const in vec3 normal, const
   float pits = ( 1.0 - 1.7 * min( skinPit, 0.5 ) ) * clamp( skinGloss, 0.35, 1.5 );
   PhysicalMaterial film = material;
   film.roughness = clamp( material.roughness * mix( 1.12, 1.0, skinOil ), 0.05, 1.0 );
-  vec3 shine = BRDF_GGX( directLight.direction, view, normal, film ) * ( 0.34 + 0.16 * skinOil );
+  vec3 shine = BRDF_GGX( directLight.direction, view, normal, film ) * ( 0.34 + 0.16 * skinOil - 0.12 * lipShare );
   if ( uSkinFine > 0.5 ) {
     film.roughness = material.roughness * 0.78;
-    shine += BRDF_GGX( directLight.direction, view, normal, film ) * ( 0.02 + 0.09 * skinOil + 0.10 * lipShare );
+    shine += BRDF_GGX( directLight.direction, view, normal, film ) * ( 0.02 + 0.09 * skinOil + 0.06 * lipShare );
   }
   reflectedLight.directSpecular += sharp * light * shine * pits;
 }
