@@ -99,6 +99,7 @@ const METRES = 0.606;
  */
 const TONE = /* glsl */ `#include <roughnessmap_fragment>
 #ifdef USE_MAP
+float headPixel = max( length( dFdx( vMapUv ) ), length( dFdy( vMapUv ) ) );
 if ( roughnessFactor > 0.62 && roughnessFactor < 0.895 && ( vMapUv.y < 0.60 || vMapUv.x > 0.62 ) ) {
   // The picture of roughness knows one border. Skin that shows between hairs along it is skin.
   float hairy = 1.0 - smoothstep( 0.030, 0.075, diffuseColor.g );
@@ -111,6 +112,8 @@ if ( roughnessFactor > 0.62 && roughnessFactor < 0.895 && ( vMapUv.y < 0.60 || v
   }
   // Hair that is part of the shape of a head ends in single hairs along its outline, not like a helmet.
   float turned = abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) ), near = 1.0 - smoothstep( 3.5, 5.5, vViewPosition.z );
+  // Gaps smaller than a pixel would only be loose dots.
+  near *= 1.0 - smoothstep( 0.35, 0.9, 620.0 * headPixel );
   if ( faceHairy && near * ( 1.0 - smoothstep( 0.02, 0.20, turned ) ) > 0.15 + 0.85 * skinGrain( vMapUv * vec2( 620.0, 70.0 ) ) ) discard;
 }
 // Teeth and tongue are lit by what the lips let in. Without that an open mouth is a black slot.
@@ -129,9 +132,14 @@ if ( roughnessFactor >= 0.895 ) diffuseColor.rgb *= 1.0 + 1.4 * smoothstep( 0.02
     float chin = ( 1.0 - smoothstep( 0.02, 0.06, c.x ) ) * smoothstep( 0.435, 0.455, c.y ) * ( 1.0 - smoothstep( 0.475, 0.51, c.y ) );
     float ear = ( 1.0 - smoothstep( 0.022, 0.045, abs( c.x - 0.257 ) ) ) * smoothstep( 0.28, 0.31, c.y ) * ( 1.0 - smoothstep( 0.41, 0.43, c.y ) );
     float wing = smoothstep( 0.014, 0.026, c.x ) * ( 1.0 - smoothstep( 0.040, 0.050, c.x ) ) * smoothstep( 0.325, 0.34, c.y ) * ( 1.0 - smoothstep( 0.36, 0.37, c.y ) );
-    skinOil = clamp( 0.75 * nose + 0.42 * forehead + 0.38 * chin + 0.12 * cheek, 0.0, 1.0 ) * ( 1.0 - browHair );
+    skinOil = clamp( 0.58 * nose + 0.42 * forehead + 0.38 * chin + 0.12 * cheek, 0.0, 1.0 ) * ( 1.0 - browHair );
     skinThin = max( ear, 0.35 * wing );
-    vec3 flesh = vec3( 1.0 ) + vec3( 0.030, -0.050, -0.040 ) * ( cheek + 1.1 * nose + 0.5 * chin + 0.6 * ear ) + vec3( 0.010, 0.004, -0.035 ) * forehead;
+    // Blood shows where skin is thin or out in the sun: cheeks, nose, ears, chin. A forehead is yellower, and jaw and eye sockets are cooler.
+    float jaw = smoothstep( 0.40, 0.46, c.y ) * ( 1.0 - smoothstep( 0.50, 0.55, c.y ) ) * smoothstep( 0.045, 0.085, c.x ) * ( 1.0 - smoothstep( 0.19, 0.23, c.x ) );
+    vec2 socket = ( c - vec2( 0.066, 0.300 ) ) * vec2( 20.0, 32.0 );
+    float below = exp( - dot( socket, socket ) );
+    vec3 flesh = vec3( 1.0 ) + vec3( 0.040, -0.085, -0.070 ) * ( cheek + 1.1 * nose + 0.5 * chin + 0.9 * ear ) + vec3( 0.010, 0.004, -0.045 ) * forehead
+      + vec3( -0.030, -0.018, 0.010 ) * jaw + vec3( -0.075, -0.095, -0.050 ) * below;
     vec3 paint = diffuseColor.rgb * flesh;
     skinFlush = flesh;
     // Where no light gets in, in an ear or a nostril, what comes out went through flesh: dark red, never grey.
@@ -156,7 +164,9 @@ const DARK = /* glsl */ `#include <aomap_fragment>
   reflectedLight.directSpecular *= mix( 1.0, 0.22, faceHair ) * ( 1.0 - faceMouth );
   // Pores swallow most of what a smooth cheek would mirror.
   reflectedLight.indirectSpecular *= mix( 0.62, 0.42 + 0.20 * skinOil + 0.15 * lipShare, skinShare ) * ( 1.0 - skinPit );
-  if ( faceHairy ) {${HAIR_CALM}
+  if ( faceHairy ) {
+    vec3 down = - viewMatrix[ 1 ].xyz;
+    strandWay = normalize( down - normal * dot( down, normal ) * 0.97 + vec3( 1e-3 ) );${HAIR_CALM}
   }
   if ( faceHairy ) reflectedLight.indirectSpecular *= 0.85; // strands: 0.30 + 0.45 of their light, at a rougher surface
   reflectedLight.indirectSpecular *= mix( 1.0, 0.35, faceHair ) * ( 1.0 - faceMouth );

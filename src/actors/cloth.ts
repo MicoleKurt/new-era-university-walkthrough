@@ -71,8 +71,9 @@ const BARE = {
   atlas: `if ( vMapUv.y < 0.4385 && vMapUv.y > 0.058 && vMapUv.x < 0.4385 || vMapUv.x > 0.4385 && vMapUv.x < 0.722 && vMapUv.y < 0.28 ) {
     skinShare = 1.0;
     diffuseColor.rgb *= uBareTone;
-    float tan = clamp( ( length( vCloth.xz ) - 0.17 ) * 3.0, -0.1, 0.25 );
-    diffuseColor.rgb *= ( 1.0 - 0.3 * tan ) * ( vec3( 1.0 ) + vec3( 0.05, -0.03, -0.05 ) * vCloth.w * 1.2 );
+    float tan = clamp( ( length( vCloth.xz ) - 0.17 ) * 3.0, -0.1, 0.15 );
+    // Arms hang with their sides to the light and come out darker and more orange than the face above them, so they start paler.
+    diffuseColor.rgb *= ( 1.0 - 0.3 * tan ) * vec3( 1.05, 1.10, 1.16 ) * ( vec3( 1.0 ) + vec3( 0.04, -0.03, -0.04 ) * vCloth.w );
     vec2 at = ${SKIN_AT('vCloth')};
     diffuseColor.rgb = skinPaint( diffuseColor.rgb, at, dFdx( at ), dFdy( at ), vec4( 0.0, 0.5, 0.6, 0.5 ), skinRough );
     // The insides of the hands are photographed in a cold light.
@@ -152,7 +153,7 @@ if ( clothShare > 0.0 ) {
   // White cloth lights its own inside: behind a neck it is grey, not black.
   if ( ! gl_FrontFacing ) reflectedLight.indirectDiffuse *= 1.0 + 0.55 * clothPale;
   // A camera that is set for faces takes some of the blue of the sky out of white cloth as well.
-  reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, dot( reflectedLight.indirectDiffuse, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( 1.02, 1.0, 0.97 ), 0.45 * clothPale );
+  reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, dot( reflectedLight.indirectDiffuse, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( 1.02, 1.0, 0.97 ), mix( 0.60, 0.75, skinCover ) * clothPale ) * ( 1.0 + 0.15 * clothPale * skinCover );
   reflectedLight.directDiffuse *= ( 0.5 + 0.5 * deep ) * ( 1.0 + 0.25 * edge );
   reflectedLight.directSpecular *= 0.55;
   reflectedLight.indirectSpecular *= 0.6;
