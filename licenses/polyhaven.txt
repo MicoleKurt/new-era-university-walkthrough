@@ -1,0 +1,10 @@
+Poly Haven, https://polyhaven.com
+Licence of all assets: CC0 1.0 Universal (public domain), https://creativecommons.org/publicdomain/zero/1.0/
+
+The leaves in the texture "sprays" of models/props.glb are made from these scans:
+  https://polyhaven.com/a/anthurium_botany_01
+  https://polyhaven.com/a/island_tree_01
+  https://polyhaven.com/a/periwinkle_plant
+  https://polyhaven.com/a/searsia_lucida
+The bark comes from bark_brown_02 and japanese_zelkova_bark of the same site.
+CC0 asks for no credit; this note only says where they come from.
