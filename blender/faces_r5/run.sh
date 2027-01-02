@@ -1,6 +1,6 @@
 #!/bin/bash
 # run.sh MODELS_DIR : round 5 of the 24 heads. Own face shapes, resting looks and shorter necks (looks.py, shape5.py), tones and brows (paint5.py, body5.py), hair lines (line5.py, hairline5.py)
-# and hair (hair/). Writes people_*.glb, student_*.glb and hair.glb of MODELS_DIR in place and MODELS_DIR/../faces/*.webp. About ten minutes on three cores.
+# hair (hair/), glasses (glasses5.mjs), round necks and apron straps (wear5.mjs). Writes people_*.glb, student_*.glb and hair.glb of MODELS_DIR in place and MODELS_DIR/../faces/*.webp. About ten minutes on three cores.
 # MODELS_DIR: files that went through keep/face/run.sh. Clothes may have changed since, only the heads, their pictures, glasses and the skin in the picture of the body are touched.
 # Files that have these heads already (extras.r5) only get pictures and strands again, from made/. To change a head, start from the files before this step.
 # base/ holds the pictures of keep/face at full size (made/big with made/hair over it). HEADS="f1 m3" makes the pictures of these looks only and takes the others from made/.
